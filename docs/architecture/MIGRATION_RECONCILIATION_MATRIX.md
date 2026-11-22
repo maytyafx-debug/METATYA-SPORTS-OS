@@ -51,6 +51,10 @@ The live migration ledger contains 11 versions:
 
 No exact match was found between those versions and the 17 repository filename prefixes. Similar naming or matching objects must not be used to infer migration provenance.
 
+## 3.1 Repository-wide branch sweep
+
+All 17 currently visible repository branches were checked for a `supabase/migrations` directory. None of the migration filename version prefixes found in those directories matched the 11 versions in the live database ledger. The exact source bundle for the live ledger is therefore **NOT FOUND in the currently visible branch migration directories**.
+
 ## 4. Live object facts relevant to the matrix
 
 - 11 public tables were returned by the current inventory; 8 belong to the sports schema family.
