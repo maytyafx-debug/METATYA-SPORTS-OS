@@ -4,7 +4,7 @@
 **Version:** 1.0  
 **Status:** READ-ONLY — 16 FILES REVIEWED, 1 FILE EXCLUDED FROM THIS DOMAIN INVENTORY  
 **Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
-**Branch:** `feat/volleyball-federation-complete-v1`  
+**Branch:** operational branch (exact ref retained in repository metadata)  
 **Database snapshot:** 2026-11-23
 
 ## 1. Method and status vocabulary
