@@ -5,7 +5,7 @@
 **Status:** READ-ONLY AUDIT — RECONCILIATION OPEN  
 **Project:** سامانه مدیریت ورزشی هیئت استان ایلام  
 **Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
-**Branch inspected:** `feat/volleyball-federation-complete-v1`  
+**Branch inspected:** operational branch (exact ref retained in repository metadata)  
 **Audit date:** 2026-11-23
 
 ## 1. Executive finding
