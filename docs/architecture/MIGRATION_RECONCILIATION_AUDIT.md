@@ -41,6 +41,12 @@ The following 11 versions were returned by the live migration-history query:
 
 No exact version-prefix match was found against the 17 SQL filenames in the inspected branch. Semantic similarity between a live ledger name and a repository filename is not proof of byte-for-byte application.
 
+## 2.1 Repository-wide branch sweep
+
+A read-only sweep inspected the migration directory on all **17 currently visible repository branches**. No filename version prefix in any inspected branch matched any of the 11 live ledger versions. The operational branch contains 17 files; the default branch contains 16. This means the exact source files corresponding to the live ledger were not found in the currently visible branch migration directories.
+
+This does not prove the sources never existed: they may be in another repository, an unavailable historical ref, or an external release artifact. Their provenance must be recovered before migration replay.
+
 ## 3. Live schema snapshot
 
 The read-only table inventory returned 11 public tables, including these 8 sports tables:
