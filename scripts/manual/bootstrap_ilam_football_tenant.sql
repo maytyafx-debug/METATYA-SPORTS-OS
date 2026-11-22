@@ -1,6 +1,6 @@
 -- Manual onboarding script for the Football Federation of Ilam.
 -- The designated administrator must first be created/invited in
--- Supabase Authentication with this exact, verified email address.
+-- Supabase Authentication with a verified email configured for this session.
 -- This script does not create Auth users or mailboxes.
 --
 -- Project: megbqtoihsuouiaxpifl
