@@ -1,207 +1,165 @@
 # Migration Reconciliation Audit
 
-**Document ID:** ILAM-SOS-DB-AUDIT-001  
-**Version:** 1.0  
+**Document ID:** ILAM-SOS-DB-AUDIT-002  
+**Version:** 1.1  
 **Status:** READ-ONLY AUDIT — RECONCILIATION OPEN  
 **Project:** سامانه مدیریت ورزشی هیئت استان ایلام  
 **Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
+**Branch inspected:** `feat/volleyball-federation-complete-v1`  
 **Audit date:** 2026-11-23
 
----
+## 1. Executive finding
 
-## 1. Purpose
+A fresh read-only inspection confirmed:
 
-This document records the observed difference between migration files in the repository and migration versions recorded by the connected Supabase database. It is a read-only audit artifact. It does not apply, repair, mark, revert, or execute any migration.
+- 17 SQL migration files exist in the inspected repository branch.
+- 11 migration versions are recorded in the connected database.
+- None of the 17 repository filename version prefixes exactly matches a version in the live migration ledger.
+- The live public schema contains 11 tables in total, of which 8 are in the `sports_*` family.
+- The repository migration history and live schema therefore remain unreconciled.
+- No migration was executed and no live database object was changed during this audit.
 
-## 2. Executive finding
+**Release gate: BLOCKED.** Do not replay the repository migration directory against the connected database as a bundle.
 
-- Repository migration directory contains **17 SQL files**.
-- The connected database migration history previously returned **11 recorded versions**.
-- The repository and database histories have **not been reconciled**.
-- The migration sequence cannot safely be inferred from filename prefixes alone.
-- No migration was executed as part of this audit.
+## 2. Live migration ledger
 
-**Release status: BLOCKED pending reconciliation and an isolated replay.**
+The following 11 versions were returned by the live migration-history query:
 
-## 3. Repository inventory
-
-The following 17 files were observed in the target repository migration directory:
-
-| # | File |
+| # | Version |
 |---:|---|
-| 1 | `20260930180707_metatya_initial_schema.sql` |
-| 2 | `20261003040647_revoke_rls_auto_enable_execute.sql` |
-| 3 | `20261004030939_create_leads_table.sql` |
-| 4 | `20261007033631_create_data_bank.sql` |
-| 5 | `20261027090025_create_orders_fallback.sql` |
-| 6 | `20261029043344_create_private_paid_packs_bucket.sql` |
-| 7 | `20261117090249_sports_multitenancy_core.sql` |
-| 8 | `20261117090346_sports_foreign_key_indexes.sql` |
-| 9 | `20261117120859_007_public_sports_rbac_hardening.sql` |
-| 10 | `20261117120934_008_public_sports_rbac_policy_cleanup.sql` |
-| 11 | `20261118232655_009_sports_member_history.sql` |
-| 12 | `20261119105357_009_sports_member_history_repair.sql` |
-| 13 | `20261119120000_sports_tenant_security_alignment.sql` |
-| 14 | `20261119150000_sports_member_history_hardening.sql` |
-| 15 | `20261119180000_010_volleyball_operational_module.sql` |
-| 16 | `20261119200000_016_member_history_audit_and_private_grant_revoke.sql` |
-| 17 | `20261120100000_011_volleyball_federation_operations.sql` |
+| 1 | `20261023200022` |
+| 2 | `20261023200220` |
+| 3 | `20261023200702` |
+| 4 | `20261023201042` |
+| 5 | `20261024062306` |
+| 6 | `20261024062328` |
+| 7 | `20261115121323` |
+| 8 | `20261115121501` |
+| 9 | `20261119142838` |
+| 10 | `20261119142842` |
+| 11 | `20261119142859` |
 
-## 4. Database migration history
+No exact version-prefix match was found against the 17 SQL filenames in the inspected branch. Semantic similarity between a live ledger name and a repository filename is not proof of byte-for-byte application.
 
-The connected database previously returned these 11 rows from `supabase_migrations.schema_migrations`:
+## 3. Live schema snapshot
 
-| # | Recorded version | Recorded name |
-|---:|---|---|
-| 1 | `20261023200022` | `analytics_page_daily_views` |
-| 2 | `20261023200220` | `001_analytics` |
-| 3 | `20261023200702` | `002_members` |
-| 4 | `20261023201042` | `003_admins` |
-| 5 | `20261024062306` | `004_add_admin_aq4026` |
-| 6 | `20261024062328` | `005_submit_membership` |
-| 7 | `20261115121323` | `disable_public_shooting_membership_submission` |
-| 8 | `20261115121501` | `restrict_analytics_stats_to_admins` |
-| 9 | `20261119142838` | `006_sports_multitenancy` |
-| 10 | `20261119142842` | `007_sports_tenant_security_alignment` |
-| 11 | `20261119142859` | `008_sports_foreign_key_indexes` |
+The read-only table inventory returned 11 public tables, including these 8 sports tables:
 
-These are the previously observed database rows, not a claim that the repository files with similar numeric labels were applied byte-for-byte. A fresh read-only query is required immediately before any migration planning or execution.
-
-## 5. Confirmed schema observations from prior read-only inspection
-
-The connected database previously exposed eight public tables matching `sports_%`:
-
-- `sports_athlete_profiles`
-- `sports_events`
-- `sports_member_private`
-- `sports_members`
-- `sports_results`
-- `sports_specialist_profile_history`
-- `sports_tenant_memberships`
 - `sports_tenants`
+- `sports_tenant_memberships`
+- `sports_members`
+- `sports_events`
+- `sports_results`
+- `sports_member_private`
+- `sports_athlete_profiles`
+- `sports_specialist_profile_history`
 
-The following names were not found in that earlier inspection and must be rechecked before treating any later migration as applied:
+The following proposed or migration-introduced relations were not found in the public table inventory:
 
 - `sports_org_units`
 - `sports_staff_profiles`
 - `sports_staff_credentials`
 - `sports_member_memberships`
+- `sports_member_guardian_consents`
+- `sports_training_programs`
+- `sports_training_sessions`
+- `sports_training_attendance`
+- `sports_member_assessments`
+- `sports_member_development_plans`
+- `sports_facilities`
+- `sports_facility_bookings`
+- `sports_fee_invoices`
+- `sports_fee_payments`
 - `sports_member_insurance`
+- `sports_tenant_settings`
+- `sports_announcements`
+- `sports_platform_audit_events`
 - `sports_member_history`
 
-The presence of `sports_specialist_profile_history` does not establish the presence of `sports_member_history`.
+The separate table `sports_specialist_profile_history` does not prove the existence of `sports_member_history`.
 
-The existing function previously verified is:
+The nine proposed competition tables and three optional supporting tables were also not found.
 
-`private.has_active_tenant_role(p_tenant_id uuid, p_roles text[] DEFAULT NULL)`
+## 4. Confirmed key and role facts
 
-Do not create a duplicate authorization helper. Re-verify its definition, ownership, grants, and behavior before relying on it.
+The live schema confirms:
 
-## 6. Specific migration risks
+- `sports_events` has UNIQUE `(id, tenant_id)`.
+- `sports_members` has UNIQUE `(id, tenant_id)`.
+- The membership role check permits `owner`, `admin`, `referee`, `coach`, `staff`, and `member`.
+- `private.has_active_tenant_role(uuid, text[])` exists and is used by existing tenant policies.
+- Existing tenant-aware foreign keys in results and profiles use composite member/event references.
 
-### 6.1 Duplicate or repair history migrations
+These facts may be reused as the verified parent-key and role baseline. They do not establish that any specific repository migration file was applied.
 
-Two repository files use the `009` prefix:
+## 5. RLS and policy observations
 
-- `20261118232655_009_sports_member_history.sql`
-- `20261119105357_009_sports_member_history_repair.sql`
+RLS is enabled on all 8 live sports tables.
 
-They must be analyzed as an ordered initial migration and repair pair only if their SQL content and the live schema support that interpretation. Do not rename, delete, or mark either as applied merely to make the version list appear consistent.
+The fresh catalog snapshot showed FORCE RLS:
+- enabled on `sports_tenants`, `sports_tenant_memberships`, `sports_members`, `sports_events`, `sports_results`, and `sports_member_private`;
+- not enabled on `sports_athlete_profiles` and `sports_specialist_profile_history`.
 
-### 6.2 Timestamp and prefix mismatch
+Existing policies on the main operational tables use the active-tenant role helper. The two tables without FORCE RLS need a documented decision based on owner/service-role access patterns before new access paths are introduced.
 
-The file `20261119200000_016_member_history_audit_and_private_grant_revoke.sql` is timestamped before `20261120100000_011_volleyball_federation_operations.sql`. This confirms that numeric filename prefixes alone do not define chronological execution order.
+The latest security advisor observation reported:
+- 2 RLS-enabled public tables without policies (`public.admins` and `public.page_daily_views`);
+- 1 SECURITY DEFINER function executable by `anon`;
+- 3 SECURITY DEFINER functions executable by `authenticated`;
+- leaked-password protection disabled.
 
-### 6.3 Operational module dependencies
+The advisor's recorded observation timestamp is 2026-11-22. These findings are review items, not permission to make unapproved changes.
 
-The operational module migration introduces multiple domain tables and functions. Before replay:
-- enumerate every referenced relation, function, enum, sequence, and extension;
-- confirm referenced objects exist at that point in the dependency graph;
-- verify tenant-aware foreign keys and RLS policies;
-- inspect function security mode, fixed search path, owner, and execute grants;
-- test triggers and transactional workflows in isolation.
+## 6. Function and storage preconditions
 
-### 6.4 Private data and grants
+Read-only catalog checks found:
+- `public.rls_auto_enable()` was not present;
+- the private storage bucket `paid-packs` was not present.
 
-The later history/grant migration changes column privileges and audit behavior. Verify the effective privileges for each application role and confirm the frontend/API does not depend on fields whose access is intentionally revoked.
+Therefore the migration that revokes execution from `public.rls_auto_enable()` has an absent prerequisite in the current snapshot. The storage-bucket migration's intended object was also not found. Neither should be blindly replayed.
 
-## 7. Security and performance review items
+The public page-view function remains callable as a SECURITY DEFINER function by `anon` according to the security advisor. Review its authorization, input validation, fixed search path, and rate-limiting strategy before changing it.
 
-Prior advisor output identified four unindexed foreign keys:
+## 7. Performance observations
+
+The performance advisor reported 4 foreign keys without covering indexes:
 
 - `public.members.members_reviewed_by_fkey`
-- `public.sports_athlete_profiles.sports_athlete_profiles_member_id_tenant_id_fkey`
-- `public.sports_athlete_profiles.sports_athlete_profiles_tenant_id_fkey`
-- `public.sports_specialist_profile_history.sports_specialist_profile_history_tenant_id_fkey`
+- `sports_athlete_profiles_member_id_tenant_id_fkey`
+- `sports_athlete_profiles_tenant_id_fkey`
+- `sports_specialist_profile_history_tenant_id_fkey`
 
-Two indexes were reported unused at the advisor observation time:
+It also reported 2 unused indexes:
 - `sports_results_event_tenant_idx`
 - `sports_tenants_created_by_idx`
 
-Do not drop an index based only on an unused-index advisory. Review query workload, retention period, and expected future usage first.
+The catalog confirms that the two reported unused indexes exist. Do not drop them solely because of the advisor finding; review workload and expected access patterns first.
 
-Previously inspected SECURITY DEFINER functions requiring continued review include:
-- `public.get_view_stats(text)`
-- `public.is_admin()`
-- `public.record_pageview(text)`
-- `public.submit_membership(...)`
+## 8. Repository migration inventory and reconciliation status
 
-A SECURITY DEFINER flag alone is not proof of a vulnerability. Review body, owner, grants, search_path, object qualification, and caller authorization together.
+The exact per-file inventory, Git blob identifiers, object effects, and evidence statuses are recorded in `MIGRATION_RECONCILIATION_MATRIX.md`.
 
-## 8. Required reconciliation procedure
+Important conclusions:
+- the core tenant foundation has corresponding live tables and key structures, but its repository version identifiers do not match the live ledger;
+- the member-private relation and authorization helper exist, but their exact source migration provenance remains unverified;
+- multiple repository migrations target relations that are absent from the live schema;
+- one file is intentionally omitted from this domain-focused inventory;
+- no file may be marked APPLIED solely because some of its objects exist.
 
-### Phase A — fresh read-only snapshot
+## 9. Required reconciliation workflow
 
-1. Read all rows in `supabase_migrations.schema_migrations`.
-2. Read all migration filenames and exact file contents from the target commit.
-3. Snapshot table, column, type, nullability, default, constraint, index, trigger, policy, grant, and function metadata.
-4. Record extension and enum dependencies.
-5. Record the current repository commit SHA and database observation timestamp.
-
-### Phase B — deterministic comparison
-
-For each repository file, record:
-- timestamp/version;
-- exact filename;
-- SHA-256 of file content;
-- objects created or altered;
-- dependencies;
-- destructive or data-transforming behavior;
-- corresponding live migration-history row, if any;
-- live schema evidence that its effects are present;
-- status: `MATCHED`, `NOT APPLIED`, `PARTIAL`, `DIVERGED`, or `UNKNOWN`.
-
-A matching migration-history version alone is not sufficient evidence that the live schema has not drifted. Conversely, matching objects do not prove that a migration was applied through the migration system.
-
-### Phase C — dependency graph and replay
-
-1. Build a directed dependency graph from actual SQL references.
-2. Resolve timestamp/prefix conflicts using dependencies and intended release history.
-3. Rehearse the exact sequence in an isolated database.
-4. Compare the replayed schema with a fresh live-schema snapshot.
-5. Document data backfills, locks, downtime risks, and rollback/forward-fix strategy.
-
-### Phase D — approval and controlled execution
-
-No live write is allowed until:
-- the reconciliation matrix is complete;
-- the exact migration bundle and target environment are identified;
-- replay and regression tests pass;
-- rollback/forward-fix steps are documented;
-- the user explicitly approves the exact changes.
-
-## 9. Required reconciliation matrix template
-
-| File/version | Content hash | Dependencies | History row | Schema evidence | Result |
-|---|---|---|---|---|---|
-| Each of 17 repository files | Pending | Pending | Pending | Pending | UNKNOWN until verified |
+1. Preserve the current live ledger and schema snapshot as the baseline.
+2. Obtain the exact original migration bundle associated with the 11 live versions, if available.
+3. Compare file hashes and definitions, not just names or timestamps.
+4. Build an object-level map for every repository migration: create/alter/drop, policy, grant, function, trigger, index, storage, and data effects.
+5. Resolve missing prerequisites and partially present effects.
+6. Build the dependency graph from SQL references.
+7. Replay only a reviewed migration sequence in a separate disposable database.
+8. Compare the replayed schema against the live baseline and document data/locking risks.
+9. Obtain explicit approval for a named migration bundle and target before any live write.
 
 ## 10. Current decision
 
-**Do not execute any repository migration against the connected database at this stage.**
+**No migration should be applied to the connected database at this stage.**
 
-The next safe deliverable is a complete file-by-file reconciliation matrix and isolated replay report. The competition-engine DDL must be based on that verified baseline, not on assumptions about migrations that may or may not have been applied.
-
----
-
-**Change control:** This audit is read-only. It does not authorize database changes, repository migration edits, or deployment.
+The next safe engineering deliverable is an executable migration draft generated from the reconciled baseline, followed by isolated replay and regression tests. This audit is read-only and authorizes no schema write, data write, API change, branch merge, or deployment.
