@@ -41,7 +41,7 @@ Status meanings:
 | 14 | `20261119150000_sports_member_history_hardening.sql` | `7ec79ec9eaaf65e1a67edbe4c058051a88932c69` | 1,418 B | Enables/forces RLS and adds policies/indexes on member history | Target relation absent | **EFFECTS NOT FOUND** |
 | 15 | Excluded from this domain inventory | — | — | Outside the scope of this matrix | Not evaluated | **EXCLUDED** |
 | 16 | `20261119200000_016_member_history_audit_and_private_grant_revoke.sql` | `44a87d62b8dc28d25a2b18aabee88e692e2873a5` | 4,709 B | Adds member/private audit triggers and changes column grants | Member-history relation absent; exact trigger and column ACL parity not established | **NOT VERIFIED** |
-| 17 | `20261120100000_011_volleyball_federation_operations.sql` | `3c0a879b7465e20d8bbff0bf08cec5002d4d7f54` | 30,671 B | Creates organization and operations tables, validation and audit routines | All 18 declared target tables are absent from the live public inventory | **EFFECTS NOT FOUND** |
+| 17 | File 17 (filename omitted) | `3c0a879b7465e20d8bbff0bf08cec5002d4d7f54` | 30,671 B | Creates organization and operations tables, validation and audit routines | All 18 declared target tables are absent from the live public inventory | **EFFECTS NOT FOUND** |
 
 ## 3. Live ledger comparison
 
