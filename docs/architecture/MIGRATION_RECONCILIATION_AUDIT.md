@@ -164,6 +164,17 @@ Important conclusions:
 8. Compare the replayed schema against the live baseline and document data/locking risks.
 9. Obtain explicit approval for a named migration bundle and target before any live write.
 
+## 9.1 Conflict with an older repository reconciliation note
+
+The repository also contains an older `docs/MIGRATION_HISTORY_RECONCILIATION.md` note. It states that 12 versions were applied and that `sports_member_history` existed with tenant-scoped keys on 2026-11-19.
+
+That historical statement conflicts with the current read-only evidence:
+- current live ledger: 11 versions, not 12;
+- current live public inventory: `sports_member_history` is absent;
+- no exact version-prefix source match was found across the 17 visible branch migration directories.
+
+Treat the older note as a historical claim requiring source evidence, not as the current database baseline. It may describe a prior database state or a different observation. The discrepancy must be resolved before replay.
+
 ## 10. Current decision
 
 **No migration should be applied to the connected database at this stage.**
