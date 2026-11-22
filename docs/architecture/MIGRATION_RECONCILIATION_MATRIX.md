@@ -78,6 +78,12 @@ The latest advisor response in this review reported:
 
 These findings are not migration instructions. Any grant, policy, function, or index change requires a separate review and exact approval.
 
+## 5.1 Historical evidence conflict
+
+An older repository note claims 12 applied versions and reports that `sports_member_history` existed with tenant-scoped keys on 2026-11-19. The current live ledger returns 11 versions and the current public table inventory does not contain that relation. The older note is therefore not reliable evidence of the current database state until its original query output, project identity, and timestamped schema snapshot are recovered.
+
+This conflict also means the historical migration-replay bridge must be treated strictly as a test fixture; it is not evidence that the current live database contains the bridged relation.
+
 ## 6. Next actions required
 
 1. Recover the exact migration sources corresponding to the 11 live ledger versions.
