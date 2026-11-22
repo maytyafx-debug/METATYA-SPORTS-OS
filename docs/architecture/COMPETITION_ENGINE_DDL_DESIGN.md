@@ -1,8 +1,8 @@
 # Competition Engine — DDL Design Specification
 
 **Document ID:** ILAM-SOS-DB-DESIGN-001  
-**Version:** 1.0-design  
-**Status:** PROPOSED DDL — NOT EXECUTED  
+**Version:** 1.1-design  
+**Status:** PROPOSED DDL — CORRECTED COMPOSITE-KEY DESIGN — NOT EXECUTED  
 **Project:** سامانه مدیریت ورزشی هیئت استان ایلام  
 **Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
 **Design date:** 2026-11-23
@@ -466,3 +466,122 @@ Before converting this specification into SQL:
 ---
 
 **Current outcome:** This document specifies a proposed logical DDL design only. It creates no database objects and authorizes no migration execution.
+
+
+---
+
+## 18. Version 1.1 — composite-key correction and live-schema alignment
+
+This addendum supersedes any earlier ambiguous or incomplete composite-key statements in this document. It is based on the read-only schema inspection performed on 2026-11-23.
+
+### 18.1 Verified parent keys available in the live database
+
+The following exact unique keys were confirmed:
+
+- `sports_events UNIQUE (id, tenant_id)`
+- `sports_members UNIQUE (id, tenant_id)`
+
+These keys support the existing tenant-aware event and member references. The new competition model must not assume that any other proposed composite key already exists.
+
+### 18.2 Mandatory unique keys to create on the new model
+
+Every composite foreign-key target must have a unique constraint with the exact same ordered columns. The executable DDL must include at least:
+
+| New table | Required unique key |
+|---|---|
+| `sports_competitions` | `(id, tenant_id)` |
+| `sports_competition_categories` | `(id, competition_id, tenant_id)` |
+| `sports_competition_rounds` | `(id, competition_id, tenant_id)` |
+| `sports_competition_registrations` | `(id, competition_id, tenant_id)` |
+| `sports_competition_participants` | `(id, competition_id, tenant_id)` |
+| `sports_competition_schedule` | `(id, competition_id, tenant_id)` |
+| `sports_competition_officials` | `(id, competition_id, tenant_id)` |
+| `sports_competition_records` | `(id, competition_id, tenant_id)` |
+
+These keys are mandatory even where each table also has a single-column UUID primary key.
+
+### 18.3 Required composite foreign-key map
+
+The final migration must define these relationships in the exact order shown:
+
+- competitions `(event_id, tenant_id)` → events `(id, tenant_id)`;
+- categories `(competition_id, tenant_id)` → competitions `(id, tenant_id)`;
+- rounds `(competition_id, tenant_id)` → competitions `(id, tenant_id)`;
+- rounds `(parent_round_id, competition_id, tenant_id)` → rounds `(id, competition_id, tenant_id)`;
+- registrations `(competition_id, tenant_id)` → competitions `(id, tenant_id)`;
+- registrations `(category_id, competition_id, tenant_id)` → categories `(id, competition_id, tenant_id)`;
+- registrations `(member_id, tenant_id)` → members `(id, tenant_id)`;
+- participants `(registration_id, competition_id, tenant_id)` → registrations `(id, competition_id, tenant_id)`;
+- participants `(category_id, competition_id, tenant_id)` → categories `(id, competition_id, tenant_id)`;
+- schedule `(round_id, competition_id, tenant_id)` → rounds `(id, competition_id, tenant_id)`;
+- officials `(schedule_id, competition_id, tenant_id)` → schedule `(id, competition_id, tenant_id)`;
+- records `(participant_id, competition_id, tenant_id)` → participants `(id, competition_id, tenant_id)`;
+- records `(schedule_id, competition_id, tenant_id)` → schedule `(id, competition_id, tenant_id)`;
+- records `(round_id, competition_id, tenant_id)` → rounds `(id, competition_id, tenant_id)`;
+- result history `(record_id, competition_id, tenant_id)` → records `(id, competition_id, tenant_id)`.
+
+Nullable optional references require PostgreSQL's normal MATCH SIMPLE behavior or explicit validation so that a partially populated composite key cannot bypass domain rules. All mandatory parent/child scope columns must be NOT NULL.
+
+### 18.4 One-participant-per-registration integrity
+
+If one approved registration creates exactly one participant, the participant table needs both:
+- `UNIQUE (registration_id)` to enforce the one-to-one business rule;
+- `UNIQUE (registration_id, competition_id, tenant_id)` as the exact target key for the scoped composite foreign key.
+
+The second key is not a substitute for the first.
+
+### 18.5 Actual authorization roles
+
+The live membership constraint confirms these role values:
+
+- `owner`
+- `admin`
+- `referee`
+- `coach`
+- `staff`
+- `member`
+
+Do not introduce a new `manager`, `operator`, or `supervisor` database role in this migration. Map each action to the existing vocabulary and document the permission matrix separately. A UI label may differ, but it must map to a verified role and permission.
+
+### 18.6 Existing facility and history objects
+
+The current live table inventory did not contain `sports_facilities` or `sports_member_history`. Therefore:
+- do not create a facility FK until the facility source table is separately approved, created, and verified;
+- do not assume the member-history relation exists;
+- keep result history as a separate competition-specific append-only relation.
+
+### 18.7 Result integration rule
+
+The existing `sports_results` table stores a simpler event/member result shape. The new typed `sports_competition_records` model must not introduce uncontrolled two-way synchronization.
+
+Before implementation, select one explicit integration contract:
+1. competition records are canonical and a read-only compatibility view exposes a defined aggregate to legacy consumers; or
+2. a trusted transactional adapter writes the approved aggregate to the legacy result table in the same transaction.
+
+Do not implement both paths or permit independent writes to both stores. The exact aggregation key and policy for multiple metrics/attempts remain an open domain decision.
+
+### 18.8 Competition-to-event cardinality
+
+The proposed design currently attaches each competition to one existing event. Before adding a unique constraint on `(event_id, tenant_id)`, confirm whether one event may contain multiple competitions. If exactly one is required, enforce one-to-one with a tenant-scoped unique key; otherwise retain many-to-one.
+
+### 18.9 Release-one scope decisions
+
+The three supporting tables remain unapproved optional extensions:
+- `sports_teams`
+- `sports_team_members`
+- `sports_competition_schedule_entries`
+
+If team registration is deferred, remove `team_id` from the first-release registration shape and use an individual-only applicant constraint. If a scheduled unit can contain multiple participants, the schedule-entry join table is required; do not overload the schedule row with an array of participant IDs.
+
+### 18.10 DDL readiness status after correction
+
+- Composite-key target inventory: **DEFINED**
+- Live parent unique keys for events and members: **CONFIRMED**
+- Actual database role vocabulary: **CONFIRMED**
+- Competition/event cardinality: **OPEN DECISION**
+- Team and schedule-entry scope: **OPEN DECISION**
+- Legacy result integration contract: **OPEN DECISION**
+- Executable SQL and isolated replay: **NOT PREPARED**
+- Live database changes: **NONE**
+
+This addendum corrects the logical design only. It does not create SQL migrations or authorize database changes.
