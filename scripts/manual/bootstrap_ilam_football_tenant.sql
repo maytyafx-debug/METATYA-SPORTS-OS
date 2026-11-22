@@ -12,10 +12,16 @@ begin;
 
 do $$
 declare
-  v_admin_email text := 'football.ilam1405@gmail.com';
+  v_admin_email text :=
+    nullif(btrim(current_setting('app.bootstrap_admin_email', true)), '');
   v_admin_user_id uuid;
   v_tenant_id uuid;
 begin
+  if v_admin_email is null then
+    raise exception
+      'Set app.bootstrap_admin_email for this session before running this script.';
+  end if;
+
   select id
     into v_admin_user_id
   from auth.users
@@ -24,8 +30,7 @@ begin
 
   if v_admin_user_id is null then
     raise exception
-      'A confirmed Supabase Auth user with email % must exist before running this script.',
-      v_admin_email;
+      'A confirmed Supabase Auth user configured for this session must exist before running this script.';
   end if;
 
   select id into v_tenant_id
@@ -49,7 +54,7 @@ begin
   on conflict (tenant_id, user_id)
   do update set role = 'admin', status = 'active';
 
-  raise notice 'Football tenant ready: % (admin email: %)', v_tenant_id, v_admin_email;
+  raise notice 'Football tenant ready: %', v_tenant_id;
 end;
 $$;
 
