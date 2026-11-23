@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.sports_honors (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(id, tenant_id),
   CHECK (recipient_display IS NULL OR consent_status IN ('approved','not_required')),
-  CHECK (NOT minor_subject OR (recipient_display IS NULL OR guardian_consent_confirmed))
+  CHECK (NOT minor_subject OR guardian_consent_confirmed)
 );
 
 CREATE INDEX IF NOT EXISTS sports_honors_tenant_year_idx
