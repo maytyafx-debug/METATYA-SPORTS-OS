@@ -399,18 +399,16 @@ BEGIN
 END $$;
 
 SET ROLE anon;
-DO $$
-DECLARE v_sport_id uuid; v_inquiry_id uuid; v_linked_id uuid;
+DO $
+DECLARE v_sport_id uuid; v_inquiry_id uuid;
 BEGIN
- SELECT id INTO v_sport_id FROM public.sports_catalogue WHERE code='football' AND status='active' AND kind='sport';
+ SELECT id INTO v_sport_id FROM public.list_public_sports_catalogue() WHERE code='football';
  v_inquiry_id:=public.submit_sports_public_inquiry_with_catalogue(
   'synthetic-tenant-one','Synthetic Catalogue Applicant','فوتبال','ایلام',
   '+10000000222',false,NULL,NULL,false,true,v_sport_id
  );
- SELECT sport_catalogue_id INTO v_linked_id FROM public.sports_public_inquiries WHERE id=v_inquiry_id;
- IF v_inquiry_id IS NULL OR v_linked_id IS DISTINCT FROM v_sport_id THEN
-  RAISE EXCEPTION 'public inquiry did not persist its canonical sport reference';
- END IF;
+ PERFORM set_config('test.sports_catalogue_inquiry_id',coalesce(v_inquiry_id::text,''),false);
+ IF v_inquiry_id IS NULL THEN RAISE EXCEPTION 'public canonical inquiry submission returned no ID'; END IF;
  BEGIN
   PERFORM public.submit_sports_public_inquiry_with_catalogue(
    'synthetic-tenant-one','Synthetic Invalid Catalogue Applicant','فوتبال','ایلام',
@@ -419,6 +417,16 @@ BEGIN
   RAISE EXCEPTION 'invalid canonical sport reference was accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
-END $$;
+END $;
 RESET ROLE;
+DO $
+DECLARE v_id uuid; v_linked_id uuid; v_sport_id uuid;
+BEGIN
+ v_id:=nullif(current_setting('test.sports_catalogue_inquiry_id',true),'')::uuid;
+ SELECT sport_catalogue_id INTO v_linked_id FROM public.sports_public_inquiries WHERE id=v_id;
+ SELECT id INTO v_sport_id FROM public.sports_catalogue WHERE code='football' AND status='active' AND kind='sport';
+ IF v_id IS NULL OR v_linked_id IS DISTINCT FROM v_sport_id THEN
+  RAISE EXCEPTION 'public inquiry did not persist its canonical sport reference';
+ END IF;
+END $;
 \echo 'Canonical public sport catalogue and inquiry-reference assertions passed.'
