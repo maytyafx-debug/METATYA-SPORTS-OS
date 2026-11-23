@@ -2,6 +2,14 @@
 do $$
 declare v_phone text; v_birth date; n integer; v_force boolean;
 begin
+ if not has_column_privilege('authenticated','public.sports_members','tenant_id','INSERT')
+ or not has_column_privilege('authenticated','public.sports_members','full_name','INSERT')
+ or not has_column_privilege('authenticated','public.sports_members','sport_type','INSERT')
+ or not has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ then raise exception 'minimal member creation column grants missing'; end if;
+ if has_column_privilege('authenticated','public.sports_members','phone','INSERT')
+ or has_column_privilege('authenticated','public.sports_members','birth_date','INSERT')
+ then raise exception 'sensitive member creation column grant remains'; end if;
  if has_column_privilege('authenticated','public.sports_members','phone','SELECT')
  or has_column_privilege('authenticated','public.sports_members','birth_date','SELECT')
  or has_column_privilege('anon','public.sports_members','phone','SELECT')
