@@ -28,6 +28,9 @@ export default function MemberAccessPage() {
   const [links, setLinks] = useState<AccountLink[]>([]);
   const [memberId, setMemberId] = useState("");
   const [userId, setUserId] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [initialPassword, setInitialPassword] = useState("");
+  const [emailOwnershipConfirmed, setEmailOwnershipConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -92,6 +95,37 @@ export default function MemberAccessPage() {
     return () => { active = false; };
   }, [tenantId, load]);
 
+  async function provisionAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/member-accounts/provision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({
+          member_id: memberId,
+          email: newEmail,
+          password: initialPassword,
+          email_ownership_confirmed: emailOwnershipConfirmed,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; user_id?: string; message?: string };
+      if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
+      setNewEmail("");
+      setInitialPassword("");
+      setMemberId("");
+      setEmailOwnershipConfirmed(false);
+      await load();
+      setMessage(payload.message || "حساب ساخته و به پرونده ورزشکار متصل شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ساخت حساب ورزشکار ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -133,6 +167,17 @@ export default function MemberAccessPage() {
       )}
       {tenantId && (
         <>
+          <section className="content-panel">
+            <div className="section-heading"><div><span className="eyebrow">ACCOUNT PROVISIONING</span><h3>ساخت حساب ورود ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
+            <p className="module-note">حساب با نقش عضو ساخته می‌شود و به پرونده انتخابی همین سازمان متصل خواهد شد. ایمیل باید متعلق به ورزشکار یا سرپرست مجاز باشد؛ پس از ساخت، رمز اولیه را از مسیر امن در اختیار فرد قرار دهید و از ثبت یا ارسال آن در پیام‌رسان‌ها خودداری کنید.</p>
+            <form className="form-grid" onSubmit={provisionAccount}>
+              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
+              <label className="field"><span>ایمیل ورود</span><input type="email" required autoComplete="off" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+              <label className="field"><span>رمز اولیه (حداقل ۱۲ نویسه)</span><input type="password" required minLength={12} maxLength={72} autoComplete="new-password" value={initialPassword} onChange={(event) => setInitialPassword(event.target.value)} /></label>
+              <label className="field field-wide"><span><input type="checkbox" required checked={emailOwnershipConfirmed} onChange={(event) => setEmailOwnershipConfirmed(event.target.checked)} /> مالکیت ایمیل و مجوز ایجاد حساب برای این ورزشکار را بررسی کرده‌ام.</span></label>
+              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail || initialPassword.length < 12 || !emailOwnershipConfirmed}>{busy ? "در حال ساخت حساب…" : "ساخت حساب و اتصال پرونده"}</button></div>
+            </form>
+          </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">CONTROLLED LINKING</span><h3>اتصال پرونده به حساب کاربری</h3></div><span className="status-chip">فقط مدیر سازمان</span></div>
             <p className="module-note">هر پرونده فقط به یک حساب عضو فعال در همان سازمان متصل می‌شود. شناسه حساب مقصد را پیش از ثبت با فرد مربوط تطبیق دهید.</p>

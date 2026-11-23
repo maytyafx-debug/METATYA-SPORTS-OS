@@ -344,3 +344,41 @@ BEGIN
 END $$;
 RESET ROLE;
 \echo 'Federation directory, empty official URLs and append-only booking audit assertions passed.'
+
+
+-- Athlete self-service RLS: a member account sees exactly its linked profile and
+-- result rows, while another member's records in the same tenant remain invisible.
+INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000013');
+INSERT INTO public.sports_tenant_memberships(tenant_id,user_id,role,status)
+VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000013','member','active');
+INSERT INTO public.sports_members(id,tenant_id,full_name,sport_type,status,membership_number,category)
+VALUES
+ ('10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000001','Synthetic Linked Athlete','volleyball','active','SYN-003','adult');
+INSERT INTO public.sports_member_accounts(tenant_id,member_id,user_id,linked_by)
+VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000010');
+INSERT INTO public.sports_events(id,tenant_id,title,sport_type,event_date,status)
+VALUES ('10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001','Synthetic Athlete Event','volleyball','2026-11-20T10:00:00Z','completed');
+INSERT INTO public.sports_results(id,tenant_id,member_id,event_id,score,rank)
+VALUES
+ ('10000000-0000-4000-8000-000000000050','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000040',9.5,1),
+ ('10000000-0000-4000-8000-000000000051','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000030','10000000-0000-4000-8000-000000000040',8.5,2);
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000013',false);
+DO $$
+DECLARE member_count integer; result_count integer; wrong_member_count integer; wrong_result_count integer;
+BEGIN
+ SELECT count(*) INTO member_count FROM public.sports_members
+ WHERE tenant_id='10000000-0000-4000-8000-000000000001';
+ SELECT count(*) INTO result_count FROM public.sports_results
+ WHERE tenant_id='10000000-0000-4000-8000-000000000001';
+ SELECT count(*) INTO wrong_member_count FROM public.sports_members
+ WHERE id='10000000-0000-4000-8000-000000000030';
+ SELECT count(*) INTO wrong_result_count FROM public.sports_results
+ WHERE id='10000000-0000-4000-8000-000000000051';
+ IF member_count<>1 OR result_count<>1 OR wrong_member_count<>0 OR wrong_result_count<>0 THEN
+   RAISE EXCEPTION 'athlete RLS did not isolate the linked member profile and results';
+ END IF;
+END $$;
+RESET ROLE;
+\echo 'Athlete linked-profile and per-athlete result RLS assertions passed.'

@@ -184,3 +184,12 @@
 - [ ] Manager-side creation of Auth credentials is not implemented in this no-database-change scope. Existing manager account-linking expects a pre-provisioned Auth user with an active `member` membership. Do not create passwords or Auth users from a client-side flow.
 - [ ] Current `sports_results` RLS is tenant-member scoped, not athlete-row scoped. The API narrows results using the authenticated user's account mapping and server-derived member ID, but strict per-athlete RLS on `sports_results` requires a separately approved database policy change.
 - [ ] Verify TypeScript, ESLint, unit tests and production build in CI. No Supabase SQL, migration, Auth setting, or live deployment is part of this work.
+
+
+## Integrated athlete access and self-service hardening — 2026-11-23
+- Manager provisioning flow creates an Auth user, an active `member` tenant membership, and the athlete-to-account link through a server-only Supabase Admin client. The service-role secret is read only on the server and is never returned to the browser.
+- Provisioning is owner/admin-only, validates the athlete record against the selected tenant, requires an explicit manager attestation that the email is verified/authorized, uses a minimum-length initial password, and compensates by deleting the new Auth user if membership/link creation fails.
+- Athlete profile and result SELECT policies now permit a `member` account to read only the record and results mapped to its own Auth UID. Other operational roles retain the previous tenant-scoped read permissions.
+- Migration replay adds a synthetic two-athlete same-tenant assertion proving that the linked member cannot read another athlete's profile or result.
+- Provisioning requires the server environment variable `SUPABASE_SERVICE_ROLE_KEY`; if it is absent, the API fails closed and does not attempt account creation.
+- These migrations remain branch artifacts only; no live database was changed.
