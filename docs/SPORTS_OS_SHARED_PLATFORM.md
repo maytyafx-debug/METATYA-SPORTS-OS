@@ -136,3 +136,11 @@ Sports OS is delivered through two independent user experiences backed by the sa
 - The initial public inquiry workflow is implemented in application code with a dedicated migration. It is not operational until that migration is reviewed and applied through the approved database change process.
 - Public news, calendar, results, athlete honors, online payments, and personal self-service must not be marked operational until their publication, authorization, and workflow contracts are implemented and tested.
 - Both portals must pass responsive UI, accessibility, tenant-isolation, authorization, privacy, abuse-control, lint, typecheck, build, and integration-test gates.
+
+
+#### Public inquiry configuration
+- The public inquiry endpoint resolves its destination tenant using the server-only environment variable SPORTS_PUBLIC_TENANT_SLUG.
+- The configured slug must identify one active row in sports_tenants; do not hard-code a tenant UUID in public client code.
+- The inquiry migration creates a tenant-scoped review queue. Only active owner/admin memberships may read or update that tenant's inquiries.
+- The migration must be applied through the approved database process before the form can accept live requests. No live database change is implied by this code commit.
+- Review status "approved" means the inquiry passed its initial review only; it does not create an athlete membership, payment, or event registration.
