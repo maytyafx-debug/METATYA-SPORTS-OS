@@ -323,6 +323,7 @@ export default function DashboardPage() {
             <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
             <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
             <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
+            <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
