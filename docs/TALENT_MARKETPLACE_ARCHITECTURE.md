@@ -38,11 +38,11 @@ A sponsorship request and contract lifecycle record connecting one athlete and o
 
 ## Public visibility and safeguarding
 
-- Public discovery requires `published`, `public`, and `verified` profile state.
-- Under-18 profiles remain private/draft until guardian consent and authorized review are complete.
-- Age-band self-declaration is not proof of age. Production onboarding must include an appropriate age/guardian verification process before publication or sponsor contact.
+- Public discovery requires `published`, `public`, and `verified` profile state and excludes under-18 profiles in the initial release.
+- Under-18 profiles are forced to private/draft; the initial release does not publish them or allow sponsor requests to them.
+- Age-band self-declaration is not proof of age. Production onboarding must include an appropriate age/guardian verification process before any minor-facing marketplace feature is enabled.
 - No direct contact details are displayed publicly.
-- Do not permit direct sponsor messaging to minors; use guardian-mediated and audited workflows only.
+- A future minor-athlete workflow must be guardian-mediated, consent-based, audited, and separately approved before implementation.
 - Results/records copied into the marketplace are claims unless independently verified. Future integration should reference approved Sports OS result records rather than silently treating free-form JSON as official results.
 
 ## Route and API surface
