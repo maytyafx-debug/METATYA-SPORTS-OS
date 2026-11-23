@@ -8,15 +8,15 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 async function managerContext(request: NextRequest) {
   const context = await resolveTenant(request);
-  if (!context.ok) return { response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
-  if (!canManageMemberships(context.role)) return { response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مدیریت اطلاعیه‌ها را دارد." }, { status: 403, headers: noStore }) };
-  return { context };
+  if (!context.ok) return { context: null, response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
+  if (!canManageMemberships(context.role)) return { context: null, response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مدیریت اطلاعیه‌ها را دارد." }, { status: 403, headers: noStore }) };
+  return { context, response: null };
 }
 
 export async function GET(request: NextRequest) {
   const result = await managerContext(request);
-  if (result.response) return result.response;
-  const { context } = result;
+  if (!result.context) return result.response!;
+  const context = result.context;
   const { data, error } = await context.supabase.from("sports_public_announcements")
     .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
