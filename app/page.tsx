@@ -321,6 +321,7 @@ export default function DashboardPage() {
           <div className="topbar-actions">
             <Link href="/portal" className="button button-quiet">مشاهده درگاه عمومی</Link>
             <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
+            <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
