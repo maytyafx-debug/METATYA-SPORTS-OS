@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.sports_honors (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(id, tenant_id),
-  CHECK (recipient_display IS NULL OR consent_status IN ('approved','not_required')),
+  CHECK (recipient_display IS NULL OR consent_status = 'approved'),
   CHECK (NOT minor_subject OR guardian_consent_confirmed)
 );
 
@@ -92,7 +92,7 @@ AS $$
   JOIN public.sports_tenants t ON t.id = h.tenant_id
   WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
     AND t.status = 'active' AND h.is_public = true
-    AND (h.recipient_display IS NULL OR h.consent_status IN ('approved','not_required'))
+    AND (h.recipient_display IS NULL OR h.consent_status = 'approved')
     AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   ORDER BY h.achievement_year DESC, h.published_at DESC NULLS LAST
   LIMIT 100;
