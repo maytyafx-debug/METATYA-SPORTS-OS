@@ -5,6 +5,11 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
+  // Public portal and its narrowly scoped intake endpoint do not require a session.
+  if (path === "/portal" || path.startsWith("/portal/") || path === "/api/public/sports-inquiries") {
+    return response;
+  }
+
   // Environment values can contain trailing whitespace or CRLF characters in Termux.
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const key = (
@@ -27,7 +32,7 @@ export async function middleware(request: NextRequest) {
     parsedUrl.hostname.length > 0;
 
   // Do not let a missing or malformed public configuration crash middleware.
-  // Keep /login reachable so the user can see the authentication screen.
+  // Public portal routes remain accessible; the admin login remains reachable.
   if (!validUrl || !key) {
     if (path !== "/login") {
       return NextResponse.redirect(new URL("/login", request.url));
