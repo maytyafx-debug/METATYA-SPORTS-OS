@@ -1,0 +1,123 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Facility = { id: string; name: string; facility_type: string; capacity: number | null; status: string };
+type Booking = { id: string; facility_id: string; title: string; starts_at: string; ends_at: string; status: string; decision_note: string | null; sports_facilities?: { name: string } };
+const managerRoles = new Set(["owner", "admin", "staff"]);
+
+export default function FacilitiesPage() {
+  const router = useRouter();
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [tenantId, setTenantId] = useState("");
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [name, setName] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [facilityId, setFacilityId] = useState("");
+  const [title, setTitle] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const role = memberships.find(m => m.tenant_id === tenantId)?.role ?? "";
+  const selected = memberships.find(m => m.tenant_id === tenantId);
+
+  async function request(path: string, method = "GET", body?: unknown) {
+    const response = await fetch(path, {
+      method, cache: "no-store",
+      headers: { "x-tenant-id": tenantId, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const payload = await response.json();
+    if (response.status === 401) { router.replace("/login"); throw new Error("برای ادامه وارد حساب شوید."); }
+    if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
+    return payload;
+  }
+
+  async function load() {
+    if (!tenantId) return;
+    const [f, b] = await Promise.all([request("/api/sports/facilities"), request("/api/sports/facility-bookings")]);
+    setFacilities(f.facilities ?? []);
+    setBookings(b.bookings ?? []);
+    if (!facilityId && f.facilities?.length) setFacilityId(f.facilities[0].id);
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      const supabase = createSupabaseBrowserClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { router.replace("/login"); return; }
+      const { data, error } = await supabase.from("sports_tenant_memberships")
+        .select("tenant_id,role,sports_tenants!inner(name,status)")
+        .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+      if (error) { if (active) setMessage("دریافت عضویت سازمانی ناموفق بود."); return; }
+      const rows = (data ?? []) as unknown as Membership[];
+      if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); }
+    }
+    void init();
+    return () => { active = false; };
+  }, [router]);
+
+  useEffect(() => { if (tenantId) void load().catch(e => setMessage(e.message)); }, [tenantId]);
+
+  async function submitFacility(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try { await request("/api/sports/facilities", "POST", { name, capacity: capacity || null });
+      setName(""); setCapacity(""); await load(); setMessage("سالن با موفقیت ثبت شد.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "ثبت سالن ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitBooking(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setMessage("");
+    try {
+      await request("/api/sports/facility-bookings", "POST", {
+        facility_id: facilityId, title,
+        starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(),
+      });
+      setTitle(""); setStartsAt(""); setEndsAt(""); await load();
+      setMessage("درخواست رزرو ثبت شد و پس از بررسی مسئول مربوطه تعیین تکلیف می‌شود.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "ثبت رزرو ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function decide(id: string, status: "approved" | "rejected") {
+    setBusy(true); setMessage("");
+    try { await request("/api/sports/facility-bookings", "PATCH", { id, status }); await load(); setMessage("وضعیت درخواست به‌روزرسانی شد."); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "تغییر وضعیت انجام نشد."); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="content-area" style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
+    <header className="section-heading"><div><span className="eyebrow">FACILITY OPERATIONS</span><h1>مدیریت سالن‌ها و رزرو</h1><p>ثبت اماکن، درخواست رزرو و بررسی تداخل زمان‌بندی</p></div><Link className="button button-quiet" href="/">بازگشت به داشبورد</Link></header>
+    {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={e => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map(m => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
+    {selected && <p className="module-note">سازمان فعال: {selected.sports_tenants?.name} — نقش: {role}</p>}
+    {tenantId && <>
+      {managerRoles.has(role) && <section className="content-panel"><h2>ثبت سالن یا مجموعه</h2><form className="form-grid" onSubmit={submitFacility}>
+        <label className="field"><span>نام سالن</span><input required minLength={2} maxLength={160} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label className="field"><span>ظرفیت (نفر)</span><input type="number" min="1" step="1" value={capacity} onChange={e => setCapacity(e.target.value)} /></label>
+        <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت سالن</button></div>
+      </form></section>}
+      <section className="content-panel"><h2>درخواست رزرو</h2>
+        {facilities.length === 0 ? <p className="empty-cell">هنوز سالن فعالی ثبت نشده است.</p> : <form className="form-grid" onSubmit={submitBooking}>
+          <label className="field"><span>سالن</span><select required value={facilityId} onChange={e => setFacilityId(e.target.value)}>{facilities.filter(f => f.status === "active").map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+          <label className="field"><span>عنوان برنامه</span><input required minLength={2} maxLength={180} value={title} onChange={e => setTitle(e.target.value)} /></label>
+          <label className="field"><span>شروع</span><input type="datetime-local" required value={startsAt} onChange={e => setStartsAt(e.target.value)} /></label>
+          <label className="field"><span>پایان</span><input type="datetime-local" required value={endsAt} onChange={e => setEndsAt(e.target.value)} /></label>
+          <div className="form-actions"><button className="button button-primary" disabled={busy}>ارسال درخواست رزرو</button></div>
+        </form>}
+      </section>
+      <section className="content-panel"><h2>درخواست‌ها و وضعیت رزرو</h2><div className="table-wrap"><table><thead><tr><th>سالن</th><th>برنامه</th><th>شروع</th><th>پایان</th><th>وضعیت</th>{managerRoles.has(role) && <th>اقدام</th>}</tr></thead><tbody>
+        {bookings.map(b => <tr key={b.id}><td>{b.sports_facilities?.name ?? facilities.find(f => f.id === b.facility_id)?.name ?? "سالن"}</td><td>{b.title}</td><td>{new Date(b.starts_at).toLocaleString("fa-IR")}</td><td>{new Date(b.ends_at).toLocaleString("fa-IR")}</td><td>{({pending:"در انتظار بررسی",approved:"تأییدشده",rejected:"ردشده",cancelled:"لغوشده"} as Record<string,string>)[b.status] ?? b.status}</td>{managerRoles.has(role) && <td>{b.status === "pending" ? <><button className="button button-primary" disabled={busy} onClick={() => void decide(b.id,"approved")}>تأیید</button> <button className="button button-quiet" disabled={busy} onClick={() => void decide(b.id,"rejected")}>رد</button></> : "—"}</td>}</tr>)}
+        {!bookings.length && <tr><td colSpan={managerRoles.has(role) ? 6 : 5} className="empty-cell">درخواستی ثبت نشده است.</td></tr>}
+      </tbody></table></div></section>
+    </>}
+    {message && <div className="notice" role="status">{message}</div>}
+  </main>;
+}
