@@ -6,7 +6,7 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next({ request });
 
   // Public portal and its narrowly scoped intake endpoint do not require a session.
-  if (path === "/portal" || path.startsWith("/portal/") || path === "/api/public/sports-inquiries") {
+  if (path === "/portal" || path.startsWith("/portal/") || (path === "/api/public/sports-inquiries" || path === "/api/public/sports-feed")) {
     return response;
   }
 
