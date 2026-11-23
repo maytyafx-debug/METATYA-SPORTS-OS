@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1]
   pull_request:
     branches: [main, feat/ilam-sports-dashboard-foundation-v1]
   workflow_dispatch:
