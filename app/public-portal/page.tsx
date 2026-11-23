@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string; status?: string } | null };
 type Row = { id: string; is_public?: boolean; status?: string };
 type Summary = { total: number; published: number; drafts: number; pending?: number; error?: string };
 type Overview = {
@@ -83,7 +83,7 @@ export default function PublicPortalManagementPage() {
           .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
-        const managers = ((data ?? []) as unknown as (Membership & { sports_tenants: Membership["sports_tenants"] & { status: string } })[])
+        const managers = ((data ?? []) as unknown as Membership[])
           .filter((row) => row.role === "owner" || row.role === "admin");
         if (!active) return;
         setMemberships(managers);
@@ -108,7 +108,7 @@ export default function PublicPortalManagementPage() {
     let active = true;
     fetch("/api/public/sports-feed", { cache: "no-store" })
       .then(async (response) => {
-        const payload = await response.json();
+        const payload = await response.json() as { error?: string };
         if (!response.ok) throw new Error(payload.error || "سرویس درگاه عمومی پاسخ‌گو نیست.");
         if (active) { setFeedStatus("ready"); setFeedMessage("سرویس محتوای عمومی پاسخ‌گو است."); }
       })
