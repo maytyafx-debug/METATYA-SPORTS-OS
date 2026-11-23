@@ -264,3 +264,37 @@ begin
   end if;
 end $$;
 \echo 'Public inquiry approval, audit, tenant isolation and idempotency assertions passed.'
+
+
+-- Public honors must be hidden through both direct table RLS and signed-media checks
+-- whenever the owning tenant is suspended.
+INSERT INTO public.sports_honors(
+ tenant_id,honor_type,title,achievement_year,image_path,is_public
+) VALUES (
+ '10000000-0000-4000-8000-000000000002','medal','Synthetic Suspended Tenant Honor',2026,
+ '10000000-0000-4000-8000-000000000002/suspended-honor.jpg',true
+);
+UPDATE public.sports_tenants
+SET status='suspended'
+WHERE id='10000000-0000-4000-8000-000000000002';
+
+set role anon;
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.sports_honors
+ where title='Synthetic Suspended Tenant Honor';
+ if n<>0 then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
+ if public.can_read_public_sports_honor_image(
+   '10000000-0000-4000-8000-000000000002/suspended-honor.jpg'
+ ) then raise exception 'signed-media guard exposed suspended tenant content'; end if;
+ if public.can_read_public_sports_honor(
+   (select id from public.sports_honors where title='Synthetic Suspended Tenant Honor')
+ ) then raise exception 'public honor visibility helper accepted suspended tenant'; end if;
+end $$;
+reset role;
+
+UPDATE public.sports_tenants
+SET status='active'
+WHERE id='10000000-0000-4000-8000-000000000002';
+\echo 'Inactive-tenant honors and media privacy assertions passed.'
