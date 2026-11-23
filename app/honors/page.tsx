@@ -176,7 +176,13 @@ export default function HonorsManagementPage() {
         }} />
       </label>
       {imageUploading && <small role="status">در حال بارگذاری تصویر…</small>}
-      {imagePreviewUrl && <div className="honor-upload-preview"><img src={imagePreviewUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={() => { setImagePath(""); setImagePreviewUrl(""); }}>حذف تصویر از پیش‌نویس</button></div>}
+      {imagePreviewUrl && <div className="honor-upload-preview"><img src={imagePreviewUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={async () => {
+        if (imagePath) {
+          const { error } = await createSupabaseBrowserClient().storage.from("sports-honors").remove([imagePath]);
+          if (error) { setMessage("حذف تصویر از مخزن ناموفق بود."); return; }
+        }
+        setImagePath(""); setImagePreviewUrl(""); setMessage("تصویر از پیش‌نویس حذف شد.");
+      }}>حذف تصویر از پیش‌نویس</button></div>}
       <label>توضیحات کوتاه<textarea rows={3} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label>نام نمایشی فرد یا تیم (اختیاری)<input maxLength={120} value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="در صورت نداشتن رضایت، خالی بماند" /></label>
       <label>وضعیت رضایت<select value={consent} onChange={(e) => setConsent(e.target.value as typeof consent)}><option value="pending">در انتظار بررسی رضایت</option><option value="approved">رضایت ثبت و تأیید شده</option><option value="not_required">نیازی به نمایش هویت فرد نیست</option></select></label>
