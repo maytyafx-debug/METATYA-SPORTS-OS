@@ -16,3 +16,12 @@ Only active owner/admin/staff users can view and update the inquiry queue. Accep
 
 ## Boundaries
 No live Supabase SQL, Netlify setting, secret, deployment, or publication toggle was changed. Existing facilities remain private by default. Data retention and notification integrations remain production-readiness decisions.
+
+
+## Operating hours and maintenance calendar
+- Weekly hours are stored in the facility's IANA timezone (Asia/Tehran by default).
+- Managers can configure all seven weekdays and record maintenance, closures, or internal events.
+- Once weekly hours are configured, the database rejects approval outside the facility's local opening window.
+- Active maintenance/closure blocks are included in public busy intervals without exposing their reasons.
+- Existing approved reservations cannot be overlapped by a new block; a booking cannot be approved across an active block.
+- The internal management calendar is at the facility operations page. Until weekly hours are configured, the UI warns that no opening-hours restriction is being enforced.

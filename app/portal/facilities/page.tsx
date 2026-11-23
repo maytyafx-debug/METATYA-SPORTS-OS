@@ -53,8 +53,8 @@ export default function PublicFacilitiesPage() {
         <div className="public-service-grid">{facilities.map(f => <article className="public-service-card" key={f.id}><h2>{f.name}</h2><p>{f.facility_type}</p>{f.address && <p>{f.address}</p>}{f.description && <p>{f.description}</p>}<small>ظرفیت: {f.capacity ?? "اعلام نشده"} · {f.public_booking_enabled ? "ثبت درخواست فعال" : "ثبت درخواست غیرفعال"}</small></article>)}</div>}
     </section>
     <section className="public-registration">
-      <div className="public-registration-copy"><span className="public-eyebrow">NON-BINDING REQUEST</span><h2>ارسال درخواست استفاده از مکان</h2><p>زمان‌های رزرو قطعی به‌صورت خلاصه نمایش داده می‌شوند؛ اطلاعات درخواست‌دهندگان دیگر در تقویم عمومی دیده نمی‌شود.</p>
-        {occupied.length > 0 && <div className="public-feed-card"><strong>بازه‌های دارای رزرو قطعی</strong>{occupied.map((slot,i)=><p key={i}>{new Date(slot.starts_at).toLocaleString("fa-IR")} تا {new Date(slot.ends_at).toLocaleString("fa-IR")}</p>)}</div>}
+      <div className="public-registration-copy"><span className="public-eyebrow">NON-BINDING REQUEST</span><h2>ارسال درخواست استفاده از مکان</h2><p>بازه‌های رزرو قطعی، تعمیرات و تعطیلی به‌صورت خلاصه نمایش داده می‌شوند؛ علت داخلی و اطلاعات درخواست‌دهندگان دیگر در تقویم عمومی دیده نمی‌شود.</p>
+        {occupied.length > 0 && <div className="public-feed-card"><strong>بازه‌های غیرقابل رزرو</strong>{occupied.map((slot,i)=><p key={i}>{new Date(slot.starts_at).toLocaleString("fa-IR")} تا {new Date(slot.ends_at).toLocaleString("fa-IR")}</p>)}</div>}
       </div>
       <form className="public-registration-form" onSubmit={submit}>
         <label>مکان ورزشی<select required value={facilityId} onChange={e=>setFacilityId(e.target.value)}><option value="">انتخاب مکان</option>{facilities.filter(f=>f.public_booking_enabled).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>

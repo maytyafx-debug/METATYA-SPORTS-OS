@@ -32,6 +32,17 @@ BEGIN
  THEN RAISE EXCEPTION 'service role audit read grant missing'; END IF;
  IF NOT has_table_privilege('authenticated','public.sports_public_facility_inquiries','SELECT')
  THEN RAISE EXCEPTION 'manager inquiry table read grant missing'; END IF;
+ IF NOT has_function_privilege('authenticated','public.set_sports_facility_weekly_hours(uuid,jsonb)','EXECUTE')
+ OR has_function_privilege('anon','public.set_sports_facility_weekly_hours(uuid,jsonb)','EXECUTE')
+ THEN RAISE EXCEPTION 'weekly hours RPC grants are incorrect'; END IF;
+ IF has_table_privilege('anon','public.sports_facility_hours','SELECT')
+ OR has_table_privilege('anon','public.sports_facility_blocks','SELECT')
+ OR has_table_privilege('authenticated','public.sports_facility_block_audit','UPDATE')
+ OR has_table_privilege('authenticated','public.sports_facility_block_audit','DELETE')
+ OR has_column_privilege('authenticated','public.sports_facility_blocks','reason','UPDATE')
+ OR has_column_privilege('authenticated','public.sports_facility_blocks','tenant_id','UPDATE')
+ OR NOT has_column_privilege('authenticated','public.sports_facility_blocks','status','UPDATE')
+ THEN RAISE EXCEPTION 'facility calendar privacy or audit grants are too broad'; END IF;
  IF NOT has_function_privilege('anon','public.list_public_sports_facilities(text)','EXECUTE')
  OR NOT has_function_privilege('anon','public.get_public_sports_facility_availability(uuid,timestamp with time zone,timestamp with time zone)','EXECUTE')
  OR NOT has_function_privilege('anon','public.submit_public_sports_facility_inquiry(text,uuid,text,text,text,timestamp with time zone,timestamp with time zone,integer,text,boolean)','EXECUTE')
@@ -104,3 +115,94 @@ BEGIN
 END $$;
 RESET ROLE;
 \echo 'Public facility publication, availability, inquiry review and audit assertions passed.'
+
+-- Weekly hours and maintenance windows: manager writes, approvals enforce them,
+-- public users see only busy intervals and never private block reasons.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+SELECT public.set_sports_facility_weekly_hours(
+ '30000000-0000-4000-8000-000000000002',
+ '[
+  {"day_of_week":0,"is_closed":true},
+  {"day_of_week":1,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"},
+  {"day_of_week":2,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"},
+  {"day_of_week":3,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"},
+  {"day_of_week":4,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"},
+  {"day_of_week":5,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"},
+  {"day_of_week":6,"is_closed":false,"opens_at":"09:00","closes_at":"18:00"}
+ ]'::jsonb
+);
+INSERT INTO public.sports_facility_blocks(
+ id,tenant_id,facility_id,block_type,starts_at,ends_at,reason,created_by,status
+) VALUES (
+ '30000000-0000-4000-8000-000000000005',
+ '10000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000002',
+ 'maintenance','2099-01-01T11:30:00Z','2099-01-01T12:00:00Z',
+ 'Synthetic private maintenance note','10000000-0000-4000-8000-000000000010','active'
+);
+RESET ROLE;
+
+INSERT INTO public.sports_facility_bookings(
+ id,tenant_id,facility_id,requested_by,title,starts_at,ends_at,status
+) VALUES (
+ '30000000-0000-4000-8000-000000000006',
+ '10000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000002',
+ '10000000-0000-4000-8000-000000000010',
+ 'Synthetic Outside Hours','2099-01-01T19:00:00Z','2099-01-01T20:00:00Z','pending'
+);
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+DO $$
+BEGIN
+ BEGIN
+  UPDATE public.sports_facility_bookings SET status='approved'
+   WHERE id='30000000-0000-4000-8000-000000000006';
+  RAISE EXCEPTION 'booking outside operating hours was approved';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+END $$;
+RESET ROLE;
+
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.sports_facility_block_audit
+ WHERE block_id='30000000-0000-4000-8000-000000000005'
+   AND to_status='active' AND actor_id='10000000-0000-4000-8000-000000000010';
+ IF n<>1 THEN RAISE EXCEPTION 'facility block audit missing'; END IF;
+ BEGIN
+  INSERT INTO public.sports_facility_blocks(
+   tenant_id,facility_id,block_type,starts_at,ends_at,reason,status
+  ) VALUES(
+   '10000000-0000-4000-8000-000000000001',
+   '30000000-0000-4000-8000-000000000002',
+   'closure','2099-01-01T10:30:00Z','2099-01-01T11:30:00Z','Overlaps confirmed booking','active'
+  );
+  RAISE EXCEPTION 'block overlapping approved booking was accepted';
+ EXCEPTION WHEN exclusion_violation THEN NULL;
+ END;
+END $$;
+
+SET ROLE anon;
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.get_public_sports_facility_availability(
+  '30000000-0000-4000-8000-000000000002','2099-01-01T09:00:00Z','2099-01-01T12:00:00Z'
+ );
+ IF n<>2 THEN RAISE EXCEPTION 'public availability must include approved bookings and active blocks only'; END IF;
+ BEGIN
+  PERFORM 1 FROM public.sports_facility_blocks;
+  RAISE EXCEPTION 'anonymous user read private facility block details';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  PERFORM 1 FROM public.sports_facility_hours;
+  RAISE EXCEPTION 'anonymous user read internal facility hours table directly';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $$;
+RESET ROLE;
+\echo 'Facility hours, maintenance blocks, approval guards, public busy intervals and audit assertions passed.'

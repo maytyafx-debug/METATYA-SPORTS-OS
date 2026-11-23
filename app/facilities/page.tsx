@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import FacilityCalendarManager from "./calendar-manager";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Facility = { id: string; name: string; facility_type: string; capacity: number | null; status: string; is_public: boolean; public_booking_enabled: boolean };
@@ -153,6 +154,7 @@ export default function FacilitiesPage() {
           {!publicInquiries.length && <tr><td colSpan={6} className="empty-cell">درخواست عمومی جدیدی ثبت نشده است.</td></tr>}
         </tbody></table></div>
       </section>
+      {managerRoles.has(role) && <FacilityCalendarManager tenantId={tenantId} facilities={facilities.filter(f => f.status === "active").map(f => ({ id: f.id, name: f.name }))} />}
       <section className="content-panel"><h2>درخواست رزرو</h2>
         {facilities.length === 0 ? <p className="empty-cell">هنوز سالن فعالی ثبت نشده است.</p> : <form className="form-grid" onSubmit={submitBooking}>
           <label className="field"><span>سالن</span><select required value={facilityId} onChange={e => setFacilityId(e.target.value)}>{facilities.filter(f => f.status === "active").map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>

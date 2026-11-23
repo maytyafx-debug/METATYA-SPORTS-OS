@@ -193,3 +193,20 @@
 - Migration replay adds a synthetic two-athlete same-tenant assertion proving that the linked member cannot read another athlete's profile or result.
 - Provisioning requires the server environment variable `SUPABASE_SERVICE_ROLE_KEY`; if it is absent, the API fails closed and does not attempt account creation.
 - These migrations remain branch artifacts only; no live database was changed.
+
+
+## Facility operating-hours and maintenance calendar — implementation track (2026-11-23)
+
+- [x] Add Asia/Tehran IANA timezone default for facilities; validate timezone values.
+- [x] Add organization-scoped weekly hours with exactly seven weekday entries and closed-day support.
+- [x] Add maintenance, closure, and internal-event blocks with manager-only access and append-only audit.
+- [x] Enforce opening hours and active blocks at database booking approval time.
+- [x] Serialize block creation and booking approval using the same facility lock to prevent race-condition overlap.
+- [x] Include active blocks in the public busy-interval feed without exposing private reasons or internal metadata.
+- [x] Add internal UI and API for weekly hours, maintenance blocks, cancellation, and calendar review.
+- [ ] Complete CI and isolated migration replay for the new migration.
+- [ ] Add browser/API end-to-end tests for manager permissions, public visibility, timezone boundaries, and concurrent booking/block actions.
+- [ ] Define and approve applicant inquiry retention, deletion, and contact/notification procedures before public production.
+- [ ] Configure the public tenant slug and required public Supabase environment values only after separate approval and operational review.
+
+**Operational note:** facilities with no saved weekly-hours rows retain legacy behavior and do not yet enforce opening hours. The management page explicitly warns about this. New public busy intervals include active blocks, but a real availability calendar still requires configured hours and operational acceptance testing.
