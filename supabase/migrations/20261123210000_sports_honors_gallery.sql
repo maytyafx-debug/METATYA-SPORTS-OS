@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.sports_honors (
   achievement_year integer NOT NULL CHECK (achievement_year BETWEEN 1900 AND 2200),
   achievement_level text CHECK (achievement_level IS NULL OR achievement_level IN ('local','provincial','national','international')),
   description text CHECK (description IS NULL OR length(description) <= 3000),
-  image_url text CHECK (image_url IS NULL OR image_url ~ '^https://'),
+  image_path text CHECK (image_path IS NULL OR image_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[A-Za-z0-9-]+\.(jpg|png|webp|avif)$'),
   recipient_display text CHECK (recipient_display IS NULL OR length(trim(recipient_display)) BETWEEN 2 AND 120),
   consent_status text NOT NULL DEFAULT 'pending' CHECK (consent_status IN ('pending','approved','not_required')),
   minor_subject boolean NOT NULL DEFAULT false,
@@ -49,8 +49,8 @@ FOR SELECT TO anon, authenticated USING (
   AND (recipient_display IS NULL OR consent_status IN ('approved','not_required'))
   AND (NOT minor_subject OR guardian_consent_confirmed)
 );
-GRANT SELECT (id, honor_type, title, competition_name, sport_type, achievement_year,
-  achievement_level, description, image_url, recipient_display)
+GRANT SELECT (id, tenant_id, honor_type, title, competition_name, sport_type, achievement_year,
+  achievement_level, description, image_path, recipient_display)
 ON public.sports_honors TO anon, authenticated;
 DROP POLICY IF EXISTS sports_honors_manager_insert ON public.sports_honors;
 CREATE POLICY sports_honors_manager_insert ON public.sports_honors
@@ -80,14 +80,14 @@ CREATE OR REPLACE FUNCTION public.get_public_sports_honors(p_tenant_slug text)
 RETURNS TABLE (
   id uuid, honor_type text, title text, competition_name text, sport_type text,
   achievement_year integer, achievement_level text, description text,
-  image_url text, recipient_display text
+  image_path text, recipient_display text
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
   SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
          h.achievement_year, h.achievement_level, h.description,
-         h.image_url, h.recipient_display
+         h.image_path, h.recipient_display
   FROM public.sports_honors h
   JOIN public.sports_tenants t ON t.id = h.tenant_id
   WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
