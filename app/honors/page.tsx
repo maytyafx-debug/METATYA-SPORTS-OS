@@ -9,7 +9,7 @@ type Membership = { tenant_id: string; role: string; sports_tenants: { name: str
 type Honor = {
   id: string; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
   title: string; competition_name: string | null; sport_type: string | null; achievement_year: number;
-  achievement_level: string | null; description: string | null; image_url: string | null;
+  achievement_level: string | null; description: string | null; image_path: string | null; image_preview_url: string | null;
   recipient_display: string | null; consent_status: "pending" | "approved" | "not_required";
   minor_subject: boolean; guardian_consent_confirmed: boolean; is_public: boolean;
 };
@@ -32,7 +32,8 @@ export default function HonorsManagementPage() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [level, setLevel] = useState("provincial");
   const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  const [imagePath, setImagePath] = useState("");
+  const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [imageUploading, setImageUploading] = useState(false);
   const [recipient, setRecipient] = useState("");
   const [consent, setConsent] = useState<"pending" | "approved" | "not_required">("pending");
@@ -86,13 +87,13 @@ export default function HonorsManagementPage() {
         body: JSON.stringify({
           honor_type: honorType, title, competition_name: competition || null, sport_type: sport || null,
           achievement_year: Number(year), achievement_level: level || null, description: description || null,
-          image_url: imageUrl || null, recipient_display: recipient || null, consent_status: consent,
+          image_path: imagePath || null, recipient_display: recipient || null, consent_status: consent,
           minor_subject: minor, guardian_consent_confirmed: guardian,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت افتخار انجام نشد.");
-      setTitle(""); setCompetition(""); setDescription(""); setImageUrl(""); setRecipient("");
+      setTitle(""); setCompetition(""); setDescription(""); setImagePath(""); setImagePreviewUrl(""); setRecipient("");
       setConsent("pending"); setMinor(false); setGuardian(false);
       await load(tenantId); setMessage("افتخار ثبت شد و تا زمان تأیید مدیر در ویترین عمومی نمایش داده نمی‌شود.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت افتخار ناموفق بود."); }
@@ -165,15 +166,17 @@ export default function HonorsManagementPage() {
               cacheControl: "3600", contentType: file.type, upsert: false,
             });
             if (error) throw error;
-            const { data: publicAsset } = supabase.storage.from("sports-honors").getPublicUrl(data.path);
-            setImageUrl(publicAsset.publicUrl);
+            const { data: signedPreview, error: previewError } = await supabase.storage.from("sports-honors").createSignedUrl(data.path, 3600);
+            if (previewError) throw previewError;
+            setImagePath(data.path);
+            setImagePreviewUrl(signedPreview.signedUrl);
             setMessage("تصویر با موفقیت بارگذاری شد؛ پس از ذخیره افتخار به آن متصل می‌شود.");
           } catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری تصویر ناموفق بود."); }
           finally { setImageUploading(false); event.target.value = ""; }
         }} />
       </label>
       {imageUploading && <small role="status">در حال بارگذاری تصویر…</small>}
-      {imageUrl && <div className="honor-upload-preview"><img src={imageUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={() => setImageUrl("")}>حذف تصویر از پیش‌نویس</button></div>}
+      {imagePreviewUrl && <div className="honor-upload-preview"><img src={imagePreviewUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={() => { setImagePath(""); setImagePreviewUrl(""); }}>حذف تصویر از پیش‌نویس</button></div>}
       <label>توضیحات کوتاه<textarea rows={3} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label>نام نمایشی فرد یا تیم (اختیاری)<input maxLength={120} value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="در صورت نداشتن رضایت، خالی بماند" /></label>
       <label>وضعیت رضایت<select value={consent} onChange={(e) => setConsent(e.target.value as typeof consent)}><option value="pending">در انتظار بررسی رضایت</option><option value="approved">رضایت ثبت و تأیید شده</option><option value="not_required">نیازی به نمایش هویت فرد نیست</option></select></label>
@@ -184,7 +187,7 @@ export default function HonorsManagementPage() {
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
-        <div className="admin-honor-summary">{h.image_url && <img src={h.image_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
+        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <div className="admin-honor-actions">
           {h.recipient_display && h.consent_status === "pending" && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت بررسی رضایت</button>}
           {h.minor_subject && !h.guardian_consent_confirmed && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>تأیید رضایت سرپرست</button>}
