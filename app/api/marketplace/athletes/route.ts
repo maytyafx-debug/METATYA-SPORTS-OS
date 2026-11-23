@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
     .select("id,full_name,sport_name,sport_slug,discipline,city,country_code,bio,career_started_year,achievements,records,sponsorship_pitch,verification_status")
     .eq("profile_status", "published")
     .eq("profile_visibility", "public")
+    .eq("verification_status", "verified")
     .order("created_at", { ascending: false })
     .limit(60);
 
