@@ -20,6 +20,15 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function normalizePhone(value: string): string {
+  const persian = "۰۱۲۳۴۵۶۷۸۹";
+  const arabic = "٠١٢٣٤٥٦٧٨٩";
+  return value
+    .replace(/[۰-۹]/g, (digit) => String(persian.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String(arabic.indexOf(digit)))
+    .replace(/[^0-9+]/g, "");
+}
+
 function validPhone(value: string): boolean {
   const normalized = value.replace(/[^0-9+]/g, "");
   return normalized.length >= 8 && normalized.length <= 20 && /^\+?[0-9]+$/.test(normalized);
