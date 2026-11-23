@@ -163,3 +163,12 @@ Sports OS is delivered through two independent user experiences backed by the sa
 - /announcements is the management workspace; /portal displays published announcements alongside approved event calendar entries and results.
 - The public feed route is explicitly exempted from interactive-session middleware while all management routes remain protected.
 - This feature remains pending database migration application, server-side tenant configuration, and integration verification; code commits do not imply production availability.
+
+
+### 7.7 Public clubs and facilities directory
+- A tenant-scoped directory supports club and sports-facility entries with explicitly public contact fields only.
+- Directory entries are private drafts by default and can be published or withdrawn by an authorized owner/admin.
+- The public RPC exposes only approved directory fields and excludes creator/reviewer identity and internal metadata.
+- /directory is the management workspace; the public portal displays only approved entries from the unified feed.
+- Personal coach profiles and athlete-specific information are not included in this directory without a separate consent-aware workflow.
+- Directory migration is not applied to the live database; availability depends on approved migration rollout and tenant configuration.
