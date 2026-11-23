@@ -183,3 +183,7 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .announcement-editor button:disabled { opacity: .55; cursor: wait; }
 .announcement-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 @media (max-width: 640px) { .announcement-dates { grid-template-columns: 1fr; } }
+
+.public-directory-links { display: flex; flex-wrap: wrap; gap: 14px; }
+.public-directory-links a { color: #9deac5; text-decoration: none; }
+.public-directory-links a:hover { text-decoration: underline; }
