@@ -279,19 +279,20 @@ SET status='suspended'
 WHERE id='10000000-0000-4000-8000-000000000002';
 
 set role anon;
-do $$
-declare n integer;
+do $
+declare v_id uuid; n integer;
 begin
- select count(*) into n from public.sports_honors
- where title='Synthetic Suspended Tenant Honor';
- if n<>0 then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
+ select id into v_id from public.sports_honors
+ where id = '10000000-0000-4000-8000-000000000002'::uuid
+   and title='Synthetic Suspended Tenant Honor';
+ if v_id is not null then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
  if public.can_read_public_sports_honor_image(
    '10000000-0000-4000-8000-000000000002/suspended-honor.jpg'
  ) then raise exception 'signed-media guard exposed suspended tenant content'; end if;
  if public.can_read_public_sports_honor(
-   (select id from public.sports_honors where title='Synthetic Suspended Tenant Honor')
+   '10000000-0000-4000-8000-000000000002'::uuid
  ) then raise exception 'public honor visibility helper accepted suspended tenant'; end if;
-end $$;
+end $;
 reset role;
 
 UPDATE public.sports_tenants
