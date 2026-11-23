@@ -109,6 +109,7 @@ on public.sports_market_athletes for select to anon, authenticated
 using (
   profile_status = 'published'
   and profile_visibility = 'public'
+  and verification_status = 'verified'
   and (age_band <> 'under_18' or guardian_consent_status = 'approved')
 );
 
