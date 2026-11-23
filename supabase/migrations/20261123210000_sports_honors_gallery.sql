@@ -46,7 +46,7 @@ DROP POLICY IF EXISTS sports_honors_public_select ON public.sports_honors;
 CREATE POLICY sports_honors_public_select ON public.sports_honors
 FOR SELECT TO anon, authenticated USING (
   is_public = true
-  AND (recipient_display IS NULL OR consent_status IN ('approved','not_required'))
+  AND (recipient_display IS NULL OR consent_status = 'approved')
   AND (NOT minor_subject OR guardian_consent_confirmed)
 );
 GRANT SELECT (id, tenant_id, honor_type, title, competition_name, sport_type, achievement_year,
