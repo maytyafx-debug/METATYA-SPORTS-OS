@@ -6,21 +6,6 @@ const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const types = new Set(["championship", "cup", "medal", "title", "achievement"]);
 const levels = new Set(["local", "provincial", "national", "international"]);
-function isTenantHonorImageUrl(value: string, tenantId: string) {
-  try {
-    const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-    if (!base) return false;
-    const expected = new URL(base);
-    const candidate = new URL(value);
-    return candidate.protocol === "https:"
-      && candidate.origin === expected.origin
-      && candidate.pathname.startsWith(`/storage/v1/object/public/sports-honors/${tenantId}/`);
-  } catch {
-    return false;
-  }
-}
-
-
 async function manager(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return { context: null, response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
@@ -32,10 +17,16 @@ export async function GET(request: NextRequest) {
   const result = await manager(request);
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase.from("sports_honors")
-    .select("id,honor_type,title,competition_name,sport_type,achievement_year,achievement_level,description,image_url,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at")
+    .select("id,honor_type,title,competition_name,sport_type,achievement_year,achievement_level,description,image_path,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at")
     .eq("tenant_id", result.context.tenantId).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ honors: data ?? [] }, { headers: noStore });
+  const honors = await Promise.all((data ?? []).map(async (honor) => {
+    if (!honor.image_path) return { ...honor, image_preview_url: null };
+    const { data: signed, error: signedError } = await result.context!.supabase.storage
+      .from("sports-honors").createSignedUrl(honor.image_path, 3600);
+    return { ...honor, image_preview_url: signedError ? null : signed?.signedUrl ?? null };
+  }));
+  return NextResponse.json({ honors }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
@@ -47,7 +38,8 @@ export async function POST(request: NextRequest) {
   const honorType = typeof input.honor_type === "string" ? input.honor_type : "";
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const year = Number(input.achievement_year);
-  const imageUrl = input.image_url == null || input.image_url === "" ? null : String(input.image_url).trim();
+  const imagePath = input.image_path == null || input.image_path === "" ? null : String(input.image_path).trim();
+  const imagePathPattern = new RegExp("^" + result.context.tenantId + "/[A-Za-z0-9-]+\\.(jpg|png|webp|avif)$", "i");
   const recipient = input.recipient_display == null || input.recipient_display === "" ? null : String(input.recipient_display).trim();
   const consent = typeof input.consent_status === "string" ? input.consent_status : "pending";
   const minor = input.minor_subject === true;
@@ -57,7 +49,7 @@ export async function POST(request: NextRequest) {
   const sport = input.sport_type == null || input.sport_type === "" ? null : String(input.sport_type).trim();
   const description = input.description == null || input.description === "" ? null : String(input.description).trim();
   if (!types.has(honorType) || title.length < 3 || title.length > 200 || !Number.isInteger(year) || year < 1900 || year > 2200 ||
-      (level !== null && !levels.has(level)) || (imageUrl !== null && (!isTenantHonorImageUrl(imageUrl, result.context.tenantId) || imageUrl.length > 2000)) ||
+      (level !== null && !levels.has(level)) || (imagePath !== null && (!imagePathPattern.test(imagePath) || imagePath.length > 240)) ||
       (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
       !["pending","approved","not_required"].includes(consent) ||
       (recipient !== null && !["approved","not_required"].includes(consent)) ||
@@ -69,7 +61,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await result.context.supabase.from("sports_honors").insert({
     tenant_id: result.context.tenantId, honor_type: honorType, title, achievement_year: year,
     competition_name: competition, sport_type: sport, achievement_level: level, description,
-    image_url: imageUrl, recipient_display: recipient, consent_status: consent,
+    image_path: imagePath, recipient_display: recipient, consent_status: consent,
     minor_subject: minor, guardian_consent_confirmed: guardian, created_by: result.context.user.id,
   }).select("id,title,is_public,achievement_year").single();
   if (error) return NextResponse.json({ error: "ثبت افتخار انجام نشد." }, { status: 400, headers: noStore });
