@@ -15,6 +15,7 @@ const services = [
   { number: "05", title: "ثبت‌نام و تمدید", detail: "ارسال درخواست عضویت و پیگیری فرآیند بررسی.", href: "#registration" },
   { number: "06", title: "پیگیری درخواست", detail: "مشاهده وضعیت درخواست از پنل شخصی ورزشکار.", href: "#tracking" },
   { number: "07", title: "باشگاه‌ها و مراکز", detail: "یافتن مراکز و باشگاه‌های منتشرشده توسط هیئت.", href: "#directory" },
+  { number: "08", title: "اماکن و درخواست رزرو", detail: "مشاهده اماکن منتشرشده و ارسال درخواست غیرقطعی.", href: "/portal/facilities" },
 ];
 
 export default function PublicSportsPortalPage() {
@@ -29,6 +30,7 @@ export default function PublicSportsPortalPage() {
           <a href="#news">اخبار</a>
           <a href="#calendar">تقویم مسابقات</a>
           <a href="#results">نتایج</a>
+          <Link href="/portal/facilities">اماکن ورزشی</Link>
           <a href="#registration">عضویت</a>
           <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
           <Link href="/login" className="public-admin-link">مدیریت</Link>
