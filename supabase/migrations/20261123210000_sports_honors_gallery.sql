@@ -41,6 +41,17 @@ FOR SELECT TO authenticated USING (EXISTS (
     AND m.user_id = (SELECT auth.uid())
     AND m.status = 'active' AND m.role IN ('owner','admin')
 ));
+
+DROP POLICY IF EXISTS sports_honors_public_select ON public.sports_honors;
+CREATE POLICY sports_honors_public_select ON public.sports_honors
+FOR SELECT TO anon, authenticated USING (
+  is_public = true
+  AND (recipient_display IS NULL OR consent_status IN ('approved','not_required'))
+  AND (NOT minor_subject OR guardian_consent_confirmed)
+);
+GRANT SELECT (id, honor_type, title, competition_name, sport_type, achievement_year,
+  achievement_level, description, image_url, recipient_display)
+ON public.sports_honors TO anon, authenticated;
 DROP POLICY IF EXISTS sports_honors_manager_insert ON public.sports_honors;
 CREATE POLICY sports_honors_manager_insert ON public.sports_honors
 FOR INSERT TO authenticated WITH CHECK (EXISTS (
@@ -71,7 +82,7 @@ RETURNS TABLE (
   achievement_year integer, achievement_level text, description text,
   image_url text, recipient_display text
 )
-LANGUAGE sql STABLE SECURITY DEFINER
+LANGUAGE sql STABLE SECURITY INVOKER
 SET search_path = pg_catalog, public
 AS $$
   SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
