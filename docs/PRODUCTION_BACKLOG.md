@@ -124,3 +124,34 @@
 **Evidence:** Catalogue foundation/API commit `9bfb793f1ec86343ef4b97e2ad0a1432aacf4c4f` passed CI run `45230587449` (TypeScript, ESLint, tenant/scoring tests, dependency audit, Production build) and isolated Migration Replay run `45230587187`. Verification record: `docs/VERIFICATION_2026-11-23.md`. Nullable-reference migration `20261124001000_sports_catalogue_nullable_references.sql` was added afterward and requires its own CI and isolated Migration Replay before verification.
 
 **Safety boundary:** no live Supabase query, schema change, seed, Netlify setting, deployment, or public release was performed or authorized.
+
+
+## New approved product capabilities — reservations, reporting, federation directory (2026-11-23)
+
+**Scope decision:** add all three capabilities to the existing single METATYA-SPORTS-OS application. They share its internal management portal, public portal, identity, organization scoping, audit and canonical sports catalogue. They are not independent systems or sport-specific tenants. Product contract: [RESERVATIONS_REPORTING_FEDERATION_LINKS.md](RESERVATIONS_REPORTING_FEDERATION_LINKS.md).
+
+### Facility reservations
+- [ ] Design shared facility/venue register with organization scope, capacity, amenities, operating hours and publication state.
+- [ ] Design availability calendar including operating hours, confirmed reservations, maintenance and blocked periods.
+- [ ] Implement reservation request and review lifecycle: submitted, under review, approved, rejected, cancelled, completed, no-show.
+- [ ] Enforce server/database-backed overlap prevention and concurrent approval tests; do not rely on client-side availability checks.
+- [ ] Add role-gated approve/reject/reschedule/cancel actions and auditable reason/history.
+- [ ] Add public published-facility view and request submission; a submitted request is not a confirmed booking.
+- [ ] Define applicant-data retention and privacy rules before production.
+- [ ] Keep payments out of scope until a separate payment specification and provider approval.
+
+### Reporting and analytics
+- [ ] Define authorized report catalogue for memberships, athletes/coaches/referees, events/results, facility utilization/reservations and operational workload.
+- [ ] Implement organization-safe filters, date ranges, sport/discipline and status filters.
+- [ ] Add report metadata (period, filters, generation time and organization scope) and reproducible aggregates.
+- [ ] Add CSV export with explicit permission checks and audit logging; assess PDF/XLSX separately.
+- [ ] Test cross-tenant isolation, private-field exclusion, minor privacy, date boundaries and export authorization.
+
+### Global and federation website directory
+- [ ] Add an internal directory of international/continental/national federations and authoritative sports resources.
+- [ ] Keep all official website URL fields empty/null until each authoritative link is reviewed and approved; do not invent placeholder URLs.
+- [ ] Render entries without URLs as non-clickable text indicating that the link is not registered yet.
+- [ ] Add link verification status, last-verified date and change audit.
+- [ ] Keep external synchronization, scraping and API integrations out of scope until separately approved.
+
+**Delivery gates:** additive schema only; isolated migration replay; role/tenant/privacy/audit tests; CI and production build. No live Supabase SQL, Netlify configuration, or deployment is authorized by this scope addition.
