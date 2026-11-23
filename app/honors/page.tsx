@@ -33,6 +33,7 @@ export default function HonorsManagementPage() {
   const [level, setLevel] = useState("provincial");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
   const [recipient, setRecipient] = useState("");
   const [consent, setConsent] = useState<"pending" | "approved" | "not_required">("pending");
   const [minor, setMinor] = useState(false);
@@ -129,18 +130,42 @@ export default function HonorsManagementPage() {
         <label>سال کسب افتخار<input required type="number" min="1900" max="2200" value={year} onChange={(e) => setYear(e.target.value)} /></label>
       </div>
       <label>سطح افتخار<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="local">شهرستانی</option><option value="provincial">استانی</option><option value="national">کشوری</option><option value="international">بین‌المللی</option></select></label>
-      <label>تصویر جام، کاپ یا مدرک (نشانی امن HTTPS)<input type="url" placeholder="https://" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} /></label>
+      <label>تصویر جام، کاپ یا مدرک
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={imageUploading || !tenantId} onChange={async (event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          setMessage("");
+          if (!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type)) { setMessage("فقط تصویر JPG، PNG، WebP یا AVIF مجاز است."); event.target.value = ""; return; }
+          if (file.size > 8 * 1024 * 1024) { setMessage("حجم تصویر باید حداکثر ۸ مگابایت باشد."); event.target.value = ""; return; }
+          setImageUploading(true);
+          try {
+            const supabase = createSupabaseBrowserClient();
+            const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+            const objectPath = tenantId + "/" + crypto.randomUUID() + "." + extension;
+            const { data, error } = await supabase.storage.from("sports-honors").upload(objectPath, file, {
+              cacheControl: "3600", contentType: file.type, upsert: false,
+            });
+            if (error) throw error;
+            const { data: publicAsset } = supabase.storage.from("sports-honors").getPublicUrl(data.path);
+            setImageUrl(publicAsset.publicUrl);
+            setMessage("تصویر با موفقیت بارگذاری شد؛ پس از ذخیره افتخار به آن متصل می‌شود.");
+          } catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری تصویر ناموفق بود."); }
+          finally { setImageUploading(false); event.target.value = ""; }
+        }} />
+      </label>
+      {imageUploading && <small role="status">در حال بارگذاری تصویر…</small>}
+      {imageUrl && <div className="honor-upload-preview"><img src={imageUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={() => setImageUrl("")}>حذف تصویر از پیش‌نویس</button></div>}
       <label>توضیحات کوتاه<textarea rows={3} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label>نام نمایشی فرد یا تیم (اختیاری)<input maxLength={120} value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="در صورت نداشتن رضایت، خالی بماند" /></label>
       <label>وضعیت رضایت<select value={consent} onChange={(e) => setConsent(e.target.value as typeof consent)}><option value="pending">در انتظار بررسی رضایت</option><option value="approved">رضایت ثبت و تأیید شده</option><option value="not_required">نیازی به نمایش هویت فرد نیست</option></select></label>
       <label className="public-check"><input type="checkbox" checked={minor} onChange={(e) => setMinor(e.target.checked)} /> این افتخار شامل فرد زیر سن قانونی است</label>
       {minor && <label className="public-check"><input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} /> رضایت سرپرست قانونی برای نمایش اطلاعات هویتی دریافت و بررسی شده است</label>}
-      <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره پیش‌نویس افتخار"}</button>
+      <button type="submit" disabled={saving || imageUploading}>{saving ? "در حال ذخیره…" : "ذخیره پیش‌نویس افتخار"}</button>
       <small>تصویر و نام افراد بدون رضایت معتبر منتشر نمی‌شود. برای افراد زیر سن قانونی، تأیید سرپرست نیز الزامی است.</small>
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
-        <div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div>
+        <div className="admin-honor-summary">{h.image_url && <img src={h.image_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <button disabled={busy === h.id} onClick={() => void toggle(h)}>{busy === h.id ? "در حال ثبت…" : h.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
       </article>)}
     </section>
