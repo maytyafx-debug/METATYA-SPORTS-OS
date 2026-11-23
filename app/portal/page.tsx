@@ -27,6 +27,7 @@ export default function PublicSportsPortalPage() {
           <a href="#services">خدمات</a>
           <a href="#updates">اطلاعیه‌ها و تقویم</a>
           <a href="#registration">درخواست عضویت</a>
+          <Link href="/portal/account" className="public-admin-link">پنل ورزشکاران</Link>
           <Link href="/login" className="public-admin-link">ورود مدیران</Link>
         </nav>
       </header>
