@@ -172,3 +172,14 @@ Sports OS is delivered through two independent user experiences backed by the sa
 - /directory is the management workspace; the public portal displays only approved entries from the unified feed.
 - Personal coach profiles and athlete-specific information are not included in this directory without a separate consent-aware workflow.
 - Directory migration is not applied to the live database; availability depends on approved migration rollout and tenant configuration.
+
+### 7.8 Athlete account and membership self-service
+
+- Athlete accounts are linked to an existing tenant member record only by an authorized tenant owner/admin.
+- Linking requires an active `member` account and a member record from the same tenant; each account and member record can participate in only one link per tenant.
+- The athlete self-service page exposes only the linked member's approved basic profile fields and their own renewal-request history.
+- Renewal requests are tenant-scoped, authenticated, rate-independent at the database uniqueness layer, and limited to one open request per member.
+- Renewal requests remain pending until reviewed by an authorized owner/admin. Approval of a request does not itself change membership status, issue a credential, or record a payment.
+- Account linking and renewal request access are protected by server-side tenant checks and row-level security. Account IDs are visible only to authorized managers in the linking workflow.
+- Guardian-managed access for minors, identity verification, membership expiry dates, automated renewal, and payment collection are not included in this delivery.
+- Delivery status: code and migration files committed to the development branch; CI validation pending; migrations are not applied to a live database.
