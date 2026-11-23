@@ -124,13 +124,16 @@ declare v_public boolean; v_limit bigint; v_policies integer;
 begin
  select public,file_size_limit into v_public,v_limit
  from storage.buckets where id='sports-honors';
- if not coalesce(v_public,false) or v_limit<>8388608 then
+ if coalesce(v_public,true) or v_limit<>8388608 then
    raise exception 'sports honors media bucket configuration is incorrect';
  end if;
  select count(*) into v_policies from pg_policies
  where schemaname='storage' and tablename='objects'
-   and policyname in ('sports_honors_media_manager_insert','sports_honors_media_manager_delete');
- if v_policies<>2 then raise exception 'sports honors storage tenant policies missing'; end if;
+   and policyname in ('sports_honors_media_manager_select','sports_honors_media_public_select','sports_honors_media_manager_insert','sports_honors_media_manager_delete');
+ if v_policies<>4 then raise exception 'sports honors storage access policies missing'; end if;
+ if not has_function_privilege('anon','public.can_read_public_sports_honor_image(text)','EXECUTE') then
+   raise exception 'published image access guard is not executable by anon';
+ end if;
  if not has_function_privilege('anon','public.get_public_sports_honors(text)','EXECUTE') then
    raise exception 'public honors feed function is not executable by anon';
  end if;
