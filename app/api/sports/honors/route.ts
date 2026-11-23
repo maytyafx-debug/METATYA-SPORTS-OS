@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server";
+import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { canManageMemberships } from "@/lib/tenancy/permissions";
+
+const noStore = { "Cache-Control": "private, no-store" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const types = new Set(["championship", "cup", "medal", "title", "achievement"]);
+const levels = new Set(["local", "provincial", "national", "international"]);
+
+async function manager(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return { context: null, response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
+  if (!canManageMemberships(context.role)) return { context: null, response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مدیریت ویترین افتخارات را دارد." }, { status: 403, headers: noStore }) };
+  return { context, response: null };
+}
+
+export async function GET(request: NextRequest) {
+  const result = await manager(request);
+  if (!result.context) return result.response!;
+  const { data, error } = await result.context.supabase.from("sports_honors")
+    .select("id,honor_type,title,competition_name,sport_type,achievement_year,achievement_level,description,image_url,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at")
+    .eq("tenant_id", result.context.tenantId).order("achievement_year", { ascending: false }).limit(200);
+  if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
+  return NextResponse.json({ honors: data ?? [] }, { headers: noStore });
+}
+
+export async function POST(request: NextRequest) {
+  const result = await manager(request);
+  if (!result.context) return result.response!;
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400, headers: noStore });
+  const input = body as Record<string, unknown>;
+  const honorType = typeof input.honor_type === "string" ? input.honor_type : "";
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const year = Number(input.achievement_year);
+  const imageUrl = input.image_url == null || input.image_url === "" ? null : String(input.image_url).trim();
+  const recipient = input.recipient_display == null || input.recipient_display === "" ? null : String(input.recipient_display).trim();
+  const consent = typeof input.consent_status === "string" ? input.consent_status : "pending";
+  const minor = input.minor_subject === true;
+  const guardian = input.guardian_consent_confirmed === true;
+  const level = input.achievement_level == null || input.achievement_level === "" ? null : String(input.achievement_level);
+  const competition = input.competition_name == null || input.competition_name === "" ? null : String(input.competition_name).trim();
+  const sport = input.sport_type == null || input.sport_type === "" ? null : String(input.sport_type).trim();
+  const description = input.description == null || input.description === "" ? null : String(input.description).trim();
+  if (!types.has(honorType) || title.length < 3 || title.length > 200 || !Number.isInteger(year) || year < 1900 || year > 2200 ||
+      (level !== null && !levels.has(level)) || (imageUrl !== null && (!imageUrl.startsWith("https://") || imageUrl.length > 2000)) ||
+      (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
+      !["pending","approved","not_required"].includes(consent) ||
+      (recipient !== null && !["approved","not_required"].includes(consent)) ||
+      (minor && recipient !== null && !guardian) ||
+      (competition !== null && competition.length > 200) || (sport !== null && sport.length > 100) ||
+      (description !== null && description.length > 3000)) {
+    return NextResponse.json({ error: "اطلاعات افتخار یا وضعیت رضایت معتبر نیست." }, { status: 400, headers: noStore });
+  }
+  const { data, error } = await result.context.supabase.from("sports_honors").insert({
+    tenant_id: result.context.tenantId, honor_type: honorType, title, achievement_year: year,
+    competition_name: competition, sport_type: sport, achievement_level: level, description,
+    image_url: imageUrl, recipient_display: recipient, consent_status: consent,
+    minor_subject: minor, guardian_consent_confirmed: guardian, created_by: result.context.user.id,
+  }).select("id,title,is_public,achievement_year").single();
+  if (error) return NextResponse.json({ error: "ثبت افتخار انجام نشد." }, { status: 400, headers: noStore });
+  return NextResponse.json({ honor: data }, { status: 201, headers: noStore });
+}
+
+export async function PATCH(request: NextRequest) {
+  const result = await manager(request);
+  if (!result.context) return result.response!;
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
+  const input = body as Record<string, unknown>;
+  if (typeof input.id !== "string" || !UUID.test(input.id) || typeof input.publish !== "boolean") return NextResponse.json({ error: "شناسه یا وضعیت انتشار معتبر نیست." }, { status: 400, headers: noStore });
+  const { data: current, error: readError } = await result.context.supabase.from("sports_honors")
+    .select("id,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
+    .eq("id", input.id).eq("tenant_id", result.context.tenantId).maybeSingle();
+  if (readError) return NextResponse.json({ error: "بررسی شرایط انتشار ناموفق بود." }, { status: 400, headers: noStore });
+  if (!current) return NextResponse.json({ error: "افتخار در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+  if (input.publish && ((current.recipient_display && !["approved","not_required"].includes(current.consent_status)) ||
+      (current.minor_subject && current.recipient_display && !current.guardian_consent_confirmed))) {
+    return NextResponse.json({ error: "برای انتشار نام یا تصویر فرد، وضعیت رضایت لازم و در مورد افراد زیر سن قانونی تأیید سرپرست باید ثبت شود." }, { status: 409, headers: noStore });
+  }
+  const update = input.publish
+    ? { is_public: true, published_at: new Date().toISOString(), published_by: result.context.user.id }
+    : { is_public: false, published_at: null, published_by: null };
+  const { data, error } = await result.context.supabase.from("sports_honors").update(update)
+    .eq("id", input.id).eq("tenant_id", result.context.tenantId).select("id,is_public,published_at").maybeSingle();
+  if (error) return NextResponse.json({ error: "تغییر وضعیت انتشار ناموفق بود." }, { status: 400, headers: noStore });
+  return NextResponse.json({ publication: data }, { headers: noStore });
+}
