@@ -69,8 +69,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+    if (!tenantSlug) {
+      return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
+    }
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("submit_sports_public_inquiry", {
+      p_tenant_slug: tenantSlug,
       p_applicant_name: fullName,
       p_sport_type: sportType,
       p_city: city,
