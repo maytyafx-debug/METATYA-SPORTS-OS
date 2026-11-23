@@ -251,12 +251,14 @@ CREATE OR REPLACE FUNCTION public.get_public_sports_facility_availability(
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
  SELECT b.starts_at,b.ends_at FROM public.sports_facility_bookings b
  JOIN public.sports_facilities f ON f.id=b.facility_id AND f.tenant_id=b.tenant_id
- WHERE b.facility_id=p_facility_id AND b.status='approved' AND f.status='active' AND f.is_public=true
+ JOIN public.sports_tenants t ON t.id=f.tenant_id AND t.status='active'
+ WHERE b.facility_id=p_facility_id AND b.status='approved' AND f.status='active' AND f.is_public=true AND f.public_booking_enabled=true
  AND b.starts_at<p_ends_at AND b.ends_at>p_starts_at
  UNION ALL
  SELECT x.starts_at,x.ends_at FROM public.sports_facility_blocks x
  JOIN public.sports_facilities f ON f.id=x.facility_id AND f.tenant_id=x.tenant_id
- WHERE x.facility_id=p_facility_id AND x.status='active' AND f.status='active' AND f.is_public=true
+ JOIN public.sports_tenants t ON t.id=f.tenant_id AND t.status='active'
+ WHERE x.facility_id=p_facility_id AND x.status='active' AND f.status='active' AND f.is_public=true AND f.public_booking_enabled=true
  AND x.starts_at<p_ends_at AND x.ends_at>p_starts_at
  ORDER BY 1;
 $$;

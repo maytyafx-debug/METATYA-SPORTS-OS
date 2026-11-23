@@ -206,3 +206,53 @@ BEGIN
 END $$;
 RESET ROLE;
 \echo 'Facility hours, maintenance blocks, approval guards, public busy intervals and audit assertions passed.'
+
+-- A published facility's calendar is still private when its tenant is suspended,
+-- and facilities without public booking enabled expose no public availability.
+INSERT INTO public.sports_facilities(id,tenant_id,name,facility_type,created_by,is_public,public_booking_enabled)
+VALUES(
+ '30000000-0000-4000-8000-000000000007',
+ '10000000-0000-4000-8000-000000000002',
+ 'Synthetic Suspended Tenant Facility','sports_hall',
+ '10000000-0000-4000-8000-000000000020',true,true
+);
+INSERT INTO public.sports_facility_bookings(
+ id,tenant_id,facility_id,requested_by,title,starts_at,ends_at,status
+) VALUES(
+ '30000000-0000-4000-8000-000000000008',
+ '10000000-0000-4000-8000-000000000002',
+ '30000000-0000-4000-8000-000000000007',
+ '10000000-0000-4000-8000-000000000020',
+ 'Synthetic Suspended Tenant Booking','2099-01-01T10:00:00Z','2099-01-01T11:00:00Z','approved'
+);
+UPDATE public.sports_tenants SET status='suspended'
+WHERE id='10000000-0000-4000-8000-000000000002';
+SET ROLE anon;
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.list_public_sports_facilities('synthetic-tenant-two');
+ IF n<>0 THEN RAISE EXCEPTION 'suspended tenant facilities appeared in public catalogue'; END IF;
+ SELECT count(*) INTO n FROM public.get_public_sports_facility_availability(
+  '30000000-0000-4000-8000-000000000007','2099-01-01T09:00:00Z','2099-01-01T12:00:00Z'
+ );
+ IF n<>0 THEN RAISE EXCEPTION 'suspended tenant availability leaked through direct facility UUID'; END IF;
+END $$;
+RESET ROLE;
+UPDATE public.sports_tenants SET status='active'
+WHERE id='10000000-0000-4000-8000-000000000002';
+UPDATE public.sports_facilities SET public_booking_enabled=false
+WHERE id='30000000-0000-4000-8000-000000000002';
+SET ROLE anon;
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.get_public_sports_facility_availability(
+  '30000000-0000-4000-8000-000000000002','2099-01-01T09:00:00Z','2099-01-01T12:00:00Z'
+ );
+ IF n<>0 THEN RAISE EXCEPTION 'disabled public booking facility exposed availability'; END IF;
+END $$;
+RESET ROLE;
+UPDATE public.sports_facilities SET public_booking_enabled=true
+WHERE id='30000000-0000-4000-8000-000000000002';
+\echo 'Suspended-tenant and disabled-public-booking availability privacy assertions passed.'
