@@ -116,9 +116,11 @@
 - [x] Preserve every existing free-text `sport_type` column and record; no automatic backfill or data rewrite is included.
 - [ ] Wire catalogue codes into member, event, inquiry, directory, honors, and sport-module forms/API contracts with compatibility validation.
 - [ ] Inventory existing distinct legacy labels in an approved isolated environment and produce an ambiguity/unmatched review report before mapping.
-- [ ] Add nullable canonical references and tested dual-read compatibility only after the mapping is reviewed and rollback is proven.
+- [x] Add nullable canonical UUID references and restrictive foreign keys for members, events, public inquiries, public directory entries, and honors; preserve all legacy `sport_type` values without backfill. Migration: `20261124001000_sports_catalogue_nullable_references.sql`.
+- [ ] Wire optional `sport_catalogue_id` validation and canonical labels into member, event, inquiry, directory, honors, and sport-module forms/API contracts; keep legacy text compatibility until approved mapping and rollback gates pass.
+- [ ] Inventory existing distinct legacy labels in an approved isolated environment and produce an ambiguity/unmatched review report before mapping.
 - [ ] Expand the initial catalogue only from an approved provincial sport/discipline list.
 
-**Evidence:** CI and migration replay passed for the parent audit commit `0a94b55e440634f0bd1239961a016c72b4aa06af` (runs `45229906137` and `45229905514`). The catalogue migration and API are newer commits and their own CI/replay runs must pass before they are considered verified.
+**Evidence:** Catalogue foundation/API commit `9bfb793f1ec86343ef4b97e2ad0a1432aacf4c4f` passed CI run `45230587449` (TypeScript, ESLint, tenant/scoring tests, dependency audit, Production build) and isolated Migration Replay run `45230587187`. Verification record: `docs/VERIFICATION_2026-11-23.md`. Nullable-reference migration `20261124001000_sports_catalogue_nullable_references.sql` was added afterward and requires its own CI and isolated Migration Replay before verification.
 
 **Safety boundary:** no live Supabase query, schema change, seed, Netlify setting, deployment, or public release was performed or authorized.
