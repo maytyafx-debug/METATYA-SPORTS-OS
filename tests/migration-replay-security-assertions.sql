@@ -399,7 +399,7 @@ BEGIN
 END $$;
 
 SET ROLE anon;
-DO $
+DO $$
 DECLARE v_sport_id uuid; v_inquiry_id uuid;
 BEGIN
  SELECT id INTO v_sport_id FROM public.list_public_sports_catalogue() WHERE code='football';
@@ -417,9 +417,9 @@ BEGIN
   RAISE EXCEPTION 'invalid canonical sport reference was accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
-END $;
+END $$;
 RESET ROLE;
-DO $
+DO $$
 DECLARE v_id uuid; v_linked_id uuid; v_sport_id uuid;
 BEGIN
  v_id:=nullif(current_setting('test.sports_catalogue_inquiry_id',true),'')::uuid;
@@ -428,5 +428,5 @@ BEGIN
  IF v_id IS NULL OR v_linked_id IS DISTINCT FROM v_sport_id THEN
   RAISE EXCEPTION 'public inquiry did not persist its canonical sport reference';
  END IF;
-END $;
+END $$;
 \echo 'Canonical public sport catalogue and inquiry-reference assertions passed.'
