@@ -36,7 +36,7 @@ export default function PublicFacilitiesPage() {
     try {
       const response = await fetch("/api/public/sports-facilities", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, facility_id: facilityId, attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
+        body: JSON.stringify({ ...form, facility_id: facilityId, starts_at: new Date(form.starts_at).toISOString(), ends_at: new Date(form.ends_at).toISOString(), attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت درخواست ناموفق بود.");
