@@ -22,7 +22,7 @@ AS $$
     SELECT 1 FROM public.sports_honors h
     WHERE h.image_path = p_path
       AND h.is_public = true
-      AND (h.recipient_display IS NULL OR h.consent_status IN ('approved','not_required'))
+      AND (h.recipient_display IS NULL OR h.consent_status = 'approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
 $$;
