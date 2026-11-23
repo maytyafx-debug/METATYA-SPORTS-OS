@@ -139,3 +139,33 @@ begin
  end if;
 end $$;
 \echo 'Sports honors storage and publication assertions passed.'
+
+
+insert into public.sports_honors(
+ tenant_id,honor_type,title,achievement_year,image_path,is_public
+) values
+(
+ '10000000-0000-4000-8000-000000000001','cup','Synthetic Published Trophy',2026,
+ '10000000-0000-4000-8000-000000000001/published-cup.jpg',true
+),
+(
+ '10000000-0000-4000-8000-000000000001','medal','Synthetic Draft Medal',2025,
+ '10000000-0000-4000-8000-000000000001/draft-medal.jpg',false
+);
+
+set role anon;
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.get_public_sports_honors('synthetic-tenant-one')
+ where title like 'Synthetic %';
+ if n<>1 then raise exception 'public honors feed exposed draft or omitted published honor'; end if;
+ if not public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/published-cup.jpg') then
+   raise exception 'published honors image should be signable';
+ end if;
+ if public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/draft-medal.jpg') then
+   raise exception 'draft honors image must remain private';
+ end if;
+end $$;
+reset role;
+\echo 'Published honors privacy and signed-media assertions passed.'
