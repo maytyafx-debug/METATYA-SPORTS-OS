@@ -144,3 +144,13 @@ Sports OS is delivered through two independent user experiences backed by the sa
 - The inquiry migration creates a tenant-scoped review queue. Only active owner/admin memberships may read or update that tenant's inquiries.
 - The migration must be applied through the approved database process before the form can accept live requests. No live database change is implied by this code commit.
 - Review status "approved" means the inquiry passed its initial review only; it does not create an athlete membership, payment, or event registration.
+
+
+### 7.5 Approved public event and result publication
+- sports_events and sports_results receive explicit is_public, published_at, and published_by fields; new records remain private by default.
+- Only active owner/admin users can change publication state through the tenant-scoped management API.
+- The public feed is exposed through get_public_sports_feed using SPORTS_PUBLIC_TENANT_SLUG and returns approved event/result fields only.
+- Public result output deliberately excludes member identifiers, names, contact details, and private notes. A result appears only when both it and its parent event are approved for publication.
+- /publication is the management workspace for approval and withdrawal; /portal renders the approved feed and does not fabricate empty statistics or unapproved content.
+- The publication migration remains unapplied to any live database. The workflow is not operational until the migration and server-side tenant configuration are completed and integration-tested.
+- News/announcements, athlete honors, payments, renewals, clubs/coaches/facilities directories, and athlete self-service remain separate pending workflows.
