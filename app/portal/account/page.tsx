@@ -60,7 +60,7 @@ export default function AthleteAccountPage() {
         const supabase = createSupabaseBrowserClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-          window.location.assign("/login");
+          window.location.assign("/login?next=/portal/athlete");
           return;
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
