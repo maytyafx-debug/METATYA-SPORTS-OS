@@ -47,7 +47,7 @@ The database proposal therefore leaves `commission_rate` and `commission_amount`
 - Support both monetary and in-kind sponsorships, but define a documented valuation method before calculating commission on non-cash benefits.
 - Reports must distinguish requested, negotiated, accepted, signed, completed, payable, paid, refunded, and disputed values.
 
-## Additional potential revenue streams (future, not part of this approval)
+## Additional revenue streams proposed for product design\n\n- **Sponsor subscriptions:** tiered access to advanced search, saved filters, campaign workspaces, shortlists, team seats and analytics. Pricing and entitlements require separate approval.\n- **Optional badges:** paid cosmetic or promotional profile badges, clearly labeled as purchased. Payment cannot grant earned/verified status or improve reputation, organic ranking or AI matching.\n\n## Other potential revenue streams (future, not part of this approval)
 
 - Optional premium athlete profile tools.
 - Sponsor campaign management and analytics subscriptions.
