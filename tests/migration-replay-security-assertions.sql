@@ -279,7 +279,7 @@ SET status='suspended'
 WHERE id='10000000-0000-4000-8000-000000000002';
 
 set role anon;
-do $
+do $$
 declare v_id uuid; n integer;
 begin
  select id into v_id from public.sports_honors
@@ -291,7 +291,7 @@ begin
  if public.can_read_public_sports_honor(
    '20000000-0000-4000-8000-000000000004'::uuid
  ) then raise exception 'public honor visibility helper accepted suspended tenant'; end if;
-end $;
+end $$;
 reset role;
 
 UPDATE public.sports_tenants
