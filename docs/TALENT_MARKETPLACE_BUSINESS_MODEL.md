@@ -62,6 +62,6 @@ These are future hypotheses, not committed pricing or current revenue.
 - No pay-to-win ranking; sponsored placement must be clearly labeled.
 - Verification status must be visible and auditable.
 - Protect athlete personal information and do not publish contact details by default.
-- Under-18 athletes require guardian consent, age-appropriate safeguards, and guardian-mediated sponsor communication.
+- The initial release excludes under-18 athletes from public discovery and sponsor requests. Any future minor-athlete pathway requires verified guardian consent, age-appropriate safeguards, and guardian-mediated communication.
 - Use clear contract templates, deliverable definitions, cancellation terms, and dispute handling.
 - Review applicable advertising, tax, payment, privacy, child-safeguarding, and sports-governance requirements before public commercial launch.
