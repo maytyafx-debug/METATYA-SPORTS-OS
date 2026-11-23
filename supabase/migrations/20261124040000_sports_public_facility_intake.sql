@@ -128,7 +128,7 @@ REVOKE ALL ON public.sports_public_facility_inquiry_decisions FROM PUBLIC,anon,a
 GRANT SELECT ON public.sports_public_facility_inquiry_decisions TO service_role;
 
 CREATE OR REPLACE FUNCTION private.audit_public_facility_inquiry_decision()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $$
 BEGIN
  IF NEW.status IS DISTINCT FROM OLD.status THEN
   INSERT INTO public.sports_public_facility_inquiry_decisions(
@@ -136,7 +136,7 @@ BEGIN
   ) VALUES(NEW.tenant_id,NEW.id,OLD.status,NEW.status,NEW.review_note,(SELECT auth.uid()));
  END IF;
  RETURN NEW;
-END; $;
+END; $$;
 DROP TRIGGER IF EXISTS sports_public_facility_inquiry_decision_audit
  ON public.sports_public_facility_inquiries;
 CREATE TRIGGER sports_public_facility_inquiry_decision_audit
