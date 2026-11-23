@@ -154,3 +154,12 @@ Sports OS is delivered through two independent user experiences backed by the sa
 - /publication is the management workspace for approval and withdrawal; /portal renders the approved feed and does not fabricate empty statistics or unapproved content.
 - The publication migration remains unapplied to any live database. The workflow is not operational until the migration and server-side tenant configuration are completed and integration-tested.
 - News/announcements, athlete honors, payments, renewals, clubs/coaches/facilities directories, and athlete self-service remain separate pending workflows.
+
+
+### 7.6 Unified public announcements and calendar
+- The public portal now uses one public feed endpoint for approved events, results, and announcements.
+- Announcement records are tenant-scoped, private by default, time-window aware, and managed by authorized tenant owners/admins through the management API.
+- The public announcement RPC returns only approved fields and excludes full internal body text, reviewer identity, and private metadata.
+- /announcements is the management workspace; /portal displays published announcements alongside approved event calendar entries and results.
+- The public feed route is explicitly exempted from interactive-session middleware while all management routes remain protected.
+- This feature remains pending database migration application, server-side tenant configuration, and integration verification; code commits do not imply production availability.
