@@ -1,17 +1,31 @@
--- Permit tenant owners/admins to enumerate active member account IDs for controlled linking.
+-- Securely expose only active member account IDs to tenant owners/admins for linking.
 -- Application migration only; do not apply to a live database without explicit approval.
 BEGIN;
 
-CREATE POLICY sports_tenant_memberships_select_admin_members
-ON public.sports_tenant_memberships FOR SELECT TO authenticated
-USING (
-  EXISTS (
-    SELECT 1 FROM public.sports_tenant_memberships admin_membership
-    WHERE admin_membership.tenant_id = sports_tenant_memberships.tenant_id
-      AND admin_membership.user_id = (SELECT auth.uid())
-      AND admin_membership.status = 'active'
-      AND admin_membership.role IN ('owner', 'admin')
-  )
-);
+CREATE OR REPLACE FUNCTION public.list_sports_member_link_candidates(p_tenant_id uuid)
+RETURNS TABLE(user_id uuid, role text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT target.user_id, target.role
+  FROM public.sports_tenant_memberships target
+  WHERE target.tenant_id = p_tenant_id
+    AND target.status = 'active'
+    AND target.role = 'member'
+    AND EXISTS (
+      SELECT 1
+      FROM public.sports_tenant_memberships manager
+      WHERE manager.tenant_id = p_tenant_id
+        AND manager.user_id = (SELECT auth.uid())
+        AND manager.status = 'active'
+        AND manager.role IN ('owner', 'admin')
+    )
+  ORDER BY target.created_at DESC;
+$$;
+
+REVOKE ALL ON FUNCTION public.list_sports_member_link_candidates(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_sports_member_link_candidates(uuid) TO authenticated;
 
 COMMIT;
