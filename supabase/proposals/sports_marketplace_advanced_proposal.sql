@@ -5,6 +5,27 @@
 -- Depends on the base sports_market_athletes/sponsors/contracts proposal.
 begin;
 
+create table if not exists public.sports_market_athlete_performance (
+  id uuid primary key default gen_random_uuid(),
+  athlete_id uuid not null references public.sports_market_athletes(id) on delete cascade,
+  sport_name varchar(100) not null,
+  discipline varchar(120),
+  performance_level varchar(40) not null,
+  result_label varchar(140),
+  result_value numeric(16,4),
+  result_unit varchar(40),
+  achieved_on date,
+  source_label varchar(180),
+  evidence_id uuid,
+  verification_status varchar(20) not null default 'unverified'
+    check (verification_status in ('unverified','pending','verified','rejected')),
+  created_at timestamptz not null default now()
+);
+create index if not exists sports_market_performance_filter_idx
+  on public.sports_market_athlete_performance(sport_name, performance_level, verification_status);
+create index if not exists sports_market_performance_athlete_idx
+  on public.sports_market_athlete_performance(athlete_id, achieved_on desc);
+
 create table if not exists public.sports_market_athlete_evidence (
   id uuid primary key default gen_random_uuid(),
   athlete_id uuid not null references public.sports_market_athletes(id) on delete cascade,
@@ -103,13 +124,25 @@ create table if not exists public.sports_market_bids (
   unique(opportunity_id, sponsor_id)
 );
 
+create table if not exists public.sports_market_sponsor_brand_assets (
+  id uuid primary key default gen_random_uuid(),
+  sponsor_id uuid not null references public.sports_market_sponsors(id) on delete cascade,
+  asset_key text not null unique,
+  original_filename varchar(255),
+  mime_type varchar(100) not null,
+  file_size_bytes bigint not null check (file_size_bytes between 1 and 5242880),
+  scan_status varchar(20) not null default 'pending' check (scan_status in ('pending','clean','rejected')),
+  approval_status varchar(20) not null default 'pending' check (approval_status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.sports_market_brand_placements (
   id uuid primary key default gen_random_uuid(),
   contract_id uuid not null references public.sports_market_contracts(id) on delete cascade,
   sponsor_id uuid not null references public.sports_market_sponsors(id) on delete restrict,
   athlete_id uuid not null references public.sports_market_athletes(id) on delete cascade,
   brand_name varchar(180) not null,
-  logo_asset_key text not null,
+  brand_asset_id uuid not null references public.sports_market_sponsor_brand_assets(id) on delete restrict,
   placement_label varchar(80) not null default 'حامی رسمی',
   starts_at timestamptz,
   ends_at timestamptz,
@@ -191,10 +224,10 @@ do $$
 declare t text;
 begin
   foreach t in array array[
-    'sports_market_athlete_evidence','sports_market_reputation_events',
+    'sports_market_athlete_performance','sports_market_athlete_evidence','sports_market_reputation_events',
     'sports_market_reputation_snapshots','sports_market_sponsor_campaigns',
     'sports_market_match_recommendations','sports_market_opportunities',
-    'sports_market_bids','sports_market_brand_placements',
+    'sports_market_bids','sports_market_sponsor_brand_assets','sports_market_brand_placements',
     'sports_market_payment_intents','sports_market_ledger_entries',
     'sports_market_sponsor_subscriptions','sports_market_badges',
     'sports_market_athlete_badges'
@@ -205,6 +238,10 @@ begin
   end loop;
 end $$;
 
+comment on table public.sports_market_athlete_performance is
+  'Structured sport-specific performance and level data; only verified rows should be used for sponsor filtering.';
+comment on table public.sports_market_sponsor_brand_assets is
+  'Sponsor-owned logo assets; activation requires malware scan and operator approval.';
 comment on table public.sports_market_reputation_snapshots is
   'Explainable reputation score snapshot; purchased badges and paid placement must never affect score.';
 comment on table public.sports_market_match_recommendations is
