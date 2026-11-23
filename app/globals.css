@@ -232,3 +232,16 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .public-honor-recipient{padding-top:8px;border-top:1px solid #254333;color:#b9efcc;font-size:11px}
 @media(max-width:900px){.public-honors-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.public-honors-grid{grid-template-columns:1fr}.public-honor-image,.public-honor-placeholder{height:190px}}
+
+
+/* Honors media upload and admin archive */
+.honor-upload-preview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid #315c43;border-radius:12px;background:#0b1b13}
+.honor-upload-preview img{width:120px;height:90px;object-fit:cover;border-radius:8px}
+.honor-upload-preview button,.admin-honor-actions button{padding:8px 11px;border:1px solid #37674c;border-radius:8px;background:#142a1e;color:#c4f0d2;font-size:11px;cursor:pointer}
+.admin-honor-summary{display:flex;align-items:center;gap:13px;min-width:0}
+.admin-honor-summary>img{width:68px;height:58px;object-fit:cover;border-radius:9px;border:1px solid #315c43}
+.admin-honor-summary p{margin:5px 0;color:#9fb8a8;font-size:11px}
+.admin-honor-summary small{color:#9bc9aa;font-size:10px}
+.admin-honor-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
+.admin-honor-actions button:disabled,.honor-upload-preview button:disabled{opacity:.5;cursor:wait}
+@media(max-width:620px){.admin-honor-summary{align-items:flex-start}.admin-honor-summary>img{width:58px;height:54px}.admin-honor-actions{justify-content:flex-start}}
