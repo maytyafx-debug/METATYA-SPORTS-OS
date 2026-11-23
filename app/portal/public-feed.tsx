@@ -16,11 +16,25 @@ type DirectoryEntry = {
   city: string; public_address: string | null; public_phone: string | null;
   website_url: string | null; description: string | null;
 };
+type Honor = {
+  id: string; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
+  title: string; competition_name: string | null; sport_type: string | null;
+  achievement_year: number; achievement_level: string | null; description: string | null;
+  image_url: string | null; recipient_display: string | null;
+};
 
-export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" }) {
+const honorLabels: Record<Honor["honor_type"], string> = {
+  championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد",
+};
+const levelLabels: Record<string, string> = {
+  local: "شهرستانی", provincial: "استانی", national: "کشوری", international: "بین‌المللی",
+};
+
+export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
+  const [honors, setHonors] = useState<Honor[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -31,11 +45,12 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         if (!response.ok) throw new Error("feed unavailable");
         return response.json();
       })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[] }) => {
+      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
           setDirectory(payload.directory ?? []);
+          setHonors(payload.honors ?? []);
         }
       })
       .catch(() => { if (active) setUnavailable(true); })
@@ -48,6 +63,24 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   const events = items.filter((item) => item.item_type === "event");
   const results = items.filter((item) => item.item_type === "result");
+
+  if (section === "honors") return (
+    <div className="public-honors-grid">
+      {honors.length === 0 ? <div className="public-empty-state"><strong>هنوز افتخار تأییدشده‌ای برای نمایش ثبت نشده است.</strong><small>پس از ثبت و تأیید جام‌ها، کاپ‌ها، مدال‌ها و عناوین قهرمانی، ویترین به‌صورت خودکار به‌روزرسانی می‌شود.</small></div> : honors.map((honor) => (
+        <article className="public-honor-card" key={honor.id}>
+          {honor.image_url ? <img className="public-honor-image" src={honor.image_url} alt={honor.title} loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏆</span><small>ILAM SPORTS HONORS</small></div>}
+          <div className="public-honor-content">
+            <span className="public-honor-type">{honorLabels[honor.honor_type]}</span>
+            <h3>{honor.title}</h3>
+            {honor.competition_name && <p>{honor.competition_name}</p>}
+            <div className="public-honor-meta"><span>{honor.sport_type || "رشته ورزشی"}</span><span>{honor.achievement_year}</span>{honor.achievement_level && <span>{levelLabels[honor.achievement_level] || honor.achievement_level}</span>}</div>
+            {honor.description && <small>{honor.description}</small>}
+            {honor.recipient_display && <strong className="public-honor-recipient">{honor.recipient_display}</strong>}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
 
   if (section === "news") return (
     <div className="public-feed-list">
