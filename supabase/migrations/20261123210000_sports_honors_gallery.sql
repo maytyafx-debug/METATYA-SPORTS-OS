@@ -82,7 +82,7 @@ RETURNS TABLE (
   achievement_year integer, achievement_level text, description text,
   image_url text, recipient_display text
 )
-LANGUAGE sql STABLE SECURITY INVOKER
+LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
   SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
