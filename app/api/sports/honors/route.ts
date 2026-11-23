@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
       !["pending","approved","not_required"].includes(consent) ||
       (recipient !== null && !["approved","not_required"].includes(consent)) ||
-      (minor && recipient !== null && !guardian) ||
+      (minor && !guardian) ||
       (competition !== null && competition.length > 200) || (sport !== null && sport.length > 100) ||
       (description !== null && description.length > 3000)) {
     return NextResponse.json({ error: "اطلاعات افتخار یا وضعیت رضایت معتبر نیست." }, { status: 400, headers: noStore });
@@ -75,7 +75,7 @@ export async function PATCH(request: NextRequest) {
   if (readError) return NextResponse.json({ error: "بررسی شرایط انتشار ناموفق بود." }, { status: 400, headers: noStore });
   if (!current) return NextResponse.json({ error: "افتخار در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
   if (input.publish && ((current.recipient_display && !["approved","not_required"].includes(current.consent_status)) ||
-      (current.minor_subject && current.recipient_display && !current.guardian_consent_confirmed))) {
+      (current.minor_subject && !current.guardian_consent_confirmed))) {
     return NextResponse.json({ error: "برای انتشار نام یا تصویر فرد، وضعیت رضایت لازم و در مورد افراد زیر سن قانونی تأیید سرپرست باید ثبت شود." }, { status: 409, headers: noStore });
   }
   const update = input.publish
