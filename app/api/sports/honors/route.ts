@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       (level !== null && !levels.has(level)) || (imagePath !== null && (!imagePathPattern.test(imagePath) || imagePath.length > 240)) ||
       (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
       !["pending","approved","not_required"].includes(consent) ||
-      (recipient !== null && !["approved","not_required"].includes(consent)) ||
+      (recipient !== null && consent !== "approved") ||
       (minor && !guardian) ||
       (competition !== null && competition.length > 200) || (sport !== null && sport.length > 100) ||
       (description !== null && description.length > 3000)) {
@@ -97,7 +97,7 @@ export async function PATCH(request: NextRequest) {
   if (input.action !== "publish" || typeof input.publish !== "boolean") {
     return NextResponse.json({ error: "عملیات درخواست معتبر نیست." }, { status: 400, headers: noStore });
   }
-  if (input.publish && ((current.recipient_display && !["approved","not_required"].includes(current.consent_status)) ||
+  if (input.publish && ((current.recipient_display && current.consent_status !== "approved") ||
       (current.minor_subject && !current.guardian_consent_confirmed))) {
     return NextResponse.json({ error: "برای انتشار نام یا تصویر فرد، وضعیت رضایت لازم و در مورد افراد زیر سن قانونی تأیید سرپرست باید ثبت شود." }, { status: 409, headers: noStore });
   }
