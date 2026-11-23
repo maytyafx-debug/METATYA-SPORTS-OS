@@ -52,3 +52,55 @@ BEGIN
 END $$;
 RESET ROLE;
 \echo 'Public facility publication gates, privacy grants and RPC checks passed.'
+
+-- Exercise the publication RPCs and append-only review audit against the synthetic
+-- facility and approved booking created by the preceding security assertions.
+UPDATE public.sports_facilities
+ SET is_public=true, public_booking_enabled=true
+ WHERE id='30000000-0000-4000-8000-000000000002'
+   AND tenant_id='10000000-0000-4000-8000-000000000001';
+
+INSERT INTO public.sports_public_facility_inquiries(
+ id,tenant_id,facility_id,applicant_name,contact_phone,requested_starts_at,requested_ends_at,
+ attendee_count,purpose,privacy_consent,contact_fingerprint
+) VALUES(
+ '30000000-0000-4000-8000-000000000004',
+ '10000000-0000-4000-8000-000000000001',
+ '30000000-0000-4000-8000-000000000002',
+ 'Synthetic Public Facility Applicant','+10000000099',
+ '2099-01-01T12:00:00Z','2099-01-01T13:00:00Z',12,'Synthetic request',true,'synthetic-public-inquiry'
+);
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+UPDATE public.sports_public_facility_inquiries
+ SET status='accepted_for_followup',review_note='Synthetic review',
+     reviewed_by='10000000-0000-4000-8000-000000000010',reviewed_at=now()
+ WHERE id='30000000-0000-4000-8000-000000000004'
+   AND tenant_id='10000000-0000-4000-8000-000000000001';
+RESET ROLE;
+
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.sports_public_facility_inquiry_decisions
+ WHERE inquiry_id='30000000-0000-4000-8000-000000000004'
+   AND from_status='pending' AND to_status='accepted_for_followup'
+   AND actor_id='10000000-0000-4000-8000-000000000010';
+ IF n<>1 THEN RAISE EXCEPTION 'public facility inquiry decision audit missing or incorrect'; END IF;
+END $$;
+
+SET ROLE anon;
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.list_public_sports_facilities('synthetic-tenant-one')
+ WHERE id='30000000-0000-4000-8000-000000000002';
+ IF n<>1 THEN RAISE EXCEPTION 'explicitly published facility missing from public RPC'; END IF;
+ SELECT count(*) INTO n FROM public.get_public_sports_facility_availability(
+  '30000000-0000-4000-8000-000000000002','2099-01-01T09:00:00Z','2099-01-01T12:00:00Z'
+ );
+ IF n<>1 THEN RAISE EXCEPTION 'public availability did not expose only approved booking interval'; END IF;
+END $$;
+RESET ROLE;
+\echo 'Public facility publication, availability, inquiry review and audit assertions passed.'
