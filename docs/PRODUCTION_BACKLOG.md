@@ -63,3 +63,35 @@
 - The live project is non-empty; treat all existing sports data as production-sensitive.
 - Legacy non-sports tables and global Auth settings remain outside this phase and must not be modified as part of Sports OS hardening.
 - The new migration is proposed only; do not apply it until the migration-source recovery and isolated test gates pass.
+
+
+## Unified Ilam Sports OS — implementation track (2026-11-23)
+
+**Accepted product boundary:** exactly one Sports OS application for the Ilam provincial sports organization, with one internal management portal and one public portal. Sport-specific capabilities are modules inside this application; they are not separate products, deployments, repositories, or default tenant boundaries. See [ADR-001](architecture/ADR-001_SINGLE_UNIFIED_ILAM_SPORTS_SYSTEM.md).
+
+### Verified implementation steps
+
+- [x] Record the single-product architecture decision in ADR-001.
+- [x] Align the root README, shared-platform requirements, domain requirements, Ilam reference notes, and platform presentation with the single-product boundary.
+- [x] Expose football and volleyball module routes from the central management portal.
+- [x] Remove the football module's hard-coded `ilam-football` tenant slug and require an authorized active organization selection when the user has multiple active memberships.
+- [x] Keep sport module routes and APIs inside the same Next.js application and release lifecycle.
+- [x] CI and isolated migration replay passed for commit `2b4e631523032eea029a805933b3f7ab07b4e8d4` (TypeScript, ESLint, tests, dependency audit, production build, migration replay and security integration).
+
+### Current change awaiting CI verification
+
+- [ ] Volleyball module now filters memberships to active organizations and clears tenant-scoped selections/data when the active organization changes. Commit: `68b58e1c5b313d185c8010f09312ee48f80acf82`. CI and isolated migration replay are pending; do not treat this change as verified until both runs finish successfully.
+
+### Remaining unified-product work
+
+- [ ] Audit every route and API for sport-specific tenant assumptions; replace only with tested organization/sport-domain contracts.
+- [ ] Define and implement the canonical sport/discipline catalogue and replace inconsistent free-text sport identifiers where safe.
+- [ ] Consolidate shared member, event, competition, result, publication, audit, and reporting contracts without breaking sport-specific domain rules.
+- [ ] Complete navigation and role-aware access across the single internal portal and public portal.
+- [ ] Complete public information architecture for news, announcements, calendars, approved results, directory, and honors using only approved public fields.
+- [ ] Add cross-module integration tests proving shared identity/organization authorization and separation of private/public data.
+- [ ] Reconcile the full migration history and verify all proposed schema changes in isolated PostgreSQL/Supabase-compatible environments.
+- [ ] Complete backup/restore drill and production readiness review.
+- [ ] Obtain separate explicit authorization before any live Supabase migration, Netlify change, or deployment.
+
+**Release gate:** no production release is authorized by this backlog entry. A successful CI run proves only the tested commit and isolated test environment; it does not authorize live database changes or publication of real athlete data.
