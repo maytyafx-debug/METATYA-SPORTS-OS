@@ -56,7 +56,9 @@ create table if not exists public.sports_market_sponsors (
 create table if not exists public.sports_market_contracts (
   id uuid primary key default gen_random_uuid(),
   athlete_id uuid not null references public.sports_market_athletes(id) on delete restrict,
+  athlete_user_id uuid not null references auth.users(id) on delete restrict,
   sponsor_id uuid not null references public.sports_market_sponsors(id) on delete restrict,
+  sponsor_user_id uuid not null references auth.users(id) on delete restrict,
   created_by uuid not null default auth.uid() references auth.users(id) on delete restrict,
   status varchar(24) not null default 'requested'
     check (status in ('requested','negotiating','accepted','declined','signed','completed','cancelled')),
@@ -110,7 +112,7 @@ using (
   profile_status = 'published'
   and profile_visibility = 'public'
   and verification_status = 'verified'
-  and (age_band <> 'under_18' or guardian_consent_status = 'approved')
+  and age_band <> 'under_18'
 );
 
 drop policy if exists sports_market_athletes_owner_read on public.sports_market_athletes;
@@ -159,14 +161,8 @@ drop policy if exists sports_market_contracts_participant_read on public.sports_
 create policy sports_market_contracts_participant_read
 on public.sports_market_contracts for select to authenticated
 using (
-  exists (
-    select 1 from public.sports_market_athletes a
-    where a.id = athlete_id and a.user_id = (select auth.uid())
-  )
-  or exists (
-    select 1 from public.sports_market_sponsors s
-    where s.id = sponsor_id and s.user_id = (select auth.uid())
-  )
+  athlete_user_id = (select auth.uid())
+  or sponsor_user_id = (select auth.uid())
 );
 
 drop policy if exists sports_market_contracts_verified_sponsor_insert on public.sports_market_contracts;
@@ -174,6 +170,8 @@ create policy sports_market_contracts_verified_sponsor_insert
 on public.sports_market_contracts for insert to authenticated
 with check (
   created_by = (select auth.uid())
+  and sponsor_user_id = (select auth.uid())
+  and athlete_user_id = (select a.user_id from public.sports_market_athletes a where a.id = athlete_id)
   and status = 'requested'
   and commission_rate is null
   and commission_amount is null
@@ -189,7 +187,7 @@ with check (
     where a.id = athlete_id
       and a.profile_status = 'published'
       and a.profile_visibility = 'public'
-      and (a.age_band <> 'under_18' or a.guardian_consent_status = 'approved')
+      and a.age_band <> 'under_18'
   )
 );
 
