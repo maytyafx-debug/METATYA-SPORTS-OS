@@ -169,3 +169,90 @@ begin
 end $$;
 reset role;
 \echo 'Published honors privacy and signed-media assertions passed.'
+
+
+-- Public inquiry review: approval creates one inactive member file, records an audit
+-- decision, and is idempotent. Applicant identity is not linked to an auth account here.
+INSERT INTO public.sports_public_inquiries (
+  id, tenant_id, applicant_name, sport_type, city, contact_phone,
+  is_minor, guardian_name, guardian_phone, guardian_consent,
+  contact_consent, phone_fingerprint, status
+) VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  'Synthetic Inquiry Approval', 'volleyball', 'Ilam', '+10000000021',
+  false, NULL, NULL, false, true, 'replay-inquiry-approval-001', 'pending'
+), (
+  '20000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000001',
+  'Synthetic Inquiry More Info', 'football', 'Ilam', '+10000000022',
+  false, NULL, NULL, false, true, 'replay-inquiry-needs-info-002', 'pending'
+), (
+  '20000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000002',
+  'Synthetic Cross Tenant Inquiry', 'volleyball', 'Ilam', '+10000000023',
+  false, NULL, NULL, false, true, 'replay-inquiry-cross-tenant-003', 'pending'
+);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+do $$
+declare first_result jsonb; second_result jsonb; v_member uuid; n integer;
+begin
+  first_result := public.review_sports_public_inquiry(
+    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+  );
+  second_result := public.review_sports_public_inquiry(
+    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+  );
+  v_member := (first_result->>'member_id')::uuid;
+  if v_member is null or (second_result->>'member_id')::uuid <> v_member
+     or coalesce((second_result->>'idempotent')::boolean,false) is not true then
+    raise exception 'approval retry was not idempotent';
+  end if;
+  select count(*) into n from public.sports_members
+    where id=v_member and tenant_id='10000000-0000-4000-8000-000000000001'
+      and full_name='Synthetic Inquiry Approval' and status='inactive';
+  if n<>1 then raise exception 'approved inquiry did not create exactly one inactive member file'; end if;
+  select count(*) into n from public.sports_public_inquiry_decisions
+    where inquiry_id='20000000-0000-4000-8000-000000000001';
+  if n<>1 then raise exception 'approval decision audit missing or duplicated'; end if;
+
+  perform public.review_sports_public_inquiry(
+    '20000000-0000-4000-8000-000000000002', 'needs_info', 'Please complete the application'
+  );
+  select count(*) into n from public.sports_public_inquiries
+    where id='20000000-0000-4000-8000-000000000002'
+      and status='needs_info' and review_note='Please complete the application'
+      and created_member_id is null;
+  if n<>1 then raise exception 'needs-info workflow failed'; end if;
+
+  begin
+    perform public.review_sports_public_inquiry(
+      '20000000-0000-4000-8000-000000000003', 'approved', NULL
+    );
+    raise exception 'cross-tenant inquiry review should be denied';
+  exception when no_data_found then
+    null;
+  end;
+end $$;
+reset role;
+
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.sports_public_inquiry_decisions
+    where inquiry_id='20000000-0000-4000-8000-000000000001'
+      and actor_id='10000000-0000-4000-8000-000000000010'
+      and to_status='approved';
+  if n<>1 then raise exception 'approved decision audit actor or status incorrect'; end if;
+  if has_table_privilege('authenticated','public.sports_public_inquiry_decisions','UPDATE')
+     or has_table_privilege('authenticated','public.sports_public_inquiry_decisions','DELETE')
+     or has_table_privilege('anon','public.sports_public_inquiry_decisions','SELECT') then
+    raise exception 'inquiry decision audit privileges are too broad';
+  end if;
+  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
+    raise exception 'anonymous inquiry review execution must be denied';
+  end if;
+end $$;
+\echo 'Public inquiry approval, audit, tenant isolation and idempotency assertions passed.'
