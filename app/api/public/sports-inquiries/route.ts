@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+type InquiryBody = {
+  fullName?: unknown;
+  sportType?: unknown;
+  city?: unknown;
+  phone?: unknown;
+  isMinor?: unknown;
+  guardianName?: unknown;
+  guardianPhone?: unknown;
+  guardianConsent?: unknown;
+  consent?: unknown;
+  website?: unknown;
+};
+
+const noStore = { "Cache-Control": "private, no-store" };
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validPhone(value: string): boolean {
+  const normalized = value.replace(/[^0-9+]/g, "");
+  return normalized.length >= 8 && normalized.length <= 20 && /^\+?[0-9]+$/.test(normalized);
+}
+
+export async function POST(request: NextRequest) {
+  let body: InquiryBody;
+  try {
+    body = await request.json() as InquiryBody;
+  } catch {
+    return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
+  }
+
+  // Honeypot: silently accept automated submissions without storing them.
+  if (text(body.website)) {
+    return NextResponse.json({ message: "درخواست شما ثبت شد و پس از بررسی پیگیری می‌شود." }, { status: 201, headers: noStore });
+  }
+
+  const fullName = text(body.fullName);
+  const sportType = text(body.sportType);
+  const city = text(body.city);
+  const phone = text(body.phone);
+  const isMinor = body.isMinor === true;
+  const guardianName = text(body.guardianName);
+  const guardianPhone = text(body.guardianPhone);
+  const guardianConsent = body.guardianConsent === true;
+  const consent = body.consent === true;
+
+  if (
+    fullName.length < 2 || fullName.length > 120 ||
+    sportType.length < 2 || sportType.length > 100 ||
+    city.length < 2 || city.length > 100 ||
+    !validPhone(phone) || !consent
+  ) {
+    return NextResponse.json({ error: "لطفاً اطلاعات الزامی و رضایت تماس را به‌درستی تکمیل کنید." }, { status: 400, headers: noStore });
+  }
+
+  if (isMinor && (
+    guardianName.length < 2 || guardianName.length > 120 ||
+    !validPhone(guardianPhone) || !guardianConsent
+  )) {
+    return NextResponse.json({ error: "برای متقاضی زیر ۱۸ سال، اطلاعات و رضایت ولی یا سرپرست الزامی است." }, { status: 400, headers: noStore });
+  }
+
+  if (!isMinor && (guardianName || guardianPhone || guardianConsent)) {
+    return NextResponse.json({ error: "اطلاعات سرپرست فقط برای متقاضی زیر ۱۸ سال ثبت می‌شود." }, { status: 400, headers: noStore });
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("submit_sports_public_inquiry", {
+      p_applicant_name: fullName,
+      p_sport_type: sportType,
+      p_city: city,
+      p_contact_phone: phone,
+      p_is_minor: isMinor,
+      p_guardian_name: isMinor ? guardianName : null,
+      p_guardian_phone: isMinor ? guardianPhone : null,
+      p_guardian_consent: isMinor && guardianConsent,
+      p_contact_consent: consent,
+    });
+
+    if (error) {
+      return NextResponse.json({ error: "ثبت درخواست در حال حاضر ممکن نیست. لطفاً بعداً دوباره تلاش کنید." }, { status: 503, headers: noStore });
+    }
+    if (!data) {
+      return NextResponse.json({ error: "برای این شماره تماس در ۲۴ ساعت گذشته تعداد درخواست مجاز ثبت شده است." }, { status: 429, headers: noStore });
+    }
+
+    return NextResponse.json(
+      { message: "درخواست شما ثبت شد و پس از بررسی مسئول مربوط پیگیری می‌شود." },
+      { status: 201, headers: noStore },
+    );
+  } catch {
+    return NextResponse.json({ error: "سرویس ثبت درخواست هنوز پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
+}
