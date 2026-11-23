@@ -18,11 +18,17 @@ export async function GET() {
     if (feedResult.error || announcementResult.error || directoryResult.error) {
       return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
     }
+    const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
+      if (!honor.image_path) return { ...honor, image_url: null };
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("sports-honors").createSignedUrl(honor.image_path, 3600);
+      return { ...honor, image_url: signedError ? null : signed?.signedUrl ?? null };
+    }));
     return NextResponse.json({
       items: feedResult.data ?? [],
       announcements: announcementResult.data ?? [],
       directory: directoryResult.data ?? [],
-      honors: honorsResult.data ?? [],
+      honors,
     }, { headers });
   } catch {
     return NextResponse.json({ error: "سرویس محتوای عمومی پیکربندی نشده است." }, { status: 503, headers });
