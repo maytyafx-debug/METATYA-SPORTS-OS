@@ -40,7 +40,8 @@ CREATE INDEX IF NOT EXISTS sports_public_facility_inquiries_rate_idx
 ALTER TABLE public.sports_public_facility_inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sports_public_facility_inquiries FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.sports_public_facility_inquiries FROM PUBLIC,anon,authenticated;
-GRANT SELECT,UPDATE ON public.sports_public_facility_inquiries TO authenticated;
+GRANT SELECT ON public.sports_public_facility_inquiries TO authenticated;
+GRANT UPDATE (status,review_note,reviewed_by,reviewed_at) ON public.sports_public_facility_inquiries TO authenticated;
 
 DROP POLICY IF EXISTS sports_public_facility_inquiries_manager_select ON public.sports_public_facility_inquiries;
 CREATE POLICY sports_public_facility_inquiries_manager_select ON public.sports_public_facility_inquiries
@@ -109,4 +110,37 @@ REVOKE ALL ON FUNCTION public.submit_public_sports_facility_inquiry(text,uuid,te
 GRANT EXECUTE ON FUNCTION public.list_public_sports_facilities(text) TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_facility_availability(uuid,timestamptz,timestamptz) TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_public_sports_facility_inquiry(text,uuid,text,text,text,timestamptz,timestamptz,integer,text,boolean) TO anon,authenticated;
+CREATE TABLE IF NOT EXISTS public.sports_public_facility_inquiry_decisions (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ tenant_id uuid NOT NULL REFERENCES public.sports_tenants(id) ON DELETE RESTRICT,
+ inquiry_id uuid NOT NULL REFERENCES public.sports_public_facility_inquiries(id) ON DELETE RESTRICT,
+ from_status text NOT NULL,
+ to_status text NOT NULL,
+ review_note text,
+ actor_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sports_public_facility_inquiry_decisions_tenant_idx
+ ON public.sports_public_facility_inquiry_decisions (tenant_id,inquiry_id,created_at DESC);
+ALTER TABLE public.sports_public_facility_inquiry_decisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sports_public_facility_inquiry_decisions FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.sports_public_facility_inquiry_decisions FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.sports_public_facility_inquiry_decisions TO service_role;
+
+CREATE OR REPLACE FUNCTION private.audit_public_facility_inquiry_decision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $
+BEGIN
+ IF NEW.status IS DISTINCT FROM OLD.status THEN
+  INSERT INTO public.sports_public_facility_inquiry_decisions(
+   tenant_id,inquiry_id,from_status,to_status,review_note,actor_id
+  ) VALUES(NEW.tenant_id,NEW.id,OLD.status,NEW.status,NEW.review_note,(SELECT auth.uid()));
+ END IF;
+ RETURN NEW;
+END; $;
+DROP TRIGGER IF EXISTS sports_public_facility_inquiry_decision_audit
+ ON public.sports_public_facility_inquiries;
+CREATE TRIGGER sports_public_facility_inquiry_decision_audit
+ AFTER UPDATE OF status ON public.sports_public_facility_inquiries
+ FOR EACH ROW EXECUTE FUNCTION private.audit_public_facility_inquiry_decision();
+
 COMMIT;
