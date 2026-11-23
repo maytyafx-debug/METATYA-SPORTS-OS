@@ -245,3 +245,34 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .admin-honor-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
 .admin-honor-actions button:disabled,.honor-upload-preview button:disabled{opacity:.5;cursor:wait}
 @media(max-width:620px){.admin-honor-summary{align-items:flex-start}.admin-honor-summary>img{width:58px;height:54px}.admin-honor-actions{justify-content:flex-start}}
+
+
+/* Unified public portal management center */
+.public-portal-admin-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.public-portal-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.public-portal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.public-portal-stats article, .public-portal-module {
+  padding: 18px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+  background: rgba(255,255,255,.025); min-width: 0;
+}
+.public-portal-stats article { display: grid; gap: 8px; }
+.public-portal-stats span, .public-portal-module p, .public-portal-note { color: #aab7b0; }
+.public-portal-stats strong { color: #eafff4; font-size: 1.35rem; overflow-wrap: anywhere; }
+.public-portal-module-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.public-portal-module { display: flex; flex-direction: column; gap: 12px; }
+.public-portal-module h3 { margin: 0; color: #eafff4; font-size: 1.05rem; }
+.public-portal-module p { margin: 6px 0 0; font-size: .9rem; }
+.public-portal-module-stats { display: flex; flex-wrap: wrap; gap: 8px; color: #c6d8ce; font-size: .84rem; }
+.public-portal-module-stats span { padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,.05); }
+.public-portal-module-link { color: #00e995; text-decoration: none; font-weight: 700; margin-top: auto; }
+.public-portal-module-link:hover { text-decoration: underline; }
+.public-portal-status { color: #d8e5de; border: 1px solid rgba(255,255,255,.15); padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+.public-portal-status.is-ready { color: #9fffd0; border-color: rgba(0,255,157,.35); background: rgba(0,255,157,.08); }
+.public-portal-status.is-error, .public-portal-error { color: #ffc2b9; }
+.public-portal-note { margin: 12px 0 0; font-size: .88rem; line-height: 1.9; }
+@media (max-width: 760px) {
+  .public-portal-stats, .public-portal-module-grid { grid-template-columns: 1fr; }
+  .public-portal-summary-heading { align-items: flex-start; flex-direction: column; }
+  .public-portal-admin-actions { width: 100%; }
+  .public-portal-admin-actions a { flex: 1; text-align: center; }
+}
