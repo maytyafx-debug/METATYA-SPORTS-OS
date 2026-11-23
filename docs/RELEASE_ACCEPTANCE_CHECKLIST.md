@@ -1,0 +1,76 @@
+# METATYA SPORT OS — Release Acceptance Checklist
+
+This checklist is the release gate for the single Ilam provincial Sports OS application and its two connected portals. A successful branch build or isolated database replay is not a production release.
+
+## Current verified branch state
+
+- Branch: `feat/sports-os-complete-product-v1`
+- Latest implementation commit at checklist creation: `029fb02423b2c1be089ce51b49b8983c4a4af913`
+- CI: PASS — [run 45257745921](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45257745921)
+- Isolated migration replay and security integration: PASS — [run 45257745917](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45257745917)
+- Scope: one Next.js application, one shared database model, one internal management portal, one public portal.
+- Live Supabase, Netlify environment, merge, and production deployment: NOT CHANGED.
+
+## Gate 1 — Code and database contract
+
+- [x] TypeScript, ESLint, existing unit tests, production dependency audit, and Next.js production build pass in CI.
+- [x] Full historical migration chain replays in isolated PostgreSQL CI.
+- [x] Tenant/RLS, member self-service, volleyball integration, public inquiry, facility booking, facility hours, maintenance-block, and audit assertions pass in isolated CI.
+- [x] Public facility discovery is restricted to active tenants and explicitly published facilities.
+- [x] Public availability is limited to active tenants and facilities with public booking enabled.
+- [x] Public facility responses are no-store to prevent stale publication state after unpublishing.
+- [x] Public busy intervals include approved bookings and active blocks only; internal reasons and applicant data are not returned.
+- [ ] Complete API/browser end-to-end tests for all roles, two tenants, public intake, account provisioning, calendar workflows, and publication revocation.
+- [ ] Complete the full role/capability matrix review for every API route and management page.
+- [ ] Finish canonical sports catalogue wiring across members, events, public inquiries, directory, honors, and sport-module forms; retain free-text compatibility until approved mapping.
+
+## Gate 2 — Live Supabase readiness
+
+Requires separate explicit authorization before any live mutation.
+
+- [ ] Read-only reconciliation of the live migration ledger and current sports schema against the branch migration chain.
+- [ ] Review every migration diff for additive behavior, constraints, indexes, RLS, grants, triggers, and rollback/forward-repair strategy.
+- [ ] Take and verify a restorable backup before applying any migration.
+- [ ] Apply approved migrations in a controlled maintenance window.
+- [ ] Run post-migration RLS checks with at least two users in two separate tenants.
+- [ ] Verify member self-service, public inquiry, booking overlap, hours, maintenance, audit, and public publication against the live schema.
+- [ ] Confirm data retention, deletion, guardian consent, and applicant contact-handling policy.
+
+## Gate 3 — Netlify configuration and deployment
+
+Requires separate explicit authorization before changing site settings or deploying.
+
+- [ ] Confirm the target Netlify site is `mtx-sportsos-7q4m9v` and verify its linked repository and branch.
+- [ ] Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the appropriate build/runtime scopes.
+- [ ] Configure `SPORTS_PUBLIC_TENANT_SLUG` only after the public organization slug is approved.
+- [ ] Configure `SUPABASE_SERVICE_ROLE_KEY` as a server/Functions-only secret only if athlete Auth provisioning is approved.
+- [ ] Confirm no service-role key or secret is exposed through client bundles, logs, source maps, or public build output.
+- [ ] Run a deploy preview first, then authenticated and anonymous smoke tests.
+- [ ] Confirm the site is not unintentionally exposed or blocked by team SSO/domain protection.
+- [ ] Confirm the final public domain, TLS, redirects, headers, and cache behavior.
+
+## Gate 4 — Organization setup and acceptance testing
+
+- [ ] Confirm the provincial organization record and its approved public slug.
+- [ ] Confirm owner/admin/staff membership assignments and least-privilege access.
+- [ ] Review the initial sport catalogue with the provincial board; current seed data is only a minimal Football/Volleyball baseline.
+- [ ] Configure and verify weekly opening hours for each published facility.
+- [ ] Review facility addresses, capacities, public descriptions, publication flags, and booking-enabled flags.
+- [ ] Run a complete test cycle: member request, manager review, account provisioning, athlete login, competition/event, result, public publication, facility request, internal decision, and audit history.
+- [ ] Verify that minors' personal information is not publicly disclosed and that guardian confirmation is required where applicable.
+- [ ] Verify CSV reports against source records and tenant boundaries.
+
+## Gate 5 — Operational readiness
+
+- [ ] Define backup schedule, retention, restore objectives, and responsible operator.
+- [ ] Complete a documented restore drill in an isolated environment.
+- [ ] Configure error monitoring, uptime checks, alert routing, and incident ownership.
+- [ ] Define data retention/deletion for public inquiries and contact details.
+- [ ] Approve privacy notice, terms, and public contact process.
+- [ ] Configure and test email/SMS/in-app notifications before representing them as active.
+- [ ] Keep payments disabled until a separate payment-provider specification, reconciliation, and receipt workflow are approved and tested.
+- [ ] Complete final security/performance review and resolve accepted high-severity findings.
+
+## Release decision
+
+Production release is permitted only when all required gates are checked, evidence is linked, and the owner explicitly approves the live database and Netlify operations. No CI result alone grants that permission.

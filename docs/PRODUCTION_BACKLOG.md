@@ -210,3 +210,14 @@
 - [ ] Configure the public tenant slug and required public Supabase environment values only after separate approval and operational review.
 
 **Operational note:** facilities with no saved weekly-hours rows retain legacy behavior and do not yet enforce opening hours. The management page explicitly warns about this. New public busy intervals include active blocks, but a real availability calendar still requires configured hours and operational acceptance testing.
+
+
+## Facility calendar security hardening — verified (2026-11-23)
+
+- [x] Public availability now requires an active tenant, an active published facility, and `public_booking_enabled=true`.
+- [x] Direct availability requests by known facility UUID do not disclose intervals for suspended tenants.
+- [x] Public facility discovery and availability use `Cache-Control: no-store`, so unpublishing is not delayed by shared cache.
+- [x] Migration replay asserts suspended-tenant and disabled-public-booking behavior.
+- [x] Latest CI run `45257745921` and Migration Replay run `45257745917` passed for commit `029fb02423b2c1be089ce51b49b8983c4a4af913`.
+
+**Release gate:** see [RELEASE_ACCEPTANCE_CHECKLIST.md](RELEASE_ACCEPTANCE_CHECKLIST.md). Live Supabase and Netlify changes remain unauthorized and were not performed.
