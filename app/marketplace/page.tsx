@@ -14,6 +14,7 @@ type Athlete = {
   bio: string | null;
   career_started_year: number | null;
   achievements: string[];
+  records: Array<{ label?: string; value?: string | number; unit?: string }>;
   sponsorship_pitch: string | null;
   verification_status: string;
 };
@@ -106,7 +107,7 @@ export default function MarketplacePage() {
       if (!response.ok) throw new Error(payload.error || "ذخیره پروفایل ناموفق بود.");
       setMessage(ageBand === "under_18"
         ? "پروفایل ثبت شد اما تا تکمیل رضایت سرپرست و بررسی مجاز، خصوصی و پیش‌نویس باقی می‌ماند."
-        : "پروفایل ورزشکار ذخیره شد.");
+        : "پروفایل ذخیره شد و پس از بررسی و تأیید متاتیا در فهرست عمومی نمایش داده می‌شود.");
       await loadAthletes();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "خطای ذخیره پروفایل");
@@ -188,6 +189,7 @@ export default function MarketplacePage() {
                 <p><strong>{athlete.sport_name}</strong>{athlete.discipline ? ` — ${athlete.discipline}` : ""}{athlete.city ? ` · ${athlete.city}` : ""}</p>
                 {athlete.bio && <p>{athlete.bio}</p>}
                 {athlete.achievements?.length > 0 && <p className="muted">افتخارات: {athlete.achievements.join("، ")}</p>}
+                {athlete.records?.length > 0 && <p className="muted">رکوردها: {athlete.records.map(record => `${record.label ?? "رکورد"}: ${record.value ?? "—"} ${record.unit ?? ""}`).join("، ")}</p>}
                 {athlete.sponsorship_pitch && <p>{athlete.sponsorship_pitch}</p>}
                 <button className="btn" type="button" onClick={() => setRequestTarget(athlete)}>درخواست اسپانسری</button>
               </div>
