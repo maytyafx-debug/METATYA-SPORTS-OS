@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { hasMarketplaceCapability, resolveMarketplaceRoles } from "@/lib/marketplace/permissions";
 
 export async function GET() {
   const supabase = await createSupabaseServerClient();
@@ -35,6 +36,11 @@ export async function POST(request: NextRequest) {
       (details && details.length > 3000) ||
       (amount !== null && (!Number.isFinite(amount) || amount < 0))) {
     return NextResponse.json({ error: "جزئیات پیشنهاد را بررسی کنید." }, { status: 400 });
+  }
+
+  const roles = await resolveMarketplaceRoles(supabase, user.id);
+  if (!roles.some(role => hasMarketplaceCapability(role, "marketplace:sponsorship:request"))) {
+    return NextResponse.json({ error: "نقش اسپانسر تأییدشده برای این حساب فعال نیست." }, { status: 403 });
   }
 
   const { data: sponsor, error: sponsorError } = await supabase
