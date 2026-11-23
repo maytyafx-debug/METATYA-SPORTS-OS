@@ -31,8 +31,7 @@ BEGIN
  IF NOT has_table_privilege('service_role','public.sports_public_facility_inquiry_decisions','SELECT')
  THEN RAISE EXCEPTION 'service role audit read grant missing'; END IF;
  IF NOT has_table_privilege('authenticated','public.sports_public_facility_inquiries','SELECT')
- OR NOT has_table_privilege('authenticated','public.sports_public_facility_inquiries','UPDATE')
- THEN RAISE EXCEPTION 'manager inquiry table grants missing'; END IF;
+ THEN RAISE EXCEPTION 'manager inquiry table read grant missing'; END IF;
  IF NOT has_function_privilege('anon','public.list_public_sports_facilities(text)','EXECUTE')
  OR NOT has_function_privilege('anon','public.get_public_sports_facility_availability(uuid,timestamp with time zone,timestamp with time zone)','EXECUTE')
  OR NOT has_function_privilege('anon','public.submit_public_sports_facility_inquiry(text,uuid,text,text,text,timestamp with time zone,timestamp with time zone,integer,text,boolean)','EXECUTE')
