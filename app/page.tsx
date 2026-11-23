@@ -118,7 +118,7 @@ export default function DashboardPage() {
   const filteredModules = useMemo(() => {
     const query = moduleSearch.trim().toLocaleLowerCase("fa");
     return navigation.filter((item) => {
-      if (item.id === "overview" || item.id === "athletes" || item.id === "competitions") return false;
+      if (item.id === "overview" || item.id === "athletes") return false;
       if (!query) return true;
       const detail = plannedModules[item.id];
       return [item.title, detail?.description, detail?.status].some((value) =>
@@ -392,7 +392,7 @@ export default function DashboardPage() {
                 </div>
               </section>
 
-              <section className="content-panel" id="competitions">
+              <section className="content-panel" id="events-calendar">
                 <div className="section-heading">
                   <div><span className="eyebrow">EVENTS & CALENDAR</span><h3>رویدادها و تقویم اجرایی</h3></div>
                   <span className="status-chip status-live">ثبت رویداد فعال</span>
