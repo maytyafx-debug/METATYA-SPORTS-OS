@@ -50,6 +50,7 @@ const navigation = [
   { id: "referees", title: "بانک اطلاعات داوران", group: "بانک اطلاعات" },
   { id: "honors", title: "پرونده قهرمانان", group: "بانک اطلاعات" },
   { id: "competitions", title: "مدیریت مسابقات و ثبت‌نام", group: "عملیات" },
+  { id: "facilities", title: "مدیریت سالن‌ها و رزرو", group: "عملیات" },
   { id: "fees", title: "شهریه و پرداخت‌ها", group: "عملیات" },
   { id: "documents", title: "اسناد و مکاتبات", group: "پشتیبانی" },
   { id: "finance", title: "امور مالی", group: "پشتیبانی" },
@@ -71,7 +72,8 @@ const plannedModules: Record<string, { description: string; status: string }> = 
   finance: { description: "بودجه، دریافت‌ها، هزینه‌ها و گزارش‌های مالی با دسترسی تفکیک‌شده.", status: "در نقشه اجرا" },
   assets: { description: "فهرست اموال، اماکن، تجهیزات، تحویل و سوابق نگهداری.", status: "در نقشه اجرا" },
   communications: { description: "اطلاعیه‌ها، پیام‌ها، اعلان‌ها و یادآوری‌های زمان‌بندی‌شده.", status: "در نقشه اجرا" },
-  reports: { description: "گزارش‌های مدیریتی، شاخص‌های عملکرد و خروجی‌های مجاز.", status: "در نقشه اجرا" },
+  facilities: { description: "ثبت سالن‌ها و اماکن، درخواست رزرو، تأیید مسئول و جلوگیری از تداخل زمان‌بندی.", status: "API و صفحه رزرو اضافه شد" },
+  reports: { description: "گزارش‌های تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و رزروها با فیلتر تاریخ و خروجی CSV.", status: "API و صفحه گزارش‌گیری اضافه شد" },
   security: { description: "مدیریت کاربران، نقش‌ها، مجوزها و سوابق رویدادهای حساس.", status: "نیازمند تکمیل کنترل دسترسی" },
   settings: { description: "تنظیمات سازمان، تقویم، دسته‌بندی‌ها و پیکربندی ماژول‌ها.", status: "در نقشه اجرا" },
 };
@@ -329,6 +331,8 @@ export default function DashboardPage() {
             <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
             <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
             <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
+            <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
+            <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
