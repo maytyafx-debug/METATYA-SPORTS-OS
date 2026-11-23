@@ -92,14 +92,14 @@ CREATE POLICY sports_facility_blocks_manager_update ON public.sports_facility_bl
  WITH CHECK ((SELECT private.has_active_tenant_role(tenant_id,ARRAY['owner','admin','staff']::text[])));
 
 CREATE OR REPLACE FUNCTION private.validate_sports_facility_timezone()
-RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $
+RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_timezone_names WHERE name=NEW.timezone) THEN
   RAISE EXCEPTION 'facility timezone must be a valid IANA timezone' USING ERRCODE='22023';
  END IF;
  RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS sports_facility_timezone_guard ON public.sports_facilities;
 CREATE TRIGGER sports_facility_timezone_guard BEFORE INSERT OR UPDATE OF timezone
  ON public.sports_facilities FOR EACH ROW EXECUTE FUNCTION private.validate_sports_facility_timezone();
