@@ -6,6 +6,20 @@ const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const types = new Set(["championship", "cup", "medal", "title", "achievement"]);
 const levels = new Set(["local", "provincial", "national", "international"]);
+function isTenantHonorImageUrl(value: string, tenantId: string) {
+  try {
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    if (!base) return false;
+    const expected = new URL(base);
+    const candidate = new URL(value);
+    return candidate.protocol === "https:"
+      && candidate.origin === expected.origin
+      && candidate.pathname.startsWith(`/storage/v1/object/public/sports-honors/${tenantId}/`);
+  } catch {
+    return false;
+  }
+}
+
 
 async function manager(request: NextRequest) {
   const context = await resolveTenant(request);
@@ -43,7 +57,7 @@ export async function POST(request: NextRequest) {
   const sport = input.sport_type == null || input.sport_type === "" ? null : String(input.sport_type).trim();
   const description = input.description == null || input.description === "" ? null : String(input.description).trim();
   if (!types.has(honorType) || title.length < 3 || title.length > 200 || !Number.isInteger(year) || year < 1900 || year > 2200 ||
-      (level !== null && !levels.has(level)) || (imageUrl !== null && (!imageUrl.startsWith("https://") || imageUrl.length > 2000)) ||
+      (level !== null && !levels.has(level)) || (imageUrl !== null && (!isTenantHonorImageUrl(imageUrl, result.context.tenantId) || imageUrl.length > 2000)) ||
       (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
       !["pending","approved","not_required"].includes(consent) ||
       (recipient !== null && !["approved","not_required"].includes(consent)) ||
