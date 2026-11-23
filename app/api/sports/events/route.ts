@@ -37,20 +37,20 @@ export async function POST(req: NextRequest) {
   }
 
   const body: unknown = await req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "ساختار اطلاعات رویداد معتبر نیست." }, { status: 400 });
+  }
+  const input = body as Record<string, unknown>;
   if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body) ||
-    typeof body.title !== "string" ||
-    body.title.trim().length < 2 ||
-    body.title.trim().length > 200 ||
-    typeof body.event_date !== "string" ||
-    Number.isNaN(Date.parse(body.event_date))
+    typeof input.title !== "string" ||
+    input.title.trim().length < 2 ||
+    input.title.trim().length > 200 ||
+    typeof input.event_date !== "string" ||
+    Number.isNaN(Date.parse(input.event_date))
   ) {
     return NextResponse.json({ error: "عنوان و تاریخ معتبر رویداد الزامی است." }, { status: 400 });
   }
 
-  const input = body as Record<string, unknown>;
   const sportType = typeof input.sport_type === "string" ? input.sport_type.trim() : null;
   const location = typeof input.location === "string" ? input.location.trim() : null;
   if ((sportType !== null && sportType.length > 100) || (location !== null && location.length > 200)) {
@@ -61,9 +61,9 @@ export async function POST(req: NextRequest) {
     .from("sports_events")
     .insert({
       tenant_id: context.tenantId,
-      title: (input.title as string).trim(),
+      title: input.title.trim(),
       sport_type: sportType,
-      event_date: new Date(input.event_date as string).toISOString(),
+      event_date: new Date(input.event_date).toISOString(),
       location,
     })
     .select("id,title,sport_type,event_date,location,status")
