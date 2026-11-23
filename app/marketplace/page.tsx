@@ -28,6 +28,10 @@ export default function MarketplacePage() {
   const [signedIn, setSignedIn] = useState(false);
   const [fullName, setFullName] = useState("");
   const [sportName, setSportName] = useState("");
+  const [discipline, setDiscipline] = useState("");
+  const [careerYear, setCareerYear] = useState("");
+  const [achievementsText, setAchievementsText] = useState("");
+  const [recordsText, setRecordsText] = useState("[]");
   const [city, setCity] = useState("");
   const [bio, setBio] = useState("");
   const [pitch, setPitch] = useState("");
@@ -90,10 +94,13 @@ export default function MarketplacePage() {
     setBusy(true);
     setMessage("");
     try {
+      let records: unknown;
+      try { records = JSON.parse(recordsText); } catch { throw new Error("رکوردها باید JSON معتبر باشند."); }
+      if (!Array.isArray(records)) throw new Error("رکوردها باید به‌صورت آرایه JSON وارد شوند.");
       const response = await fetch("/api/marketplace/athletes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ full_name: fullName, sport_name: sportName, city, bio, sponsorship_pitch: pitch, age_band: ageBand }),
+        body: JSON.stringify({ full_name: fullName, sport_name: sportName, discipline, career_started_year: careerYear || null, achievements: achievementsText.split("،").map(value => value.trim()).filter(Boolean), records, city, bio, sponsorship_pitch: pitch, age_band: ageBand }),
       });
       const payload = await response.json() as ApiMessage;
       if (!response.ok) throw new Error(payload.error || "ذخیره پروفایل ناموفق بود.");
@@ -222,9 +229,13 @@ export default function MarketplacePage() {
             <form className="form-grid" onSubmit={saveAthlete}>
               <div className="field"><label htmlFor="athlete-name">نام نمایشی</label><input id="athlete-name" required maxLength={150} value={fullName} onChange={event => setFullName(event.target.value)}/></div>
               <div className="field"><label htmlFor="athlete-sport">رشته ورزشی</label><input id="athlete-sport" required maxLength={100} value={sportName} onChange={event => setSportName(event.target.value)} placeholder="هر رشته ورزشی"/></div>
+              <div className="field"><label htmlFor="athlete-discipline">گرایش / ماده تخصصی</label><input id="athlete-discipline" maxLength={120} value={discipline} onChange={event => setDiscipline(event.target.value)}/></div>
+              <div className="field"><label htmlFor="career-year">سال شروع فعالیت</label><input id="career-year" type="number" min="1900" max={new Date().getFullYear()} value={careerYear} onChange={event => setCareerYear(event.target.value)}/></div>
               <div className="field"><label htmlFor="athlete-city">شهر</label><input id="athlete-city" maxLength={120} value={city} onChange={event => setCity(event.target.value)}/></div>
               <div className="field"><label htmlFor="age-band">رده سنی</label><select id="age-band" value={ageBand} onChange={event => setAgeBand(event.target.value)}><option value="undisclosed">اعلام‌نشده</option><option value="under_18">زیر ۱۸ سال</option><option value="18_plus">۱۸ سال به بالا</option></select></div>
               <div className="field full"><label htmlFor="athlete-bio">معرفی و سوابق</label><textarea id="athlete-bio" rows={3} maxLength={2000} value={bio} onChange={event => setBio(event.target.value)}/></div>
+              <div className="field full"><label htmlFor="athlete-achievements">افتخارات (با ویرگول فارسی جدا کنید)</label><textarea id="athlete-achievements" rows={2} maxLength={3000} value={achievementsText} onChange={event => setAchievementsText(event.target.value)}/></div>
+              <div className="field full"><label htmlFor="athlete-records">رکوردها (آرایه JSON)</label><textarea id="athlete-records" rows={3} value={recordsText} onChange={event => setRecordsText(event.target.value)}/></div>
               <div className="field full"><label htmlFor="athlete-pitch">درخواست یا هدف اسپانسری</label><textarea id="athlete-pitch" rows={3} maxLength={2000} value={pitch} onChange={event => setPitch(event.target.value)}/></div>
               <div className="field full"><button className="btn" disabled={busy}>ذخیره پروفایل</button></div>
             </form>
