@@ -327,6 +327,8 @@ export default function DashboardPage() {
             <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
             <Link href="/honors" className="button button-quiet">ویترین افتخارات</Link>
             <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
+            <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
+            <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
