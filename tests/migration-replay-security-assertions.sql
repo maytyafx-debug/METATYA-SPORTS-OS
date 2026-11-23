@@ -282,9 +282,15 @@ set role anon;
 do $$
 declare v_id uuid; n integer;
 begin
- select id into v_id from public.sports_honors
- where id = '20000000-0000-4000-8000-000000000004'::uuid;
- if v_id is not null then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
+ begin
+   select id into v_id from public.sports_honors
+   where id = '20000000-0000-4000-8000-000000000004'::uuid;
+   if v_id is not null then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
+ exception when insufficient_privilege then
+   -- Direct table access is intentionally unavailable to anon in this schema;
+   -- public reads are exposed through the guarded SECURITY DEFINER function.
+   v_id := null;
+ end;
  if public.can_read_public_sports_honor_image(
    '10000000-0000-4000-8000-000000000002/suspended-honor.jpg'
  ) then raise exception 'signed-media guard exposed suspended tenant content'; end if;
