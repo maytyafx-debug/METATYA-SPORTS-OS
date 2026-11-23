@@ -8,9 +8,15 @@ const managers = new Set(["owner", "admin", "staff"]);
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  const { data, error } = await context.supabase.from("sports_facility_bookings")
+
+  let query = context.supabase.from("sports_facility_bookings")
     .select("id,facility_id,requested_by,title,purpose,starts_at,ends_at,attendee_count,status,decision_note,reviewed_by,reviewed_at,created_at,sports_facilities!inner(name,facility_type)")
-    .eq("tenant_id", context.tenantId).order("starts_at", { ascending: false }).limit(300);
+    .eq("tenant_id", context.tenantId);
+
+  // Managers may review the organization queue; other members see only their own requests.
+  if (!managers.has(context.role)) query = query.eq("requested_by", context.user.id);
+
+  const { data, error } = await query.order("starts_at", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ error: "دریافت درخواست‌های رزرو ناموفق بود." }, { status: 500, headers: noStore });
   return NextResponse.json({ bookings: data ?? [] }, { headers: noStore });
 }
