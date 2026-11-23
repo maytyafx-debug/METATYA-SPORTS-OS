@@ -103,3 +103,22 @@
 - [ ] Obtain separate explicit authorization before any live Supabase migration, Netlify change, or deployment.
 
 **Release gate:** no production release is authorized by this backlog entry. A successful CI run proves only the tested commit and isolated test environment; it does not authorize live database changes or publication of real athlete data.
+
+
+## Canonical sports catalogue — implementation (2026-11-23)
+
+- [x] Add shared, non-tenant-owned `sports_catalogue` with stable UUID/code, Persian and English labels, sport/discipline kind, parent reference, active/retired status, and ordering.
+- [x] Seed only the already implemented Football and Volleyball modules; this is a minimal baseline, not an exhaustive provincial sport inventory.
+- [x] Add `sports_catalogue_aliases` for conservative legacy label matching (Persian and English variants).
+- [x] Enable and force RLS on both catalogue tables; authenticated reads require an active membership in an active organization. No anonymous read or tenant-scoped catalogue writes are granted.
+- [x] Add authenticated `GET /api/sports/catalogue` using the shared tenant resolver and private no-store caching.
+- [x] Document stable identifiers, API contract, security, and non-destructive migration rules in `SPORTS_CATALOGUE_CONTRACT.md`.
+- [x] Preserve every existing free-text `sport_type` column and record; no automatic backfill or data rewrite is included.
+- [ ] Wire catalogue codes into member, event, inquiry, directory, honors, and sport-module forms/API contracts with compatibility validation.
+- [ ] Inventory existing distinct legacy labels in an approved isolated environment and produce an ambiguity/unmatched review report before mapping.
+- [ ] Add nullable canonical references and tested dual-read compatibility only after the mapping is reviewed and rollback is proven.
+- [ ] Expand the initial catalogue only from an approved provincial sport/discipline list.
+
+**Evidence:** CI and migration replay passed for the parent audit commit `0a94b55e440634f0bd1239961a016c72b4aa06af` (runs `45229906137` and `45229905514`). The catalogue migration and API are newer commits and their own CI/replay runs must pass before they are considered verified.
+
+**Safety boundary:** no live Supabase query, schema change, seed, Netlify setting, deployment, or public release was performed or authorized.
