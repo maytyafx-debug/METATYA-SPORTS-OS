@@ -38,6 +38,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "جزئیات پیشنهاد را بررسی کنید." }, { status: 400 });
   }
 
+  const { data: athlete, error: athleteError } = await supabase
+    .from("sports_market_athletes")
+    .select("id,user_id,age_band,profile_status,profile_visibility,verification_status")
+    .eq("id", athleteId)
+    .maybeSingle();
+  if (athleteError || !athlete || athlete.age_band === "under_18" || athlete.profile_status !== "published" || athlete.profile_visibility !== "public" || athlete.verification_status !== "verified") {
+    return NextResponse.json({ error: "این پروفایل برای دریافت درخواست اسپانسری واجد شرایط نیست." }, { status: 404 });
+  }
+
   const roles = await resolveMarketplaceRoles(supabase, user.id);
   if (!roles.some(role => hasMarketplaceCapability(role, "marketplace:sponsorship:request"))) {
     return NextResponse.json({ error: "نقش اسپانسر تأییدشده برای این حساب فعال نیست." }, { status: 403 });
@@ -57,7 +66,9 @@ export async function POST(request: NextRequest) {
     .from("sports_market_contracts")
     .insert({
       athlete_id: athleteId,
+      athlete_user_id: athlete.user_id,
       sponsor_id: sponsor.id,
+      sponsor_user_id: user.id,
       created_by: user.id,
       status: "requested",
       proposal_title: title,
