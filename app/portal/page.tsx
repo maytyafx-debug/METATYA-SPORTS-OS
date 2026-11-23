@@ -107,10 +107,7 @@ export default function PublicSportsPortalPage() {
           <h2>قهرمانان و افتخارات</h2>
           <p>این بخش برای معرفی افتخارات تأییدشده با رعایت رضایت و حریم خصوصی ورزشکاران در نظر گرفته شده است.</p>
         </div>
-        <div className="public-empty-state">
-          <strong>بخش بانک افتخارات در حال آماده‌سازی است.</strong>
-          <small>تا زمان ایجاد منبع داده و فرآیند تأیید مستقل، نام یا عنوان ساختگی در این قسمت منتشر نمی‌شود.</small>
-        </div>
+        <PublicSportsFeed section="honors" />
       </section>
 
       <section className="public-section" id="directory">
