@@ -56,8 +56,8 @@ DECLARE
   v_fingerprint text;
   v_id uuid;
 BEGIN
-  v_phone := regexp_replace(coalesce(p_contact_phone, ''), '[^0-9+]', '', 'g');
-  v_guardian_phone := regexp_replace(coalesce(p_guardian_phone, ''), '[^0-9+]', '', 'g');
+  v_phone := regexp_replace(translate(coalesce(p_contact_phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9+]', '', 'g');
+  v_guardian_phone := regexp_replace(translate(coalesce(p_guardian_phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9+]', '', 'g');
 
   IF length(trim(coalesce(p_applicant_name, ''))) NOT BETWEEN 2 AND 120
     OR length(trim(coalesce(p_sport_type, ''))) NOT BETWEEN 2 AND 100
