@@ -11,10 +11,16 @@ type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
   starts_at: string | null; published_at: string | null;
 };
+type DirectoryEntry = {
+  id: string; entry_type: "club" | "facility"; name: string; sport_type: string | null;
+  city: string; public_address: string | null; public_phone: string | null;
+  website_url: string | null; description: string | null;
+};
 
 export default function PublicSportsFeed() {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -25,10 +31,11 @@ export default function PublicSportsFeed() {
         if (!response.ok) throw new Error("feed unavailable");
         return response.json();
       })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[] }) => {
+       .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[] }) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
+          setDirectory(payload.directory ?? []);
         }
       })
       .catch(() => { if (active) setUnavailable(true); })
@@ -59,6 +66,22 @@ export default function PublicSportsFeed() {
             <strong>{item.title}</strong>
             <p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p>
             {item.item_type === "result" && <small>امتیاز: {item.score ?? "—"} · رتبه: {item.rank ?? "—"}</small>}
+          </article>
+        ))}
+      </section>
+      <section className="public-feed-group">
+        <h3>باشگاه‌ها و مراکز ورزشی</h3>
+        {directory.length === 0 ? <p className="public-feed-muted">فهرست عمومی مراکز و باشگاه‌های تأییدشده هنوز منتشر نشده است.</p> : directory.map((entry) => (
+          <article className="public-feed-card" key={entry.id}>
+            <span className="public-eyebrow">{entry.entry_type === "club" ? "باشگاه ورزشی" : "مرکز ورزشی"}</span>
+            <strong>{entry.name}</strong>
+            <p>{entry.city} · {entry.sport_type || "رشته‌های ورزشی"}</p>
+            {entry.description && <p>{entry.description}</p>}
+            {entry.public_address && <small>نشانی: {entry.public_address}</small>}
+            <div className="public-directory-links">
+              {entry.public_phone && <a href={`tel:${entry.public_phone}`}>تماس: {entry.public_phone}</a>}
+              {entry.website_url && <a href={entry.website_url} target="_blank" rel="noreferrer">وب‌سایت</a>}
+            </div>
           </article>
         ))}
       </section>
