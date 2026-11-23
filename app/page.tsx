@@ -418,7 +418,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="content-panel" id="organization">
+          <section className="content-panel" id="organization-context">
             <div className="section-heading"><div><span className="eyebrow">ORGANIZATION CONTEXT</span><h3>ساختار و محدوده سازمانی</h3></div><span className="status-chip status-live">انتخاب سازمان فعال</span></div>
             <p className="module-note">اطلاعات این پنل بر اساس عضویت معتبر حساب و سازمان انتخاب‌شده بارگذاری می‌شود. مدیریت کامل ساختار سازمانی در مرحله توسعه بعدی قرار دارد.</p>
           </section>
