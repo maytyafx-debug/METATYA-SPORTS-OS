@@ -40,16 +40,29 @@ export async function POST(request: NextRequest) {
   const input = body as Record<string, unknown>;
   const fullName = typeof input.full_name === "string" ? input.full_name.trim() : "";
   const sportName = typeof input.sport_name === "string" ? input.sport_name.trim() : "";
+  const discipline = typeof input.discipline === "string" ? input.discipline.trim() : null;
   const city = typeof input.city === "string" ? input.city.trim() : null;
   const bio = typeof input.bio === "string" ? input.bio.trim() : null;
   const pitch = typeof input.sponsorship_pitch === "string" ? input.sponsorship_pitch.trim() : null;
   const ageBand = input.age_band === "under_18" ? "under_18" : input.age_band === "18_plus" ? "18_plus" : "undisclosed";
+  const careerYear = input.career_started_year == null || input.career_started_year === ""
+    ? null : Number(input.career_started_year);
+  const achievements = Array.isArray(input.achievements) ? input.achievements : [];
+  const records = Array.isArray(input.records) ? input.records : [];
 
   if (fullName.length < 2 || fullName.length > 150 || sportName.length < 2 || sportName.length > 100) {
     return NextResponse.json({ error: "نام و رشته ورزشی معتبر الزامی است." }, { status: 400, headers: NO_STORE });
   }
-  if ((city && city.length > 120) || (bio && bio.length > 2000) || (pitch && pitch.length > 2000)) {
-    return NextResponse.json({ error: "یکی از فیلدها بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
+  if ((discipline && discipline.length > 120) || (city && city.length > 120) ||
+      (bio && bio.length > 2000) || (pitch && pitch.length > 2000) ||
+      (careerYear !== null && (!Number.isInteger(careerYear) || careerYear < 1900 || careerYear > new Date().getFullYear()))) {
+    return NextResponse.json({ error: "یکی از فیلدهای پروفایل معتبر نیست." }, { status: 400, headers: NO_STORE });
+  }
+  if (achievements.length > 30 || achievements.some(value => typeof value !== "string" || value.trim().length > 150)) {
+    return NextResponse.json({ error: "فهرست افتخارات معتبر نیست." }, { status: 400, headers: NO_STORE });
+  }
+  if (records.length > 50 || records.some(value => !value || typeof value !== "object" || Array.isArray(value))) {
+    return NextResponse.json({ error: "ساختار رکوردها معتبر نیست." }, { status: 400, headers: NO_STORE });
   }
 
   const isMinor = ageBand === "under_18";
@@ -59,16 +72,20 @@ export async function POST(request: NextRequest) {
       user_id: user.id,
       full_name: fullName,
       sport_name: sportName,
+      discipline,
       city,
       bio,
       sponsorship_pitch: pitch,
+      career_started_year: careerYear,
+      achievements: achievements.map(value => (value as string).trim()).filter(Boolean),
+      records,
       age_band: ageBand,
       guardian_consent_status: isMinor ? "pending" : "not_required",
       profile_visibility: isMinor ? "private" : "public",
       profile_status: isMinor ? "draft" : "published",
       verification_status: "unverified",
     }, { onConflict: "user_id" })
-    .select("id,full_name,sport_name,city,profile_status,profile_visibility,guardian_consent_status,verification_status")
+    .select("id,full_name,sport_name,discipline,city,profile_status,profile_visibility,guardian_consent_status,verification_status")
     .single();
 
   if (error) {
