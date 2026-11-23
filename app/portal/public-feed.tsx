@@ -17,7 +17,7 @@ type DirectoryEntry = {
   website_url: string | null; description: string | null;
 };
 
-export default function PublicSportsFeed() {
+export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
@@ -31,7 +31,7 @@ export default function PublicSportsFeed() {
         if (!response.ok) throw new Error("feed unavailable");
         return response.json();
       })
-       .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[] }) => {
+      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[] }) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
@@ -44,47 +44,65 @@ export default function PublicSportsFeed() {
   }, []);
 
   if (loading) return <div className="public-empty-state"><strong>در حال دریافت اطلاعات رسمی…</strong></div>;
-  if (unavailable) return <div className="public-empty-state"><strong>محتوای رسمی در حال حاضر در دسترس نیست.</strong><small>اتصال درگاه عمومی یا سرویس انتشار هنوز تکمیل نشده است.</small></div>;
+  if (unavailable) return <div className="public-empty-state"><strong>محتوای رسمی در دسترس نیست.</strong><small>اتصال سرویس انتشار عمومی هنوز در محیط اجرا پیکربندی نشده است.</small></div>;
 
-  return (
-    <div className="public-feed-list" aria-live="polite">
-      <section className="public-feed-group">
-        <h3>اخبار و اطلاعیه‌های رسمی</h3>
-        {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
-          <article className="public-feed-card" key={item.id}>
-            <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
-            <strong>{item.title}</strong><p>{item.summary}</p>
-            {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
-          </article>
-        ))}
-      </section>
-      <section className="public-feed-group">
-        <h3>تقویم، رویدادها و نتایج</h3>
-        {items.length === 0 ? <p className="public-feed-muted">هنوز رویداد یا نتیجه تأییدشده‌ای منتشر نشده است.</p> : items.map((item) => (
-          <article className="public-feed-card" key={item.item_type + item.item_id}>
-            <span className="public-eyebrow">{item.item_type === "event" ? "رویداد رسمی" : "نتیجه تأییدشده"}</span>
-            <strong>{item.title}</strong>
-            <p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p>
-            {item.item_type === "result" && <small>امتیاز: {item.score ?? "—"} · رتبه: {item.rank ?? "—"}</small>}
-          </article>
-        ))}
-      </section>
-      <section className="public-feed-group">
-        <h3>باشگاه‌ها و مراکز ورزشی</h3>
-        {directory.length === 0 ? <p className="public-feed-muted">فهرست عمومی مراکز و باشگاه‌های تأییدشده هنوز منتشر نشده است.</p> : directory.map((entry) => (
-          <article className="public-feed-card" key={entry.id}>
-            <span className="public-eyebrow">{entry.entry_type === "club" ? "باشگاه ورزشی" : "مرکز ورزشی"}</span>
-            <strong>{entry.name}</strong>
-            <p>{entry.city} · {entry.sport_type || "رشته‌های ورزشی"}</p>
-            {entry.description && <p>{entry.description}</p>}
-            {entry.public_address && <small>نشانی: {entry.public_address}</small>}
-            <div className="public-directory-links">
-              {entry.public_phone && <a href={`tel:${entry.public_phone}`}>تماس: {entry.public_phone}</a>}
-              {entry.website_url && <a href={entry.website_url} target="_blank" rel="noreferrer">وب‌سایت</a>}
-            </div>
-          </article>
-        ))}
-      </section>
+  const events = items.filter((item) => item.item_type === "event");
+  const results = items.filter((item) => item.item_type === "result");
+
+  if (section === "news") return (
+    <div className="public-feed-list">
+      {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
+        <article className="public-feed-card" key={item.id}>
+          <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
+          <strong>{item.title}</strong><p>{item.summary}</p>
+          {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+        </article>
+      ))}
     </div>
   );
+
+  if (section === "calendar") return (
+    <div className="public-feed-list">
+      {events.length === 0 ? <p className="public-feed-muted">در حال حاضر رویداد یا مسابقه منتشرشده‌ای در تقویم وجود ندارد.</p> : (
+        <div className="public-table-wrap"><table className="public-data-table">
+          <thead><tr><th>رویداد / مسابقه</th><th>رشته</th><th>تاریخ</th><th>محل برگزاری</th></tr></thead>
+          <tbody>{events.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.location || "اعلام نشده"}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+
+  if (section === "results") return (
+    <div className="public-feed-list">
+      {results.length === 0 ? <p className="public-feed-muted">هنوز نتیجه‌ای برای انتشار عمومی تأیید نشده است.</p> : (
+        <div className="public-table-wrap"><table className="public-data-table">
+          <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>امتیاز</th><th>رتبه</th></tr></thead>
+          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
+        </table></div>
+      )}
+      <small className="public-data-note">نتایج فقط پس از انتشار رسمی نمایش داده می‌شوند؛ اطلاعات هویتی ورزشکاران در این جدول ارائه نمی‌شود.</small>
+    </div>
+  );
+
+  if (section === "directory") return (
+    <div className="public-feed-list">
+      {directory.length === 0 ? <p className="public-feed-muted">هنوز باشگاه یا مرکز ورزشی برای نمایش عمومی منتشر نشده است.</p> : directory.map((entry) => (
+        <article className="public-feed-card" key={entry.id}>
+          <span className="public-eyebrow">{entry.entry_type === "club" ? "باشگاه ورزشی" : "مرکز ورزشی"}</span>
+          <strong>{entry.name}</strong><p>{entry.city} · {entry.sport_type || "رشته‌های ورزشی"}</p>
+          {entry.description && <p>{entry.description}</p>}
+          {entry.public_address && <small>نشانی: {entry.public_address}</small>}
+          <div className="public-directory-links">
+            {entry.public_phone && <a href={`tel:${entry.public_phone}`}>تماس: {entry.public_phone}</a>}
+            {entry.website_url && <a href={entry.website_url} target="_blank" rel="noreferrer">وب‌سایت</a>}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+
+  return <div className="public-feed-list">
+    <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong>{item.title}</strong><p>{item.summary}</p></article>)}</section>
+    <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
+  </div>;
 }
