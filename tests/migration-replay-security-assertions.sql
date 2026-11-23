@@ -269,9 +269,9 @@ end $$;
 -- Public honors must be hidden through both direct table RLS and signed-media checks
 -- whenever the owning tenant is suspended.
 INSERT INTO public.sports_honors(
- tenant_id,honor_type,title,achievement_year,image_path,is_public
+ id,tenant_id,honor_type,title,achievement_year,image_path,is_public
 ) VALUES (
- '10000000-0000-4000-8000-000000000002','medal','Synthetic Suspended Tenant Honor',2026,
+ '20000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000002','medal','Synthetic Suspended Tenant Honor',2026,
  '10000000-0000-4000-8000-000000000002/suspended-honor.jpg',true
 );
 UPDATE public.sports_tenants
@@ -283,14 +283,13 @@ do $
 declare v_id uuid; n integer;
 begin
  select id into v_id from public.sports_honors
- where id = '10000000-0000-4000-8000-000000000002'::uuid
-   and title='Synthetic Suspended Tenant Honor';
+ where id = '20000000-0000-4000-8000-000000000004'::uuid;
  if v_id is not null then raise exception 'direct honors RLS exposed suspended tenant content'; end if;
  if public.can_read_public_sports_honor_image(
    '10000000-0000-4000-8000-000000000002/suspended-honor.jpg'
  ) then raise exception 'signed-media guard exposed suspended tenant content'; end if;
  if public.can_read_public_sports_honor(
-   '10000000-0000-4000-8000-000000000002'::uuid
+   '20000000-0000-4000-8000-000000000004'::uuid
  ) then raise exception 'public honor visibility helper accepted suspended tenant'; end if;
 end $;
 reset role;
