@@ -66,6 +66,12 @@ REVOKE UPDATE ON public.sports_public_inquiries FROM authenticated;
 GRANT UPDATE (status, reviewed_at, reviewed_by, review_note, created_member_id)
   ON public.sports_public_inquiries TO authenticated;
 
+-- SECURITY INVOKER review RPC inserts a minimal, inactive member file.
+-- Grant only the non-sensitive columns required by that INSERT; RLS still
+-- restricts rows to the caller's authorized tenant and member-management role.
+GRANT INSERT (tenant_id, full_name, sport_type, status)
+  ON public.sports_members TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.review_sports_public_inquiry(
   p_inquiry_id uuid,
   p_status text,
