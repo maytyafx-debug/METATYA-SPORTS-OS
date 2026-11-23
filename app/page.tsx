@@ -97,6 +97,35 @@ export default function DashboardPage() {
   const [resultRank, setResultRank] = useState("");
   const [resultNotes, setResultNotes] = useState("");
   const [message, setMessage] = useState("");
+  const [moduleSearch, setModuleSearch] = useState("");
+
+  const moduleRoadmap: Record<string, string[]> = {
+    coaches: ["پرونده تخصصی و مدارک", "تأیید صلاحیت و سوابق", "اتصال به تیم‌ها و برنامه‌ها"],
+    referees: ["پرونده و درجات حرفه‌ای", "تخصیص به رویدادها", "ثبت ارزیابی و سوابق"],
+    honors: ["ثبت افتخار و رویداد", "بارگذاری مستندات", "بررسی و تأیید رسمی"],
+    competitions: ["تعریف رویداد و شرایط", "دریافت و بررسی درخواست", "تأیید نهایی و اطلاع‌رسانی"],
+    fees: ["تعریف تعرفه و صورتحساب", "اتصال امن به درگاه", "رسید و تطبیق مالی"],
+    organization: ["تعریف سطوح و واحدها", "تعیین مدیر و محدوده", "کنترل ارتباطات سازمانی"],
+    documents: ["ثبت و شماره‌گذاری", "ارجاع و گردش کار", "بایگانی و جست‌وجو"],
+    finance: ["تعریف سرفصل‌ها", "ثبت و تأیید اسناد", "گزارش و تطبیق"],
+    assets: ["ثبت دارایی و مکان", "تحویل و نگهداری", "ممیزی و گزارش"],
+    communications: ["مدیریت اطلاعیه", "تنظیم مخاطب و رضایت", "پیگیری تحویل پیام"],
+    reports: ["تعریف شاخص و فیلتر", "کنترل سطح دسترسی", "خروجی و منشأ داده"],
+    security: ["مدیریت نقش و مجوز", "بازبینی دسترسی", "ثبت رخدادهای ممیزی"],
+    settings: ["پیکربندی سازمان", "نسخه‌بندی تنظیمات", "تاریخچه و بازگشت کنترل‌شده"],
+  };
+
+  const filteredModules = useMemo(() => {
+    const query = moduleSearch.trim().toLocaleLowerCase("fa");
+    return navigation.filter((item) => {
+      if (item.id === "overview" || item.id === "athletes" || item.id === "competitions") return false;
+      if (!query) return true;
+      const detail = plannedModules[item.id];
+      return [item.title, detail?.description, detail?.status].some((value) =>
+        value?.toLocaleLowerCase("fa").includes(query),
+      );
+    });
+  }, [moduleSearch]);
 
   const selected = useMemo(
     () => memberships.find((item) => item.tenant_id === tenantId),
@@ -406,15 +435,26 @@ export default function DashboardPage() {
               <div><span className="eyebrow">UNIFIED ADMINISTRATION</span><h3>ماژول‌های مدیریتی سامانه</h3></div>
               <span className="status-chip">۱۵ حوزه مصوب</span>
             </div>
+            <label className="module-search">
+              <span>جست‌وجو در ماژول‌ها</span>
+              <input type="search" value={moduleSearch} onChange={(event) => setModuleSearch(event.target.value)} placeholder="نام بخش یا قابلیت موردنظر…" />
+              <small>{filteredModules.length.toLocaleString("fa-IR")} بخش قابل نمایش</small>
+            </label>
             <div className="module-grid">
-              {navigation.filter((item) => item.id !== "overview" && item.id !== "athletes" && item.id !== "competitions").map((item) => {
+              {filteredModules.map((item) => {
                 const detail = plannedModules[item.id];
+                const roadmap = moduleRoadmap[item.id] ?? ["تعریف نیازمندی", "طراحی دسترسی و داده", "پیاده‌سازی و آزمون"];
                 return <article className="module-card" id={item.id} key={item.id}>
                   <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className="status-chip status-planned">{detail?.status ?? "در حال آماده‌سازی"}</span></div>
                   <h4>{item.title}</h4>
                   <p>{detail?.description ?? "مدیریت اطلاعات و گردش‌کارهای مرتبط در محدوده دسترسی سازمان."}</p>
+                  <div className="module-roadmap">
+                    <strong>مسیر تکمیل ماژول</strong>
+                    <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
+                  </div>
                 </article>;
               })}
+              {filteredModules.length === 0 && <p className="empty-cell">ماژولی با این عبارت پیدا نشد.</p>}
             </div>
           </section>
 
