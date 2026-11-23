@@ -57,6 +57,7 @@ const navigation = [
   { id: "assets", title: "اموال و امکانات", group: "پشتیبانی" },
   { id: "communications", title: "ارتباطات و اطلاع‌رسانی", group: "پشتیبانی" },
   { id: "reports", title: "گزارش‌ها و تحلیل‌ها", group: "مدیریت" },
+  { id: "global-sites", title: "سایت‌ها و مراجع جهانی", group: "پشتیبانی" },
   { id: "security", title: "کاربران و امنیت", group: "مدیریت" },
   { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
 ] as const;
@@ -74,6 +75,7 @@ const plannedModules: Record<string, { description: string; status: string }> = 
   communications: { description: "اطلاعیه‌ها، پیام‌ها، اعلان‌ها و یادآوری‌های زمان‌بندی‌شده.", status: "در نقشه اجرا" },
   facilities: { description: "ثبت سالن‌ها و اماکن، درخواست رزرو، تأیید مسئول و جلوگیری از تداخل زمان‌بندی.", status: "API و صفحه رزرو اضافه شد" },
   reports: { description: "گزارش‌های تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و رزروها با فیلتر تاریخ و خروجی CSV.", status: "API و صفحه گزارش‌گیری اضافه شد" },
+  "global-sites": { description: "فهرست مراجع و وب‌سایت‌های بین‌المللی ورزش؛ نشانی‌ها فعلاً عمداً خالی هستند و اتصال خارجی فعال نیست.", status: "ساختار اولیه؛ لینک‌ها ثبت نشده‌اند" },
   security: { description: "مدیریت کاربران، نقش‌ها، مجوزها و سوابق رویدادهای حساس.", status: "نیازمند تکمیل کنترل دسترسی" },
   settings: { description: "تنظیمات سازمان، تقویم، دسته‌بندی‌ها و پیکربندی ماژول‌ها.", status: "در نقشه اجرا" },
 };
@@ -333,6 +335,7 @@ export default function DashboardPage() {
             <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
             <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
             <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
+            <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
@@ -447,7 +450,7 @@ export default function DashboardPage() {
           <section className="module-section" aria-label="ماژول‌های مدیریتی">
             <div className="section-heading">
               <div><span className="eyebrow">UNIFIED ADMINISTRATION</span><h3>ماژول‌های مدیریتی سامانه</h3></div>
-              <span className="status-chip">۱۵ حوزه مصوب</span>
+              <span className="status-chip">۱۶ حوزه مصوب</span>
             </div>
             <label className="module-search">
               <span>جست‌وجو در ماژول‌ها</span>
