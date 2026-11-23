@@ -41,10 +41,10 @@ export async function POST(request: NextRequest) {
   const fullName = text(body.fullName);
   const sportType = text(body.sportType);
   const city = text(body.city);
-  const phone = text(body.phone);
+  const phone = normalizePhone(text(body.phone));
   const isMinor = body.isMinor === true;
   const guardianName = text(body.guardianName);
-  const guardianPhone = text(body.guardianPhone);
+  const guardianPhone = normalizePhone(text(body.guardianPhone));
   const guardianConsent = body.guardianConsent === true;
   const consent = body.consent === true;
 
