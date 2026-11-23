@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const result = await manager(request);
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase.from("sports_honors")
-    .select("id,honor_type,title,competition_name,sport_type,achievement_year,achievement_level,description,image_path,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at")
+    .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at")
     .eq("tenant_id", result.context.tenantId).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
   const honors = await Promise.all((data ?? []).map(async (honor) => {
@@ -58,9 +59,11 @@ export async function POST(request: NextRequest) {
       (description !== null && description.length > 3000)) {
     return NextResponse.json({ error: "اطلاعات افتخار یا وضعیت رضایت معتبر نیست." }, { status: 400, headers: noStore });
   }
+  const catalogue = await resolveSportCatalogueSelection(result.context.supabase, input.sport_catalogue_id, sport);
+  if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400, headers: noStore });
   const { data, error } = await result.context.supabase.from("sports_honors").insert({
     tenant_id: result.context.tenantId, honor_type: honorType, title, achievement_year: year,
-    competition_name: competition, sport_type: sport, achievement_level: level, description,
+    competition_name: competition, sport_type: catalogue.label, sport_catalogue_id: catalogue.id, achievement_level: level, description,
     image_path: imagePath, recipient_display: recipient, consent_status: consent,
     minor_subject: minor, guardian_consent_confirmed: guardian, created_by: result.context.user.id,
   }).select("id,title,is_public,achievement_year").single();

@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type FormState = {
   fullName: string;
   sportType: string;
+  sportCatalogueId: string;
   city: string;
   phone: string;
   isMinor: boolean;
@@ -16,15 +17,31 @@ type FormState = {
 };
 
 const initialState: FormState = {
-  fullName: "", sportType: "", city: "", phone: "", isMinor: false,
+  fullName: "", sportType: "", sportCatalogueId: "", city: "", phone: "", isMinor: false,
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
+type SportOption = { id: string; code: string; name_fa: string; name_en: string };
+
 export default function RegistrationForm() {
   const [form, setForm] = useState<FormState>(initialState);
+  const [sports, setSports] = useState<SportOption[]>([]);
+  const [catalogueMessage, setCatalogueMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public/sports-catalogue", { cache: "no-store" })
+      .then(async response => {
+        const payload = await response.json() as { catalogue?: SportOption[]; error?: string };
+        if (!response.ok) throw new Error(payload.error || "دریافت فهرست رشته‌ها ناموفق بود.");
+        if (active) setSports(payload.catalogue ?? []);
+      })
+      .catch(error => { if (active) setCatalogueMessage(error instanceof Error ? error.message : "فهرست رشته‌ها در دسترس نیست."); });
+    return () => { active = false; };
+  }, []);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -58,9 +75,16 @@ export default function RegistrationForm() {
       <div className="public-form-title"><strong>فرم درخواست</strong><span>فیلدهای ستاره‌دار الزامی هستند</span></div>
       <label>نام و نام خانوادگی متقاضی *<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => update("fullName", e.target.value)} autoComplete="name" /></label>
       <div className="public-form-two">
-        <label>رشته یا حوزه ورزشی *<input required minLength={2} maxLength={100} value={form.sportType} onChange={(e) => update("sportType", e.target.value)} /></label>
+        <label>رشته ورزشی *<select value={form.sportCatalogueId} onChange={(e) => {
+          const id = e.target.value;
+          const selected = sports.find(item => item.id === id);
+          update("sportCatalogueId", id);
+          update("sportType", selected?.name_fa ?? "");
+        }}><option value="">سایر / انتخاب دستی</option>{sports.map(item => <option key={item.id} value={item.id}>{item.name_fa}</option>)}</select></label>
+        {!form.sportCatalogueId && <label>نام رشته یا حوزه ورزشی *<input required minLength={2} maxLength={100} value={form.sportType} onChange={(e) => update("sportType", e.target.value)} /></label>}
         <label>شهرستان محل سکونت *<input required minLength={2} maxLength={100} value={form.city} onChange={(e) => update("city", e.target.value)} /></label>
       </div>
+      {catalogueMessage && <small className="public-form-privacy">{catalogueMessage}</small>}
       <label>شماره تماس برای پیگیری *<input required type="tel" inputMode="tel" maxLength={20} value={form.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" /></label>
       <label className="public-check"><input type="checkbox" checked={form.isMinor} onChange={(e) => update("isMinor", e.target.checked)} /><span>متقاضی زیر ۱۸ سال است</span></label>
       {form.isMinor && <>

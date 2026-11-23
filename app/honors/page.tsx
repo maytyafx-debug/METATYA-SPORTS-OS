@@ -4,10 +4,11 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Honor = {
-  id: string; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
+  id: string; sport_catalogue_id: string | null; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
   title: string; competition_name: string | null; sport_type: string | null; achievement_year: number;
   achievement_level: string | null; description: string | null; image_path: string | null; image_preview_url: string | null;
   recipient_display: string | null; consent_status: "pending" | "approved" | "not_required";
@@ -29,6 +30,7 @@ export default function HonorsManagementPage() {
   const [title, setTitle] = useState("");
   const [competition, setCompetition] = useState("");
   const [sport, setSport] = useState("");
+  const [sportCatalogueId, setSportCatalogueId] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [level, setLevel] = useState("provincial");
   const [description, setDescription] = useState("");
@@ -85,7 +87,7 @@ export default function HonorsManagementPage() {
       const response = await fetch("/api/sports/honors", {
         method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
-          honor_type: honorType, title, competition_name: competition || null, sport_type: sport || null,
+          honor_type: honorType, title, competition_name: competition || null, sport_type: sport || null, sport_catalogue_id: sportCatalogueId || null,
           achievement_year: Number(year), achievement_level: level || null, description: description || null,
           image_path: imagePath || null, recipient_display: recipient || null, consent_status: consent,
           minor_subject: minor, guardian_consent_confirmed: guardian,
@@ -93,7 +95,7 @@ export default function HonorsManagementPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت افتخار انجام نشد.");
-      setTitle(""); setCompetition(""); setDescription(""); setImagePath(""); setImagePreviewUrl(""); setRecipient("");
+      setTitle(""); setCompetition(""); setDescription(""); setSport(""); setSportCatalogueId(""); setImagePath(""); setImagePreviewUrl(""); setRecipient("");
       setConsent("pending"); setMinor(false); setGuardian(false);
       await load(tenantId); setMessage("افتخار ثبت شد و تا زمان تأیید مدیر در ویترین عمومی نمایش داده نمی‌شود.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت افتخار ناموفق بود."); }
@@ -146,7 +148,8 @@ export default function HonorsManagementPage() {
       <label>عنوان افتخار<input required minLength={3} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثلاً قهرمانی مسابقات..." /></label>
       <label>نام مسابقه یا رویداد<input maxLength={200} value={competition} onChange={(e) => setCompetition(e.target.value)} /></label>
       <div className="announcement-dates">
-        <label>رشته ورزشی<input maxLength={100} value={sport} onChange={(e) => setSport(e.target.value)} /></label>
+        <SportCatalogueField tenantId={tenantId} value={sportCatalogueId} onChange={(id, name) => { setSportCatalogueId(id); setSport(name); }} />
+      {!sportCatalogueId && <label>رشته ورزشی (متن آزاد)<input maxLength={100} value={sport} onChange={(e) => setSport(e.target.value)} /></label>}
         <label>سال کسب افتخار<input required type="number" min="1900" max="2200" value={year} onChange={(e) => setYear(e.target.value)} /></label>
       </div>
       <label>سطح افتخار<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="local">شهرستانی</option><option value="provincial">استانی</option><option value="national">کشوری</option><option value="international">بین‌المللی</option></select></label>

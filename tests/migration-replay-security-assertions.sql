@@ -382,3 +382,43 @@ BEGIN
 END $$;
 RESET ROLE;
 \echo 'Athlete linked-profile and per-athlete result RLS assertions passed.'
+
+-- Canonical catalogue is public-read through a narrow RPC, and public inquiries
+-- retain the canonical sport ID while preserving the original free-text RPC.
+DO $$
+DECLARE v_count integer;
+BEGIN
+ IF NOT has_function_privilege('anon','public.list_public_sports_catalogue()','EXECUTE')
+ OR NOT has_function_privilege('anon','public.submit_sports_public_inquiry_with_catalogue(text,text,text,text,text,boolean,text,text,boolean,boolean,uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'public sport catalogue RPC grants are missing'; END IF;
+ IF has_table_privilege('anon','public.sports_catalogue','SELECT') THEN
+  RAISE EXCEPTION 'anonymous role must not read the canonical catalogue table directly';
+ END IF;
+ SELECT count(*) INTO v_count FROM public.list_public_sports_catalogue();
+ IF v_count<2 THEN RAISE EXCEPTION 'public sport catalogue RPC did not return active sports'; END IF;
+END $$;
+
+SET ROLE anon;
+DO $$
+DECLARE v_sport_id uuid; v_inquiry_id uuid; v_linked_id uuid;
+BEGIN
+ SELECT id INTO v_sport_id FROM public.sports_catalogue WHERE code='football' AND status='active' AND kind='sport';
+ v_inquiry_id:=public.submit_sports_public_inquiry_with_catalogue(
+  'synthetic-tenant-one','Synthetic Catalogue Applicant','فوتبال','ایلام',
+  '+10000000222',false,NULL,NULL,false,true,v_sport_id
+ );
+ SELECT sport_catalogue_id INTO v_linked_id FROM public.sports_public_inquiries WHERE id=v_inquiry_id;
+ IF v_inquiry_id IS NULL OR v_linked_id IS DISTINCT FROM v_sport_id THEN
+  RAISE EXCEPTION 'public inquiry did not persist its canonical sport reference';
+ END IF;
+ BEGIN
+  PERFORM public.submit_sports_public_inquiry_with_catalogue(
+   'synthetic-tenant-one','Synthetic Invalid Catalogue Applicant','فوتبال','ایلام',
+   '+10000000223',false,NULL,NULL,false,true,'30000000-0000-4000-8000-000000000099'
+  );
+  RAISE EXCEPTION 'invalid canonical sport reference was accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL;
+ END;
+END $$;
+RESET ROLE;
+\echo 'Canonical public sport catalogue and inquiry-reference assertions passed.'

@@ -221,3 +221,18 @@
 - [x] Latest CI run `45257745921` and Migration Replay run `45257745917` passed for commit `029fb02423b2c1be089ce51b49b8983c4a4af913`.
 
 **Release gate:** see [RELEASE_ACCEPTANCE_CHECKLIST.md](RELEASE_ACCEPTANCE_CHECKLIST.md). Live Supabase and Netlify changes remain unauthorized and were not performed.
+
+
+## Canonical sport catalogue — core form/API wiring (2026-11-23)
+
+- [x] Shared authenticated picker endpoint for active catalogue entries.
+- [x] Narrow public catalogue RPC and endpoint; anonymous access does not grant direct table reads.
+- [x] Member and event APIs persist optional canonical sport references with server-side active-entry and label validation.
+- [x] Public inquiry intake uses a backward-compatible RPC overload to persist canonical sport references.
+- [x] Directory and honors APIs/forms accept optional canonical sport references.
+- [x] Dashboard, public registration, directory, and honors forms retain free-text fallback for sports not yet seeded.
+- [ ] Expand the approved catalogue beyond the minimal Football/Volleyball seed after provincial review.
+- [ ] Add discipline hierarchy selection and map sport-specific module forms to canonical IDs.
+- [ ] Add browser/API end-to-end tests for canonical selection, retired IDs, and free-text fallback.
+
+Existing records and free-text values are not backfilled or rewritten.

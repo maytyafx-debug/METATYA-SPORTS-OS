@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 import { canCreateMember, canReadMembers } from "@/lib/tenancy/permissions";
 
 export async function GET(req: NextRequest) {
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select("id,full_name,sport_type,membership_number,category,status,created_at")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,created_at")
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false });
 
@@ -71,16 +72,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "رده معتبر نیست." }, { status: 400 });
   }
 
+  const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
+  if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
   const { data, error } = await context.supabase
     .from("sports_members")
     .insert({
       tenant_id: context.tenantId,
       full_name: fullName.trim(),
-      sport_type: sportType,
+      sport_type: catalogue.label,
+      sport_catalogue_id: catalogue.id,
       membership_number: typeof membershipNumber === "string" ? membershipNumber.trim() : null,
       category: typeof category === "string" ? category.trim() : null,
     })
-    .select("id,full_name,sport_type,membership_number,category,status")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
     .single();
 
   if (error) {

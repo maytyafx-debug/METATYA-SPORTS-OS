@@ -33,6 +33,8 @@ Authenticated members of an active organization may read:
 
 The response contains active catalogue entries and display aliases. The route uses the shared authenticated tenant resolver. RLS independently restricts reads to authenticated users with an active membership in an active organization. The catalogue has no tenant-specific writes through this API.
 
+The public portal uses `GET /api/public/sports-catalogue`, backed by the narrow `list_public_sports_catalogue()` security-definer RPC. This returns only active top-level sports (no aliases and no direct anonymous table grant).
+
 ## Backward compatibility and migration rule
 
 Existing `sport_type` text columns remain unchanged in this phase. No records are backfilled, renamed, deleted, or rewritten. Future adoption must:
@@ -48,3 +50,13 @@ No live database query or migration is authorized by this document. CI migration
 ## Security
 
 Both catalogue tables have RLS enabled and forced. Authenticated read is permitted only when the caller has an active membership in an active sports organization. Anonymous/public website access is not granted through these tables; the public portal must use explicit publication RPCs and public-field allowlists.
+
+
+## Core form/API adoption
+
+- Member creation and event creation accept optional `sport_catalogue_id`; the server verifies that it references an active top-level sport and that any submitted display label matches the canonical Persian label.
+- Public membership inquiries use `submit_sports_public_inquiry_with_catalogue(...)`; the original free-text RPC signature remains available for compatibility.
+- Directory and honors creation accept the same optional canonical reference and server-side validation.
+- The dashboard, public registration form, directory form, and honors form expose the shared catalogue picker. When a sport is not yet in the catalogue, the existing free-text field remains available.
+- No existing `sport_type` values are rewritten and no legacy row is backfilled by this change.
+- Sport-specific discipline selection and the broader provincial catalogue expansion remain separate follow-up work.

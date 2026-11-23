@@ -4,9 +4,10 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
-type Entry = { id: string; entry_type: "club" | "facility"; name: string; sport_type: string | null; city: string; public_address: string | null; public_phone: string | null; website_url: string | null; description: string | null; is_public: boolean };
+type Entry = { id: string; sport_catalogue_id: string | null; entry_type: "club" | "facility"; name: string; sport_type: string | null; city: string; public_address: string | null; public_phone: string | null; website_url: string | null; description: string | null; is_public: boolean };
 export default function SportsDirectoryManagementPage() {
   const router = useRouter();
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -15,6 +16,7 @@ export default function SportsDirectoryManagementPage() {
   const [entryType, setEntryType] = useState<"club" | "facility">("club");
   const [name, setName] = useState("");
   const [sportType, setSportType] = useState("");
+  const [sportCatalogueId, setSportCatalogueId] = useState("");
   const [city, setCity] = useState("ایلام");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
@@ -72,11 +74,11 @@ export default function SportsDirectoryManagementPage() {
       const response = await fetch("/api/sports/directory", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ entry_type: entryType, name, sport_type: sportType || null, city, public_address: address || null, public_phone: phone || null, website_url: website || null, description: description || null }),
+        body: JSON.stringify({ entry_type: entryType, name, sport_type: sportType || null, sport_catalogue_id: sportCatalogueId || null, city, public_address: address || null, public_phone: phone || null, website_url: website || null, description: description || null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت مورد انجام نشد.");
-      setName(""); setSportType(""); setAddress(""); setPhone(""); setWebsite(""); setDescription("");
+      setName(""); setSportType(""); setSportCatalogueId(""); setAddress(""); setPhone(""); setWebsite(""); setDescription("");
       await load(tenantId); setMessage("مورد ذخیره شد و تا زمان تأیید مدیر در درگاه عمومی نمایش داده نمی‌شود.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت مورد ناموفق بود."); }
     finally { setSaving(false); }
@@ -104,7 +106,8 @@ export default function SportsDirectoryManagementPage() {
       <h2>ثبت باشگاه یا مرکز جدید</h2>
       <label>نوع مورد<select value={entryType} onChange={(e) => setEntryType(e.target.value as "club" | "facility")}><option value="club">باشگاه ورزشی</option><option value="facility">مرکز / مجموعه ورزشی</option></select></label>
       <label>نام<input required minLength={2} maxLength={180} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label>رشته ورزشی (اختیاری)<input maxLength={100} value={sportType} onChange={(e) => setSportType(e.target.value)} /></label>
+      <SportCatalogueField tenantId={tenantId} value={sportCatalogueId} onChange={(id, name) => { setSportCatalogueId(id); setSportType(name); }} />
+      {!sportCatalogueId && <label>رشته ورزشی (متن آزاد)<input maxLength={100} value={sportType} onChange={(e) => setSportType(e.target.value)} /></label>}
       <label>شهر<input required minLength={2} maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} /></label>
       <label>نشانی عمومی (اختیاری)<input maxLength={500} value={address} onChange={(e) => setAddress(e.target.value)} /></label>
       <label>تلفن عمومی (اختیاری)<input maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>

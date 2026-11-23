@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 type InquiryBody = {
   fullName?: unknown;
   sportType?: unknown;
+  sportCatalogueId?: unknown;
   city?: unknown;
   phone?: unknown;
   isMinor?: unknown;
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest) {
 
   const fullName = text(body.fullName);
   const sportType = text(body.sportType);
+  const sportCatalogueId = body.sportCatalogueId == null || body.sportCatalogueId === "" ? null : text(body.sportCatalogueId);
   const city = text(body.city);
   const phone = normalizePhone(text(body.phone));
   const isMinor = body.isMinor === true;
@@ -68,7 +70,8 @@ export async function POST(request: NextRequest) {
 
   if (
     fullName.length < 2 || fullName.length > 120 ||
-    sportType.length < 2 || sportType.length > 100 ||
+    (sportCatalogueId === null && (sportType.length < 2 || sportType.length > 100)) ||
+    (sportCatalogueId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sportCatalogueId)) ||
     city.length < 2 || city.length > 100 ||
     !validPhone(phone) || !consent
   ) {
@@ -92,7 +95,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
     }
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.rpc("submit_sports_public_inquiry", {
+    const { data, error } = await supabase.rpc("submit_sports_public_inquiry_with_catalogue", {
       p_tenant_slug: tenantSlug,
       p_applicant_name: fullName,
       p_sport_type: sportType,
@@ -103,6 +106,7 @@ export async function POST(request: NextRequest) {
       p_guardian_phone: isMinor ? guardianPhone : null,
       p_guardian_consent: isMinor && guardianConsent,
       p_contact_consent: consent,
+      p_sport_catalogue_id: sportCatalogueId,
     });
 
     if (error) {

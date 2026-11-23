@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (!result.context) return result.response!;
   const context = result.context;
   const { data, error } = await context.supabase.from("sports_public_directory")
-    .select("id,entry_type,name,sport_type,city,public_address,public_phone,website_url,description,is_public,published_at,created_at")
+    .select("id,entry_type,name,sport_type,sport_catalogue_id,city,public_address,public_phone,website_url,description,is_public,published_at,created_at")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: "دریافت فهرست مراکز ناموفق بود." }, { status: 500, headers: noStore });
   return NextResponse.json({ entries: data ?? [] }, { headers: noStore });
@@ -45,8 +46,10 @@ export async function POST(request: NextRequest) {
       (website && (!/^https?:\/\//i.test(website) || website.length > 500))) {
     return NextResponse.json({ error: "نوع، نام، شهر یا اطلاعات تماس معتبر نیست." }, { status: 400, headers: noStore });
   }
+  const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
+  if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400, headers: noStore });
   const { data, error } = await context.supabase.from("sports_public_directory").insert({
-    tenant_id: context.tenantId, entry_type: entryType, name, city, sport_type: sportType,
+    tenant_id: context.tenantId, entry_type: entryType, name, city, sport_type: catalogue.label, sport_catalogue_id: catalogue.id,
     public_address: address, public_phone: phone, website_url: website, description,
     created_by: context.user.id,
   }).select("id,entry_type,name,city,is_public,created_at").single();

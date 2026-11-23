@@ -22,7 +22,8 @@ This checklist is the release gate for the single Ilam provincial Sports OS appl
 - [x] Public busy intervals include approved bookings and active blocks only; internal reasons and applicant data are not returned.
 - [ ] Complete API/browser end-to-end tests for all roles, two tenants, public intake, account provisioning, calendar workflows, and publication revocation.
 - [ ] Complete the full role/capability matrix review for every API route and management page.
-- [ ] Finish canonical sports catalogue wiring across members, events, public inquiries, directory, honors, and sport-module forms; retain free-text compatibility until approved mapping.
+- [x] Wire canonical sport references into core member, event, public inquiry, directory, and honors forms/APIs with free-text fallback.
+- [ ] Expand the approved catalogue beyond the minimal Football/Volleyball seed and wire discipline selection into sport-specific module forms.
 
 ## Gate 2 — Live Supabase readiness
 

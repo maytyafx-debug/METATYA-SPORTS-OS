@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
 type Membership = {
   tenant_id: string;
@@ -92,7 +93,10 @@ export default function DashboardPage() {
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [results, setResults] = useState<SportResult[]>([]);
   const [memberName, setMemberName] = useState("");
-  const [sportType, setSportType] = useState("");
+  const [memberSportType, setMemberSportType] = useState("");
+  const [memberSportCatalogueId, setMemberSportCatalogueId] = useState("");
+  const [eventSportType, setEventSportType] = useState("");
+  const [eventSportCatalogueId, setEventSportCatalogueId] = useState("");
   const [membershipNumber, setMembershipNumber] = useState("");
   const [category, setCategory] = useState("");
   const [eventTitle, setEventTitle] = useState("");
@@ -220,11 +224,14 @@ export default function DashboardPage() {
     try {
       await post("/api/sports/members", {
         full_name: memberName,
-        sport_type: sportType.trim() || null,
+        sport_type: memberSportType.trim() || null,
+        sport_catalogue_id: memberSportCatalogueId || null,
         membership_number: membershipNumber.trim() || null,
         category: category.trim() || null,
       });
       setMemberName("");
+      setMemberSportType("");
+      setMemberSportCatalogueId("");
       setMembershipNumber("");
       setCategory("");
       await loadData();
@@ -245,11 +252,14 @@ export default function DashboardPage() {
       if (Number.isNaN(date.getTime())) throw new Error("تاریخ رویداد معتبر نیست.");
       await post("/api/sports/events", {
         title: eventTitle,
-        sport_type: sportType.trim() || null,
+        sport_type: eventSportType.trim() || null,
+        sport_catalogue_id: eventSportCatalogueId || null,
         event_date: date.toISOString(),
       });
       setEventTitle("");
       setEventDate("");
+      setEventSportType("");
+      setEventSportCatalogueId("");
       await loadData();
       setMessage("رویداد با موفقیت ثبت شد.");
     } catch (error) {
@@ -399,7 +409,8 @@ export default function DashboardPage() {
                 </div>
                 <form className="form-grid" onSubmit={submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
-                  <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
+                  <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
+                  {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
                   <label className="field"><span>شماره عضویت</span><input maxLength={50} value={membershipNumber} onChange={(event) => setMembershipNumber(event.target.value)} /></label>
                   <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت پرونده عضو</button></div>
@@ -418,6 +429,8 @@ export default function DashboardPage() {
                 </div>
                 <form className="form-grid" onSubmit={submitEvent}>
                   <label className="field"><span>عنوان رویداد</span><input required minLength={2} maxLength={200} value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} /></label>
+                  <SportCatalogueField tenantId={tenantId} value={eventSportCatalogueId} onChange={(id, name) => { setEventSportCatalogueId(id); setEventSportType(name); }} />
+                  {!eventSportCatalogueId && <label className="field"><span>رشته یا حوزه رویداد (متن آزاد)</span><input maxLength={100} value={eventSportType} onChange={(event) => setEventSportType(event.target.value)} /></label>}
                   <label className="field"><span>تاریخ و ساعت</span><input type="datetime-local" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت رویداد</button></div>
                 </form>
