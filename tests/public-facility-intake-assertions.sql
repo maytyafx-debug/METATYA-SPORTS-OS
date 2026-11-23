@@ -20,6 +20,16 @@ BEGIN
  OR has_table_privilege('authenticated','public.sports_public_facility_inquiries','INSERT')
  OR has_table_privilege('authenticated','public.sports_public_facility_inquiries','DELETE')
  THEN RAISE EXCEPTION 'public facility inquiry table grants are too broad'; END IF;
+ IF has_table_privilege('authenticated','public.sports_public_facility_inquiries','UPDATE') THEN RAISE EXCEPTION 'manager update grant must be column-scoped'; END IF;
+ IF NOT has_column_privilege('authenticated','public.sports_public_facility_inquiries','status','UPDATE')
+ OR NOT has_column_privilege('authenticated','public.sports_public_facility_inquiries','review_note','UPDATE')
+ OR has_column_privilege('authenticated','public.sports_public_facility_inquiries','contact_phone','UPDATE')
+ THEN RAISE EXCEPTION 'manager inquiry column grants are not least privilege'; END IF;
+ IF has_table_privilege('anon','public.sports_public_facility_inquiry_decisions','SELECT')
+ OR has_table_privilege('authenticated','public.sports_public_facility_inquiry_decisions','UPDATE')
+ THEN RAISE EXCEPTION 'public inquiry audit history is exposed or mutable'; END IF;
+ IF NOT has_table_privilege('service_role','public.sports_public_facility_inquiry_decisions','SELECT')
+ THEN RAISE EXCEPTION 'service role audit read grant missing'; END IF;
  IF NOT has_table_privilege('authenticated','public.sports_public_facility_inquiries','SELECT')
  OR NOT has_table_privilege('authenticated','public.sports_public_facility_inquiries','UPDATE')
  THEN RAISE EXCEPTION 'manager inquiry table grants missing'; END IF;
