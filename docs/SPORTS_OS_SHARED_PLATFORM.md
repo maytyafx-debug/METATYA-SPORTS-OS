@@ -103,3 +103,36 @@ Before a shared capability is marked verified:
 - reports and exports enforce scope and disclose provenance/completeness;
 - lint, typecheck, build, relevant unit/integration/contract tests, and CI pass;
 - operational documentation and rollback/recovery procedures exist.
+
+
+## 7. Two connected product portals
+
+Sports OS is delivered through two independent user experiences backed by the same governed platform:
+
+### 7.1 Internal management portal
+- Authenticated access for authorized federation, association, club, and operational users.
+- Tenant-scoped organization, people, events, results, finance, documents, communications, reports, and configuration workflows.
+- Server-side role checks and database-level tenant isolation remain mandatory.
+- Administrative approval is required before information is released to the public portal.
+
+### 7.2 Public information and services portal
+- Public access for athletes, families, coaches, and the community without requiring an administrative account.
+- Official announcements, approved events and calendars, approved results, verified honors, organization and facility information, and public contact channels.
+- Public membership and service requests enter a review workflow; submission never creates an active membership or competition registration.
+- Payment workflows may be enabled only after an approved payment-provider integration, reconciliation process, and receipt lifecycle are implemented.
+- Sport-specific public pages and service forms must be configured by the relevant sport module rather than assuming identical workflows across all sports.
+
+### 7.3 Publication and privacy contract
+- Public endpoints expose only explicitly approved fields and records; private operational tables must not be queried directly by anonymous clients.
+- Draft, pending, rejected, withdrawn, or unreviewed records are never publicly visible.
+- Publication and withdrawal actions are attributable to an authorized reviewer and recorded in the audit trail.
+- Personal contact details, identity documents, financial records, health data, and private athlete profiles are never included in public responses.
+- Public display of an athlete's name, image, or identifiable result requires a recorded permission appropriate to the person's age and applicable policy.
+- Requests from minors require guardian-aware consent and review. A public request is an inquiry only and does not establish membership.
+- Public forms require server-side validation, abuse controls, explicit purpose-bound consent, and a retention policy.
+
+### 7.4 Delivery status and acceptance
+- /portal is the public portal entry point; / remains the authenticated management experience.
+- The initial public inquiry workflow is implemented in application code with a dedicated migration. It is not operational until that migration is reviewed and applied through the approved database change process.
+- Public news, calendar, results, athlete honors, online payments, and personal self-service must not be marked operational until their publication, authorization, and workflow contracts are implemented and tested.
+- Both portals must pass responsive UI, accessibility, tenant-isolation, authorization, privacy, abuse-control, lint, typecheck, build, and integration-test gates.
