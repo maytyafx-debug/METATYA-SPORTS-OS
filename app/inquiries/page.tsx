@@ -19,14 +19,17 @@ type Inquiry = {
   is_minor: boolean;
   guardian_name: string | null;
   guardian_phone: string | null;
-  status: "pending" | "under_review" | "approved" | "rejected" | "closed";
+  status: "pending" | "under_review" | "needs_info" | "approved" | "rejected" | "closed";
+  review_note: string | null;
+  created_member_id: string | null;
   created_at: string;
 };
 
 const statusLabels: Record<Inquiry["status"], string> = {
   pending: "در انتظار بررسی",
   under_review: "در حال بررسی",
-  approved: "تأیید اولیه",
+  needs_info: "نیازمند تکمیل اطلاعات",
+  approved: "تأیید اولیه · پرونده ایجاد شد",
   rejected: "رد درخواست",
   closed: "بسته‌شده",
 };
@@ -36,6 +39,7 @@ export default function PublicInquiryManagementPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
@@ -104,12 +108,16 @@ export default function PublicInquiryManagementPage() {
       const response = await fetch("/api/sports/public-inquiries", {
         method: "PATCH",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ id: inquiry.id, status }),
+        body: JSON.stringify({ id: inquiry.id, status, note: notes[inquiry.id] ?? inquiry.review_note ?? "" }),
       });
-      const payload = await response.json() as { error?: string };
+      const payload = await response.json() as { error?: string; decision?: { member_id?: string | null; idempotent?: boolean } };
       if (!response.ok) throw new Error(payload.error || "تغییر وضعیت انجام نشد.");
       await loadInquiries(tenantId);
-      setMessage("وضعیت درخواست به‌روزرسانی شد.");
+      setMessage(status === "approved"
+        ? payload.decision?.member_id
+          ? "درخواست تأیید شد و پرونده عضو ایجاد شد. پرونده تا تکمیل فرایند عضویت و اتصال امن حساب، غیرفعال باقی می‌ماند."
+          : "درخواست تأیید شد."
+        : "تصمیم مدیر ثبت و در سابقه بررسی نگهداری شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تغییر وضعیت ناموفق بود.");
     } finally {
@@ -122,7 +130,7 @@ export default function PublicInquiryManagementPage() {
   return (
     <main className="inquiry-admin" dir="rtl">
       <header className="inquiry-admin-header">
-        <div><span className="eyebrow">PUBLIC SERVICE WORKFLOW</span><h1>بررسی درخواست‌های عضویت عمومی</h1><p>درخواست‌ها فقط پس از بررسی مدیر سازمان وضعیت می‌گیرند و تأیید اولیه به‌معنای ایجاد عضویت نیست.</p></div>
+        <div><span className="eyebrow">PUBLIC SERVICE WORKFLOW</span><h1>بررسی درخواست‌های عضویت عمومی</h1><p>تصمیم‌ها ثبت سابقه می‌شوند. تأیید اولیه فقط پرونده پایه و غیرفعال می‌سازد؛ عضویت فعال یا اتصال حساب بدون تکمیل بررسی هویت انجام نمی‌شود.</p></div>
         <Link className="button button-quiet" href="/">بازگشت به داشبورد</Link>
       </header>
       {manageable.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{manageable.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
@@ -131,21 +139,32 @@ export default function PublicInquiryManagementPage() {
       {loading ? <div className="loading-card">در حال دریافت درخواست‌ها…</div> : tenantId ? (
         <section className="inquiry-list">
           <div className="inquiry-list-heading"><div><span className="eyebrow">REVIEW QUEUE</span><h2>صف بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست</span></div>
-          {inquiries.length === 0 ? <p className="empty-cell">درخواستی برای این سازمان ثبت نشده است.</p> : inquiries.map((item) => (
-            <article className="inquiry-card" key={item.id}>
-              <div className="inquiry-card-main">
-                <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
-                <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
-                <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
-              </div>
-              <div className="inquiry-actions">
-                <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "under_review")}>در حال بررسی</button>
-                <button className="button button-primary" disabled={busyId === item.id} onClick={() => void updateStatus(item, "approved")}>تأیید اولیه</button>
-                <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
-                <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
-              </div>
-            </article>
-          ))}
+          {inquiries.length === 0 ? <p className="empty-cell">درخواستی برای این سازمان ثبت نشده است.</p> : inquiries.map((item) => {
+            const isTerminal = item.status === "closed" || item.status === "rejected";
+            const isApproved = item.status === "approved";
+            return (
+              <article className="inquiry-card" key={item.id}>
+                <div className="inquiry-card-main">
+                  <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
+                  <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
+                  <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
+                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل فرایند عضویت</p>}
+                  {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
+                  {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
+                </div>
+                <div className="inquiry-actions">
+                  {!isTerminal && !isApproved && <>
+                    <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "under_review")}>در حال بررسی</button>
+                    <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "needs_info")}>نیازمند اطلاعات</button>
+                    <button className="button button-primary" disabled={busyId === item.id} onClick={() => void updateStatus(item, "approved")}>تأیید و ایجاد پرونده</button>
+                    <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
+                    <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
+                  </>}
+                  {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
+                </div>
+              </article>
+            );
+          })}
         </section>
       ) : null}
     </main>
