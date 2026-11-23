@@ -76,22 +76,30 @@
 - [x] Expose football and volleyball module routes from the central management portal.
 - [x] Remove the football module's hard-coded `ilam-football` tenant slug and require an authorized active organization selection when the user has multiple active memberships.
 - [x] Keep sport module routes and APIs inside the same Next.js application and release lifecycle.
-- [x] CI and isolated migration replay passed for commit `2b4e631523032eea029a805933b3f7ab07b4e8d4` (TypeScript, ESLint, tests, dependency audit, production build, migration replay and security integration).
+- [x] CI and isolated migration replay passed for commit `2b4e631523032eea029a805933b3f7ab07b4e8d4`.
+- [x] Volleyball active-membership filtering and tenant-scoped state reset verified by CI and isolated migration replay for commit `68b58e1c5b313d185c8010f09312ee48f80acf82` and final branch head `f8697afe33d86d6c7dbd4c477327a6848023a951`.
 
-### Current change awaiting CI verification
+### API and domain audit — first pass (2026-11-23)
 
-- [ ] Volleyball module now filters memberships to active organizations and clears tenant-scoped selections/data when the active organization changes. Commit: `68b58e1c5b313d185c8010f09312ee48f80acf82`. CI and isolated migration replay are pending; do not treat this change as verified until both runs finish successfully.
+- [x] Enumerate application routes, API route files, migrations, and shared tenancy helpers from the branch tree.
+- [x] Confirm internal API route patterns use authenticated tenant resolution and tenant-scoped record queries in the inspected endpoints.
+- [x] Confirm the public feed is configured for one active public organization by environment slug; it does not use sport type as a tenant boundary.
+- [x] Confirm public events/results require explicit publication flags; public announcements expose summaries; public honors enforce recipient consent and guardian confirmation for minors.
+- [x] Confirm inspected member-directory APIs omit phone and birth-date fields.
+- [ ] Complete exhaustive review of every nested API route, mutation, RLS policy, and module page.
+- [ ] Reconcile role capability implementation with the documented role matrix and database policies.
+- [ ] Define canonical sport/discipline catalogue; current member, event, inquiry, directory, and honors contracts still accept free-text `sport_type`.
+- [ ] Design a non-destructive mapping and migration plan for existing free-text values; no live data values were queried or changed.
+- [ ] Review public portal field allowlists, publication lifecycle, and age/consent safeguards end-to-end.
+- [ ] Add cross-module integration tests proving shared identity/organization authorization and separation of private/public data.
 
 ### Remaining unified-product work
 
-- [ ] Audit every route and API for sport-specific tenant assumptions; replace only with tested organization/sport-domain contracts.
-- [ ] Define and implement the canonical sport/discipline catalogue and replace inconsistent free-text sport identifiers where safe.
 - [ ] Consolidate shared member, event, competition, result, publication, audit, and reporting contracts without breaking sport-specific domain rules.
 - [ ] Complete navigation and role-aware access across the single internal portal and public portal.
-- [ ] Complete public information architecture for news, announcements, calendars, approved results, directory, and honors using only approved public fields.
-- [ ] Add cross-module integration tests proving shared identity/organization authorization and separation of private/public data.
 - [ ] Reconcile the full migration history and verify all proposed schema changes in isolated PostgreSQL/Supabase-compatible environments.
 - [ ] Complete backup/restore drill and production readiness review.
+- [ ] Review repository branch governance; the current feature branch is not protected in GitHub.
 - [ ] Obtain separate explicit authorization before any live Supabase migration, Netlify change, or deployment.
 
 **Release gate:** no production release is authorized by this backlog entry. A successful CI run proves only the tested commit and isolated test environment; it does not authorize live database changes or publication of real athlete data.
