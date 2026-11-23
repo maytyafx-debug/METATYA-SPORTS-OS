@@ -39,6 +39,10 @@ create table if not exists public.sports_market_athlete_evidence (
   expires_at timestamptz,
   created_at timestamptz not null default now()
 );
+alter table public.sports_market_athlete_performance
+  add constraint sports_market_performance_evidence_fk
+  foreign key (evidence_id) references public.sports_market_athlete_evidence(id) on delete set null;
+
 create index if not exists sports_market_evidence_athlete_idx
   on public.sports_market_athlete_evidence(athlete_id, evidence_type, status);
 
