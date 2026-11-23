@@ -11,7 +11,8 @@ const services = [
   { number: "01", title: "اخبار و اطلاعیه‌ها", detail: "دسترسی به اطلاعیه‌ها و اخبار رسمی پس از تأیید و انتشار هیئت." },
   { number: "02", title: "تقویم رویدادها", detail: "برنامه مسابقات، رویدادها و زمان‌بندی فعالیت‌های ورزشی." },
   { number: "03", title: "نتایج و افتخارات", detail: "مشاهده نتایج و سوابقی که انتشار عمومی آن‌ها تأیید شده باشد." },
-  { number: "04", title: "خدمات ورزشکاران", detail: "ارسال درخواست اولیه عضویت و پیگیری آن از مسیرهای رسمی." },
+  { number: "04", title: "باشگاه‌ها و مراکز", detail: "دسترسی به فهرست مراکز و باشگاه‌های تأییدشده ورزشی." },
+  { number: "05", title: "خدمات ورزشکاران", detail: "ارسال درخواست اولیه عضویت و پیگیری آن از مسیرهای رسمی." },
 ];
 
 export default function PublicSportsPortalPage() {
@@ -24,6 +25,7 @@ export default function PublicSportsPortalPage() {
         </Link>
         <nav className="public-nav" aria-label="ناوبری درگاه عمومی">
           <a href="#services">خدمات</a>
+          <a href="#updates">اطلاعیه‌ها و تقویم</a>
           <a href="#registration">درخواست عضویت</a>
           <Link href="/login" className="public-admin-link">ورود مدیران</Link>
         </nav>
@@ -67,7 +69,7 @@ export default function PublicSportsPortalPage() {
         </div>
       </section>
 
-      <section className="public-updates">
+      <section className="public-updates" id="updates">
         <div>
           <span className="public-eyebrow">OFFICIAL UPDATES</span>
           <h2>اخبار، تقویم و نتایج رسمی</h2>
