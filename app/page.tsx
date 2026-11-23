@@ -62,6 +62,8 @@ const navigation = [
   { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
 ] as const;
 
+const moduleRoutes: Record<string, string> = { facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
+
 const plannedModules: Record<string, { description: string; status: string }> = {
   organization: { description: "مدیریت سطوح استانی، شهرستانی، واحدها و محدوده فعالیت هر سازمان.", status: "نیازمند تکمیل" },
   coaches: { description: "پرونده تخصصی مربیان، مدارک، سوابق فعالیت و وضعیت اعتبار.", status: "در نقشه اجرا" },
@@ -469,6 +471,7 @@ export default function DashboardPage() {
                     <strong>مسیر تکمیل ماژول</strong>
                     <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
                   </div>
+                  {moduleRoutes[item.id] && <Link className="button button-quiet" href={moduleRoutes[item.id]}>ورود به بخش</Link>}
                 </article>;
               })}
               {filteredModules.length === 0 && <p className="empty-cell">ماژولی با این عبارت پیدا نشد.</p>}

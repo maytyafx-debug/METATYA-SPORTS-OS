@@ -304,3 +304,43 @@ UPDATE public.sports_tenants
 SET status='active'
 WHERE id='10000000-0000-4000-8000-000000000002';
 \echo 'Inactive-tenant honors and media privacy assertions passed.'
+
+-- Federation directory: official website URLs stay NULL until verified; access is authenticated.
+INSERT INTO public.sports_federation_directory(id,name,organization_type,website_url,verification_status)
+VALUES('30000000-0000-4000-8000-000000000001','Synthetic Federation Directory Entry','international_federation',NULL,'unverified');
+DO $$
+BEGIN
+ IF has_table_privilege('anon','public.sports_federation_directory','SELECT')
+    OR has_table_privilege('anon','public.sports_federation_directory','INSERT') THEN
+  RAISE EXCEPTION 'anonymous federation directory access must be denied';
+ END IF;
+ IF has_table_privilege('authenticated','public.sports_facility_booking_audit','INSERT')
+    OR has_table_privilege('authenticated','public.sports_facility_booking_audit','UPDATE')
+    OR has_table_privilege('authenticated','public.sports_facility_booking_audit','DELETE') THEN
+  RAISE EXCEPTION 'booking audit must be append-only';
+ END IF;
+END $$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.sports_federation_directory
+ WHERE id='30000000-0000-4000-8000-000000000001' AND website_url IS NULL;
+ IF n<>1 THEN RAISE EXCEPTION 'directory URL must remain NULL when no verified URL supplied'; END IF;
+ INSERT INTO public.sports_federation_directory(name,organization_type,website_url)
+ VALUES('Synthetic Owner Managed Entry','official_resource',NULL);
+END $$;
+INSERT INTO public.sports_facilities(id,tenant_id,name,facility_type,created_by)
+VALUES('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Synthetic Audit Facility','sports_hall','10000000-0000-4000-8000-000000000010');
+INSERT INTO public.sports_facility_bookings(id,tenant_id,facility_id,requested_by,title,starts_at,ends_at,status)
+VALUES('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000010','Synthetic Audit Booking','2099-01-01T10:00:00Z','2099-01-01T11:00:00Z','pending');
+UPDATE public.sports_facility_bookings SET status='approved' WHERE id='30000000-0000-4000-8000-000000000003';
+DO $$
+DECLARE n integer;
+BEGIN
+ SELECT count(*) INTO n FROM public.sports_facility_booking_audit WHERE booking_id='30000000-0000-4000-8000-000000000003';
+ IF n<>2 THEN RAISE EXCEPTION 'booking creation and approval audit rows missing'; END IF;
+END $$;
+RESET ROLE;
+\echo 'Federation directory, empty official URLs and append-only booking audit assertions passed.'

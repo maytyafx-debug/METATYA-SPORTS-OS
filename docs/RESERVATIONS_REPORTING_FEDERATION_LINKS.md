@@ -83,3 +83,13 @@ Create a maintained directory of official international sports bodies, federatio
 6. Separate explicit approval before any live database migration, Netlify configuration change, or deployment.
 
 A feature is not complete merely because it appears in documentation or navigation. Completion requires implementation, automated tests, CI evidence, and an explicitly recorded operational verification.
+
+
+## Implementation evidence update — 2026-11-23
+- Existing facility inventory, authenticated reservation request/review APIs and internal page are present in the branch; the additive booking/report migration passed the branch CI and isolated replay before this follow-up.
+- Reporting API/page are present; this follow-up validates real calendar dates and applies the selected date range to member/result creation dates and event/booking dates. Facility inventory remains a current snapshot count.
+- Follow-up migration adds a shared internal federation directory with nullable official website URLs and append-only booking decision history.
+- Federation management is internal-only; only owners/admins can add or edit references. URLs must be genuine HTTPS addresses; changing a URL resets verification. No seed URLs or placeholder links are inserted.
+- No external API synchronization, scraping, anonymous directory publication, or live integration is enabled.
+- Public/anonymous facility booking intake, public facility availability publication, opening-hours/maintenance calendar, richer report dimensions and full end-to-end booking tests remain pending.
+- No live Supabase execution or Netlify deployment is authorized by these changes.

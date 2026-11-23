@@ -155,3 +155,19 @@
 - [ ] Keep external synchronization, scraping and API integrations out of scope until separately approved.
 
 **Delivery gates:** additive schema only; isolated migration replay; role/tenant/privacy/audit tests; CI and production build. No live Supabase SQL, Netlify configuration, or deployment is authorized by this scope addition.
+
+
+### Integrated implementation follow-up — 2026-11-23
+- [x] Audit existing facility inventory, booking request/review API, internal reservation page, reporting API/page, and prior additive schema migration before extending.
+- [x] Add shared internal federation directory with nullable official HTTPS URL, verification state and owner/admin-only management; no guessed URLs or placeholder links.
+- [x] Add append-only audit history for facility booking creation, status decisions and schedule changes.
+- [x] Validate calendar dates and apply report date filters to dated member/result/event/booking records.
+- [x] Add direct dashboard navigation to facility reservations, reports and federation directory.
+- [ ] Complete isolated Migration Replay and CI for the follow-up federation/audit migration.
+- [ ] Add end-to-end tenant/API tests for booking creation, manager decisions, overlap prevention and audit visibility.
+- [ ] Add public facility publication and anonymous reservation-intake design with privacy, consent, rate limiting and approval workflow.
+- [ ] Add opening hours, maintenance blocks, availability calendar and configurable booking durations.
+- [ ] Expand report dimensions and verify export metadata and authorization.
+- [ ] Add public read-only federation directory only after publication policy and official URLs are approved.
+
+**Operational boundary:** authenticated member reservation requests and management reports exist in this branch; public/anonymous reservations are not yet implemented. Federation directory URLs remain NULL until a real official HTTPS source is entered and verified.
