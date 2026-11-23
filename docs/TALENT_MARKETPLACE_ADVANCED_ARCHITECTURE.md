@@ -11,7 +11,7 @@ A cross-sport talent exchange connecting athletes, coaches, clubs, sponsors and 
 ## Product domains
 
 1. Athlete Discovery — all sports, disciplines, cities and verified performance levels.
-2. Sponsor Workspace — organization profile, campaigns, budget ranges, candidate shortlists and brand assets.
+2. Sponsor Workspace — organization profile, campaigns, budget ranges, filters for sport/city/verified performance level, candidate shortlists and brand assets.
 3. Reputation Engine — explainable score built only from verified evidence and completed collaborations.
 4. AI Matchmaking — ranked candidates with human-readable reasons, confidence and model version.
 5. Reverse Bidding — athletes publish sponsorship opportunities; verified sponsors submit offers.
@@ -24,14 +24,14 @@ All advanced tables use the `sports_market_` prefix:
 
 | Table | Purpose |
 |---|---|
-| `sports_market_athlete_evidence` | Coach endorsement, verified history and supporting evidence |
+| `sports_market_athlete_performance` | Structured sport-specific performance level and verified result filters |\n| `sports_market_athlete_evidence` | Coach endorsement, verified history and supporting evidence |
 | `sports_market_reputation_events` | Immutable score-affecting evidence events |
 | `sports_market_reputation_snapshots` | Versioned 0–100 score and confidence |
 | `sports_market_sponsor_campaigns` | Sponsor campaign, target sports/cities and budget |
 | `sports_market_match_recommendations` | Explainable model recommendations |
 | `sports_market_opportunities` | Athlete-initiated sponsorship needs |
 | `sports_market_bids` | Sponsor offers against athlete opportunities |
-| `sports_market_brand_placements` | Approved sponsor logo placement tied to a contract |
+| `sports_market_sponsor_brand_assets` | Sponsor-owned logo files with malware scan and approval state |\n| `sports_market_brand_placements` | Approved sponsor logo placement tied to a contract and approved asset |
 | `sports_market_payment_intents` | Payment-provider orchestration metadata |
 | `sports_market_ledger_entries` | Append-only reconciliation records |
 | `sports_market_sponsor_subscriptions` | Sponsor plan status and provider reference |
