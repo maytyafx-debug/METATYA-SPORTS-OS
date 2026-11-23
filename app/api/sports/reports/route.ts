@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const toIso = to ? new Date(to + "T23:59:59.999Z").toISOString() : null;
 
   let events = context.supabase.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
-  let results = context.supabase.from("sports_results").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  const results = context.supabase.from("sports_results").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   let bookings = context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   if (fromIso) {
     events = events.gte("event_date", fromIso);
