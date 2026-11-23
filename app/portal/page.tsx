@@ -1,5 +1,6 @@
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
+import PublicSportsFeed from "./public-feed";
 
 export const metadata = {
   title: "درگاه عمومی ورزش استان ایلام | METATYA SPORT OS",
@@ -72,7 +73,7 @@ export default function PublicSportsPortalPage() {
           <h2>اخبار، تقویم و نتایج رسمی</h2>
           <p>این بخش پس از راه‌اندازی گردش‌کار تأیید و انتشار عمومی، محتوای رسمی را از داده‌های سامانه نمایش می‌دهد. تا پیش از آن، هیچ خبر، برنامه یا نتیجه تأییدنشده‌ای به‌عنوان اطلاعات رسمی ارائه نمی‌شود.</p>
         </div>
-        <div className="public-empty-state"><span className="public-empty-icon">✓</span><strong>اصل صحت اطلاعات</strong><small>محتوای منتشرنشده به‌صورت داده ساختگی نمایش داده نمی‌شود.</small></div>
+        <PublicSportsFeed />
       </section>
 
       <section className="public-registration" id="registration">
