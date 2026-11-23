@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const from = params.get("from");
   const to = params.get("to");
-  if (!isValidDateOnly(from) || !isValidDateOnly(to) || (from && to && from > to)) {
+  const validDate = (value: string | null) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (!validDate(from) || !validDate(to) || (from && to && from > to)) {
     return NextResponse.json({ error: "بازه تاریخ گزارش معتبر نیست." }, { status: 400, headers: noStore });
   }
   const fromIso = from ? new Date(from + "T00:00:00.000Z").toISOString() : null;
@@ -21,23 +22,23 @@ export async function GET(request: NextRequest) {
 
   let events = context.supabase.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   let results = context.supabase.from("sports_results").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
-  let memberQuery = context.supabase.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  let members = context.supabase.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   let bookings = context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   if (fromIso) {
     events = events.gte("event_date", fromIso);
     results = results.gte("created_at", fromIso);
-    memberQuery = memberQuery.gte("created_at", fromIso);
+    members = members.gte("created_at", fromIso);
     bookings = bookings.gte("starts_at", fromIso);
   }
   if (toIso) {
     events = events.lte("event_date", toIso);
     results = results.lte("created_at", toIso);
-    memberQuery = memberQuery.lte("created_at", toIso);
+    members = members.lte("created_at", toIso);
     bookings = bookings.lte("starts_at", toIso);
   }
 
-  const [memberCount, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled] = await Promise.all([
-    memberQuery,
+  const [members, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled] = await Promise.all([
+    members,
     events, results,
     context.supabase.from("sports_facilities").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId),
     bookings,
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "cancelled").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
   ]);
 
-  const errors = [memberCount, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled].filter(item => item.error);
+  const errors = [members, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled].filter(item => item.error);
   if (errors.length) return NextResponse.json({ error: "تهیه گزارش کامل نشد." }, { status: 500, headers: noStore });
 
   const report = {
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     period: { from, to },
     generated_at: new Date().toISOString(),
     totals: {
-      members: memberCount.count ?? 0,
+      members: members.count ?? 0,
       events: eventCount.count ?? 0,
       results: resultCount.count ?? 0,
       facilities: facilities.count ?? 0,
