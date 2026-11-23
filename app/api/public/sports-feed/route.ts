@@ -15,7 +15,7 @@ export async function GET() {
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    if (feedResult.error || announcementResult.error || directoryResult.error) {
+    if (feedResult.error || announcementResult.error || directoryResult.error || honorsResult.error) {
       return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
     }
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
