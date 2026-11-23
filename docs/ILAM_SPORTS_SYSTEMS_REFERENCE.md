@@ -29,10 +29,11 @@ The source material is not a verified statement of current Ilam provincial feder
 
 ### 1. Organization and club administration
 
-- Support provincial and local sports organizations, federations, clubs, academies, and teams as separate tenants.
-- Maintain organization profile, branches, facilities, contacts, authorized officers, and membership status.
-- Support multiple clubs/teams under an organization where its governance permits.
-- Keep each tenant's records isolated and enforce authorization on the server and database layers.
+- Operate one unified Sports OS application for the Ilam provincial sports organization, with a single internal management portal and a single public portal.
+- Model the provincial sports board as the top-level organizational scope, with counties, associations, clubs, academies, teams, and facilities represented as governed subordinate organizations/units where applicable.
+- Treat sports and disciplines as modules/classifications within the same product, never as separate tenants or independent systems by default.
+- Use tenant/organization isolation only where distinct legal or operational authority requires it; keep every such boundary inside the same application and enforce it on the server and database layers.
+- Maintain organization profiles, branches, facilities, contacts, authorized officers, and membership status.
 
 ### 2. People and membership
 
