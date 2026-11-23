@@ -34,13 +34,12 @@ type ApiPayload = {
   event?: SportEvent;
 };
 
-const FOOTBALL_TENANT_SLUG = "ilam-football";
-
 export default function FootballDashboardPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [tenantId, setTenantId] = useState("");
-  const [tenantName, setTenantName] = useState("هیئت فوتبال ایلام");
+  const [availableMemberships, setAvailableMemberships] = useState<Membership[]>([]);
+  const [tenantName, setTenantName] = useState("سازمان فعال");
   const [role, setRole] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [matches, setMatches] = useState<SportEvent[]>([]);
@@ -95,17 +94,17 @@ export default function FootballDashboardPage() {
           .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
           .eq("user_id", user.id)
           .eq("status", "active")
-          .eq("sports_tenants.status", "active")
-          .eq("sports_tenants.slug", FOOTBALL_TENANT_SLUG);
+          .eq("sports_tenants.status", "active");
         if (error) throw error;
         const memberships = (data ?? []) as unknown as Membership[];
+        if (active) setAvailableMemberships(memberships);
         if (!memberships.length) {
-          if (active) setMessage("حساب شما هنوز به سازمان فعال هیئت فوتبال ایلام متصل نشده است.");
+          if (active) setMessage("حساب شما هنوز به هیچ سازمان ورزشی فعالی متصل نشده است.");
           return;
         }
-        if (active) {
+        if (memberships.length === 1 && active) {
           setTenantId(memberships[0].tenant_id);
-          setTenantName(memberships[0].sports_tenants?.name ?? "هیئت فوتبال ایلام");
+          setTenantName(memberships[0].sports_tenants?.name ?? "سازمان فعال");
           setRole(memberships[0].role);
         }
       } catch (error) {
@@ -203,7 +202,7 @@ export default function FootballDashboardPage() {
         <div className="shell topbar-inner">
           <div>
             <div className="brand">METATYA SPORT OS · FOOTBALL</div>
-            <small>پنل اختصاصی هیئت فوتبال ایلام</small>
+            <small>ماژول فوتبال در سامانه یکپارچه مدیریت ورزشی استان ایلام</small>
           </div>
           <div className="topbar-inner">
             <Link className="btn secondary" href="/">هسته مدیریت</Link>
@@ -213,12 +212,25 @@ export default function FootballDashboardPage() {
       </header>
       <main className="shell grid">
         <section>
-          <h1 className="page-heading">داشبورد هیئت فوتبال ایلام</h1>
+          <h1 className="page-heading">ماژول مدیریت فوتبال</h1>
           <p className="muted">مدیریت پایه بازیکنان و برنامه مسابقات</p>
           {tenantId && <p className="muted">سازمان: {tenantName} · سطح دسترسی: {role}</p>}
         </section>
 
+        {availableMemberships.length > 1 && <section className="panel field">
+          <label htmlFor="football-organization">سازمان فعال</label>
+          <select id="football-organization" value={tenantId} onChange={(event) => {
+            const selected = availableMemberships.find((item) => item.tenant_id === event.target.value);
+            setTenantId(event.target.value);
+            setTenantName(selected?.sports_tenants?.name ?? "سازمان فعال");
+            setRole(selected?.role ?? "");
+          }}>
+            <option value="">انتخاب سازمان</option>
+            {availableMemberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id} — {item.role}</option>)}
+          </select>
+        </section>}
         {!tenantId && message && <section className="panel"><p role="status">{message}</p></section>}
+        {!tenantId && availableMemberships.length > 1 && <section className="panel"><p>برای مشاهده اطلاعات فوتبال، سازمان فعال را انتخاب کنید.</p></section>}
 
         {tenantId && <>
           <section className="stats">
