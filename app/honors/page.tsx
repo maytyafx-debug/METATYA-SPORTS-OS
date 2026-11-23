@@ -99,12 +99,31 @@ export default function HonorsManagementPage() {
     finally { setSaving(false); }
   }
 
+  async function confirmConsent(honor: Honor) {
+    const guardianRequired = honor.minor_subject;
+    const accepted = window.confirm(guardianRequired
+      ? "آیا رضایت مستند فرد و تأیید سرپرست قانونی را دریافت و بررسی کرده‌اید؟"
+      : "آیا رضایت مستند برای نمایش نام/هویت فرد را دریافت و بررسی کرده‌اید؟");
+    if (!accepted) return;
+    setBusy(honor.id); setMessage("");
+    try {
+      const response = await fetch("/api/sports/honors", {
+        method: "PATCH", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({ id: honor.id, action: "consent", confirmed: true, guardian_confirmed: guardianRequired }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "ثبت بررسی رضایت ناموفق بود.");
+      await load(tenantId); setMessage("بررسی رضایت ثبت شد. اکنون می‌توانید افتخار را منتشر کنید.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت بررسی رضایت ناموفق بود."); }
+    finally { setBusy(""); }
+  }
+
   async function toggle(honor: Honor) {
     setBusy(honor.id); setMessage("");
     try {
       const response = await fetch("/api/sports/honors", {
         method: "PATCH", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ id: honor.id, publish: !honor.is_public }),
+        body: JSON.stringify({ id: honor.id, action: "publish", publish: !honor.is_public }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "تغییر وضعیت انتشار ناموفق بود.");
@@ -166,7 +185,11 @@ export default function HonorsManagementPage() {
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
         <div className="admin-honor-summary">{h.image_url && <img src={h.image_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
-        <button disabled={busy === h.id} onClick={() => void toggle(h)}>{busy === h.id ? "در حال ثبت…" : h.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+        <div className="admin-honor-actions">
+          {h.recipient_display && h.consent_status === "pending" && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت بررسی رضایت</button>}
+          {h.minor_subject && !h.guardian_consent_confirmed && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>تأیید رضایت سرپرست</button>}
+          <button type="button" disabled={busy === h.id} onClick={() => void toggle(h)}>{busy === h.id ? "در حال ثبت…" : h.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+        </div>
       </article>)}
     </section>
   </main>;
