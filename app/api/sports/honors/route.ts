@@ -68,12 +68,29 @@ export async function PATCH(request: NextRequest) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
   const input = body as Record<string, unknown>;
-  if (typeof input.id !== "string" || !UUID.test(input.id) || typeof input.publish !== "boolean") return NextResponse.json({ error: "شناسه یا وضعیت انتشار معتبر نیست." }, { status: 400, headers: noStore });
+  if (typeof input.id !== "string" || !UUID.test(input.id)) return NextResponse.json({ error: "شناسه افتخار معتبر نیست." }, { status: 400, headers: noStore });
+
   const { data: current, error: readError } = await result.context.supabase.from("sports_honors")
     .select("id,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
     .eq("id", input.id).eq("tenant_id", result.context.tenantId).maybeSingle();
-  if (readError) return NextResponse.json({ error: "بررسی شرایط انتشار ناموفق بود." }, { status: 400, headers: noStore });
+  if (readError) return NextResponse.json({ error: "بررسی شرایط افتخار ناموفق بود." }, { status: 400, headers: noStore });
   if (!current) return NextResponse.json({ error: "افتخار در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+
+  if (input.action === "consent") {
+    if (input.confirmed !== true) return NextResponse.json({ error: "برای ثبت رضایت باید تأیید صریح انجام شود." }, { status: 400, headers: noStore });
+    const guardianConfirmed = current.minor_subject ? input.guardian_confirmed === true : false;
+    if (current.minor_subject && !guardianConfirmed) return NextResponse.json({ error: "تأیید سرپرست قانونی برای فرد زیر سن قانونی الزامی است." }, { status: 409, headers: noStore });
+    const { data, error } = await result.context.supabase.from("sports_honors")
+      .update({ consent_status: current.recipient_display ? "approved" : "not_required", guardian_consent_confirmed: guardianConfirmed })
+      .eq("id", input.id).eq("tenant_id", result.context.tenantId)
+      .select("id,consent_status,guardian_consent_confirmed").maybeSingle();
+    if (error) return NextResponse.json({ error: "ثبت بررسی رضایت ناموفق بود." }, { status: 400, headers: noStore });
+    return NextResponse.json({ consent: data }, { headers: noStore });
+  }
+
+  if (input.action !== "publish" || typeof input.publish !== "boolean") {
+    return NextResponse.json({ error: "عملیات درخواست معتبر نیست." }, { status: 400, headers: noStore });
+  }
   if (input.publish && ((current.recipient_display && !["approved","not_required"].includes(current.consent_status)) ||
       (current.minor_subject && !current.guardian_consent_confirmed))) {
     return NextResponse.json({ error: "برای انتشار نام یا تصویر فرد، وضعیت رضایت لازم و در مورد افراد زیر سن قانونی تأیید سرپرست باید ثبت شود." }, { status: 409, headers: noStore });
