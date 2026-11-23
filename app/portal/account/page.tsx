@@ -7,7 +7,8 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string } | null };
 type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
 type Renewal = { id: string; status: string; note: string | null; created_at: string; reviewed_at: string | null };
-type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; request?: Renewal };
+type CompetitionResult = { id: string; competitionName: string; competitionDate: string; score: number | null; rank: number | null };
+type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; request?: Renewal };
 
 const statusLabel: Record<string, string> = {
   active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده",
@@ -20,6 +21,7 @@ export default function AthleteAccountPage() {
   const [tenantId, setTenantId] = useState("");
   const [member, setMember] = useState<Member | null>(null);
   const [requests, setRequests] = useState<Renewal[]>([]);
+  const [competitionResults, setCompetitionResults] = useState<CompetitionResult[]>([]);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,7 @@ export default function AthleteAccountPage() {
     });
     const payload = await response.json() as Payload;
     if (response.status === 401) {
-      window.location.assign("/login");
+      window.location.assign("/login?next=/portal/athlete");
       throw new Error("برای ورود به پنل ورزشکاران وارد حساب شوید.");
     }
     if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
@@ -47,6 +49,7 @@ export default function AthleteAccountPage() {
     setLinked(Boolean(payload.linked));
     setMember(payload.member ?? null);
     setRequests(payload.renewalRequests ?? []);
+    setCompetitionResults(payload.competitionResults ?? []);
     if (!payload.linked && payload.message) setMessage(payload.message);
   }, [apiFetch]);
 
@@ -126,6 +129,11 @@ export default function AthleteAccountPage() {
               <article className="public-service-card"><span>شماره عضویت</span><h3>{member.membership_number || "ثبت نشده"}</h3></article>
               <article className="public-service-card"><span>رده</span><h3>{member.category || "ثبت نشده"}</h3></article>
             </div>
+          </section>
+          <section className="content-panel">
+            <div className="section-heading"><div><span className="eyebrow">COMPETITION HISTORY</span><h2>سوابق مسابقات و نتایج</h2></div><span className="status-chip">{competitionResults.length} نتیجه</span></div>
+            {competitionResults.length ? <div className="table-wrap"><table><thead><tr><th>نام مسابقه</th><th>امتیاز</th><th>رتبه</th><th>تاریخ</th></tr></thead><tbody>{competitionResults.map((item) => <tr key={item.id}><td>{item.competitionName}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td><td>{new Date(item.competitionDate).toLocaleDateString("fa-IR")}</td></tr>)}</tbody></table></div> : <p className="empty-cell">هنوز نتیجه‌ای برای پرونده شما ثبت نشده است.</p>}
+            <p className="module-note">این فهرست فقط از نتایجی ساخته می‌شود که به پرونده متصل به حساب شما تعلق دارند.</p>
           </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBERSHIP RENEWAL</span><h2>درخواست تمدید عضویت</h2></div></div>

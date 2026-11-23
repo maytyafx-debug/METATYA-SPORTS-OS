@@ -171,3 +171,16 @@
 - [ ] Add public read-only federation directory only after publication policy and official URLs are approved.
 
 **Operational boundary:** authenticated member reservation requests and management reports exist in this branch; public/anonymous reservations are not yet implemented. Federation directory URLs remain NULL until a real official HTTPS source is entered and verified.
+
+
+## Athlete Portal — implementation without database changes (2026-11-23)
+
+- [x] Preserve `/portal` as the existing public sports website; it is already occupied and must not be overwritten.
+- [x] Add athlete route alias `/portal/athlete`, backed by the existing authenticated self-service page at `/portal/account`.
+- [x] Extend the self-service API to return only the athlete profile linked through `sports_member_accounts` for the authenticated user and selected active tenant.
+- [x] Return competition name, score, rank and date by querying results with the server-derived linked `member_id`; the client cannot choose or override the member ID.
+- [x] Add a login return path limited to athlete portal routes and expose the athlete portal link from the public site.
+- [ ] A dedicated `athlete` value is NOT available in the current database role constraint. Existing role `member` is used as the athlete role alias; adding a new role requires an approved schema change.
+- [ ] Manager-side creation of Auth credentials is not implemented in this no-database-change scope. Existing manager account-linking expects a pre-provisioned Auth user with an active `member` membership. Do not create passwords or Auth users from a client-side flow.
+- [ ] Current `sports_results` RLS is tenant-member scoped, not athlete-row scoped. The API narrows results using the authenticated user's account mapping and server-derived member ID, but strict per-athlete RLS on `sports_results` requires a separately approved database policy change.
+- [ ] Verify TypeScript, ESLint, unit tests and production build in CI. No Supabase SQL, migration, Auth setting, or live deployment is part of this work.

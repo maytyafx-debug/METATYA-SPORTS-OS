@@ -30,7 +30,7 @@ export default function PublicSportsPortalPage() {
           <a href="#calendar">تقویم مسابقات</a>
           <a href="#results">نتایج</a>
           <a href="#registration">عضویت</a>
-          <Link href="/portal/account" className="public-admin-link">پنل ورزشکار</Link>
+          <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
           <Link href="/login" className="public-admin-link">مدیریت</Link>
         </nav>
       </header>

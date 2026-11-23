@@ -30,28 +30,44 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [{ data: member, error: memberError }, { data: requests, error: requestsError }] = await Promise.all([
-    context.supabase
-      .from("sports_members")
+  const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }] = await Promise.all([
+    context.supabase.from("sports_members")
       .select("id,full_name,sport_type,membership_number,category,status")
-      .eq("id", account.member_id)
-      .eq("tenant_id", context.tenantId)
-      .maybeSingle(),
-    context.supabase
-      .from("sports_membership_renewal_requests")
+      .eq("id", account.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
+    context.supabase.from("sports_membership_renewal_requests")
       .select("id,status,note,created_at,reviewed_at")
-      .eq("tenant_id", context.tenantId)
-      .eq("member_id", account.member_id)
-      .eq("requested_by", context.user.id)
-      .order("created_at", { ascending: false })
-      .limit(10),
+      .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
+      .eq("requested_by", context.user.id).order("created_at", { ascending: false }).limit(10),
+    context.supabase.from("sports_results")
+      .select("id,event_id,score,rank,created_at")
+      .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
+      .order("created_at", { ascending: false }).limit(100),
   ]);
 
-  if (memberError || requestsError || !member) {
+  if (memberError || requestsError || resultsError || !member) {
     return NextResponse.json({ error: "دریافت اطلاعات پرونده ناموفق بود." }, { status: 500, headers: noStore });
   }
 
-  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [] }, { headers: noStore });
+  const eventIds = [...new Set((resultRows ?? []).map((row) => row.event_id))];
+  const { data: events, error: eventsError } = eventIds.length
+    ? await context.supabase.from("sports_events").select("id,title,event_date")
+        .eq("tenant_id", context.tenantId).in("id", eventIds)
+    : { data: [], error: null };
+
+  if (eventsError) {
+    return NextResponse.json({ error: "دریافت عنوان مسابقات ناموفق بود." }, { status: 500, headers: noStore });
+  }
+
+  const eventById = new Map((events ?? []).map((event) => [event.id, event]));
+  const competitionResults = (resultRows ?? []).map((row) => ({
+    id: row.id,
+    competitionName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",
+    competitionDate: eventById.get(row.event_id)?.event_date ?? row.created_at,
+    score: row.score,
+    rank: row.rank,
+  }));
+
+  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [], competitionResults }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {

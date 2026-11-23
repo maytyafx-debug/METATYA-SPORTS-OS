@@ -65,7 +65,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (path === "/login" && user) {
-    return NextResponse.redirect(new URL("/", request.url));
+    const requestedNext = request.nextUrl.searchParams.get("next");
+    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/";
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 
   supabaseResponse.headers.set("Cache-Control", "private, no-store");
