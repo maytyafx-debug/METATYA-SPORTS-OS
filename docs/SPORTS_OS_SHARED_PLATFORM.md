@@ -87,7 +87,9 @@ A module integrates with shared platform services through documented, versioned 
 
 ## 5. Reuse and delivery rule
 
-- Build each shared capability once inside the Sports OS platform boundary and expose it to all sport modules through stable internal contracts.
+- Build each shared capability once inside the single Sports OS application and expose it to all sport modules through stable internal contracts.
+- A sport or discipline is a domain module/classification, never a separate Sports OS product, deployment, database project, or default tenant boundary.
+- Tenant/organization scoping may isolate legitimate organizations inside this one product; it must not create one system per sport.
 - If the same technical primitive is also needed by Business OS, assess extraction to METATYA's shared foundation rather than copying implementation.
 - Do not create abstractions without real use cases; preserve clear ownership and independent data boundaries.
 - Every capability must have a status: proposed, designed, implemented, verified, release-ready, or operational.
@@ -105,17 +107,17 @@ Before a shared capability is marked verified:
 - operational documentation and rollback/recovery procedures exist.
 
 
-## 7. Two connected product portals
+## 7. One product, two connected portals
 
-Sports OS is delivered through two independent user experiences backed by the same governed platform:
+Sports OS is one application and one governed product delivered through two connected portals. They are distinct user experiences within the same application, data platform, authorization model, release lifecycle, and operational governance; they are not separate products or deployments:
 
-### 7.1 Internal management portal
+### 7.1 Internal management portal (same application)
 - Authenticated access for authorized federation, association, club, and operational users.
 - Tenant-scoped organization, people, events, results, finance, documents, communications, reports, and configuration workflows.
 - Server-side role checks and database-level tenant isolation remain mandatory.
 - Administrative approval is required before information is released to the public portal.
 
-### 7.2 Public information and services portal
+### 7.2 Public information and services portal (same application)
 - Public access for athletes, families, coaches, and the community without requiring an administrative account.
 - Official announcements, approved events and calendars, approved results, verified honors, organization and facility information, and public contact channels.
 - Public membership and service requests enter a review workflow; submission never creates an active membership or competition registration.
