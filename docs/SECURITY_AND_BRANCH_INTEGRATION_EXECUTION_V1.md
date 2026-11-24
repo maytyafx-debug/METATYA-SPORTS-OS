@@ -117,3 +117,28 @@ The latest available Platform Owner migration-replay log (run `44761030787`) sho
 A diagnostic-only test commit `c845434e8d6742c3c15bd86d3f70d6537ee48fea` was pushed to the Platform Owner branch to include the actual observed row count in the next failure output. No workflow run for that diagnostic head was visible at the time of this update. Do not weaken the assertion or change authorization policy until the actual count and RLS predicate behavior are verified.
 
 The Platform Owner branch also remains divergent from current `main` (30 commits ahead and 12 behind at the last comparison). Resolve the authorization failure and reconcile this base drift before integration; no rebase, merge, or force push has been performed.
+
+
+## Integrated execution update — 2026-11-24 17:15 UTC
+
+### PR #20 final CI verification
+The latest PR #20 head `cbcd9ea5ced35d7f56f5597100358db63ff0e87c` completed both workflows successfully:
+- Migration replay/security integration run `45445382953`: SUCCESS. Replay, synthetic ACL fixture, isolated privilege hardening, specialist privilege checks, privacy/tenant/member-history checks, public facility/inquiry/RPC checks, and volleyball checks all passed.
+- Quality run `45445383186`: SUCCESS. TypeScript, ESLint, tenant authorization/volleyball tests, production dependency audit, and production build all passed.
+
+### Platform Owner PR #13 diagnostic correction
+The diagnostic replay for head `c845434e8d6742c3c15bd86d3f70d6537ee48fea` established that the admin's own-tenant count was 2, not the stale hard-coded 5. The fixture count can vary with the historical replay chain, so the test was changed to compare the authenticated tenant-admin count against a superuser-captured baseline for the same tenant, while retaining the explicit cross-tenant count == 0 and cross-tenant update == 0 assertions. The new test commit is `9cedd5885a6ec16944b7c0f0ea91b3398ab82021`.
+
+CI for that new PR #13 head is currently running: migration replay run `45446253354` and quality run `45446252731`. Do not call PR #13 green until both complete successfully. The test was not weakened; it now checks complete own-tenant visibility against the fixture baseline.
+
+### Current branch integration matrix
+- PR #13 Platform Owner: Draft, mergeable at GitHub metadata level; new CI running. Must pass both workflows and receive security review before integration.
+- PR #14 role/RLS alignment: Draft; CI green on head `e622d846b28c7fd3646b06104a64eed069ebfa81`; branch diverged from main (9 commits ahead, 4 behind). Requires base-drift reconciliation and review of changed API permission contracts before integration.
+- PR #16 Ilam dashboard foundation: Draft; CI and migration replay green on head `5a0cce0740e579c3bf582b954449f208123bc968`; branch is 18 commits ahead and 0 behind main. Candidate for independent review after security dependency order is established.
+- PR #11 federation/volleyball workspace: Draft; GitHub reports not mergeable; branch diverged from main (51 ahead, 12 behind); no PR-triggered CI result found for current head `0f6f5267c971e2d9e5027d401c06355b1fd821e2`. Blocked pending conflict and test setup review.
+- PR #17 athlete services: Draft, based on `feat/sports-os-complete-product-v1`; migration replay green on head `f0c32a49e00fe5403ccb147e67d1d9462ad34269`; no matching PR-triggered quality run found in the current run lookup. Needs branch ancestry and full CI verification.
+- PR #18 athlete portal: Draft, based on PR #17 branch; CI and migration replay green on head `55e86be05863221dc2ede4d22d3cfef5047f2d3a`.
+- PR #20 integration gates: Draft, based on PR #18 branch; both required workflows green as above.
+
+### Integration decision
+No PR is merged by this work. PR #13 is awaiting its new CI result; PR #14 and #11 require drift/conflict reconciliation; PR #17 requires full quality verification; PR #16 is clean relative to main but still requires dependency/security review. The dependency chain #17 → #18 → #20 remains unmerged and must be reviewed as a unit after PR #13/#14 security foundations are resolved. No Supabase live mutation, deploy, rebase, force-push, or branch deletion was performed.
