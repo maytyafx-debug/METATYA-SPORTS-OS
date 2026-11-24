@@ -189,3 +189,5 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .auth-card{padding:20px 15px}
   .page-heading{font-size:19px}
 }
+
+.auth-links{display:flex;justify-content:flex-start;margin-top:16px;font-size:12px}.auth-links a{color:#9be9b9;text-decoration:none}.auth-links a:hover{text-decoration:underline}.auth-card .status.success{margin:16px 0 0;padding:11px 13px;border:1px solid rgba(97,221,162,.32);border-radius:10px;background:rgba(26,89,57,.2);color:#a9f1c5;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
