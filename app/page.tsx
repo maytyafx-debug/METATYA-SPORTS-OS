@@ -473,7 +473,7 @@ export default function DashboardPage() {
           <section className="module-section" aria-label="ماژول‌های مدیریتی">
             <div className="section-heading">
               <div><span className="eyebrow">UNIFIED ADMINISTRATION</span><h3>ماژول‌های مدیریتی سامانه</h3></div>
-              <span className="status-chip">۱۶ حوزه مصوب</span>
+              <span className="status-chip">۱۷ حوزه مصوب</span>
             </div>
             <label className="module-search">
               <span>جست‌وجو در ماژول‌ها</span>
