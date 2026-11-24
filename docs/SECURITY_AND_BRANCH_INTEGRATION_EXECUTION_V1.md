@@ -75,3 +75,19 @@ This work branch does not authorize live DDL/DML, migration application, grants,
 Stage 1 has a narrow, testable security proposal ready for isolated CI validation. The member-history and migration-source problems remain explicit blockers rather than being hidden by a broad grant change.
 
 Stage 2 has a verified branch dependency map and CI-based integration order. No branches have been merged or rebased; the conflicts and failed checks are recorded for targeted correction.
+
+
+## CI follow-up — isolated source-recovery fixture
+
+The first migration-replay attempt successfully replayed the repository migration chain but stopped before applying the privilege proposal because `sports_coach_profiles` is not reconstructed by the currently available historical migration sources. This confirms a source-history gap; it is not evidence that the live table is absent.
+
+A test-only fixture was added at `tests/security-privilege-hardening-fixture.sql`. It creates only the minimal synthetic tables, RLS-enabled state, policy shapes and audited grants needed for this privilege test inside the ephemeral PostgreSQL CI database. It does not claim to reconstruct the missing historical migration sources and is never applied to live Supabase.
+
+The migration-replay workflow now runs in this order:
+1. Replay the repository's existing migration chain in ephemeral PostgreSQL.
+2. Create the explicitly labelled synthetic ACL fixture.
+3. Apply the proposal-only privilege revocations.
+4. Run the new privilege assertions.
+5. Continue the existing privacy, tenant-isolation, public-service and sport-module assertions.
+
+The initial failure and fixture correction are retained as evidence. The proposal remains unverified until the new head's migration-replay job completes successfully.
