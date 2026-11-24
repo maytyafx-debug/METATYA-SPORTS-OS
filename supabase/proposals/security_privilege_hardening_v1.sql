@@ -1,6 +1,6 @@
 -- PROPOSAL ONLY — not a production migration.
--- Purpose: remove non-RLS-governed TRUNCATE access from ordinary authenticated users.
--- Scope is deliberately limited to the three tables confirmed by the 2026-11-24 live ACL audit.
+-- Purpose: remove non-RLS-governed destructive/maintenance privileges from ordinary roles.
+-- Scope is limited to sports tables confirmed by the 2026-11-24 live ACL audit.
 -- Apply only in an isolated replay after reviewing the complete migration chain.
 
 begin;
@@ -11,7 +11,8 @@ declare
   v_tables text[] := array[
     'public.sports_coach_profiles',
     'public.sports_referee_profiles',
-    'public.sports_specialist_profile_history'
+    'public.sports_specialist_profile_history',
+    'public.sports_member_history'
   ];
 begin
   foreach v_table in array v_tables loop
@@ -29,13 +30,22 @@ begin
 end
 $$;
 
+-- PostgreSQL TRUNCATE bypasses row-level policies. Keep ordinary authenticated
+-- users on the existing RLS-governed CRUD paths for these profile tables.
 revoke truncate on table
   public.sports_coach_profiles,
   public.sports_referee_profiles,
   public.sports_specialist_profile_history
 from authenticated;
 
--- The live ACL audit confirms authenticated has no DELETE privilege on specialist history.
--- Keep this proposal limited to the three confirmed TRUNCATE grants.
+-- Member history is append/read-only for tenant administrators under its
+-- existing RLS policies. Anonymous users have no approved access contract.
+revoke all privileges on table public.sports_member_history from anon;
+revoke update, delete, truncate, references, trigger, maintain
+  on table public.sports_member_history
+  from authenticated;
+
+-- Preserve the existing authenticated SELECT/INSERT grants used by the
+-- tenant-admin read/append policies. No role or policy definitions are changed.
 
 commit;
