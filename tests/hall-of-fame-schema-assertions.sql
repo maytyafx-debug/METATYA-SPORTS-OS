@@ -18,6 +18,11 @@ begin
      or not has_table_privilege('service_role', 'public.sports_hall_of_fame', 'UPDATE') then
     raise exception 'Server service role is missing the required table privileges';
   end if;
+  if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='sports_hall_of_fame' and column_name='consent_status')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='sports_hall_of_fame' and column_name='minor_subject')
+     or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='sports_hall_of_fame' and column_name='guardian_consent_confirmed') then
+    raise exception 'Hall of Fame consent and guardian fields are required';
+  end if;
   if not exists (
     select 1 from pg_indexes
     where schemaname = 'public' and tablename = 'sports_hall_of_fame'
