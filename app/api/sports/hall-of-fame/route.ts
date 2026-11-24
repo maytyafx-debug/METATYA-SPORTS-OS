@@ -6,7 +6,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 const MEDALS = new Set(["gold", "silver", "bronze"]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function managerError(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: noStore });
@@ -31,6 +30,8 @@ export async function GET() {
       .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
       .eq("tenant_id", tenant.id)
       .eq("status", "approved")
+      .eq("consent_status", "approved")
+      .or("minor_subject.eq.false,guardian_consent_confirmed.eq.true")
       .order("achievement_date", { ascending: false })
       .limit(200);
     if (error) {
@@ -88,7 +89,10 @@ export async function POST(request: NextRequest) {
   const medalType = input.medal_type == null || input.medal_type === "" ? null : String(input.medal_type);
   const imagePath = input.image_url == null || input.image_url === "" ? null : String(input.image_url);
   const documentPath = input.document_url == null || input.document_url === "" ? null : String(input.document_url);
-  const pathAllowed = (path: string | null) => path === null || path.startsWith(context.tenantId + "/hall-of-fame/");
+  const consentConfirmed = input.consent_confirmed === true;
+  const minorSubject = input.minor_subject === true;
+  const guardianConsentConfirmed = input.guardian_consent_confirmed === true;
+  const pathAllowed = (path: string | null) => path === null || new RegExp("^" + context.tenantId + "/hall-of-fame/[0-9a-f-]{36}\\.(jpg|png|webp|avif|pdf)$", "i").test(path);
 
   if (athleteName.length < 2 || athleteName.length > 160 ||
       displayTitle.length < 2 || displayTitle.length > 200 ||
@@ -97,6 +101,7 @@ export async function POST(request: NextRequest) {
       !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) ||
       Number.isNaN(Date.parse(achievementDate)) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
+      !consentConfirmed || (minorSubject && !guardianConsentConfirmed) ||
       !pathAllowed(imagePath) || !pathAllowed(documentPath)) {
     return managerError(400, "اطلاعات قهرمان یا مسیر فایل معتبر نیست.");
   }
@@ -113,6 +118,9 @@ export async function POST(request: NextRequest) {
       medal_type: medalType,
       achievement_date: achievementDate,
       document_url: documentPath,
+      consent_status: "approved",
+      minor_subject: minorSubject,
+      guardian_consent_confirmed: minorSubject && guardianConsentConfirmed,
       status: "pending",
       created_by: context.user.id,
     }).select("id,athlete_name,display_title,status,created_at").single();
