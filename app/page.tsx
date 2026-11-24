@@ -342,7 +342,7 @@ export default function DashboardPage() {
           </div>
           <div className="topbar-actions">
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
-            <Link href="/portal" className="button button-quiet">مشاهده درگاه عمومی</Link>
+            <Link href="/public" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
             <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
             <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
