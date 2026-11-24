@@ -142,3 +142,31 @@ CI for that new PR #13 head is currently running: migration replay run `45446253
 
 ### Integration decision
 No PR is merged by this work. PR #13 is awaiting its new CI result; PR #14 and #11 require drift/conflict reconciliation; PR #17 requires full quality verification; PR #16 is clean relative to main but still requires dependency/security review. The dependency chain #17 → #18 → #20 remains unmerged and must be reviewed as a unit after PR #13/#14 security foundations are resolved. No Supabase live mutation, deploy, rebase, force-push, or branch deletion was performed.
+
+
+## Final verification checkpoint — 2026-11-24
+
+- PR #13 head `9cedd5885a6ec16944b7c0f0ea91b3398ab82021`: CI run `45446252731` SUCCESS; isolated migration/security replay `45446253354` SUCCESS. The Platform Owner own-tenant assertion now compares against a superuser-captured fixture baseline; cross-tenant read/update assertions remain active.
+- PR #20 latest head `a364cc6e6c52c7984a5d36c7487cc29dc748c567`: CI `45446382555` SUCCESS; migration/security replay `45446382651` SUCCESS.
+- PR #14: both CI and migration replay SUCCESS on current head, but branch remains diverged from main (9 ahead / 4 behind).
+- PR #16: both CI and migration replay SUCCESS on current head; branch is 18 ahead / 0 behind main.
+- PR #11: no workflow run found for current head and GitHub reports non-mergeable; branch is 51 ahead / 12 behind main. It is not eligible for integration yet.
+- PR #17: migration replay SUCCESS, but no CI quality workflow run found for current head. It remains unverified for full integration.
+- PR #18: CI and migration replay SUCCESS.
+
+## Release-readiness blockers still open
+
+1. Five migration source versions recorded in the live ledger remain unrecovered; do not synthesize historical SQL.
+2. Twenty repository migrations remain absent from the live ledger; do not bulk-apply them. Each needs exact object/definition/privilege review and an approved release sequence.
+3. Live database ACL/RLS findings remain unchanged because no production mutation has been approved: authenticated TRUNCATE on three specialist tables; excessive grants on member-history; RLS/FORCE RLS and legacy DELETE grant/policy review remain open.
+4. PR #14 requires controlled base-drift reconciliation (9 ahead/4 behind) before integration.
+5. PR #11 requires conflict resolution and a complete green CI matrix (51 ahead/12 behind; no current CI run).
+6. PR #17 needs a full quality workflow run before #18/#20 dependent chain is integrated.
+7. The current staging deployment path and canonical repository alignment must be verified before deployment. A passing build does not establish a successful deployed app or live user journey.
+8. Athlete account linking, real athlete sign-in, guardian consent, and complete member self-service flows still need authorized test accounts and end-to-end verification.
+
+## Operational acceptance gate
+
+The product is not declared production-ready until: (a) migration source gaps are resolved or explicitly retired through reviewed forward reconciliation; (b) production ACL/RLS changes are separately approved, backed up, applied and read-back verified; (c) all dependency PRs are conflict-free and green; (d) public and internal portals pass end-to-end tests with authorized test identities; (e) payment, messaging, storage and backup/recovery integrations are verified; (f) staging acceptance is approved; and (g) production deployment is separately approved and health-checked.
+
+No live Supabase mutation, PR merge, staging/production deploy, force-push, or branch deletion was performed in this checkpoint.
