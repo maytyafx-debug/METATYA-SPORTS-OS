@@ -50,6 +50,7 @@ const navigation = [
   { id: "coaches", title: "بانک اطلاعات مربیان", group: "بانک اطلاعات" },
   { id: "referees", title: "بانک اطلاعات داوران", group: "بانک اطلاعات" },
   { id: "honors", title: "افتخارات و گواهی‌ها", group: "بانک اطلاعات" },
+  { id: "hall-of-fame", title: "مدیریت تالار افتخارات", group: "بانک اطلاعات" },
   { id: "talent-development", title: "استعدادیابی و مسیر رشد", group: "مدیریت" },
   { id: "competitions", title: "مدیریت مسابقات و ثبت‌نام", group: "عملیات" },
   { id: "facilities", title: "مدیریت سالن‌ها و رزرو", group: "عملیات" },
@@ -64,13 +65,14 @@ const navigation = [
   { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
 ] as const;
 
-const moduleRoutes: Record<string, string> = { honors: "/honors", "talent-development": "/talent-development", facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
+const moduleRoutes: Record<string, string> = { honors: "/honors", "hall-of-fame": "/admin/hall-of-fame", "talent-development": "/talent-development", facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
 
 const plannedModules: Record<string, { description: string; status: string }> = {
   organization: { description: "مدیریت سطوح استانی، شهرستانی، واحدها و محدوده فعالیت هر سازمان.", status: "نیازمند تکمیل" },
   coaches: { description: "پرونده تخصصی مربیان، مدارک، سوابق فعالیت و وضعیت اعتبار.", status: "در نقشه اجرا" },
   referees: { description: "بانک اطلاعات عوامل داوری، مدارک، درجات و سوابق ارزیابی.", status: "در نقشه اجرا" },
   honors: { description: "ثبت و مدیریت افتخارات، مقام‌ها، مدال‌ها، مستندات و انتشار کنترل‌شده در ویترین عمومی.", status: "API و صفحه مدیریت موجود" },
+  "hall-of-fame": { description: "مدیریت پرونده قهرمانان، تصویر، مدال، مدرک و تأیید انتشار در تالار عمومی.", status: "ساختار اولیه؛ نیازمند فعال‌سازی SQL" },
   "talent-development": { description: "پایش پرونده ورزشکاران و سوابق مسابقات؛ ارزیابی تخصصی و برنامه رشد پس از تکمیل داده و گردش‌کار مربوط.", status: "داشبورد پایش اولیه اضافه شد" },
   competitions: { description: "تقویم رقابت‌ها، دریافت درخواست، بررسی مدارک و نهایی‌سازی ثبت‌نام.", status: "نیازمند API اختصاصی" },
   fees: { description: "تعریف تعرفه، صدور صورتحساب، پیگیری وضعیت و رسید پرداخت.", status: "نیازمند اتصال مالی" },
@@ -115,6 +117,7 @@ export default function DashboardPage() {
     coaches: ["پرونده تخصصی و مدارک", "تأیید صلاحیت و سوابق", "اتصال به تیم‌ها و برنامه‌ها"],
     referees: ["پرونده و درجات حرفه‌ای", "تخصیص به رویدادها", "ثبت ارزیابی و سوابق"],
     honors: ["ثبت افتخار و رویداد", "بارگذاری مستندات", "بررسی رضایت و انتشار عمومی"],
+    "hall-of-fame": ["ثبت مشخصات قهرمان و رشته", "بارگذاری تصویر و مدرک", "تأیید مدیر و نمایش عمومی"],
     "talent-development": ["تجمیع پرونده و سوابق مسابقات", "پایش شاخص‌های ثبت‌شده", "تکمیل ارزیابی و مسیر رشد با داده معتبر"],
     competitions: ["تعریف رویداد و شرایط", "دریافت و بررسی درخواست", "تأیید نهایی و اطلاع‌رسانی"],
     fees: ["تعریف تعرفه و صورتحساب", "اتصال امن به درگاه", "رسید و تطبیق مالی"],
