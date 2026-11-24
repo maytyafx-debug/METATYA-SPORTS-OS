@@ -379,3 +379,28 @@ A successful CI run does not override a branch conflict, and a mergeable branch 
 - No PR was merged, no branch was deleted or force-pushed, and no deployment was started.
 - Do not bulk-apply the 20 pending migrations or fabricate the five missing historical sources.
 - First finish PR #20's isolated tests. Then resolve PR #13's failed integration assertion and the non-mergeable states of PR #14/#11. Reconcile PR #16 with the canonical product baseline. Only then prepare a single integration candidate from the PR #17 → #18 dependency chain.
+
+
+## 11. Read-only live recheck — 2026-11-24 17:21 UTC+3
+
+The correct connected Supabase project `megbqtoihsuouiaxpifl` was rechecked. The live ledger remains at 21 versions; the five unmatched historical versions and twenty repository-only migration files remain unchanged. No SQL, migration, grant, policy, Auth, Storage, or data mutation was performed.
+
+### 11.1 Current security observations
+
+- `authenticated` retains table-level `TRUNCATE` on `sports_coach_profiles`, `sports_referee_profiles`, and `sports_specialist_profile_history`.
+- `anon` and `authenticated` retain broad table-level privileges on `sports_member_history`, including `MAINTAIN`; RLS is enabled and FORCE RLS is not enabled.
+- `authenticated` retains table-level `DELETE` on `sports_members`, `sports_events`, and `sports_results`. The policies and application call sites must be reviewed before changing these grants.
+- Security Advisor reports three RLS-enabled/no-policy tables: `data_bank`, `finance_ledger`, and `monetization_opportunities`. These currently fail closed at the row-policy layer; do not add permissive policies without a documented access contract.
+- Auth leaked-password protection is disabled and requires a separate Auth configuration decision.
+
+### 11.2 Current performance observations
+
+Performance Advisor reports eight foreign-key constraints without covering indexes and five unused indexes. These are candidates for query-plan review; do not create or drop indexes solely from advisor output. Confirm workload, index definitions, and write overhead first.
+
+### 11.3 Release and staging evidence
+
+The Netlify project `mtx-sportsos-staging` currently has a READY deploy preview from `feat/ilam-sports-dashboard-foundation-v1`, commit `5a0cce0740e579c3bf582b954449f208123bc968` (PR #16). This is not the complete candidate containing the later athlete services, athlete portal, and security integration chain. No deploy was initiated during this audit.
+
+### 11.4 Migration source recovery
+
+Exact GitHub commit-history lookups by the five missing migration file paths returned no commits in this repository. The original SQL remains unrecovered from the available GitHub source. Do not recreate files with the historical version identifiers. Recover from a verifiable external artifact/backup or prepare a separately reviewed forward reconciliation from a fresh read-only schema and privilege snapshot.
