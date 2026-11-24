@@ -49,7 +49,8 @@ const navigation = [
   { id: "athletes", title: "بانک اطلاعات ورزشکاران", group: "بانک اطلاعات" },
   { id: "coaches", title: "بانک اطلاعات مربیان", group: "بانک اطلاعات" },
   { id: "referees", title: "بانک اطلاعات داوران", group: "بانک اطلاعات" },
-  { id: "honors", title: "پرونده قهرمانان", group: "بانک اطلاعات" },
+  { id: "honors", title: "افتخارات و گواهی‌ها", group: "بانک اطلاعات" },
+  { id: "talent-development", title: "استعدادیابی و مسیر رشد", group: "مدیریت" },
   { id: "competitions", title: "مدیریت مسابقات و ثبت‌نام", group: "عملیات" },
   { id: "facilities", title: "مدیریت سالن‌ها و رزرو", group: "عملیات" },
   { id: "fees", title: "شهریه و پرداخت‌ها", group: "عملیات" },
@@ -63,13 +64,14 @@ const navigation = [
   { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
 ] as const;
 
-const moduleRoutes: Record<string, string> = { facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
+const moduleRoutes: Record<string, string> = { honors: "/honors", "talent-development": "/talent-development", facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
 
 const plannedModules: Record<string, { description: string; status: string }> = {
   organization: { description: "مدیریت سطوح استانی، شهرستانی، واحدها و محدوده فعالیت هر سازمان.", status: "نیازمند تکمیل" },
   coaches: { description: "پرونده تخصصی مربیان، مدارک، سوابق فعالیت و وضعیت اعتبار.", status: "در نقشه اجرا" },
   referees: { description: "بانک اطلاعات عوامل داوری، مدارک، درجات و سوابق ارزیابی.", status: "در نقشه اجرا" },
-  honors: { description: "ثبت افتخارات، مقام‌ها، رویدادهای مرتبط و مستندات تأییدشده.", status: "در نقشه اجرا" },
+  honors: { description: "ثبت و مدیریت افتخارات، مقام‌ها، مدال‌ها، مستندات و انتشار کنترل‌شده در ویترین عمومی.", status: "API و صفحه مدیریت موجود" },
+  "talent-development": { description: "پایش پرونده ورزشکاران و سوابق مسابقات؛ ارزیابی تخصصی و برنامه رشد پس از تکمیل داده و گردش‌کار مربوط.", status: "داشبورد پایش اولیه اضافه شد" },
   competitions: { description: "تقویم رقابت‌ها، دریافت درخواست، بررسی مدارک و نهایی‌سازی ثبت‌نام.", status: "نیازمند API اختصاصی" },
   fees: { description: "تعریف تعرفه، صدور صورتحساب، پیگیری وضعیت و رسید پرداخت.", status: "نیازمند اتصال مالی" },
   documents: { description: "ثبت و پیگیری نامه‌ها، اسناد، ارجاع‌ها و گردش مکاتبات.", status: "در نقشه اجرا" },
@@ -112,7 +114,8 @@ export default function DashboardPage() {
   const moduleRoadmap: Record<string, string[]> = {
     coaches: ["پرونده تخصصی و مدارک", "تأیید صلاحیت و سوابق", "اتصال به تیم‌ها و برنامه‌ها"],
     referees: ["پرونده و درجات حرفه‌ای", "تخصیص به رویدادها", "ثبت ارزیابی و سوابق"],
-    honors: ["ثبت افتخار و رویداد", "بارگذاری مستندات", "بررسی و تأیید رسمی"],
+    honors: ["ثبت افتخار و رویداد", "بارگذاری مستندات", "بررسی رضایت و انتشار عمومی"],
+    "talent-development": ["تجمیع پرونده و سوابق مسابقات", "پایش شاخص‌های ثبت‌شده", "تکمیل ارزیابی و مسیر رشد با داده معتبر"],
     competitions: ["تعریف رویداد و شرایط", "دریافت و بررسی درخواست", "تأیید نهایی و اطلاع‌رسانی"],
     fees: ["تعریف تعرفه و صورتحساب", "اتصال امن به درگاه", "رسید و تطبیق مالی"],
     organization: ["تعریف سطوح و واحدها", "تعیین مدیر و محدوده", "کنترل ارتباطات سازمانی"],
@@ -343,6 +346,8 @@ export default function DashboardPage() {
             <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
             <Link href="/honors" className="button button-quiet">ویترین افتخارات</Link>
             <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
+            <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
+            <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
             <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
             <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
             <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
