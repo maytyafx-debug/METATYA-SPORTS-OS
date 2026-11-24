@@ -100,6 +100,11 @@ begin
 end $$;
 reset role;
 
+select set_config('test.expected_tenant_rows', (
+  select count(*)::text from public.sports_members
+  where tenant_id='10000000-0000-4000-8000-000000000001'
+), false);
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000013',false);
 do $$
@@ -108,9 +113,11 @@ begin
   if public.is_platform_owner() then raise exception 'tenant admin escalated to Platform Owner'; end if;
   select count(*) into n from public.sports_members
   where tenant_id='10000000-0000-4000-8000-000000000001';
-  -- The replay fixture creates exactly two sports_members rows: one per tenant.
-  -- The tenant admin must see the one row in its own tenant, not the other tenant's row.
-  if n<>1 then raise exception 'tenant admin cannot read own tenant: expected 1 fixture row, got %', n; end if;
+  -- Compare against the superuser-visible fixture count instead of a stale hard-coded row total.
+  if n<>current_setting('test.expected_tenant_rows')::integer then
+    raise exception 'tenant admin cannot read own tenant: expected %, got %',
+      current_setting('test.expected_tenant_rows'), n;
+  end if;
   select count(*) into n from public.sports_members
   where tenant_id='10000000-0000-4000-8000-000000000002';
   if n<>0 then raise exception 'tenant admin cross-tenant read leaked'; end if;
