@@ -37,7 +37,7 @@ export default function AthleteAccountPage() {
     });
     const payload = await response.json() as Payload;
     if (response.status === 401) {
-      window.location.assign("/login?next=/portal/athlete");
+      window.location.assign("/portal/login?next=/portal/account");
       throw new Error("برای ورود به پنل ورزشکاران وارد حساب شوید.");
     }
     if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
@@ -60,7 +60,7 @@ export default function AthleteAccountPage() {
         const supabase = createSupabaseBrowserClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-          window.location.assign("/login?next=/portal/athlete");
+          window.location.assign("/portal/login?next=/portal/account");
           return;
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
@@ -115,7 +115,7 @@ export default function AthleteAccountPage() {
     <main className="public-portal" dir="rtl">
       <header className="public-header">
         <Link href="/portal" className="public-brand"><span className="public-brand-mark">M</span><span><strong>METATYA</strong><small>ATHLETE SELF-SERVICE</small></span></Link>
-        <Link href="/portal" className="public-admin-link">بازگشت به درگاه عمومی</Link>
+        <div className="public-tracking-actions"><button type="button" className="button button-quiet" onClick={async () => { await createSupabaseBrowserClient().auth.signOut(); window.location.assign("/portal/login"); }}>خروج از حساب</button><Link href="/portal" className="public-admin-link">بازگشت به درگاه عمومی</Link></div>
       </header>
       <section className="public-section">
         <div className="public-section-heading"><span className="public-eyebrow">ATHLETE ACCOUNT</span><h1>پنل خدمات ورزشکار</h1><p>مشاهده اطلاعات پایه پرونده و پیگیری درخواست تمدید عضویت.</p></div>
