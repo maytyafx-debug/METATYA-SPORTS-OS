@@ -23,6 +23,10 @@ begin
      or not exists (select 1 from information_schema.columns where table_schema='public' and table_name='sports_hall_of_fame' and column_name='guardian_consent_confirmed') then
     raise exception 'Hall of Fame consent and guardian fields are required';
   end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.sports_hall_of_fame'::regclass and conname='sports_hall_of_fame_minor_consent_check')
+     or not exists (select 1 from pg_constraint where conrelid='public.sports_hall_of_fame'::regclass and conname='sports_hall_of_fame_public_consent_check') then
+    raise exception 'Hall of Fame guardian and publication consent constraints are required';
+  end if;
   if not exists (
     select 1 from pg_indexes
     where schemaname = 'public' and tablename = 'sports_hall_of_fame'
