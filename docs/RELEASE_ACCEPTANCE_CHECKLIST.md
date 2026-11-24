@@ -41,10 +41,10 @@ Requires separate explicit authorization before any live mutation.
 
 Requires separate explicit authorization before changing site settings or deploying.
 
-- [ ] Confirm the target Netlify site is `mtx-sportsos-7q4m9v` and verify its linked repository and branch.
+- [ ] Confirm the dedicated staging target is `mtx-sportsos-staging` and verify its linked repository and branch. Do not modify the legacy site `mtx-sportsos-7q4m9v`; identify and approve a separate production site before release.
 - [ ] Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the appropriate build/runtime scopes.
 - [ ] Configure `SPORTS_PUBLIC_TENANT_SLUG` only after the public organization slug is approved.
-- [ ] Configure `SUPABASE_SERVICE_ROLE_KEY` as a server/Functions-only secret only if athlete Auth provisioning is approved.
+- [ ] Configure `SUPABASE_SERVICE_ROLE_KEY` as a server/Functions-only secret because the current Hall of Fame manager/public APIs and athlete Auth provisioning require it. Never expose it to browser bundles.
 - [ ] Confirm no service-role key or secret is exposed through client bundles, logs, source maps, or public build output.
 - [ ] Run a deploy preview first, then authenticated and anonymous smoke tests.
 - [ ] Confirm the site is not unintentionally exposed or blocked by team SSO/domain protection.
