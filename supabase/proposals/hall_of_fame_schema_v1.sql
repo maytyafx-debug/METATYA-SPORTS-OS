@@ -17,13 +17,20 @@ create table if not exists public.sports_hall_of_fame (
   medal_type text check (medal_type is null or medal_type in ('gold', 'silver', 'bronze')),
   achievement_date date not null,
   document_url text,
+  consent_status text not null default 'pending' check (consent_status in ('pending', 'approved', 'revoked')),
+  minor_subject boolean not null default false,
+  guardian_consent_confirmed boolean not null default false,
   created_by uuid references auth.users(id) on delete set null,
   approved_by uuid references auth.users(id) on delete set null,
   approved_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint sports_hall_of_fame_approval_consistency
-    check ((status = 'pending' and approved_at is null) or (status = 'approved' and approved_at is not null))
+    check ((status = 'pending' and approved_at is null) or (status = 'approved' and approved_at is not null)),
+  constraint sports_hall_of_fame_minor_consent_check
+    check (not minor_subject or guardian_consent_confirmed),
+  constraint sports_hall_of_fame_public_consent_check
+    check (status <> 'approved' or (consent_status = 'approved' and (not minor_subject or guardian_consent_confirmed)))
 );
 
 create index if not exists sports_hall_of_fame_public_tenant_date_idx
