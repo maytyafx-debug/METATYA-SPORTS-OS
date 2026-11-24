@@ -32,7 +32,7 @@ export default function PublicSportsPortalPage() {
           <a href="#results">نتایج</a>
           <Link href="/portal/facilities">اماکن ورزشی</Link>
           <a href="#registration">عضویت</a>
-          <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
+          <Link href="/portal/login" className="public-admin-link">ورود ورزشکار</Link>
           <Link href="/login" className="public-admin-link">مدیریت</Link>
         </nav>
       </header>
@@ -138,7 +138,7 @@ export default function PublicSportsPortalPage() {
           <p>برای مشاهده وضعیت پرونده، پیگیری درخواست‌های ثبت‌شده و ارسال درخواست تمدید، وارد پنل شخصی ورزشکار شوید.</p>
         </div>
         <div className="public-tracking-actions">
-          <Link href="/portal/account" className="public-primary-action">ورود به پنل ورزشکار</Link>
+          <Link href="/portal/login" className="public-primary-action">ورود به پنل ورزشکار</Link>
           <span>اطلاعات پرونده فقط پس از ورود و احراز دسترسی نمایش داده می‌شود.</span>
         </div>
       </section>
@@ -152,7 +152,7 @@ export default function PublicSportsPortalPage() {
         <div className="public-tracking-actions">
           <span className="public-payment-status">درگاه پرداخت هنوز فعال نشده است</span>
           <span>برای پیگیری درخواست‌های قبلی، از پنل شخصی استفاده کنید.</span>
-          <Link href="/portal/account" className="public-secondary-action">مشاهده پنل شخصی</Link>
+          <Link href="/portal/login" className="public-secondary-action">ورود به پنل شخصی</Link>
         </div>
       </section>
 
