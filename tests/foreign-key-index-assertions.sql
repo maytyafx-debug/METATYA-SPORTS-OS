@@ -8,8 +8,7 @@ declare
     'sports_member_history_member_tenant_idx',
     'sports_membership_renewal_requested_by_idx',
     'sports_membership_renewal_reviewed_by_idx',
-    'sports_membership_renewal_member_tenant_idx',
-    'sports_specialist_profile_history_changed_by_idx'
+    'sports_membership_renewal_member_tenant_idx'
   ];
   missing text[];
 begin
