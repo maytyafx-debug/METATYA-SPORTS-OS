@@ -18,12 +18,12 @@ Read-only PostgreSQL ACL inspection confirmed:
 |---|---|---|---|
 | `sports_coach_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active-tenant owner/admin manage |
 | `sports_referee_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active-tenant owner/admin manage |
-| `sports_specialist_profile_history` | SELECT, INSERT, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | admin SELECT and INSERT |
+| `sports_specialist_profile_history` | SELECT, INSERT, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN (no DELETE) | enabled; FORCE off | admin SELECT and INSERT |
 | `sports_member_history` | anon and authenticated have broad table privileges | enabled; FORCE off | authenticated admin SELECT and INSERT |
 
-RLS does not govern PostgreSQL TRUNCATE. The targeted proposal in `supabase/proposals/security_privilege_hardening_v1.sql` revokes authenticated TRUNCATE from the three confirmed tables and removes authenticated DELETE from the append-only specialist history table. It does not alter data, policies, table ownership, service-role grants, or live Supabase.
+RLS does not govern PostgreSQL TRUNCATE. The targeted proposal in `supabase/proposals/security_privilege_hardening_v1.sql` revokes authenticated TRUNCATE from the three confirmed tables only. A fresh read-only ACL query confirms authenticated already has no DELETE privilege on `sports_specialist_profile_history`; the proposal and synthetic fixture therefore do not manufacture or revoke that absent grant. It does not alter data, policies, table ownership, service-role grants, or live Supabase.
 
-The companion assertion file verifies RLS remains enabled, the dangerous grants are absent, and expected SELECT/INSERT/UPDATE grants remain. The proposal and assertions are intentionally outside `supabase/migrations`; they must pass isolated replay and code review before any production migration is generated or considered.
+The companion assertion file verifies RLS remains enabled, the three TRUNCATE grants are absent after the isolated proposal, specialist-history DELETE remains absent as in the live baseline, and expected SELECT/INSERT/UPDATE grants remain. The proposal and assertions are intentionally outside `supabase/migrations`; they must pass isolated replay and code review before any production migration is generated or considered.
 
 ### Deliberately unresolved security item
 
@@ -196,7 +196,8 @@ Read-only recheck on the correct Supabase project `megbqtoihsuouiaxpifl` confirm
 
 Current privilege catalog recheck confirms:
 - `authenticated` still has `TRUNCATE` on `sports_coach_profiles`, `sports_referee_profiles`, and `sports_specialist_profile_history`.
-- Both `anon` and `authenticated` still have broad table privileges on `sports_member_history`, including `MAINTAIN`; RLS is enabled but FORCE RLS is false.
+- `authenticated` has no `DELETE` privilege on `sports_specialist_profile_history`; the earlier proposal's DELETE revoke was redundant and has been removed.
+- Both `anon` and `authenticated` still have broad table privileges on `sports_member_history`, including `DELETE`; RLS is enabled but FORCE RLS is false.
 - `authenticated` retains `DELETE` table privilege on `sports_members`, `sports_events`, and `sports_results`; policy and application dependency review is still required before revocation.
 - Security Advisor reports three RLS-enabled tables without policies (`data_bank`, `finance_ledger`, `monetization_opportunities`) and leaked-password protection disabled. The no-policy tables are currently default-deny at the row-policy layer; do not add broad policies just to silence the advisor.
 - Performance Advisor reports eight foreign keys without covering indexes and five unused indexes. These are review candidates, not automatic index additions/removals.
