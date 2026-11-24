@@ -205,3 +205,44 @@ Current privilege catalog recheck confirms:
 Netlify staging project `mtx-sportsos-staging` is reachable and its latest listed Deploy Preview is READY, but it is built from PR #16 commit `5a0cce0740e579c3bf582b954449f208123bc968` on `feat/ilam-sports-dashboard-foundation-v1`. It does not contain the later PR #17/#18/#20 integration chain. The current production-context deploy on this separate staging site is also on the same PR #16 commit. Therefore staging is not yet an acceptance build of the complete release candidate. No deploy was initiated.
 
 A documentation-only checkpoint commit was added to PR #11 to request fresh CI evaluation, but no GitHub Actions run or combined status appeared for that new head at the time of recheck. Netlify preview statuses are not substitutes for CI or migration replay. PR #11 remains non-mergeable and 52 ahead / 12 behind main.
+
+
+## Consolidated execution checkpoint — 2026-11-24 21:49 UTC+3
+
+This checkpoint supersedes earlier status statements in this document where branch or PR state has since changed.
+
+### CI trigger correction and dependent athlete chain
+- PR #21 was merged by squash at 2026-11-24T18:16:58Z. Merge commit: `f60e5c837d3e74f95d94ec567e4a486249bcc7a1`. Its change adds `feat/sports-os-complete-product-v1` to the quality workflow's pull-request target filter.
+- PR #17 remains open and Draft at head `f0c32a49e00fe5403ccb147e67d1d9462ad34269`. It is 3 commits ahead and 1 behind its base branch, mergeable=true. Its only PR-triggered run found is migration replay `45409105130` (SUCCESS); no quality CI run exists for this head. A synchronization event is still required to validate quality CI after the #21 fix.
+- PR #18 remains open and Draft at head `55e86be05863221dc2ede4d22d3cfef5047f2d3a`, 20 commits ahead of PR #17's branch. Quality CI `45411280999` and migration replay `45411281038` both passed on that head.
+- PR #20 remains open and Draft, based on PR #18. Its branch is 18 commits ahead and 0 behind the PR #18 base. The latest proposal/doc/test edits are on head `f3c5ae2e5a6925afd0d2bac6fe4cc13f40b3d45d`; no PR-triggered workflow run or combined status was visible for this exact head at this checkpoint. Earlier successful runs on an earlier head do not verify these latest edits.
+
+### Other integration lines
+- PR #13: quality `45446252731` and migration replay `45446253354` passed on its recorded head.
+- PR #14: quality `44821119451` and migration replay `44821119425` passed on its recorded head, but its branch remains 9 commits ahead and 4 behind `main`; compare reports divergence.
+- PR #16: quality `45404394356` and migration replay `45404394267` passed on its recorded head; branch is 18 ahead and 0 behind `main`. Its staging preview is not the complete athlete/security candidate.
+- PR #11: branch is 52 ahead and 12 behind `main`, compare reports divergence, GitHub reports mergeable=false, and no workflow run was found for its current head. Successful Netlify previews are not CI evidence.
+- PR #15 remains a separate Draft marketplace workstream and is not part of the immediate release chain.
+- PR #19 remains a Draft inventory document based on PR #18; it is reference material, not a production gate.
+
+### Fresh read-only security evidence
+A read-only ACL query on the live project confirms:
+- authenticated has TRUNCATE on `sports_coach_profiles`, `sports_referee_profiles`, and `sports_specialist_profile_history`.
+- authenticated does not have DELETE on `sports_specialist_profile_history`; the proposal's former DELETE revoke was redundant and has been removed.
+- anon and authenticated both have DELETE on `sports_member_history`; RLS is enabled and FORCE RLS is off. Its current policies are admin SELECT and INSERT only; the table has no user-defined trigger in the current catalog result. This requires dependency and intended audit-contract reconstruction before changing grants.
+- The proposal in this branch remains a proposal-only artifact; no live grants, policies, migrations, or data were changed.
+
+### Runtime and release boundary
+Netlify staging `mtx-sportsos-staging` still publishes commit `5a0cce0740e579c3bf582b954449f208123bc968` from PR #16. The latest preview is READY, but does not include PR #17/#18/#20. No deploy was initiated.
+The live migration ledger remains at 21 versions; the repository inventory records 36 migration files, 20 repo-only files, and five live versions without exact source files. No historical SQL was fabricated and no bulk migration was run.
+
+### Next actions
+1. Obtain a real synchronization event for PR #17 and verify both quality CI and migration replay on the resulting head.
+2. Verify the latest PR #20 head with both workflows; do not rely on older green runs.
+3. Recover the five missing migration sources from verifiable artifacts or prepare separately reviewed forward reconciliation; classify each of the 20 repo-only files before any live application.
+4. Reconstruct the intended member-history audit/private-schema dependency chain and exact ACL contract before proposing any grant change.
+5. Reconcile PR #14 and PR #11 branch drift/conflicts; review PR #16 against the canonical release baseline.
+6. Build one candidate containing the approved dependency chain, deploy it only to staging after separate approval, and run internal/public/athlete end-to-end acceptance with authorized synthetic identities.
+7. Keep PR merges, live database mutations, and production deployment behind their own explicit approvals.
+
+No PR other than #21 was merged in this checkpoint. No live Supabase mutation, Netlify deployment, force push, rebase, or branch deletion was performed.
