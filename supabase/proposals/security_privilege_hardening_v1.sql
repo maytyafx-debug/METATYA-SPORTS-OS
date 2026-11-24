@@ -35,7 +35,7 @@ revoke truncate on table
   public.sports_specialist_profile_history
 from authenticated;
 
--- Specialist history is append-only at the table privilege layer as well as RLS.
-revoke delete on table public.sports_specialist_profile_history from authenticated;
+-- The live ACL audit confirms authenticated has no DELETE privilege on specialist history.
+-- Keep this proposal limited to the three confirmed TRUNCATE grants.
 
 commit;
