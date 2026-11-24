@@ -45,6 +45,14 @@ alter table public.sports_coach_profiles enable row level security;
 alter table public.sports_referee_profiles enable row level security;
 alter table public.sports_specialist_profile_history enable row level security;
 
+-- The shared CI bootstrap grants broad default privileges to PUBLIC/anon/authenticated.
+-- Clear those test-only defaults so the fixture matches the audited live ACL shape.
+revoke all privileges on table
+  public.sports_coach_profiles,
+  public.sports_referee_profiles,
+  public.sports_specialist_profile_history
+from public, anon, authenticated;
+
 grant select, insert, update, truncate, references, trigger, maintain
   on table public.sports_coach_profiles to authenticated;
 grant select, insert, update, truncate, references, trigger, maintain
