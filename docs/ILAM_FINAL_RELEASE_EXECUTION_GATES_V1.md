@@ -93,6 +93,6 @@
 - Auth leaked-password protection is disabled. This is a project Auth setting and remains a dashboard/operator gate.
 - Performance advisor: eight uncovered foreign keys. Seven have candidate covering indexes with isolated replay assertions; the eighth is on `sports_specialist_profile_history`, whose historical source is missing, so its index is deferred.
 - Netlify staging site `mtx-sportsos-staging` currently publishes commit `5a0cce0740e579c3bf582b954449f208123bc968` from `feat/ilam-sports-dashboard-foundation-v1`, not the integrated PR #23 candidate. The environment-variable read operation returned a site/team lookup error, so required runtime configuration remains unverified.
-- The candidate PR #23 now includes the Hall of Fame consent protections, additive tenant hierarchy, and seven FK indexes. The hierarchy migration replay passed on isolated PostgreSQL; latest quality CI is still running at the time of this update.
+- The candidate PR #23 (head `35322e43ef6d108edbe0e6854e5b595d8b769e7f`, still Draft and based on PR #17) includes Hall of Fame consent protections, additive tenant hierarchy, and seven FK indexes. Current-head quality CI and full isolated migration replay both pass: [CI 45476449004](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45476449004), [migration replay 45476449027](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45476449027).
 
 No live schema, Auth setting, Netlify environment variable, deploy, or PR merge was changed.
