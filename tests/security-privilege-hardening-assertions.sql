@@ -61,8 +61,8 @@ begin
   end if;
 
   if has_table_privilege('authenticated','public.sports_member_history','SELECT') is false
-     or has_table_privilege('authenticated','public.sports_member_history','INSERT') is false then
-    raise exception 'Expected tenant-admin member-history SELECT/INSERT grants changed';
+     or has_table_privilege('authenticated','public.sports_member_history','INSERT') then
+    raise exception 'Expected member-history SELECT-only grant changed';
   end if;
 
   if has_table_privilege('authenticated','public.sports_member_history','UPDATE')
