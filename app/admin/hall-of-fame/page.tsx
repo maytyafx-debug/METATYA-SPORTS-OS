@@ -26,6 +26,9 @@ export default function HallOfFameAdminPage() {
   const [biography, setBiography] = useState("");
   const [imagePath, setImagePath] = useState("");
   const [documentPath, setDocumentPath] = useState("");
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
+  const [minorSubject, setMinorSubject] = useState(false);
+  const [guardianConsentConfirmed, setGuardianConsentConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -90,12 +93,15 @@ export default function HallOfFameAdminPage() {
           athlete_name: athleteName, display_title: displayTitle, discipline_name: disciplineName,
           achievement_date: achievementDate, medal_type: medalType || null,
           biography: biography || null, image_url: imagePath || null, document_url: documentPath || null,
+          consent_confirmed: consentConfirmed, minor_subject: minorSubject,
+          guardian_consent_confirmed: guardianConsentConfirmed,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت افتخار ناموفق بود.");
       setAthleteName(""); setDisplayTitle(""); setDisciplineName(""); setAchievementDate("");
       setMedalType(""); setBiography(""); setImagePath(""); setDocumentPath("");
+      setConsentConfirmed(false); setMinorSubject(false); setGuardianConsentConfirmed(false);
       await load(tenantId);
       setMessage("افتخار ثبت شد و تا زمان تأیید مدیر در سایت عمومی نمایش داده نمی‌شود.");
     } catch (error) {
@@ -146,6 +152,9 @@ export default function HallOfFameAdminPage() {
         catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری مدرک ناموفق بود."); }
         finally { event.target.value = ""; }
       }} /></label>
+      <label className="field"><span><input type="checkbox" checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} required /> رضایت معتبر برای انتشار عمومی نام و تصویر دریافت و بررسی شده است.</span></label>
+      <label className="field"><span><input type="checkbox" checked={minorSubject} onChange={(event) => { setMinorSubject(event.target.checked); if (!event.target.checked) setGuardianConsentConfirmed(false); }} /> ورزشکار زیر ۱۸ سال است.</span></label>
+      {minorSubject && <label className="field"><span><input type="checkbox" checked={guardianConsentConfirmed} onChange={(event) => setGuardianConsentConfirmed(event.target.checked)} required /> رضایت سرپرست قانونی برای انتشار عمومی دریافت و بررسی شده است.</span></label>}
       <button type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ذخیره در انتظار تأیید"}</button>
       <small>هیچ پرونده‌ای پیش از تأیید مدیر در سایت عمومی نمایش داده نمی‌شود. مدارک در پاسخ عمومی API ارائه نمی‌شوند.</small>
     </form>}
