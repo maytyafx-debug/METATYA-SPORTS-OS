@@ -377,7 +377,7 @@ BEGIN
  SELECT count(*) INTO wrong_result_count FROM public.sports_results
  WHERE id='10000000-0000-4000-8000-000000000051';
  IF member_count<>1 OR result_count<>1 OR wrong_member_count<>0 OR wrong_result_count<>0 THEN
-   RAISE EXCEPTION 'athlete RLS did not isolate the linked member profile and results';
+   RAISE EXCEPTION 'athlete RLS counts mismatch: own members %, own results %, foreign members %, foreign results %', member_count, result_count, wrong_member_count, wrong_result_count;
  END IF;
 END $$;
 RESET ROLE;

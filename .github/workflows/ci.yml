@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1]
   pull_request:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1]
   workflow_dispatch:
 
 permissions:
