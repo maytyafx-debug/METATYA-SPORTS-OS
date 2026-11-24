@@ -108,7 +108,7 @@ begin
   if public.is_platform_owner() then raise exception 'tenant admin escalated to Platform Owner'; end if;
   select count(*) into n from public.sports_members
   where tenant_id='10000000-0000-4000-8000-000000000001';
-  if n<>5 then raise exception 'tenant admin cannot read own tenant'; end if;
+  if n<>5 then raise exception 'tenant admin cannot read own tenant: expected 5 rows, got %', n; end if;
   select count(*) into n from public.sports_members
   where tenant_id='10000000-0000-4000-8000-000000000002';
   if n<>0 then raise exception 'tenant admin cross-tenant read leaked'; end if;
