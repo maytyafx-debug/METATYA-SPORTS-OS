@@ -276,3 +276,36 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .public-portal-admin-actions { width: 100%; }
   .public-portal-admin-actions a { flex: 1; text-align: center; }
 }
+
+
+/* Public Hall of Fame */
+.hall-page{min-height:100vh;background:radial-gradient(ellipse at 78% 0%,#174330 0%,#091713 38%,#07110f 78%);color:#edf6f1;font-family:Vazirmatn,Tahoma,sans-serif}
+.hall-header{max-width:1440px;margin:auto;padding:22px clamp(18px,5vw,70px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(174,214,196,.15)}
+.hall-brand{color:#eaf7ef;text-decoration:none;font-weight:800;letter-spacing:.1em}.hall-brand span{color:#69dfa5;font-size:10px}
+.hall-header nav{display:flex;gap:22px}.hall-header nav a{color:#bcd3c5;text-decoration:none;font-size:11px}
+.hall-hero{max-width:1280px;margin:auto;padding:74px 24px 46px;text-align:center}
+.hall-kicker,.hall-section-heading>span{color:#7ce2ac;font-size:10px;font-weight:800;letter-spacing:.18em}
+.hall-hero h1{margin:12px 0;font-size:clamp(32px,5vw,58px);letter-spacing:-.04em}
+.hall-hero>p{max-width:680px;margin:0 auto;color:#a8beb1;font-size:13px;line-height:2.1}
+.hall-stats{max-width:760px;margin:35px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.hall-stats article{padding:18px;border:1px solid rgba(120,218,164,.2);border-radius:15px;background:linear-gradient(145deg,#11271d,#0b1914)}
+.hall-stats article span{display:block;color:#b8d2c2;font-size:12px}.hall-stats article strong{display:block;margin-top:8px;color:#9af0bd;font-size:30px;font-variant-numeric:tabular-nums}
+.hall-section{max-width:1280px;margin:auto;padding:45px 24px}
+.hall-section-heading{margin-bottom:22px}.hall-section-heading h2{margin:7px 0 0;font-size:25px}
+.hall-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.hall-card{overflow:hidden;border:1px solid rgba(174,214,196,.16);border-radius:18px;background:linear-gradient(150deg,#11251d,#091711);box-shadow:0 16px 45px #0003}
+.hall-card>img,.hall-card-placeholder{width:100%;height:250px;object-fit:cover;background:radial-gradient(circle at center,#1a4b34,#0c1c15);display:grid;place-items:center;color:#8de9b4;font-size:44px}
+.hall-card-content{padding:20px}.hall-discipline{color:#7fe0aa;font-size:10px}
+.hall-card-content h3{margin:8px 0;font-size:21px}.hall-card-content>strong{display:block;color:#d5e9dc;font-size:13px}
+.hall-card-content p{color:#a3b8aa;font-size:11px;line-height:2.1}
+.hall-medal{display:inline-block;margin-top:8px;padding:5px 10px;border:1px solid rgba(126,224,170,.25);border-radius:30px;color:#a5edc0;font-size:10px}
+.hall-empty{padding:34px 20px;border:1px dashed #47775b;border-radius:15px;background:#0d1d16;display:grid;gap:9px;text-align:center}
+.hall-empty strong{font-size:14px}.hall-empty span,.hall-recent-empty{color:#9db3a4;font-size:11px;line-height:2}
+.hall-recent{border-top:1px solid rgba(174,214,196,.13)}
+.hall-recent-list{display:grid;gap:9px}
+.hall-recent-list article{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:15px 17px;border:1px solid rgba(174,214,196,.13);border-radius:12px;background:#0c1b15}
+.hall-recent-list article div{display:grid;gap:5px}.hall-recent-list strong{font-size:12px}.hall-recent-list span,.hall-recent-list time{color:#9db5a5;font-size:10px}
+.hall-footer{max-width:1280px;margin:auto;padding:22px 24px 32px;border-top:1px solid rgba(174,214,196,.13);display:flex;justify-content:space-between;gap:15px;color:#789183;font-size:9px}
+.hall-admin-links{display:flex;gap:8px;flex-wrap:wrap}.hall-admin-thumb{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#153b29;color:#8de9b4}
+@media(max-width:800px){.hall-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hall-card>img,.hall-card-placeholder{height:210px}}
+@media(max-width:540px){.hall-header{align-items:flex-start;gap:12px}.hall-header nav{gap:12px}.hall-grid{grid-template-columns:1fr}.hall-card>img,.hall-card-placeholder{height:230px}.hall-stats{gap:7px}.hall-stats article{padding:13px 7px}.hall-stats article strong{font-size:24px}.hall-recent-list article{align-items:flex-start;flex-direction:column}.hall-footer{flex-direction:column}.hall-admin-links{margin-top:12px}}
