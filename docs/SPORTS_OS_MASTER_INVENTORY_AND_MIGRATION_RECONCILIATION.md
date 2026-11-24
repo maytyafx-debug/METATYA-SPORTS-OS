@@ -323,3 +323,59 @@ The migration discrepancy is not a simple backlog of safe-to-run SQL:
 - The athlete self-service foundation is the only recent new schema group confirmed applied and security-scoped in the reviewed chain.
 
 **No live migration, DDL, DML, seed, grant, policy, Auth, Storage, deployment, PR merge, or branch deletion is authorized or performed by this audit.**
+
+
+## 12. Stage 1/2 execution addendum — 2026-11-24 14:58 UTC
+
+### 12.1 Rechecked live ACL details
+
+A fresh read-only catalog query confirmed the exact table-level ACL posture:
+
+| Table | authenticated grants observed | RLS | Current policy boundary |
+|---|---|---|---|
+| `sports_coach_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active tenant owner/admin manage |
+| `sports_referee_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active tenant owner/admin manage |
+| `sports_specialist_profile_history` | SELECT, INSERT, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | admin SELECT and INSERT |
+| `sports_member_history` | anon and authenticated have broad table-level privileges | enabled; FORCE off | authenticated admin SELECT and INSERT |
+
+The first three tables are addressed by a narrowly scoped, proposal-only SQL artifact and isolated assertions in PR #20. No live grants, policies, or table state were changed. The separate `sports_member_history` issue is intentionally not patched by PR #20 because the intended append-only/trigger-mediated design depends on historical private-schema objects whose exact provenance and live presence are not yet established.
+
+### 12.2 Stage 1/2 execution branch
+
+A separate Draft PR was opened to keep the security proposal and integration work reviewable without changing the existing athlete portal chain:
+
+- PR #20: [security hardening and integration gates](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/pull/20)
+- Head branch: `chore/security-and-integration-gates-v1`
+- Base branch: `feat/athlete-portal-auth-v1`
+- Base SHA: `55e86be05863221dc2ede4d22d3cfef5047f2d3a`
+- Head SHA at creation: `38e0a23d9873f4090856856c5065142da8b3e2af`
+- Compare result: 5 commits ahead, 0 behind; no merge has occurred.
+- Added proposal: `supabase/proposals/security_privilege_hardening_v1.sql` (not a migration and not applied to live Supabase).
+- Added assertions: `tests/security-privilege-hardening-assertions.sql`.
+- Added execution record: `docs/SECURITY_AND_BRANCH_INTEGRATION_EXECUTION_V1.md`.
+- CI workflows now include the branch and the athlete-portal base branch, and the migration replay job applies the proposal only inside its ephemeral PostgreSQL service.
+
+At the 14:58 UTC snapshot, PR #20 quality and migration-replay jobs had started but were still running. Their outcomes must be read back before calling the proposal verified.
+
+### 12.3 Rechecked PR CI and integration blockers
+
+| PR | Latest checked CI evidence | GitHub mergeability | Disposition |
+|---|---|---|---|
+| #20 | Quality and migration replay in progress at snapshot | mergeable true | Await both jobs and review |
+| #19 | No check runs on current documentation head | mergeable true | Documentation/audit reference |
+| #18 | Quality and migration replay previously passed | mergeable true | Keep after PR #17 in dependency order |
+| #17 | Parent of PR #18; current head still requires fresh CI read before merge | mergeable true | Review before #18 |
+| #16 | Quality and migration replay passed on recorded head | mergeable true | Independent main-based line; reconcile before stacking |
+| #15 | Draft marketplace proposal; CI/head must be rechecked | mergeable true | Keep separately scoped |
+| #14 | Quality and migration replay passed on recorded head | mergeable false | Resolve base/conflict state before integration |
+| #13 | Migration replay failed at the Platform Owner global-access/audit/tenant-isolation assertion; earlier replay steps passed | mergeable false | Correct the failing authorization/test contract before integration |
+| #11 | Quality and migration replay passed on recorded head | mergeable false | Resolve base/conflict state before integration |
+
+A successful CI run does not override a branch conflict, and a mergeable branch does not establish security readiness. The PRs must be consolidated only after dependency and file-level review.
+
+### 12.4 Current no-write and next gates
+
+- No live DDL/DML, migration, seed, grant, policy, Auth, or Storage operation was performed during this execution.
+- No PR was merged, no branch was deleted or force-pushed, and no deployment was started.
+- Do not bulk-apply the 20 pending migrations or fabricate the five missing historical sources.
+- First finish PR #20's isolated tests. Then resolve PR #13's failed integration assertion and the non-mergeable states of PR #14/#11. Reconcile PR #16 with the canonical product baseline. Only then prepare a single integration candidate from the PR #17 → #18 dependency chain.
