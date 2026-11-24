@@ -8,8 +8,6 @@ type Membership = { tenant_id: string; role: string; sports_tenants: { name: str
 type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
 type Result = { id: string; member_id: string; event_id: string; score: number | null; rank: number | null; created_at: string };
 type EventRow = { id: string; title: string; event_date: string };
-type Payload<T> = { error?: string; [key: string]: unknown } & T;
-
 const statusLabel: Record<string, string> = { active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده", pending: "در انتظار بررسی" };
 
 export default function TalentDevelopmentPage() {
