@@ -42,7 +42,7 @@
 1. فایل `.env.example` را به `.env.local` کپی کنید.
 2. `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` را تنظیم کنید. اپلیکیشن فعلی از کلید عمومی Publishable استفاده می‌کند؛ متغیر قدیمی `NEXT_PUBLIC_SUPABASE_ANON_KEY` دیگر توسط کد runtime خوانده نمی‌شود.
 3. برای APIهای درگاه عمومی، `SPORTS_PUBLIC_TENANT_SLUG` روی `ilam-sports-board` تنظیم می‌شود؛ API تالار افتخارات شناسه سازمان را از رکورد فعال tenant با همین slug به‌صورت server-side resolve می‌کند.
-4. فقط اگر قابلیت ساخت حساب Auth ورزشکار فعال می‌شود، `SUPABASE_SERVICE_ROLE_KEY` را به‌صورت Secret و فقط در محیط server/Functions قرار دهید؛ این مقدار هرگز نباید به مرورگر برسد.
+4. `SUPABASE_SERVICE_ROLE_KEY` برای APIهای مدیریتی/عمومی تالار افتخارات و نیز ساخت حساب Auth ورزشکار لازم است؛ آن را فقط به‌صورت Secret در محیط server/Functions قرار دهید و هرگز به مرورگر نرسانید.
 5. وابستگی‌ها را نصب کنید: `npm install`
 6. کنترل‌ها را اجرا کنید: `npm run typecheck`، `npm run lint` و `npm run build`
 7. برای اجرای توسعه: `npm run dev`
