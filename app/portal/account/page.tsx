@@ -123,12 +123,23 @@ export default function AthleteAccountPage() {
         {tenantId && linked && member && <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBER PROFILE</span><h2>خلاصه پرونده</h2></div><span className="status-chip">{statusLabel[member.status] ?? member.status}</span></div>
-            <div className="public-service-grid">
-              <article className="public-service-card"><span>نام</span><h3>{member.full_name}</h3></article>
-              <article className="public-service-card"><span>حوزه فعالیت</span><h3>{member.sport_type || "ثبت نشده"}</h3></article>
-              <article className="public-service-card"><span>شماره عضویت</span><h3>{member.membership_number || "ثبت نشده"}</h3></article>
-              <article className="public-service-card"><span>رده</span><h3>{member.category || "ثبت نشده"}</h3></article>
-            </div>
+            <article className="athlete-id-card" aria-label="کارت دیجیتال ورزشکار">
+              <div className="athlete-id-card-top">
+                <div className="athlete-id-brand"><span className="athlete-id-mark">M</span><span><strong>METATYA SPORT OS</strong><small>ILAM PROVINCIAL ATHLETE ID</small></span></div>
+                <span className="athlete-id-type">کارت دیجیتال ورزشکار</span>
+              </div>
+              <div className="athlete-id-card-main">
+                <div className="athlete-id-avatar" aria-hidden="true">{member.full_name.trim().slice(0, 1) || "و"}</div>
+                <div className="athlete-id-primary"><small>نام و نام خانوادگی</small><strong>{member.full_name}</strong><span>شماره عضویت: {member.membership_number || "ثبت نشده"}</span></div>
+                <span className="athlete-id-status">{statusLabel[member.status] ?? member.status}</span>
+              </div>
+              <div className="athlete-id-card-bottom">
+                <div><small>رشته ورزشی</small><strong>{member.sport_type || "ثبت نشده"}</strong></div>
+                <div><small>رده ورزشی</small><strong>{member.category || "ثبت نشده"}</strong></div>
+                <div><small>شناسه پرونده</small><strong>{member.id.slice(0, 8).toUpperCase()}</strong></div>
+              </div>
+              <div className="athlete-id-watermark" aria-hidden="true">M</div>
+            </article>
           </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">COMPETITION HISTORY</span><h2>سوابق مسابقات و نتایج</h2></div><span className="status-chip">{competitionResults.length} نتیجه</span></div>
