@@ -83,3 +83,16 @@
 ## ثبت تغییرات این سند
 - این فایل فقط سند اجرایی است؛ هیچ schema، داده، secret، policy، Auth، Storage یا deployment را تغییر نمی‌دهد.
 - این سند مجوز اجرای عملیات حساس نیست.
+
+
+## Fresh runtime and security evidence — 2026-11-24
+
+- Supabase project status is `ACTIVE_HEALTHY`; read-only migration ledger returned 21 applied versions.
+- The active provincial tenant remains `ilam-sports-board` with the previously recorded UUID. The live tenant table has five rows and still has no `parent_tenant_id` or `organization_type` columns; the candidate hierarchy migration is not live.
+- Security advisor: three RLS-enabled tables (`data_bank`, `finance_ledger`, `monetization_opportunities`) have no policies. A separate read-only grant check found no `anon` or `authenticated` table grants on those tables; only `service_role` has table grants. Keep these tables server-only; do not add permissive policies just to silence the INFO notice.
+- Auth leaked-password protection is disabled. This is a project Auth setting and remains a dashboard/operator gate.
+- Performance advisor: eight uncovered foreign keys. Seven have candidate covering indexes with isolated replay assertions; the eighth is on `sports_specialist_profile_history`, whose historical source is missing, so its index is deferred.
+- Netlify staging site `mtx-sportsos-staging` currently publishes commit `5a0cce0740e579c3bf582b954449f208123bc968` from `feat/ilam-sports-dashboard-foundation-v1`, not the integrated PR #23 candidate. The environment-variable read operation returned a site/team lookup error, so required runtime configuration remains unverified.
+- The candidate PR #23 now includes the Hall of Fame consent protections, additive tenant hierarchy, and seven FK indexes. The hierarchy migration replay passed on isolated PostgreSQL; latest quality CI is still running at the time of this update.
+
+No live schema, Auth setting, Netlify environment variable, deploy, or PR merge was changed.
