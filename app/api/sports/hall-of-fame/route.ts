@@ -6,16 +6,22 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 const MEDALS = new Set(["gold", "silver", "bronze"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function managerError(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
 export async function GET() {
+  const publicTenantId = process.env.SPORTS_PUBLIC_TENANT_ID?.trim();
+  if (!publicTenantId || !UUID.test(publicTenantId)) {
+    return NextResponse.json({ error: "شناسه سازمان عمومی پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
   try {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("sports_hall_of_fame")
       .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
+      .eq("tenant_id", publicTenantId)
       .eq("status", "approved")
       .order("achievement_date", { ascending: false })
       .limit(200);
