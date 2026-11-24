@@ -50,6 +50,8 @@ jobs:
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Create synthetic specialist ACL fixture for source-recovery gap
+        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-fixture.sql
       - name: Apply isolated specialist privilege hardening proposal
         run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/security_privilege_hardening_v1.sql
       - name: Verify specialist privilege boundaries
