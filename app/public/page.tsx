@@ -126,7 +126,7 @@ export default async function PublicWebsitePage() {
         <div className="hall-section-heading"><span>PUBLIC SERVICES</span><h2>خدمات عمومی</h2></div>
         <div className="hall-grid">
           <article className="hall-card"><div className="hall-card-content"><span className="hall-discipline">HALL OF FAME</span><h3>تالار افتخارات</h3><p>قهرمانان، مدال‌ها و دستاوردهای تأییدشده هیئت.</p><Link className="button button-quiet" href="/hall-of-fame">مشاهده تالار</Link></div></article>
-          <article className="hall-card"><div className="hall-card-content"><span className="hall-discipline">ATHLETE SERVICES</span><h3>ورود ورزشکاران</h3><p>دسترسی به خدمات و پرونده شخصی ورزشکاران.</p><Link className="button button-quiet" href="/portal/login">ورود ورزشکار</Link></div></article>
+          <article className="hall-card"><div className="hall-card-content"><span className="hall-discipline">ATHLETE SERVICES</span><h3>ورود ورزشکاران</h3><p>دسترسی به خدمات و پرونده شخصی ورزشکاران.</p><Link className="button button-quiet" href="/login?next=%2Fportal%2Faccount">ورود ورزشکار</Link></div></article>
         </div>
       </section>
 
