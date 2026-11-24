@@ -170,3 +170,21 @@ No PR is merged by this work. PR #13 is awaiting its new CI result; PR #14 and #
 The product is not declared production-ready until: (a) migration source gaps are resolved or explicitly retired through reviewed forward reconciliation; (b) production ACL/RLS changes are separately approved, backed up, applied and read-back verified; (c) all dependency PRs are conflict-free and green; (d) public and internal portals pass end-to-end tests with authorized test identities; (e) payment, messaging, storage and backup/recovery integrations are verified; (f) staging acceptance is approved; and (g) production deployment is separately approved and health-checked.
 
 No live Supabase mutation, PR merge, staging/production deploy, force-push, or branch deletion was performed in this checkpoint.
+
+
+## CI coverage root-cause and corrective PR — 2026-11-24
+
+The missing quality CI on PR #17 was traced to workflow configuration, not to a test failure: PR #17 targets `feat/sports-os-complete-product-v1`, but the `pull_request.branches` filter in that base branch's `.github/workflows/ci.yml` did not include the target branch. The migration replay workflow did include it, explaining why migration replay ran while quality CI did not.
+
+A minimal workflow-only correction was prepared in Draft PR #21:
+- Branch: `fix/ci-pull-request-targets-sports-os-v1`
+- Head: `b7f7c9bdf9efd52351355e2fb86bcba329cfd72f`
+- PR: `https://github.com/maytyafx-debug/METATYA-SPORTS-OS/pull/21`
+- Change: add `feat/sports-os-complete-product-v1` to the CI pull-request target list.
+- No product code, database, permissions, or deployment changed.
+
+PR #21 is mergeable according to GitHub, but remains Draft and unmerged. Once it is approved and merged, PR #17 must receive a new synchronization event (or equivalent controlled re-trigger) so the missing quality CI runs. No workflow dispatch action was available through the connected GitHub operations in this session.
+
+## Historical migration source recovery checkpoint
+
+An exact-path GitHub commit-history lookup for each of the five missing migration filenames returned no commits in this repository. The prior inventory also records that repository code/PR searches did not recover their original SQL. These five historical source files therefore remain unrecovered from available GitHub evidence. Do not create substitute files under those historical version identifiers. The only safe next path is recovery from an external backup/artifact or a separately reviewed forward-reconciliation migration based on a fresh, read-only schema/privilege snapshot.
