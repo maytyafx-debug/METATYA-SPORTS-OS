@@ -100,3 +100,20 @@ The next isolated run confirmed the proposal SQL executed successfully. The new 
 The synthetic fixture was corrected to revoke the bootstrap's `PUBLIC`, `anon`, and `authenticated` defaults on its three synthetic tables before granting the same direct ACL shape observed in the live catalog. This keeps the test faithful to the audited live ACL and ensures the assertion detects inherited as well as direct privileges. The proposal SQL itself was not weakened.
 
 A fresh CI run on the updated branch is required before the proposal can be considered verified.
+
+
+## Verified CI result — 2026-11-24
+
+The latest recorded head `ead1ec7db94bb3b7e2636bcf1b7109e29ab4f94d` completed both required workflows successfully:
+- Migration replay/security integration run `45420138175`: all steps passed, including application of the narrow privilege proposal in ephemeral PostgreSQL and specialist privilege assertions.
+- Quality run `45420138329`: TypeScript, ESLint, tenant authorization/volleyball tests, production dependency audit, and production build passed.
+
+This verifies the proposal in isolated PostgreSQL only. It does not authorize or perform a live Supabase grant change.
+
+## PR #13 blocker — exact failure and diagnostic follow-up
+
+The latest available Platform Owner migration-replay log (run `44761030787`) shows the historical chain, Platform Owner draft application, privacy/member-history assertions, and volleyball assertions all passed. The failure occurs in `tests/platform-owner-db-integration.sql` at the tenant-admin own-tenant visibility assertion: expected 5 rows, but the assertion did not pass. This is a tenant authorization regression candidate, not a harmless CI formatting issue.
+
+A diagnostic-only test commit `c845434e8d6742c3c15bd86d3f70d6537ee48fea` was pushed to the Platform Owner branch to include the actual observed row count in the next failure output. No workflow run for that diagnostic head was visible at the time of this update. Do not weaken the assertion or change authorization policy until the actual count and RLS predicate behavior are verified.
+
+The Platform Owner branch also remains divergent from current `main` (30 commits ahead and 12 behind at the last comparison). Resolve the authorization failure and reconcile this base drift before integration; no rebase, merge, or force push has been performed.
