@@ -45,7 +45,10 @@ revoke update, delete, truncate, references, trigger, maintain
   on table public.sports_member_history
   from authenticated;
 
--- Preserve the existing authenticated SELECT/INSERT grants used by the
--- tenant-admin read/append policies. No role or policy definitions are changed.
+-- Preserve the intended authenticated SELECT/INSERT grants used by the
+-- tenant-admin read/append policies. RLS policies continue to scope both.
+grant select, insert on table public.sports_member_history to authenticated;
+
+-- No role or policy definitions are changed.
 
 commit;
