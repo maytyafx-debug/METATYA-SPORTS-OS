@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -29,14 +29,14 @@ export default function HallOfFameAdminPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function load(id: string) {
+  const load = useCallback(async (id: string) => {
     if (!id) return;
     const response = await fetch("/api/sports/hall-of-fame/manage", { headers: { "x-tenant-id": id }, cache: "no-store" });
     const payload = await response.json();
     if (response.status === 401) { router.replace("/login"); return; }
     if (!response.ok) throw new Error(payload.error || "دریافت پرونده افتخارات ناموفق بود.");
     setRows(payload.champions ?? []);
-  }
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -66,7 +66,7 @@ export default function HallOfFameAdminPage() {
     let active = true;
     void load(tenantId).catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود."); });
     return () => { active = false; };
-  }, [tenantId]);
+  }, [tenantId, load]);
 
   async function upload(file: File, kind: "image" | "document") {
     const form = new FormData();
