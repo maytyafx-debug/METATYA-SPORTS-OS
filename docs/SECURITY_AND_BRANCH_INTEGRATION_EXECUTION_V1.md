@@ -91,3 +91,12 @@ The migration-replay workflow now runs in this order:
 5. Continue the existing privacy, tenant-isolation, public-service and sport-module assertions.
 
 The initial failure and fixture correction are retained as evidence. The proposal remains unverified until the new head's migration-replay job completes successfully.
+
+
+## CI follow-up — fixture privilege inheritance correction
+
+The next isolated run confirmed the proposal SQL executed successfully. The new assertion then detected that the shared CI bootstrap grants broad default table privileges to `PUBLIC`; those inherited privileges made `has_table_privilege('authenticated', ..., 'TRUNCATE')` remain true even after the direct authenticated grant was revoked.
+
+The synthetic fixture was corrected to revoke the bootstrap's `PUBLIC`, `anon`, and `authenticated` defaults on its three synthetic tables before granting the same direct ACL shape observed in the live catalog. This keeps the test faithful to the audited live ACL and ensures the assertion detects inherited as well as direct privileges. The proposal SQL itself was not weakened.
+
+A fresh CI run on the updated branch is required before the proposal can be considered verified.
