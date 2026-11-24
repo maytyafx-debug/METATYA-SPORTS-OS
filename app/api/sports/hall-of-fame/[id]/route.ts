@@ -21,6 +21,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   try {
     const admin = createSupabaseAdminClient();
+    const { data: current, error: readError } = await admin.from("sports_hall_of_fame")
+      .select("id,consent_status,minor_subject,guardian_consent_confirmed")
+      .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
+    if (readError) return NextResponse.json({ error: "بررسی رضایت و پرونده ناموفق بود." }, { status: 503, headers: noStore });
+    if (!current) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+    if (status === "approved" && (current.consent_status !== "approved" ||
+        (current.minor_subject && !current.guardian_consent_confirmed))) {
+      return NextResponse.json({ error: "بدون رضایت معتبر و تأیید سرپرست برای افراد زیر ۱۸ سال، انتشار مجاز نیست." }, { status: 409, headers: noStore });
+    }
     const update = status === "approved"
       ? { status, approved_by: context.user.id, approved_at: new Date().toISOString() }
       : { status, approved_by: null, approved_at: null };
