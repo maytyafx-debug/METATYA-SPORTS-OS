@@ -75,3 +75,11 @@ Requires separate explicit authorization before changing site settings or deploy
 ## Release decision
 
 Production release is permitted only when all required gates are checked, evidence is linked, and the owner explicitly approves the live database and Netlify operations. No CI result alone grants that permission.
+
+
+## Live advisor findings recorded on 2026-11-24
+
+- Security advisor reports three tables with RLS enabled and no policies: `data_bank`, `finance_ledger`, and `monetization_opportunities`. A read-only grant check found no `anon` or `authenticated` table grants; access is currently held by `service_role` only. Do not add permissive policies just to silence the informational lint. Review server-side callers and keep this boundary explicit.
+- Auth leaked-password protection is disabled and remains a dashboard-level security setting requiring an authorized operator change.
+- Performance advisor identified eight uncovered foreign keys. Candidate migration `20261124210000_sports_fk_covering_indexes.sql` adds corresponding indexes and the isolated replay checks them. This migration has not been applied to the live project.
+- Five unused-index notices are informational; indexes are not dropped without query workload evidence.
