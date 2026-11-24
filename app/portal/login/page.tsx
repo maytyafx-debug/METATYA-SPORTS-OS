@@ -15,7 +15,7 @@ export default function AthleteLoginPage() {
   useEffect(() => {
     let active = true;
     const supabase = createSupabaseBrowserClient();
-    void supabase.auth.getUser().then(({ data, error }) => {
+    void supabase.auth.getUser().then(async ({ data, error }) => {
       if (active && !error && data.user) {
         const { data: memberships } = await supabase.from("sports_tenant_memberships")
           .select("tenant_id")
