@@ -1,0 +1,77 @@
+# Sports OS — Security and Branch Integration Execution Record
+
+**Audit date:** 2026-11-24  
+**Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
+**Working branch:** `chore/security-and-integration-gates-v1`  
+**Base:** `feat/athlete-portal-auth-v1` at `55e86be05863221dc2ede4d22d3cfef5047f2d3a`  
+**Supabase project inspected read-only:** `megbqtoihsuouiaxpifl`
+
+## Stage 1 — security and migration safety
+
+### Live evidence rechecked
+
+The live migration ledger still contains 21 versions. The master inventory on PR #19 records 36 repository migration files, 16 matched versions, 20 pending repository files and five live versions without matching local source files. This is not a safe bulk-migration queue.
+
+Read-only PostgreSQL ACL inspection confirmed:
+
+| Table | authenticated table ACL | RLS | Policy observed |
+|---|---|---|---|
+| `sports_coach_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active-tenant owner/admin manage |
+| `sports_referee_profiles` | SELECT, INSERT, UPDATE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | active-tenant owner/admin manage |
+| `sports_specialist_profile_history` | SELECT, INSERT, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN | enabled; FORCE off | admin SELECT and INSERT |
+| `sports_member_history` | anon and authenticated have broad table privileges | enabled; FORCE off | authenticated admin SELECT and INSERT |
+
+RLS does not govern PostgreSQL TRUNCATE. The targeted proposal in `supabase/proposals/security_privilege_hardening_v1.sql` revokes authenticated TRUNCATE from the three confirmed tables and removes authenticated DELETE from the append-only specialist history table. It does not alter data, policies, table ownership, service-role grants, or live Supabase.
+
+The companion assertion file verifies RLS remains enabled, the dangerous grants are absent, and expected SELECT/INSERT/UPDATE grants remain. The proposal and assertions are intentionally outside `supabase/migrations`; they must pass isolated replay and code review before any production migration is generated or considered.
+
+### Deliberately unresolved security item
+
+The broad `sports_member_history` ACL is not changed by this proposal. The existing repository hardening migration depends on private-schema helpers and a private member-data table whose live presence/provenance is not established. The current replay assertion also expects a different final access contract (trigger-mediated writes, no authenticated direct INSERT, read-only history). Do not replace that design with a quick grant patch. Recover source history and reconcile the full dependency chain first.
+
+### Other security release blockers
+
+- Five historical specialist migration sources remain unrecovered.
+- Twenty pending migrations still require per-file schema, policy, grant, trigger, data-effect and dependency reconciliation.
+- Core member/event/result hard-delete grants and policies need application compatibility review before revocation.
+- Leaked-password protection is disabled in Supabase Auth.
+- Three non-sports tables (`data_bank`, `finance_ledger`, `monetization_opportunities`) have RLS enabled without policies; keep them default-deny and review separately from this narrow change.
+
+## Stage 2 — branch and PR integration
+
+### Current branch graph and verified CI
+
+| PR | Head → base | Current evidence | Integration status |
+|---|---|---|---|
+| #19 | master inventory → athlete portal auth | Draft, open, mergeable; no check runs on current head | Documentation/audit reference |
+| #18 | athlete portal auth → athlete services | Draft; quality and migration replay passed on recorded head | Depends on #17 |
+| #17 | athlete services → complete product | Draft; CI status must be rechecked at current head before merge | Parent of #18 |
+| #16 | Ilam dashboard foundation → main | Quality and migration replay passed on recorded head | Independent main-based line; reconcile before stacking |
+| #15 | marketplace → main | Draft; separate multi-domain product boundary | Keep isolated until shared identity/privacy contracts are reviewed |
+| #14 | RBAC/API alignment → main | Quality and migration replay passed on recorded head; GitHub reported mergeable=false at audit | Review conflict/base drift; do not merge blindly |
+| #13 | Platform Owner foundation → main | Migration replay failed at the Platform Owner global-access/audit/tenant-isolation assertion; earlier replay steps passed | Blocked pending test/authorization correction |
+| #12 | Platform Owner governance docs → main | Draft, independent main-based line | Use as requirements input, not an implementation dependency |
+| #11 | federation operations → main | Quality and migration replay passed on recorded head; GitHub reported mergeable=false at audit | Reconcile schema and shared-core dependencies before stacking |
+
+PR #17 and #18 form a deliberate dependency chain. PR #19 is based on the PR #18 head. The RBAC, Platform Owner, dashboard and federation branches are separate main-based lines and cannot be assumed to include the athlete portal chain. A green CI run does not prove that branches are conflict-free or safe to merge.
+
+### Required consolidation order
+
+1. Freeze migration execution and preserve the current live database state.
+2. Complete the security source/dependency audit and isolated test of the narrow privilege proposal in this branch.
+3. Resolve PR #13's failing Platform Owner integration assertion and verify the exact authorization behavior with synthetic multi-tenant tests.
+4. Reconcile PR #14 against the current canonical tenancy/permission contract and resolve its branch conflict/base drift.
+5. Reconcile PR #16 and PR #11 with the chosen shared-core baseline; preserve existing features and avoid duplicate migrations/routes.
+6. Review PR #17, then PR #18 in dependency order; retain the existing athlete self-service security controls.
+7. Keep PR #15 separate until marketplace consent, public profile, minor-safeguarding, sponsor and payment boundaries are reviewed.
+8. Build one integration candidate and require green quality + migration replay + security tests + typecheck + lint + dependency audit + production build before requesting merge approval.
+
+### Explicit no-write boundaries
+
+This work branch does not authorize live DDL/DML, migration application, grants, policies, seeds, Auth or Storage changes, deployment, PR merge, branch deletion, or force push. No live data was used as test fixtures. All proposed database changes must first pass isolated PostgreSQL replay.
+
+## Current result
+
+Stage 1 has a narrow, testable security proposal ready for isolated CI validation. The member-history and migration-source problems remain explicit blockers rather than being hidden by a broad grant change.
+
+Stage 2 has a verified branch dependency map and CI-based integration order. No branches have been merged or rebased; the conflicts and failed checks are recorded for targeted correction.
