@@ -16,7 +16,12 @@ export default function AthleteLoginPage() {
     let active = true;
     const supabase = createSupabaseBrowserClient();
     void supabase.auth.getUser().then(({ data, error }) => {
-      if (active && !error && data.user) router.replace("/portal/account");
+      if (active && !error && data.user) {
+        const { data: memberships } = await supabase.from("sports_tenant_memberships")
+          .select("tenant_id")
+          .eq("user_id", data.user.id).eq("role", "member").eq("status", "active");
+        if (active && memberships?.length) router.replace("/portal/account");
+      }
     });
     return () => { active = false; };
   }, [router]);
@@ -32,6 +37,15 @@ export default function AthleteLoginPage() {
         password,
       });
       if (error) throw new Error("ایمیل یا رمز عبور صحیح نیست، یا حساب هنوز فعال نشده است.");
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("نشست ورود تأیید نشد. دوباره تلاش کنید.");
+      const { data: memberships, error: membershipError } = await supabase.from("sports_tenant_memberships")
+        .select("tenant_id")
+        .eq("user_id", user.id).eq("role", "member").eq("status", "active");
+      if (membershipError || !memberships?.length) {
+        await supabase.auth.signOut();
+        throw new Error("این حساب به‌عنوان ورزشکار فعال ثبت نشده است. با مدیر سازمان تماس بگیرید.");
+      }
       router.replace("/portal/account");
       router.refresh();
     } catch (error) {
