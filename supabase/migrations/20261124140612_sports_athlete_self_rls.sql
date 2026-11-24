@@ -4,6 +4,7 @@
 BEGIN;
 
 DROP POLICY IF EXISTS sports_members_select_admin_referee ON public.sports_members;
+DROP POLICY IF EXISTS sports_members_select_tenant ON public.sports_members;
 CREATE POLICY sports_members_select_admin_referee
 ON public.sports_members FOR SELECT TO authenticated
 USING (
@@ -29,6 +30,7 @@ USING (
 );
 
 DROP POLICY IF EXISTS sports_results_select_admin_referee ON public.sports_results;
+DROP POLICY IF EXISTS sports_results_select_tenant ON public.sports_results;
 CREATE POLICY sports_results_select_admin_referee
 ON public.sports_results FOR SELECT TO authenticated
 USING (
@@ -54,6 +56,7 @@ USING (
 );
 
 DROP POLICY IF EXISTS sports_events_select_admin_referee ON public.sports_events;
+DROP POLICY IF EXISTS sports_events_select_tenant ON public.sports_events;
 CREATE POLICY sports_events_select_admin_referee
 ON public.sports_events FOR SELECT TO authenticated
 USING (
