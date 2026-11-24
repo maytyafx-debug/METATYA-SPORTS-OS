@@ -11,9 +11,9 @@ The requested champion fields are included: `id`, `tenant_id`, `athlete_name`, `
 Additional fields support the requested workflows: `medal_type`, `achievement_date`, `document_url`, audit actor/timestamps.
 
 ## Security
-- Public API returns only rows where `status = 'approved'`.
+- Public API returns only rows where `status = 'approved'` and `consent_status = 'approved'`; minors are included only when guardian consent is confirmed.
 - Public response is allowlisted and never includes `tenant_id`, `document_url`, `created_by`, or `approved_by`.
-- Manager mutations call `resolveTenant` and require `owner` or `admin` membership before using the server-only service-role client.
+- Manager mutations call `resolveTenant` and require `owner` or `admin` membership before using the server-only service-role client. The create workflow requires explicit consent confirmation and guardian confirmation for minors.
 - Uploads are tenant-prefixed and limited to image/PDF MIME types and 8 MiB.
 - The proposal revokes privileges from `PUBLIC`, `anon`, and `authenticated` and grants table access only to `service_role`; the browser never queries this table directly.
 - Uploaded evidence remains in the existing `sports-honors` bucket. No bucket or Storage policy is created or modified by this change.
