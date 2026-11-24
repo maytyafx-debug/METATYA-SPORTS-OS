@@ -188,3 +188,19 @@ PR #21 is mergeable according to GitHub, but remains Draft and unmerged. Once it
 ## Historical migration source recovery checkpoint
 
 An exact-path GitHub commit-history lookup for each of the five missing migration filenames returned no commits in this repository. The prior inventory also records that repository code/PR searches did not recover their original SQL. These five historical source files therefore remain unrecovered from available GitHub evidence. Do not create substitute files under those historical version identifiers. The only safe next path is recovery from an external backup/artifact or a separately reviewed forward-reconciliation migration based on a fresh, read-only schema/privilege snapshot.
+
+
+## Live Supabase and Netlify recheck — 2026-11-24 17:21 UTC+3
+
+Read-only recheck on the correct Supabase project `megbqtoihsuouiaxpifl` confirmed the live migration ledger still contains 21 versions, including the same five unmatched historical versions; the four previously approved athlete self-service migrations remain present. No database mutation was performed.
+
+Current privilege catalog recheck confirms:
+- `authenticated` still has `TRUNCATE` on `sports_coach_profiles`, `sports_referee_profiles`, and `sports_specialist_profile_history`.
+- Both `anon` and `authenticated` still have broad table privileges on `sports_member_history`, including `MAINTAIN`; RLS is enabled but FORCE RLS is false.
+- `authenticated` retains `DELETE` table privilege on `sports_members`, `sports_events`, and `sports_results`; policy and application dependency review is still required before revocation.
+- Security Advisor reports three RLS-enabled tables without policies (`data_bank`, `finance_ledger`, `monetization_opportunities`) and leaked-password protection disabled. The no-policy tables are currently default-deny at the row-policy layer; do not add broad policies just to silence the advisor.
+- Performance Advisor reports eight foreign keys without covering indexes and five unused indexes. These are review candidates, not automatic index additions/removals.
+
+Netlify staging project `mtx-sportsos-staging` is reachable and its latest listed Deploy Preview is READY, but it is built from PR #16 commit `5a0cce0740e579c3bf582b954449f208123bc968` on `feat/ilam-sports-dashboard-foundation-v1`. It does not contain the later PR #17/#18/#20 integration chain. The current production-context deploy on this separate staging site is also on the same PR #16 commit. Therefore staging is not yet an acceptance build of the complete release candidate. No deploy was initiated.
+
+A documentation-only checkpoint commit was added to PR #11 to request fresh CI evaluation, but no GitHub Actions run or combined status appeared for that new head at the time of recheck. Netlify preview statuses are not substitutes for CI or migration replay. PR #11 remains non-mergeable and 52 ahead / 12 behind main.
