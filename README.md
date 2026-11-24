@@ -124,3 +124,10 @@ Node.js: نسخه 22
 - [قرارداد امنیت چندسازمانی و داده خصوصی ورزشکار](docs/TENANT_SECURITY_MODEL.md)
 
 تاریخچه Migrationهای پایگاه داده هنوز در مخزن کامل و قابل بازسازی نیست. Migration امنیتی جدید فقط پیشنهاد شده و تا بازیابی منابع تاریخی و آزمون در محیط ایزوله نباید روی پایگاه داده زنده اجرا شود.
+
+
+## Release validation checkpoint — 2026-11-24
+
+This branch is under integration review and is not a production release. It is currently 51 commits ahead and 12 commits behind `main`; GitHub reports the pull request as non-mergeable. The federation operations SQL is covered only by the branch's isolated replay assertions and must not be applied to live Supabase until its source chain, schema drift, and permissions are reconciled and separately approved.
+
+The PR must pass the repository quality CI and migration/security replay against the current base before integration. A successful Netlify Deploy Preview alone does not prove database compatibility or operational readiness. No live database changes or production deployment are authorized by this checkpoint.
