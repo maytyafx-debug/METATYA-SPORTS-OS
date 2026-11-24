@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
   const consentConfirmed = input.consent_confirmed === true;
   const minorSubject = input.minor_subject === true;
   const guardianConsentConfirmed = input.guardian_consent_confirmed === true;
-  const pathAllowed = (path: string | null) => path === null || new RegExp("^" + context.tenantId + "/hall-of-fame/[0-9a-f-]{36}\\.(jpg|png|webp|avif|pdf)$", "i").test(path);
+
 
   if (athleteName.length < 2 || athleteName.length > 160 ||
       displayTitle.length < 2 || displayTitle.length > 200 ||
@@ -101,8 +102,9 @@ export async function POST(request: NextRequest) {
       !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) ||
       Number.isNaN(Date.parse(achievementDate)) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
-      !consentConfirmed || (minorSubject && !guardianConsentConfirmed) ||
-      !pathAllowed(imagePath) || !pathAllowed(documentPath)) {
+      !hasValidHallOfFameConsent(consentConfirmed, minorSubject, guardianConsentConfirmed) ||
+      !isTenantHallOfFameObjectPath(imagePath, context.tenantId) ||
+      !isTenantHallOfFameObjectPath(documentPath, context.tenantId)) {
     return managerError(400, "اطلاعات قهرمان یا مسیر فایل معتبر نیست.");
   }
 
