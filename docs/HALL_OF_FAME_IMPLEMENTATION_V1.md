@@ -4,7 +4,7 @@
 - Public route: `/hall-of-fame`
 - Admin route: `/admin/hall-of-fame`
 - API: approved-only public read, manager-only create/update, manager-only private evidence upload.
-- SQL: `supabase/proposals/hall_of_fame_schema_v1.sql` is design-only and has not been applied.
+- SQL source: `supabase/migrations/20261124190000_sports_hall_of_fame.sql`; the historical proposal remains at `supabase/proposals/hall_of_fame_schema_v1.sql` for traceability. CI migration replay does not apply this to the live Supabase project.
 
 ## Data contract
 The requested champion fields are included: `id`, `tenant_id`, `athlete_name`, `display_title`, `discipline_name`, `image_url`, `biography`, `status`.
@@ -19,7 +19,7 @@ Additional fields support the requested workflows: `medal_type`, `achievement_da
 - Uploaded evidence remains in the existing `sports-honors` bucket. No bucket or Storage policy is created or modified by this change.
 
 ## Public tenant configuration
-- Set the server-only environment variable `SPORTS_PUBLIC_TENANT_ID` to the UUID of the organization whose approved champions belong on this public site. The public API refuses to return cross-tenant data when this value is absent or invalid.
+- Set `SPORTS_PUBLIC_TENANT_SLUG` to the approved public organization slug. The API resolves it against an active `sports_tenants` record server-side and then filters all champion rows by the resolved tenant ID. This is the same public tenant setting used by the public sports feed.
 
 ## Activation boundary
-The SQL file is not a migration and is not applied. Until the schema is separately approved and installed, the public page shows a data-unavailable/empty state and the admin API reports that the data structure is not active. No live database, Storage configuration, or deployment was changed.
+The migration is part of the code branch and must pass isolated replay. It has not been applied to the live database. Until live schema activation is separately approved and completed, the public page shows a data-unavailable/empty state. No live database, Storage configuration, or deployment was changed.
