@@ -224,3 +224,102 @@ The next audit artifact must be a per-migration reconciliation ledger with one r
 `version`, `repo_file`, `live_ledger`, `objects_created`, `objects_currently_present`, `policy/grant_delta`, `data_effect`, `isolated_replay`, `classification`, `rollback`, `evidence`.
 
 The five missing historical sources must have separate recovery records. The 20 pending files must be reviewed one by one. No live migration is authorized by this document.
+
+
+## 9. Detailed per-file live reconciliation — read-only snapshot 2026-11-24
+
+Classification is based on the current 21-entry live ledger, source SQL on `feat/athlete-portal-auth-v1`, and live PostgreSQL catalog queries. Object-name presence is not sufficient to prove exact SQL parity. In particular, policies with alternate names, triggers, grants, and function bodies must be compared by definition before any migration decision.
+
+| Version / file | Observed live effects | Classification | Required disposition |
+|---|---|---|---|
+| 20261119120000 `sports_tenant_security_alignment` | `sports_member_private` absent; `private.has_active_tenant_role` and last-owner guard absent; some tenant-immutability triggers and active-tenant policy effects exist under a mixture of names; exact policy/grant parity not established | **PARTIAL / OVERLAPPING** | Compare full trigger, policy, helper and column-ACL definitions. Do not replay as-is. |
+| 20261119150000 `sports_member_history_hardening` | `sports_member_history` exists; two expected admin policies exist; two expected indexes are absent; RLS is enabled but FORCE RLS is false; broad table privileges remain | **PARTIAL / SECURITY REVIEW REQUIRED** | Reconcile exact FK/index definitions and grants. Resolve history-table privileges before replay. |
+| 20261119180000 `010_volleyball_operational_module` | All ten declared Volleyball operational tables, its RPCs, policies, triggers and indexes were absent from the live catalog | **EFFECTS NOT FOUND** | Candidate for isolated replay only after full dependency and authorization review. |
+| 20261119200000 `016_member_history_audit_and_private_grant_revoke` | Member-history table exists, but its audit functions and triggers are absent; prerequisite private-member table is absent | **PARTIAL / DEPENDENCY ABSENT** | Rebuild the dependency chain and verify append-only semantics in isolation. |
+| 20261123120000 `sports_rbac_api_contract_alignment` | Authenticated DELETE privileges and matching delete policies still exist on members, events and results; migration's revocation/drop effects are not present | **EFFECTS NOT FOUND** | Compare every API/UI path for hard-delete assumptions, then test soft-delete/status behavior before considering revocation. |
+| 20261123143000 `public_sports_inquiries` | Inquiry table, submit RPC, policies and indexes absent | **EFFECTS NOT FOUND** | Isolated replay; review public abuse controls, consent, pending-only state and admin review. |
+| 20261123160000 `public_sports_publication` | Public feed RPC and supporting indexes absent | **EFFECTS NOT FOUND** | Review public projection and data allowlist before replay. |
+| 20261123170000 `public_announcements` | Announcement table, public RPC, policies and indexes absent | **EFFECTS NOT FOUND** | Isolated replay and publication/withdrawal authorization tests. |
+| 20261123180000 `public_sports_directory` | Public directory table, RPC, policies and indexes absent | **EFFECTS NOT FOUND** | Review directory field allowlist, consent, moderation and tenant visibility. |
+| 20261123210000 `sports_honors_gallery` | `sports_honors`, public read RPC, policies and indexes absent | **EFFECTS NOT FOUND** | Review guardian consent, publication workflow, certificate metadata and tenant scope. |
+| 20261123220000 `sports_honors_storage` | Honor-image helper and storage policies absent; no matching honors/sports storage bucket was returned by the live bucket query | **EFFECTS NOT FOUND** | Design private bucket, upload validation, signed read path, ownership and retention before replay. |
+| 20261123230000 `sports_inquiry_membership_review` | Inquiry-decision table, review RPC, policies and indexes absent | **EFFECTS NOT FOUND** | Depends on public inquiry schema; test approval/rejection and ensure inquiry never directly activates membership. |
+| 20261123234000 `sports_honors_active_tenant_publication` | Public honor helper and replacement public policy absent | **EFFECTS NOT FOUND** | Depends on honors foundation and storage access contract. |
+| 20261123235000 `sports_catalogue_foundation` | Catalogue and alias tables, policies and indexes absent | **EFFECTS NOT FOUND** | Review canonical code uniqueness, hierarchy, alias matching and legacy-label mapping. |
+| 20261124001000 `sports_catalogue_nullable_references` | Expected catalogue-reference indexes absent; no `sport_catalogue_id` column was found in the inspected public tables | **PRECONDITION ABSENT** | Must follow catalogue foundation and verify every ALTER target before replay. |
+| 20261124010000 `sports_facility_booking_and_reporting` | Facilities and booking tables, overlap function, policies, triggers and indexes absent | **EFFECTS NOT FOUND** | Isolated concurrency tests and tenant-scoped booking authorization required. |
+| 20261124020000 `federation_directory_and_booking_audit` | Federation directory and booking-audit tables, audit function, policies, trigger and indexes absent | **EFFECTS NOT FOUND** | Depends on facility/booking foundation. |
+| 20261124040000 `sports_public_facility_intake` | Public facility inquiry/decision tables and public RPCs, policies, triggers and indexes absent | **EFFECTS NOT FOUND** | Depends on facility foundation; review public rate limits and privacy-safe availability output. |
+| 20261124050000 `sports_facility_hours_and_blocks` | Hours, blocks and block-audit tables, validation/availability functions, policies, triggers and indexes absent | **EFFECTS NOT FOUND** | Depends on facilities and bookings; run timezone, operating-hour and overlap tests. |
+| 20261124060000 `sports_catalogue_public_and_submission_rpc` | Public catalogue and catalogue-aware inquiry RPCs absent | **PRECONDITION ABSENT** | Depends on catalogue and public inquiry foundations. |
+
+### 9.1 Five live ledger entries without exact local source
+
+The five versions below remain in the live ledger but no matching timestamped file was found in the audited migration directory. GitHub commit/code searches for the exact version/name terms returned no source match in the accessible repository history. PR #10 restored a separate earlier historical chain; it does **not** restore these five later versions.
+
+| Version | Ledger name | Live observable evidence | Recovery result |
+|---|---|---|---|
+| 20261122121039 | `specialist_information_banks` | Athlete, coach and referee profile tables and specialist history table exist; `create_sports_specialist` exists | Exact original SQL not found; do not reconstruct as historical source |
+| 20261122121217 | `specialist_bank_privilege_hardening` | Profile/history RLS policies exist; role grants require further exact ACL comparison | Exact original SQL not found; current privilege posture requires security review |
+| 20261122121406 | `backfill_existing_athlete_profiles` | Six sports members and three athlete profiles were observed at snapshot; row counts alone cannot prove backfill completeness | Exact original SQL and intended mapping not found |
+| 20261122121506 | `specialist_audit_after_write` | Audit and updated-at functions/triggers exist on athlete, coach and referee profiles; six specialist-history rows observed | Exact original SQL not found; trigger body and coverage must be compared |
+| 20261122170424 | `sports_sensitive_fields_phase1_copy` | `phone` and `birth_date` columns exist on both member and athlete-profile relations; no private-member table exists | Exact original SQL and copy semantics not found |
+
+The five entries above must remain **source-recovery blockers**. Current live objects and function definitions can inform a new, clearly labelled forward migration proposal, but they cannot be used to fabricate or backdate original migration files.
+
+### 9.2 Security blockers found during the same live review
+
+These findings require a separate, narrowly scoped remediation proposal. No privileges or policies were changed during this audit.
+
+1. **TRUNCATE privilege on specialist profile tables:** `has_table_privilege` returned `true` for role `authenticated` on `sports_coach_profiles`, `sports_referee_profiles`, and `sports_specialist_profile_history`. PostgreSQL TRUNCATE is not constrained by row-level security. This is a high-priority authorization blocker.
+2. **Member-history table privileges:** `anon` and `authenticated` have table-level SELECT/UPDATE/DELETE/INSERT privileges reported by PostgreSQL privilege checks/catalog views. Current RLS policies are narrower, but the broad grants are unnecessary and create an avoidable exposure surface. FORCE RLS is false on this table.
+3. **Specialist profile RLS bypass posture:** athlete, coach, referee and specialist-history tables have RLS enabled but FORCE RLS disabled. The profile tables have authenticated write privileges; the effective policies and ownership/bypass roles must be verified. Do not assume FORCE RLS alone fixes TRUNCATE.
+4. **Core hard-delete posture:** the pending RBAC alignment migration intends to revoke authenticated DELETE on members, events and results, but those grants and delete policies remain live. This needs API compatibility review before any change.
+5. **Sensitive-field duplication:** `sports_members` and `sports_athlete_profiles` both contain sensitive contact/date fields. The five historical source files do not establish exact copy direction, retention, or canonical ownership. Do not move or delete data until provenance and application reads are mapped.
+6. **Public storage configuration:** no matching honors/sports storage bucket was found in the live bucket query; honors media access is not ready.
+
+### 9.3 Immediate security acceptance tests
+
+Before any security migration is proposed for production:
+- Verify that `anon` and ordinary `authenticated` users cannot TRUNCATE, DELETE, UPDATE, INSERT, or SELECT protected specialist/history data beyond intended policies.
+- Verify all table and column grants using `has_table_privilege`, `has_column_privilege`, `aclexplode`, and effective role membership.
+- Test with non-owner roles, not only SQL editor/postgres owner.
+- Verify policies, FORCE RLS, table ownership, SECURITY DEFINER function search paths, EXECUTE grants, and storage policies.
+- Use synthetic fixtures in an isolated database; no production records or credentials as test data.
+
+## 10. Branch integration and release gate update
+
+The full PR inventory shows these open, unmerged workstreams:
+- PR #19 — this master inventory and reconciliation document.
+- PR #18 — athlete portal/auth foundation.
+- PR #17 — athlete services and development dashboard.
+- PR #16 — Ilam dashboard foundation and password recovery/reset pages.
+- PR #15 — separate multi-domain Talent Marketplace proposal.
+- PR #14 — live RLS/API role alignment.
+- PR #13 — Platform Owner authorization foundation.
+- PR #12 — Platform Owner governance documents.
+- PR #11 — Volleyball federation operations workspace.
+- PR #9 and PR #4 — architecture/module-factory documentation.
+
+PR #10 and PR #5 are merged historical work; PR #10 contains the earlier 12-version migration recovery package and a documented history bridge. That bridge is test-only and must not be mistaken for production SQL provenance.
+
+Recommended dependency order for later integration review:
+1. Security/RBAC and canonical tenancy contract (PR #14 plus PR #13 review).
+2. Shared core and sport module contract (PR #11 and existing Volleyball module history).
+3. Athlete services/dashboard (PR #17), then athlete portal/auth (PR #18).
+4. Public portal foundations: inquiry, publication, directory, honors, catalogue and facilities — after each migration source has passed isolated replay.
+5. Marketplace PR #15 remains a separately scoped multi-domain capability until its identity, privacy, consent and financial contracts are approved.
+
+This is an integration plan, not merge authorization. All PRs remain unmerged unless the user explicitly approves a specific merge.
+
+## 11. Audit conclusion — 2026-11-24
+
+The migration discrepancy is not a simple backlog of safe-to-run SQL:
+- 20 repository migrations are absent from the live ledger.
+- Several files have partial/overlapping effects already present under different names.
+- The specialist subsystem has five ledger entries with no exact local source.
+- Some profile and history objects are live, but their privilege model is not yet release-safe.
+- Public honors, catalogue, facilities, public inquiry and Volleyball operational tables are not present in the live schema snapshot.
+- The athlete self-service foundation is the only recent new schema group confirmed applied and security-scoped in the reviewed chain.
+
+**No live migration, DDL, DML, seed, grant, policy, Auth, Storage, deployment, PR merge, or branch deletion is authorized or performed by this audit.**
