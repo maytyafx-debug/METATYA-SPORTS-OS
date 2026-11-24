@@ -38,7 +38,7 @@ alter table public.sports_hall_of_fame enable row level security;
 
 -- The application uses a server-side service-role client only after resolveTenant()
 -- verifies an active owner/admin membership. Do not grant direct browser table access.
-revoke all on table public.sports_hall_of_fame from anon, authenticated;
+revoke all on table public.sports_hall_of_fame from public, anon, authenticated;
 grant select, insert, update on table public.sports_hall_of_fame to service_role;
 
 comment on table public.sports_hall_of_fame is
