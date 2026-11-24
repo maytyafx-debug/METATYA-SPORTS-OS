@@ -57,7 +57,8 @@ grant select, insert, update, truncate, references, trigger, maintain
   on table public.sports_coach_profiles to authenticated;
 grant select, insert, update, truncate, references, trigger, maintain
   on table public.sports_referee_profiles to authenticated;
-grant select, insert, delete, truncate, references, trigger, maintain
+-- Match the live ACL: specialist history has no authenticated DELETE grant.
+grant select, insert, truncate, references, trigger, maintain
   on table public.sports_specialist_profile_history to authenticated;
 
 do $$
