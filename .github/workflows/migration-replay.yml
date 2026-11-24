@@ -56,7 +56,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
         run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
-      - name: Replay Hall of Fame design proposal (isolated database only)
-        run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/hall_of_fame_schema_v1.sql
       - name: Verify Hall of Fame schema access controls
         run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql
