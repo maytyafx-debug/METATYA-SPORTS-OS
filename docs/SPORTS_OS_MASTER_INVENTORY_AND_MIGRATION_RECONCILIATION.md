@@ -439,3 +439,13 @@ The five source-recovery entries remain unresolved. Their historical SQL must no
 - Data API exposure for the self-service tables and server-only Netlify environment variables still require read-back verification.
 - Synthetic athlete-account browser E2E, role matrix tests, and staging acceptance remain outstanding.
 - No live migration, production deployment, or PR merge is performed by this candidate preparation.
+
+
+### 13.5 Operational read-back — 2026-11-24 20:26 UTC
+
+- Unified PR #24 is open as Draft and currently mergeable. Its integrated head passed the full CI workflow (TypeScript, ESLint, application tests, production dependency audit, and production build) and the complete isolated PostgreSQL replay, including member-history ACL, Hall of Fame, tenant hierarchy, and FK-index assertions.
+- PR #20's corrected security proposal also passed the isolated replay after preserving SELECT-only authenticated access to member history. The earlier failing attempts are retained as diagnostic history, not treated as the current result.
+- The Netlify staging site currently has a ready deploy for the older feat/ilam-sports-dashboard-foundation-v1 branch; no deploy for the unified candidate branch was found in the latest deploy list.
+- Site-level and team-level environment-variable read-back found no SUPABASE_SERVICE_ROLE_KEY in either the staging or primary Netlify account. The server-side athlete-account linking API therefore cannot be considered operational until this key is added as a secret to the appropriate server runtime/functions context. Never place it in a NEXT_PUBLIC_* variable or browser scope.
+- The public Data API exposure setting for the newly introduced self-service tables still requires dashboard-level verification. RLS and table grants were inspected separately; API exposure is a distinct control.
+- PR #24 remains Draft. No production merge, live ACL change, live migration, or deployment has occurred.
