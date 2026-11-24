@@ -62,3 +62,12 @@ This is a proposed migration only. Verify copied row counts, column grants, RLS 
 - Production migration review and explicit owner approval
 
 A successful TypeScript/CI run is not proof of database policy correctness. Do not mark this contract operational until the isolated RLS tests and restore drill pass.
+
+
+## Organizational hierarchy (additive migration)
+
+Migration `20261124200000_sports_tenant_hierarchy.sql` adds `parent_tenant_id` and `organization_type` to `sports_tenants`. It supports a province → discipline federation/county → club tree while retaining the existing tenant IDs and globally unique slugs. The existing Ilam root is classified as `province` by slug; no second root tenant is created.
+
+**Authorization rule:** hierarchy is organizational metadata, not an authorization shortcut. A membership in the provincial tenant does not grant access to a county, discipline federation, or club. Every API request still resolves a direct active membership for the selected tenant. Any future delegated administration must be introduced as an explicit, separately tested capability rather than implicit parent membership.
+
+The migration prevents self-parenting and cycles, uses a restrictive self-FK so parents with children cannot be deleted, and adds an isolated replay assertion for a province → county → club chain plus a negative cycle test. It has not been applied to the live Supabase project.
