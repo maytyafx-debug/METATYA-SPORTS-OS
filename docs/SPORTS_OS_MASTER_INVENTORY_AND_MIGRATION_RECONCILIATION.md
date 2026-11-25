@@ -706,3 +706,14 @@ For the current unified branch head `68efb18ef4dac67d9bc0aa9aceeb1a12a588fcb1`:
 - Netlify reports the Next.js server handler and edge function deployed with no deploy error.
 - The web inspection tool cannot access the Netlify preview host, so visual browser smoke testing remains a manual acceptance step. The ready preview is available to the project owner.
 - PR #25 remains a preview-only, non-mergeable PR with an explicit DO NOT MERGE instruction. PR #24 remains the canonical Draft integration PR. No production release has occurred.
+
+
+### 14.12 Latest documentation head CI and preview — 2026-11-25
+
+- Current branch head: `a8caadbe6815dfd3a2d55329aaf863ee6fb1a736`.
+- Both GitHub Actions workflows completed successfully for this head: quality CI and migration replay/security integration.
+- Netlify staging Deploy Preview #25 is `ready` for this same head. Deploy ID: `6b06b1485a2e5e37e4b02a9c`.
+- Latest preview permalink: `https://6b06b1485a2e5e37e4b02a9c--mtx-sportsos-staging.netlify.app/`.
+- Netlify reports no deployment error; one Next.js server handler and one edge function are present.
+- Browser inspection remains unverified because the web inspection service cannot access this Netlify host. The preview owner can open the link for manual smoke testing.
+- No merge or Production deployment has occurred.
