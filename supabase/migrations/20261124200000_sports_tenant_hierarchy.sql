@@ -4,6 +4,10 @@
 
 begin;
 
+-- Keep trigger implementation outside the exposed Data API schemas.
+create schema if not exists private authorization postgres;
+revoke all on schema private from public, anon, authenticated;
+
 alter table public.sports_tenants
   add column if not exists parent_tenant_id uuid,
   add column if not exists organization_type text not null default 'organization';
@@ -50,6 +54,9 @@ as $$
 declare
   would_cycle boolean;
 begin
+  -- Serialize hierarchy edits so concurrent transactions cannot introduce a cycle.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('sports_tenant_hierarchy'));
+
   if new.parent_tenant_id is null then
     return new;
   end if;
@@ -63,7 +70,7 @@ begin
     select t.id, t.parent_tenant_id
       from public.sports_tenants as t
      where t.id = new.parent_tenant_id
-    union all
+    union
     select p.id, p.parent_tenant_id
       from public.sports_tenants as p
       join ancestors as a on p.id = a.parent_tenant_id
