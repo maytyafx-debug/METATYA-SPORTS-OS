@@ -644,3 +644,27 @@ A role-level read-back found that the initial public Hall of Fame RLS policy que
 **Latest CI:** the previous migration/security replay passed after the conditional specialist-index guard. New CI and migration replay runs were triggered for commit `28547b6cc5d85cacc94abe330000f7a0678b67d8` and are still in progress at this read-back. Do not call the latest commit green until both complete successfully.
 
 **Release state:** PR #24 remains Draft and unmerged. No unified-branch staging deployment or production deployment has occurred.
+
+
+### 14.8 Security-lint hardening and latest migration replay correction — 2026-11-25
+
+The latest live security-advisor read-back identified two avoidable patterns and they were corrected:
+
+- Private trigger functions and internal read predicates are no longer callable through the public function surface. RLS/Storage policies call narrowly granted functions in the private schema; public helper wrappers were removed.
+- Trigger functions for facility booking/block overlap and internal audit/timezone checks have EXECUTE revoked from anon/authenticated. Rollback-contained live tests confirmed facility-block audit triggers and tenant-cycle prevention still execute.
+- Duplicate permissive SELECT policies on facilities and federation directory were split into SELECT versus INSERT/UPDATE policies.
+- Explicit service-role SELECT policies were added to the two server-only audit tables. No ordinary role received access.
+- Security Advisor now reports no Sports OS table under the RLS-enabled/no-policy finding; the three remaining findings are unrelated legacy tables: data_bank, finance_ledger, and monetization_opportunities.
+- Multiple-permissive-policy findings for facilities and federation directory are cleared.
+- Remaining SECURITY DEFINER warnings correspond to deliberate public read/intake RPCs and the authenticated weekly-hours management RPC; their inputs, tenant checks, return fields, and search paths are constrained. Auth leaked-password protection remains a separate Supabase Auth setting warning.
+- Performance Advisor reports 36 unindexed foreign keys and 43 unused-index notices. These are informational/performance work; avoid adding every possible index before real workload evidence. Prioritize based on actual query plans and table growth.
+
+**Latest exact reconciliation at commit `85600148a93d476231ef0eb20aa9e41ae55f2300`:**
+- Live migration ledger: 48 versions.
+- Candidate migration SQL files: 47.
+- Exact version matches: 43.
+- Five unrecovered historical live source versions remain.
+- Four candidate-only historical/security migrations remain blocked pending source recovery.
+- Twenty-seven additive forward migrations have been applied and their versioned SQL files are represented in the unified branch.
+
+**CI correction:** the first replay after security-lint hardening failed because a broad revoke also removed the authenticated grant on the synthetic `private.has_active_tenant_role` test helper. The migration was narrowed to revoke only known trigger functions, and a conditional forward reconciliation preserves the helper's authenticated-only grant when that historical helper exists. The latest CI and replay must complete again before the branch is declared green.
