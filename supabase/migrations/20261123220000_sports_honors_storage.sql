@@ -6,7 +6,7 @@ VALUES (
   'sports-honors',
   false,
   8388608,
-  ARRAY['image/jpeg','image/png','image/webp','image/avif']
+  ARRAY['image/jpeg','image/png','image/webp','image/avif','application/pdf']
 )
 ON CONFLICT (id) DO UPDATE SET
   public = false,
