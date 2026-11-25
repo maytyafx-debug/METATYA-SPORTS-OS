@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json({ error: "سازمان عمومی برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
-    const admin = await createSupabaseServerClient();
+    const admin = createSupabasePublicClient();
     const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
       .select("id")
       .eq("slug", publicTenantSlug)
