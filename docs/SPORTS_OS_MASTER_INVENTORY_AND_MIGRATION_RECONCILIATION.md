@@ -570,3 +570,53 @@ Therefore the current public website and Hall of Fame code can pass build and is
 ### 13.10 Exhaustive repository branch search for historical sources — 2026-11-25
 
 All 29 branches returned by the repository branch inventory were scanned by their exact commit trees for the five missing version prefixes. None of the five files was present in any scanned branch. GitHub repository code search for each of the five exact version identifiers also returned no result. The dedicated recovery branch contains other historical migrations but not these five. The recovery gap is therefore not resolvable from the current GitHub repository refs; an external verified backup/archive or an explicitly reviewed forward-reconciliation design is required.
+
+
+### 14.6 Live operational rollout and reconciliation update — 2026-11-25 (supersedes earlier point-in-time status above)
+
+This section records the latest live changes and supersedes earlier statements in this document that the public schema, Hall of Fame, announcements, facility booking, or public APIs had not yet been applied.
+
+**Live migration reconciliation**
+- Connected Supabase project: `megbqtoihsuouiaxpifl`.
+- Live migration ledger: 45 versions.
+- Unified candidate SQL migration files: 44.
+- Exact version matches: 40.
+- Five live ledger versions still have no original source file in the repository: `20261122121039`, `20261122121217`, `20261122121406`, `20261122121506`, and `20261122170424`.
+- Four candidate-only migrations remain and are intentionally not applied: tenant/security alignment, member-history hardening, volleyball operational module, and member-history audit/private-grant reconciliation. Their dependency chain relies on the unrecovered historical sources and/or the missing `private.has_active_tenant_role` and `sports_member_private` objects.
+- Twenty-four additive forward migrations were applied with source files aligned to their actual live ledger versions. No historical version was fabricated or overwritten.
+- The FK index on `sports_specialist_profile_history.changed_by` exists in live Supabase. Its migration uses a conditional guard in isolated replay because the exact historical table source is not present in that replay chain.
+
+**Live schema and endpoint prerequisites now present**
+- Hall of Fame table with consent and guardian-consent checks, tenant-bound private file paths, RLS, manager-only writes, approved-only public reads, and private Storage.
+- Tenant hierarchy columns and cycle-prevention trigger; a rollback-contained cycle test left no parent links behind.
+- Public feed, announcement, directory, inquiry, and honors RPCs.
+- Canonical sports catalogue and catalogue references for members, events, inquiries, directory entries, and honors.
+- Public inquiry review workflow with manager-only decisions and audit history.
+- Facility inventory, conflict-safe bookings, append-only booking audit, federation directory, public facility inquiry intake, weekly operating hours, closure blocks, and public availability RPCs.
+- Public Storage bucket remains private; approved image reads are policy-gated, and PDF evidence is allowed only through the authenticated manager upload path.
+- RBAC contract now denies hard DELETE on members, events, and results; supported workflows use status changes.
+
+**Read-back and test evidence**
+- Catalog read-back confirms all new public/facility/Hall of Fame tables and functions exist.
+- Public feed, announcements, directory, honors, and facility-list functions execute and currently return zero records; no public content has been fabricated.
+- Canonical public sports catalogue returns two initial entries: football and volleyball.
+- Hall of Fame access read-back confirms anon can select public display fields but cannot select document paths; authenticated managers have only the required column grants and no hard-delete privilege.
+- Storage read-back confirms private bucket, PDF allowlist, anon object SELECT grant gated by RLS policy, and authenticated manager upload grant.
+- Facility hours, blocks, booking, federation, and public facility inquiry objects/functions exist.
+- The tenant-cycle test failed safely inside a nested transaction and left zero persisted parent links.
+
+**Application changes**
+- Hall of Fame public reads now use a cookie-free public Supabase client; manager list/create/approve/upload operations use the authenticated tenant client and database RLS. This removes the service-role key dependency from the Hall of Fame feature itself. The shared admin helper remains in the repository pending a whole-repository usage audit; do not infer that no other feature uses it.
+- Primary Netlify site now has `SPORTS_PUBLIC_TENANT_SLUG=ilam-sports-board`; existing Supabase public URL and publishable key were read back. The primary site still has no unified-branch deployment.
+- No Production deploy or PR merge has occurred.
+
+**Remaining blockers**
+1. Recover the exact five historical SQL sources from a trusted external archive and verify their contents/checksums. Do not synthesize replacements under those historical versions.
+2. Keep the four dependent candidate migrations blocked until their prerequisites are recovered and their full security effects are reviewed.
+3. Re-run the latest CI after the guarded specialist-index change and the Hall of Fame RLS/client refactor; the current run is not yet confirmed green.
+4. Complete staging deployment and browser-based end-to-end tests for public pages, manager authentication, athlete self-service, facility booking, Hall of Fame moderation, and storage.
+5. Populate real announcements, events, results, directory entries, facilities, and honors through authorized managers; the APIs are structurally present but their current public result sets are empty.
+6. Verify the public Data API exposure settings in Supabase Dashboard independently of SQL grants and RLS.
+7. Only after all acceptance gates pass, move PR #24 out of Draft and perform the separately authorized merge/production release.
+
+**Release status:** the live database has materially advanced and the core public/facility/Hall of Fame schema is present, but the full product is not yet accepted as production-operational. PR #24 remains unmerged and no Production deployment has been made.
