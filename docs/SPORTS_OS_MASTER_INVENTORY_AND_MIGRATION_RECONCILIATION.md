@@ -668,3 +668,19 @@ The latest live security-advisor read-back identified two avoidable patterns and
 - Twenty-seven additive forward migrations have been applied and their versioned SQL files are represented in the unified branch.
 
 **CI correction:** the first replay after security-lint hardening failed because a broad revoke also removed the authenticated grant on the synthetic `private.has_active_tenant_role` test helper. The migration was narrowed to revoke only known trigger functions, and a conditional forward reconciliation preserves the helper's authenticated-only grant when that historical helper exists. The latest CI and replay must complete again before the branch is declared green.
+
+
+### 14.9 CI green and application-route inventory — 2026-11-25
+
+At commit `caea730c09d06cdfa1a5f98c579bb00feb915969`:
+- GitHub Actions quality CI completed successfully: TypeScript, ESLint, tenant authorization/volleyball tests, dependency audit, and production build all passed.
+- Migration replay and security integration completed successfully, including specialist ACL boundary checks, privacy/tenant isolation, public facility intake, volleyball integration, Hall of Fame schema controls, tenant hierarchy, and FK index assertions.
+- The latest replay now tests the private honors image-read guard rather than the removed public helper; public and private helper boundaries are consistent with the live schema.
+
+**Application routes reviewed**
+- Internal management screens are present for announcements, facilities/bookings, club/facility directory, public membership inquiries, publication, honors, Hall of Fame, talent development, and reports.
+- Public-facing routes are present for the portal, public sports feed, directory/facilities, and Hall of Fame.
+- The corresponding API handlers use authenticated tenant context for management; the Hall of Fame public endpoint uses a cookie-free anonymous client and approved-only RLS.
+- Public API read-back and anon-role SQL checks passed. Current public result sets remain empty until managers enter and approve real content.
+
+**Important qualification:** both CI workflows are green for this commit, but this does not resolve the five unrecovered historical source files, the four intentionally deferred migrations, Data API exposure setting, Auth leaked-password setting, or staging deployment branch. PR #24 remains Draft and no release was made.
