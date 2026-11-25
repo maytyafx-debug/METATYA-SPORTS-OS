@@ -553,3 +553,15 @@ The live Sports OS foundation tables remain a separate set and were not modified
 - Data API schema exposure still requires explicit Dashboard verification; RLS and grants do not by themselves prove Data API exposure.
 
 **Release decision:** remain on the unified candidate. No live SQL, Auth setting, grants/policies, environment-variable write, merge, or deployment was completed in this read-back. The next gates are recovery of the five original SQL files, reconciliation of 23 candidate-only migrations, successful Netlify staging configuration, and end-to-end browser acceptance.
+
+
+### 13.9 Live schema readiness for the public portal — 2026-11-25
+
+Read-only catalog checks against the correct live Supabase project confirm:
+
+- The active parent tenant `ilam-sports-board` exists with the expected ID and status.
+- The athlete self-service tables `sports_member_accounts` and `sports_membership_renewal_requests` exist in live Supabase.
+- The live database does **not** yet contain `sports_hall_of_fame`, `sports_public_announcements`, or `sports_tenant_hierarchy`.
+- The public RPCs expected by `app/api/public/sports-feed/route.ts` — `get_public_sports_feed`, `get_public_sports_announcements`, `get_public_sports_directory`, and `get_public_sports_honors` — are not present in the live `public` schema.
+
+Therefore the current public website and Hall of Fame code can pass build and isolated replay while still not being operational against the live database. They remain blocked on the reviewed migration rollout and server environment configuration. Do not report the public feed, announcement service, hierarchy, or Hall of Fame as live until catalog read-back and real endpoint tests confirm them.
