@@ -517,3 +517,10 @@ The 23 candidate-only migration files also require ordered review against the li
 4. Verify Data API exposure independently from RLS/table grants for each new public-facing table.
 5. Deploy the unified candidate to staging, run browser-based tests for tenant separation, role permissions, athlete self-service, public publication consent, and Hall of Fame, then record evidence.
 6. Only after all gates pass, request/perform the separately authorized merge and production release. No live migration or production deployment is implied by this register.
+
+
+### 14.5 Read-only live schema existence check
+
+A read-only catalog query checked the public-schema objects targeted by the pending volleyball, public directory/inquiry/announcement, honors, catalogue, facility, federation, member-private and booking migrations. All 26 distinct target table names checked were absent from the live public schema at the time of inspection; therefore these feature migrations are genuinely unapplied on the connected live project, not merely missing from its migration ledger. This reinforces the block on treating the unified candidate as operational or applying the migrations without the missing historical-source reconciliation and a reviewed rollout plan.
+
+The live Sports OS foundation tables remain a separate set and were not modified by this check. No live DDL or data mutation was performed.
