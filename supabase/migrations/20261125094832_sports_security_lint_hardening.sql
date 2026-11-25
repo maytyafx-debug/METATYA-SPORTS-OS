@@ -1,5 +1,9 @@
 BEGIN;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.prevent_tenant_hierarchy_cycle() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.audit_public_facility_inquiry_decision() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.validate_sports_facility_timezone() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.audit_sports_facility_block() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.touch_sports_facility_block() FROM PUBLIC,anon,authenticated;
 GRANT USAGE ON SCHEMA private TO anon,authenticated;
 
 CREATE OR REPLACE FUNCTION private.can_read_public_sports_honor(p_honor_id uuid)
