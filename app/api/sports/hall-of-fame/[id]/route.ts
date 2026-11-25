@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (status !== "approved" && status !== "pending") return NextResponse.json({ error: "وضعیت درخواستی معتبر نیست." }, { status: 400, headers: noStore });
 
   try {
-    const admin = createSupabaseAdminClient();
+    const admin = context.supabase;
     const { data: current, error: readError } = await admin.from("sports_hall_of_fame")
       .select("id,consent_status,minor_subject,guardian_consent_confirmed")
       .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
