@@ -449,3 +449,37 @@ The five source-recovery entries remain unresolved. Their historical SQL must no
 - Site-level and team-level environment-variable read-back found no SUPABASE_SERVICE_ROLE_KEY in either the staging or primary Netlify account. The server-side athlete-account linking API therefore cannot be considered operational until this key is added as a secret to the appropriate server runtime/functions context. Never place it in a NEXT_PUBLIC_* variable or browser scope.
 - The public Data API exposure setting for the newly introduced self-service tables still requires dashboard-level verification. RLS and table grants were inspected separately; API exposure is a distinct control.
 - PR #24 remains Draft. No production merge, live ACL change, live migration, or deployment has occurred.
+
+
+## 14. Finalization checkpoint — 2026-11-25 09:00 +03:30
+
+This section is the latest read-only reconciliation and supersedes earlier migration-count estimates in sections 13.2 and 13.5.
+
+### 14.1 Exact migration ledger comparison
+
+A fresh enumeration of the unified candidate tree and the live Supabase migration ledger produced:
+
+- SQL migration files in the unified candidate repository: **39**.
+- Versions in the live Supabase migration ledger: **21**.
+- Exact version matches: **16**.
+- Repository versions not present in the live ledger: **23**.
+- Live versions whose source file is absent from the candidate repository: **5**.
+
+The 23 candidate-only migrations are not assumed safe to apply merely because isolated replay passes. Each requires ordered schema/privilege drift comparison against the live database before any application. The five missing live sources remain unrecovered.
+
+### 14.2 Recovery-source search
+
+The recovery/migration-history-reconciliation-v1 branch was inspected. It contains migration replay fixtures and restored source for other historical migrations, but none of the five missing versioned SQL files. Exact-version searches across the accessible repository code and commit search returned no source for those five versions. Do not reconstruct or backdate their SQL.
+
+### 14.3 Current candidate checks
+
+- Unified PR #24 remains Draft, open, and mergeable against feat/sports-os-complete-product-v1.
+- On head 902afda795615ca3f6cc9942383178b05b6fa6ea, CI completed successfully: TypeScript, ESLint, tenant authorization tests, dependency audit, and production build.
+- On the same candidate head, isolated PostgreSQL replay and all configured security/schema assertions completed successfully.
+- Netlify staging still has only a ready deploy for the older feat/ilam-sports-dashboard-foundation-v1 branch; no unified-candidate deploy was found.
+- The Netlify staging site and team environment read-back still show no SUPABASE_SERVICE_ROLE_KEY.
+- Supabase project megbqtoihsuouiaxpifl is ACTIVE_HEALTHY. No development branches exist. The two self-service tables' Data API exposure configuration remains unverified through the platform settings surface.
+
+### 14.4 Safe execution boundary
+
+No live Supabase migration, grant/policy change, Auth configuration change, Netlify secret write, staging deployment, PR merge, or production release was performed. These operations remain blocked until their specific prerequisites and approval are present. The isolated replay is evidence of candidate consistency only, not proof of live-database readiness.
