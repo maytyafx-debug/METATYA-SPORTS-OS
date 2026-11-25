@@ -524,3 +524,32 @@ The 23 candidate-only migration files also require ordered review against the li
 A read-only catalog query checked the public-schema objects targeted by the pending volleyball, public directory/inquiry/announcement, honors, catalogue, facility, federation, member-private and booking migrations. All 26 distinct target table names checked were absent from the live public schema at the time of inspection; therefore these feature migrations are genuinely unapplied on the connected live project, not merely missing from its migration ledger. This reinforces the block on treating the unified candidate as operational or applying the migrations without the missing historical-source reconciliation and a reviewed rollout plan.
 
 The live Sports OS foundation tables remain a separate set and were not modified by this check. No live DDL or data mutation was performed.
+
+
+### 13.8 Latest CI and live security read-back — 2026-11-25
+
+**Unified candidate head:** `96718f341457d858d14d25143d3aade3616c29d9`.
+
+- Latest GitHub CI completed successfully: TypeScript, ESLint, tenant/competition tests, production dependency audit, and production build.
+- Latest isolated PostgreSQL migration/security replay completed successfully, including the synthetic specialist ACL fixture, member-history read-only assertions, Hall of Fame schema assertions, tenant hierarchy/cycle prevention, and seven replayable FK-index assertions.
+- PR #24 remains Draft and mergeable; candidate is 317 commits ahead of `main` and 0 behind. It is not merged or deployed.
+- Current live ledger re-count remains 21 entries; candidate tree contains 39 migration files, with 16 exact version matches, 5 live versions missing their original source, and 23 candidate-only versions. Do not run all candidate-only migrations as a batch.
+
+**Read-only live security findings (sports tables only):**
+
+- RLS is enabled on all 12 inspected `sports_*` tables and each has at least one policy.
+- FORCE RLS is not enabled on five existing tables: `sports_athlete_profiles`, `sports_coach_profiles`, `sports_member_history`, `sports_referee_profiles`, and `sports_specialist_profile_history`. This is defense-in-depth work requiring trigger/owner behavior review before any live change.
+- The security proposal removes authenticated TRUNCATE on specialist profile tables and limits member-history access to SELECT only; the proposal and assertions passed in isolated replay but have not been applied to live Supabase.
+- Performance Advisor reports eight unindexed foreign keys across self-service/member-history tables and specialist-profile history. The candidate migration covers seven indexes whose table definitions are in the replayable chain; the eighth specialist-history index remains deferred because the exact source table migration is among the five unrecovered historical sources.
+- Five unused-index notices are informational and require workload observation before any removal.
+- Supabase Auth leaked-password protection is currently disabled (WARN). Enablement is a separate Auth configuration change and has not been performed.
+
+**Netlify staging read-back:**
+
+- Staging site: `mtx-sportsos-staging`; latest ready deploy still points to `feat/ilam-sports-dashboard-foundation-v1`, not the unified candidate.
+- The site-level environment-variable list was empty; team-level lookup found no `SUPABASE_SERVICE_ROLE_KEY`, `SPORTS_PUBLIC_TENANT_SLUG`, or Supabase public URL/key variables.
+- An attempt to create the non-secret staging variables through the connected Netlify integration returned HTTP 422; no variable write was confirmed. Do not assume those values were saved.
+- The app expects `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`), `SPORTS_PUBLIC_TENANT_SLUG`, and a server-only `SUPABASE_SERVICE_ROLE_KEY`. The first three can be set as non-secret values; the service-role key must be created as a secret with Functions/Runtime access and must never use a `NEXT_PUBLIC_*` name.
+- Data API schema exposure still requires explicit Dashboard verification; RLS and grants do not by themselves prove Data API exposure.
+
+**Release decision:** remain on the unified candidate. No live SQL, Auth setting, grants/policies, environment-variable write, merge, or deployment was completed in this read-back. The next gates are recovery of the five original SQL files, reconciliation of 23 candidate-only migrations, successful Netlify staging configuration, and end-to-end browser acceptance.
