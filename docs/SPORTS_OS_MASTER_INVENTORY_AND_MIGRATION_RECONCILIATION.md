@@ -694,3 +694,15 @@ At commit `caea730c09d06cdfa1a5f98c579bb00feb915969`:
 - Netlify reports one Next.js server handler and one edge function deployed, with no deploy error.
 - The browser/web inspection tool could not fetch the preview URL or screenshot, so a visual/browser smoke test is not yet recorded. Use the ready preview for manual end-to-end checks.
 - PR #25 is not mergeable and must not be merged. Canonical PR #24 remains Draft, mergeable, and unmerged. No Production deployment occurred.
+
+
+### 14.11 Latest staging preview and CI confirmation — 2026-11-25
+
+For the current unified branch head `68efb18ef4dac67d9bc0aa9aceeb1a12a588fcb1`:
+- Quality CI completed successfully.
+- Migration replay/security integration completed successfully.
+- Netlify staging Deploy Preview #25 completed with state `ready` for this same commit.
+- Current preview URL: `https://6b06b0efd7f5d6618d809450--mtx-sportsos-staging.netlify.app/`.
+- Netlify reports the Next.js server handler and edge function deployed with no deploy error.
+- The web inspection tool cannot access the Netlify preview host, so visual browser smoke testing remains a manual acceptance step. The ready preview is available to the project owner.
+- PR #25 remains a preview-only, non-mergeable PR with an explicit DO NOT MERGE instruction. PR #24 remains the canonical Draft integration PR. No production release has occurred.
