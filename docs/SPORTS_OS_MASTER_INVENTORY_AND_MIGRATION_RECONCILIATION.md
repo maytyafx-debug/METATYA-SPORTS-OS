@@ -684,3 +684,13 @@ At commit `caea730c09d06cdfa1a5f98c579bb00feb915969`:
 - Public API read-back and anon-role SQL checks passed. Current public result sets remain empty until managers enter and approve real content.
 
 **Important qualification:** both CI workflows are green for this commit, but this does not resolve the five unrecovered historical source files, the four intentionally deferred migrations, Data API exposure setting, Auth leaked-password setting, or staging deployment branch. PR #24 remains Draft and no release was made.
+
+
+### 14.10 Staging preview deployment — 2026-11-25
+
+- Created preview-only PR #25 from `integration/sports-os-unified-v1` to the Ilam staging baseline. Its title/body explicitly say DO NOT MERGE; it exists only to trigger the Netlify Deploy Preview.
+- Netlify staging deploy `6b06b08a57ece8e037151b35` completed with state `ready` for commit `90ade33d5550663ecc9c4c886e06ece1fdba4096`.
+- Preview URL: `https://deploy-preview-25--mtx-sportsos-staging.netlify.app`.
+- Netlify reports one Next.js server handler and one edge function deployed, with no deploy error.
+- The browser/web inspection tool could not fetch the preview URL or screenshot, so a visual/browser smoke test is not yet recorded. Use the ready preview for manual end-to-end checks.
+- PR #25 is not mergeable and must not be merged. Canonical PR #24 remains Draft, mergeable, and unmerged. No Production deployment occurred.
