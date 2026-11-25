@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const admin = createSupabaseAdminClient();
+    const admin = context.supabase;
     const path = context.tenantId + "/hall-of-fame/" + crypto.randomUUID() + "." + extension;
     const { error } = await admin.storage.from("sports-honors").upload(path, await file.arrayBuffer(), {
       contentType: file.type,
