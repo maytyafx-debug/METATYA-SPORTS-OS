@@ -483,3 +483,37 @@ The recovery/migration-history-reconciliation-v1 branch was inspected. It contai
 ### 14.4 Safe execution boundary
 
 No live Supabase migration, grant/policy change, Auth configuration change, Netlify secret write, staging deployment, PR merge, or production release was performed. These operations remain blocked until their specific prerequisites and approval are present. The isolated replay is evidence of candidate consistency only, not proof of live-database readiness.
+
+
+### 13.6 Authoritative migration source reconciliation — 2026-11-25
+
+A fresh comparison was performed against the live Supabase migration ledger for project `megbqtoihsuouiaxpifl` and the complete tree of the unified candidate at `902afda795615ca3f6cc9942383178b05b6fa6ea`.
+
+- Candidate repository SQL migration files: **39**.
+- Live Supabase ledger entries: **21**.
+- Exact version matches: **16**.
+- Live ledger entries with no SQL source in the candidate tree: **5**.
+- Candidate migration files whose version is not present in the live ledger: **23**.
+
+The five missing historical sources are exactly:
+
+| Version | Ledger name | Recovery status |
+|---|---|---|
+| `20261122121039` | `specialist_information_banks` | Source not found in candidate or inspected recovery branch |
+| `20261122121217` | `specialist_bank_privilege_hardening` | Source not found in candidate or inspected recovery branch |
+| `20261122121406` | `backfill_existing_athlete_profiles` | Source not found; a local-device recovery archive was previously requested but not received/verified |
+| `20261122121506` | `specialist_audit_after_write` | Source not found in candidate or inspected recovery branch |
+| `20261122170424` | `sports_sensitive_fields_phase1_copy` | Source not found in candidate or inspected recovery branch |
+
+The branch `recovery/migration-history-reconciliation-v1` contains 16 historical migration files and those sources are already present in the unified candidate. It does **not** recover any of the five versions above. Do not generate replacement SQL under these historical version identifiers, and do not apply new migrations to the live project until the missing source/semantics have been recovered or a separately reviewed forward-only reconciliation plan has been approved.
+
+The 23 candidate-only migration files also require ordered review against the live schema and ledger before any deployment. A filename or a passing isolated replay does not prove that the migration is safe to apply to the live project.
+
+### 13.7 Next operational acceptance gates
+
+1. Recover the exact five SQL files from a trusted local/archive source and verify their checksums and contents against the live schema effects where possible.
+2. Reconcile the 23 candidate-only migrations by dependency order, schema diff, and explicit idempotency/rollback analysis.
+3. Add the missing server-side service-role secret directly in the Netlify project/team secret store; never expose it through a browser or `NEXT_PUBLIC_*` variable. Verify only its presence and runtime connectivity, not its value.
+4. Verify Data API exposure independently from RLS/table grants for each new public-facing table.
+5. Deploy the unified candidate to staging, run browser-based tests for tenant separation, role permissions, athlete self-service, public publication consent, and Hall of Fame, then record evidence.
+6. Only after all gates pass, request/perform the separately authorized merge and production release. No live migration or production deployment is implied by this register.
