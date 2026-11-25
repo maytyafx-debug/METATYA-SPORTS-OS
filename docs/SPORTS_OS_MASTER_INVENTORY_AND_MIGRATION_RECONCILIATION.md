@@ -565,3 +565,8 @@ Read-only catalog checks against the correct live Supabase project confirm:
 - The public RPCs expected by `app/api/public/sports-feed/route.ts` — `get_public_sports_feed`, `get_public_sports_announcements`, `get_public_sports_directory`, and `get_public_sports_honors` — are not present in the live `public` schema.
 
 Therefore the current public website and Hall of Fame code can pass build and isolated replay while still not being operational against the live database. They remain blocked on the reviewed migration rollout and server environment configuration. Do not report the public feed, announcement service, hierarchy, or Hall of Fame as live until catalog read-back and real endpoint tests confirm them.
+
+
+### 13.10 Exhaustive repository branch search for historical sources — 2026-11-25
+
+All 29 branches returned by the repository branch inventory were scanned by their exact commit trees for the five missing version prefixes. None of the five files was present in any scanned branch. GitHub repository code search for each of the five exact version identifiers also returned no result. The dedicated recovery branch contains other historical migrations but not these five. The recovery gap is therefore not resolvable from the current GitHub repository refs; an external verified backup/archive or an explicitly reviewed forward-reconciliation design is required.
