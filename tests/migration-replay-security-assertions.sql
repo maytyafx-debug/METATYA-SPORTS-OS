@@ -139,7 +139,7 @@ begin
  where schemaname='storage' and tablename='objects'
    and policyname in ('sports_honors_media_manager_select','sports_honors_media_public_select','sports_honors_media_manager_insert','sports_honors_media_manager_delete');
  if v_policies<>4 then raise exception 'sports honors storage access policies missing'; end if;
- if not has_function_privilege('anon','public.can_read_public_sports_honor_image(text)','EXECUTE') then
+ if not has_function_privilege('anon','private.can_read_public_sports_honor_image(text)','EXECUTE') then
    raise exception 'published image access guard is not executable by anon';
  end if;
  if not has_function_privilege('anon','public.get_public_sports_honors(text)','EXECUTE') then
@@ -168,10 +168,10 @@ begin
  select count(*) into n from public.get_public_sports_honors('synthetic-tenant-one')
  where title like 'Synthetic %';
  if n<>1 then raise exception 'public honors feed exposed draft or omitted published honor'; end if;
- if not public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/published-cup.jpg') then
+ if not private.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/published-cup.jpg') then
    raise exception 'published honors image should be signable';
  end if;
- if public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/draft-medal.jpg') then
+ if private.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/draft-medal.jpg') then
    raise exception 'draft honors image must remain private';
  end if;
 end $$;
@@ -291,10 +291,10 @@ begin
    -- public reads are exposed through the guarded SECURITY DEFINER function.
    v_id := null;
  end;
- if public.can_read_public_sports_honor_image(
+ if private.can_read_public_sports_honor_image(
    '10000000-0000-4000-8000-000000000002/suspended-honor.jpg'
  ) then raise exception 'signed-media guard exposed suspended tenant content'; end if;
- if public.can_read_public_sports_honor(
+ if private.can_read_public_sports_honor(
    '20000000-0000-4000-8000-000000000004'::uuid
  ) then raise exception 'public honor visibility helper accepted suspended tenant'; end if;
 end $$;
