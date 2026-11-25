@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
   if (!canManageMemberships(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مشاهده پرونده‌ها را دارد." }, { status: 403, headers: noStore });
   try {
-    const admin = createSupabaseAdminClient();
+    const admin = context.supabase;
     const { data, error } = await admin.from("sports_hall_of_fame")
       .select("id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
       .eq("tenant_id", context.tenantId)
