@@ -620,3 +620,27 @@ This section records the latest live changes and supersedes earlier statements i
 7. Only after all acceptance gates pass, move PR #24 out of Draft and perform the separately authorized merge/production release.
 
 **Release status:** the live database has materially advanced and the core public/facility/Hall of Fame schema is present, but the full product is not yet accepted as production-operational. PR #24 remains unmerged and no Production deployment has been made.
+
+
+### 14.7 Final Hall of Fame access correction and latest ledger — 2026-11-25
+
+A role-level read-back found that the initial public Hall of Fame RLS policy queried `sports_tenants` directly, which anonymous users cannot select. This was corrected with a narrow SECURITY DEFINER predicate, `public.is_active_sports_tenant(uuid)`, and the public table policy remains anon-only. The public API now uses a cookie-free anon client so a signed-in non-manager does not accidentally switch the public request to the authenticated role. Manager operations use the authenticated tenant client and RLS.
+
+- Anonymous SELECT of public Hall of Fame display columns now succeeds; `document_url` remains unavailable to anon.
+- Authenticated manager column grants are limited to the fields needed for moderation; hard DELETE remains unavailable.
+- Private Storage read policy checks both legacy public honors and approved Hall of Fame image paths. Document paths are never exposed by the public image policy.
+- The tenant-scoped RLS read-back ran without permission errors for anonymous and authenticated-manager roles; both result sets are currently empty because no approved records exist.
+
+**Latest exact reconciliation at commit `28547b6cc5d85cacc94abe330000f7a0678b67d8`:**
+- Live migration ledger: 46 versions.
+- Candidate migration SQL files: 45.
+- Exact version matches: 41.
+- Five unrecovered live source versions remain unchanged.
+- Four candidate-only migrations remain intentionally blocked on the missing historical/security chain.
+- Twenty-five additive forward migrations have now been applied and their source versions recorded in the unified branch.
+
+**Netlify environment read-back:** both primary and staging sites have the correct Supabase URL, publishable key, and `SPORTS_PUBLIC_TENANT_SLUG=ilam-sports-board`. Staging has these values in dev, branch-deploy, deploy-preview, and production contexts. Its latest ready deployment still points to `feat/ilam-sports-dashboard-foundation-v1`, not the unified candidate. The Hall of Fame feature no longer requires the service-role secret; the shared admin helper remains subject to a whole-repository usage audit.
+
+**Latest CI:** the previous migration/security replay passed after the conditional specialist-index guard. New CI and migration replay runs were triggered for commit `28547b6cc5d85cacc94abe330000f7a0678b67d8` and are still in progress at this read-back. Do not call the latest commit green until both complete successfully.
+
+**Release state:** PR #24 remains Draft and unmerged. No unified-branch staging deployment or production deployment has occurred.
