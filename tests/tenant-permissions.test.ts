@@ -49,6 +49,36 @@ test("client-facing roles cannot hard-delete operational records", () => {
   }
 });
 
+test("volleyball write capabilities match the database INSERT policies exactly", () => {
+  const expected: Record<string, string[]> = {
+    "volleyball:competitions:create": ["owner", "admin", "staff"],
+    "volleyball:competition_teams:create": ["owner", "admin", "staff", "coach"],
+    "volleyball:rosters:create": ["owner", "admin", "staff", "coach"],
+  };
+  const roles = ["owner", "admin", "referee", "coach", "staff", "member"];
+  for (const [capability, allowed] of Object.entries(expected)) {
+    for (const role of roles) {
+      assert.equal(
+        hasTenantCapability(role, capability as never),
+        allowed.includes(role),
+        `${capability} for ${role}`,
+      );
+    }
+  }
+});
+
+test("volleyball capabilities do not widen member, event or result access for staff or coach", () => {
+  for (const role of ["staff", "coach"]) {
+    assert.equal(canReadMembers(role), false);
+    assert.equal(canCreateMember(role), false);
+    assert.equal(canReadEvents(role), false);
+    assert.equal(canCreateEvent(role), false);
+    assert.equal(canReadResults(role), false);
+    assert.equal(canCreateResult(role), false);
+    assert.equal(canManageMemberships(role), false);
+  }
+});
+
 test("unknown or malformed roles are denied by default", () => {
   assert.equal(hasTenantCapability("superuser", "members:read"), false);
   assert.equal(hasTenantCapability("", "results:create"), false);

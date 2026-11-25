@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { hasTenantCapability } from "@/lib/tenancy/permissions";
 
 const FORMATS = ["league","cup","round_robin","friendly","tournament"];
 
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const c = await resolveTenant(req);
   if (!c.ok) return NextResponse.json({error:c.error},{status:c.status});
-  if (!["owner","admin","staff"].includes(c.role)) return NextResponse.json({error:"اجازه ایجاد رقابت ندارید."},{status:403});
+  if (!hasTenantCapability(c.role, "volleyball:competitions:create")) return NextResponse.json({error:"اجازه ایجاد رقابت ندارید."},{status:403});
   const b=await req.json().catch(()=>null);
   if(!b||typeof b.name!=="string"||b.name.trim().length<2||b.name.trim().length>160)
     return NextResponse.json({error:"عنوان رقابت معتبر نیست."},{status:400});

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { hasTenantCapability } from "@/lib/tenancy/permissions";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const POSITIONS=["setter","outside_hitter","opposite","middle_blocker","libero","defensive_specialist","unassigned"];
@@ -19,7 +20,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{matchId:string}>}
 export async function POST(req:NextRequest,ctx:{params:Promise<{matchId:string}>}) {
   const c=await resolveTenant(req);
   if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
-  if(!["owner","admin","staff","coach"].includes(c.role))return NextResponse.json({error:"اجازه ثبت ترکیب مسابقه ندارید."},{status:403});
+  if(!hasTenantCapability(c.role,"volleyball:rosters:create"))return NextResponse.json({error:"اجازه ثبت ترکیب مسابقه ندارید."},{status:403});
   const {matchId}=await ctx.params;
   const b=await req.json().catch(()=>null);
   if(!UUID.test(matchId)||!b||!Array.isArray(b.players)||b.players.length<1||b.players.length>14)
