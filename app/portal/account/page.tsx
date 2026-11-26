@@ -27,6 +27,7 @@ export default function AthleteAccountPage() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [linked, setLinked] = useState(false);
+  const [managementAccess, setManagementAccess] = useState(false);
 
   const apiFetch = useCallback(async (method = "GET", body?: unknown): Promise<Payload> => {
     if (!tenantId) throw new Error("ابتدا سازمان را انتخاب کنید.");
@@ -65,14 +66,19 @@ export default function AthleteAccountPage() {
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
           .select("tenant_id,role,sports_tenants!inner(name,status)")
-          .eq("user_id", user.id).eq("role", "member").eq("status", "active")
+          .eq("user_id", user.id).eq("status", "active")
           .eq("sports_tenants.status", "active");
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
+        const athleteRows = rows.filter((item) => item.role === "member");
+        const hasManagementRole = rows.some((item) => ["owner", "admin", "staff"].includes(item.role));
         if (active) {
-          setMemberships(rows);
-          if (rows.length === 1) setTenantId(rows[0].tenant_id);
-          if (!rows.length) setMessage("حساب شما هنوز به‌عنوان عضو ورزشکار در سازمانی ثبت نشده است.");
+          setMemberships(athleteRows);
+          setManagementAccess(hasManagementRole && athleteRows.length === 0);
+          if (athleteRows.length === 1) setTenantId(athleteRows[0].tenant_id);
+          if (!athleteRows.length && !hasManagementRole) {
+            setMessage("حساب شما هنوز به‌عنوان عضو ورزشکار در سازمانی ثبت نشده است.");
+          }
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "دریافت سازمان‌ها ناموفق بود.");
@@ -119,6 +125,12 @@ export default function AthleteAccountPage() {
       </header>
       <section className="public-section">
         <div className="public-section-heading"><span className="public-eyebrow">ATHLETE ACCOUNT</span><h1>پنل خدمات ورزشکار</h1><p>مشاهده اطلاعات پایه پرونده و پیگیری درخواست تمدید عضویت.</p></div>
+        {managementAccess && memberships.length === 0 ? (
+          <div className="notice" role="status">
+            این حساب با نقش مدیریتی به سازمان متصل است و پنل خدمات ورزشکار برای حساب‌های دارای نقش «عضو ورزشکار» طراحی شده است.
+            <div className="form-actions"><Link className="button button-primary" href="/">ورود به سامانه مدیریت</Link></div>
+          </div>
+        ) : <>
         {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
         {tenantId && linked && member && <>
           <section className="content-panel">
@@ -161,6 +173,7 @@ export default function AthleteAccountPage() {
         </>}
         {tenantId && !linked && <div className="notice">پرونده ورزشکاری هنوز به حساب شما متصل نشده است. برای اتصال، با مدیر سازمان تماس بگیرید.</div>}
         {message && <p className="public-form-message" role="status">{message}</p>}
+        </>}
       </section>
     </main>
   );
