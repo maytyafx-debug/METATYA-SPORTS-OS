@@ -27,8 +27,8 @@ The live ledger contains 48 migrations. None of the four versions above is prese
 |---|---|---|
 | `private.has_active_tenant_role(uuid,text[])` | Absent | Cannot apply policies/RPCs that depend on this helper until a reviewed implementation is installed |
 | `public.sports_member_private` | Absent | Private contact/birth-date sidecar table is not installed |
-| `sports_members_tenant_immutable` trigger | Present on `sports_members` only | Partial overlap with the historical migration; not evidence that the whole migration ran |
-| `sports_prevent_tenant_change()` | Trigger target exists | Must inspect function body/owner before reusing; do not replace blindly |
+| Tenant-immutability triggers | Only `sports_members_tenant_immutable` is present; no corresponding trigger was found on `sports_events`, `sports_results`, or `sports_tenant_memberships` | Partial overlap with the historical migration; required coverage and membership identity protection are missing |
+| `sports_prevent_tenant_change()` | Exists, owned by `postgres`, SECURITY INVOKER, fixed `search_path=pg_catalog`; body checks only `tenant_id` immutability | It does **not** implement the historical migration's membership `user_id` immutability branch; review before replacement |
 | Membership role CHECK | Already exactly allows owner/admin/referee/coach/staff/member | No constraint rewrite is needed |
 | `sports_members` phone/birth_date column grants | No grants to anon/authenticated found | Current column-level ACL does not expose these two columns to those client roles |
 | `sports_members` membership_number/category | Column privileges exist for authenticated | Preserve these later self-service/catalogue contracts |
