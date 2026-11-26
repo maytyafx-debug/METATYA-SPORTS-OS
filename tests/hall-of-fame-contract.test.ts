@@ -21,3 +21,15 @@ test("Hall of Fame object paths must be tenant-scoped and use generated file nam
   assert.equal(isTenantHallOfFameObjectPath(`other-tenant/hall-of-fame/123e4567-e89b-12d3-a456-426614174000.jpg`, tenantId), false);
   assert.equal(isTenantHallOfFameObjectPath(`${tenantId}/hall-of-fame/../../private.pdf`, tenantId), false);
 });
+
+import { readFileSync } from "node:fs";
+
+const publicRouteSource = readFileSync(
+  new URL("../app/api/sports/hall-of-fame/route.ts", import.meta.url),
+  "utf8",
+);
+
+test("public Hall of Fame API uses the server-only client", () => {
+  assert.match(publicRouteSource, /createSupabaseAdminClient/);
+  assert.doesNotMatch(publicRouteSource, /createSupabasePublicClient/);
+});
