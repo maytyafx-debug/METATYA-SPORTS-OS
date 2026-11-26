@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       disciplineName.length < 2 || disciplineName.length > 120 ||
       (biography !== null && biography.length > 2000) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) ||
-      Number.isNaN(Date.parse(achievementDate)) ||
+      !isValidHallOfFameDateOnly(achievementDate) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
       !hasValidHallOfFameConsent(consentConfirmed, minorSubject, guardianConsentConfirmed) ||
       !isTenantHallOfFameObjectPath(imagePath, context.tenantId) ||
