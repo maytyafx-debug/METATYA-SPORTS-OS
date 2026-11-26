@@ -103,3 +103,48 @@ These findings reinforce NO-GO for direct historical replay or live migration. I
 ## Stop conditions
 
 Stop on any unexpected object definition, ownership, ACL, policy, row-count, or data conflict. Do not weaken preflight assertions to make replay pass or silently skip failures. Keep production unchanged until all gates are evidenced and separately approved.
+
+
+## No-cost live verification addendum — 2026-11-26 (second pass)
+
+This addendum records read-only Supabase MCP catalog and advisor checks. No SQL writes, migration-ledger changes, grants, revokes, deployments, or paid resources were created.
+
+### Migration ledger confirmation
+The live ledger currently includes the later migration sequence through `20261125095034`, including the member self-service, public portal, facility, catalogue, and tenant-role helper grant reconciliation migrations. The following four historical versions remain absent:
+- `20261119120000`
+- `20261119150000`
+- `20261119180000`
+- `20261119200000`
+
+Their absence alongside later applied versions is further evidence that historical replay is unsafe. Do not insert ledger rows or replay these files on live.
+
+### Member-history access and audit findings
+- `public.sports_member_history` is owned by `postgres`, has RLS enabled, and FORCE RLS disabled.
+- The policies currently present are `sports_member_history_select_admin` and `sports_member_history_insert_admin`, both scoped to authenticated active tenant owners/admins.
+- Despite those row policies, table-level ACL checks show both `anon` and `authenticated` have SELECT, INSERT, UPDATE, and DELETE privileges. RLS currently limits rows, but the table ACL is broader than the intended least-privilege/append-only contract.
+- A catalog query found no non-internal trigger attached to `sports_member_history`. The audit-capture path is therefore not evidenced on this live table and must be implemented and proven in a restored disposable database before release.
+- `sports_members` and `sports_tenant_memberships` both have RLS and FORCE RLS enabled. Their direct table privileges differ from history; preserve existing column-level/self-service contracts when designing the repair.
+
+### SECURITY DEFINER review inventory
+A fresh catalog read found 13 SECURITY DEFINER functions in `public`. The advisor reports 10 callable by `anon` and 11 by `authenticated`. The public-callable set includes the intended public read/submission RPCs:
+- `get_public_sports_announcements`
+- `get_public_sports_directory`
+- `get_public_sports_facility_availability`
+- `get_public_sports_feed`
+- `get_public_sports_honors`
+- `list_public_sports_catalogue`
+- `list_public_sports_facilities`
+- `submit_public_sports_facility_inquiry`
+- `submit_sports_public_inquiry`
+- `submit_sports_public_inquiry_with_catalogue`
+
+The authenticated-only callable routine in the advisor inventory is `set_sports_facility_weekly_hours`. The remaining SECURITY DEFINER routines observed are trigger/event-trigger helpers with no direct anon/authenticated EXECUTE privilege. The inspected routines are owned by `postgres` and set explicit search_path values; this does not replace payload, tenant-boundary, rate-limit, and negative authorization tests. Do not blanket-revoke or blanket-grant.
+
+### Advisor status
+- Health advisor: zero findings.
+- Security advisor: three INFO notices for RLS-enabled tables without policies (`data_bank`, `finance_ledger`, `monetization_opportunities`); existing grants were previously confirmed service-role-only, so no public policies should be added just to clear INFO.
+- Security advisor: SECURITY DEFINER exposure counts remain as above.
+- Leaked-password protection remains disabled and is a release gate requiring a dashboard-side setting change and subsequent verification.
+
+### Release consequence
+The live database remains NO-GO for schema changes. The missing history trigger plus over-broad table ACLs make the isolated restore/test requirement mandatory. No paid Supabase branch was created; continue with GitHub documentation, source-contract review, and free CI only until a genuinely isolated test database is available.
