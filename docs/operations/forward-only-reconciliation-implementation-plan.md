@@ -148,3 +148,14 @@ The authenticated-only callable routine in the advisor inventory is `set_sports_
 
 ### Release consequence
 The live database remains NO-GO for schema changes. The missing history trigger plus over-broad table ACLs make the isolated restore/test requirement mandatory. No paid Supabase branch was created; continue with GitHub documentation, source-contract review, and free CI only until a genuinely isolated test database is available.
+
+
+## Source-contract correction and release blockers — 2026-11-26
+
+A source-level review corrected an earlier mistaken interpretation: `private` is the schema of the audit trigger function, not the target sidecar table. The source creates `public.sports_member_private` and attaches the audit trigger to `public.sports_member_private`. Do not rename or move the sidecar based on the earlier incorrect PR comment. The live preflight queried `private.sports_member_private`; that result alone does not establish whether `public.sports_member_private` exists. Both qualified names must be inspected before any reconciliation DDL is designed.
+
+The application route contract also requires preserving the sport-catalogue identifier write path while rejecting client-supplied `phone` and `birth_date`. The later self-service migration explicitly removes authenticated INSERT from `sports_member_accounts`; this server-only link creation rule must remain intact.
+
+A detailed source review and gate checklist is recorded in `docs/operations/source-contract-review-and-release-blockers-2026-11-26.md`.
+
+Production remains NO-GO: the historical ledger gap, member-history ACL and missing audit-trigger findings, missing live Volleyball relations, missing isolated restore evidence, disabled leaked-password protection, missing fresh Preview and browser acceptance remain release blockers. No production SQL, ledger write, merge, deploy, or paid resource creation was performed.
