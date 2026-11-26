@@ -118,3 +118,26 @@ The integration is complete only when:
 - Live rollout is separately authorized and verified.
 
 **Current result:** Baseline audit recorded. Integration itself remains unimplemented and unverified.
+
+
+## 11. Follow-up verification — 2026-11-26
+
+### Repository discovery
+- The connected GitHub installation search for `ilam` returned `maytyafx-debug/ilam-shooting` as the only matching installed repository.
+- A broader connected-repository search for `METATYA` returned the Sports OS and other METATYA repositories, but no separately named Ilam federation administration repository.
+- This is a bounded search result, **not proof that no such repository exists**. The internal administration application's repository identity remains unresolved and must not be guessed.
+
+### Portal handler verification
+- `functions/api/submit.js` reads `BOT_TOKEN` and `CHAT_ID` from server environment variables and forwards submitted form fields to Telegram.
+- It currently has no Sports OS API call, tenant binding, authenticated user context, or persisted Sports OS record creation in the inspected handler.
+- Preserve this handler's behavior until a tested adapter is ready. Do not copy Telegram credentials or submitted personal data into the Sports OS repository or test fixtures.
+
+### Sports OS readiness constraints
+- The repository README confirms the shared Next.js/Supabase foundation and server-side active-membership validation for tenant-scoped requests.
+- The README also states that several planned business capabilities and portals are not complete.
+- The README explicitly warns that live Supabase schema/history still requires read-only reconciliation and that CI success does not authorize live migrations.
+- It also describes the current Netlify deployment as private/team-SSO and says public release or real athlete data use is not permitted before security verification.
+- For the integration-baseline commit `159930195120b461dc4b5e183628c6549c07c7ba`, GitHub reported no combined status entries; the commit-linked workflow query returned successful `CI` and `Migration replay and security integration` runs. These checks validate the repository workflow only, not portal-to-Sports-OS runtime integration.
+
+### Current decision
+The only evidenced pilot candidate in connected repositories is the independent `ilam-shooting` public portal, but its corresponding authorized administration tenant and system-of-record ownership are not established. The internal administration repository was not discoverable in the connected repository search. Therefore the next implementation step is **not** to invent or provision a tenant: it is to identify the exact administration repository/tenant owner and confirm whether this portal is the intended pilot. Once confirmed, implementation can proceed in the existing integration PR/branch without creating parallel tracking work.
