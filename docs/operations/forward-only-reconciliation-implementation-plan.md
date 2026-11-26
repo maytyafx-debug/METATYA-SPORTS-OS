@@ -57,6 +57,14 @@ The live database is not a clean predecessor for the four absent historical migr
 | RPC security | Intended caller succeeds with valid payload | Unauthenticated misuse, inactive role, malformed/cross-tenant identifiers |
 | Migration safety | Clean isolated replay and designed idempotency checks | Preflight mismatch aborts before mutation |
 
+## Latest Supabase Advisor snapshot — 2026-11-26
+
+- Health: zero lint findings.
+- Security: three INFO findings for RLS-enabled tables without policies (`data_bank`, `finance_ledger`, `monetization_opportunities`); last observed grants were service-role-only, so do not add public policies merely to silence the advisor.
+- Security: 10 SECURITY DEFINER functions callable by anon and 11 callable by authenticated. Review each intended public RPC and its guards individually; do not blanket-revoke.
+- Security: leaked-password protection is disabled and remains a release gate.
+- Performance: 36 foreign keys flagged as lacking covering indexes and 35 indexes flagged unused. Treat these as workload-review candidates only; do not add/drop indexes blindly.
+
 ## Verification sequence
 1. Take a fresh backup and complete a restore drill into an isolated Supabase project. Record timestamps and compare schema plus aggregate row counts.
 2. Build migration units A–E from exact application and database contracts.
@@ -70,7 +78,7 @@ The live database is not a clean predecessor for the four absent historical migr
 
 ## Outstanding external gates
 - Backup and restore drill: not yet evidenced.
-- Auth leaked-password protection: disabled in last observed Advisor snapshot; enable in Supabase Dashboard and verify.
+- Auth leaked-password protection: disabled; enable in Supabase Dashboard and verify.
 - Fresh Netlify Preview from the reconciliation head: not yet evidenced.
 - Browser E2E and public/admin/member acceptance: not yet evidenced.
 - Live schema changes and production deploy: intentionally not performed.
