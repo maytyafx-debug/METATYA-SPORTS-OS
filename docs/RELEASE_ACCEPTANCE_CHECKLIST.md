@@ -104,3 +104,12 @@ Production release is permitted only when all required gates are checked, eviden
 - Current application tests deny hard-delete capabilities for every role, including owner. This conflicts with the role table's owner-delete wording. Hard delete remains denied; do not grant it as a documentation-only fix.
 - Do not enable the documented coach/staff/member permissions until each API route, management page, and corresponding RLS policy is reconciled and positive/negative tests prove the same contract.
 - Release blocker: role/capability drift is unresolved. No claim of operational RBAC is permitted until this gate is closed with evidence.
+
+
+### Additional API/RLS mismatches confirmed in core endpoints
+
+Read-only comparison of `app/api/sports/members/route.ts`, `events/route.ts`, `results/route.ts`, and migration `20261119120000_sports_tenant_security_alignment.sql` found:
+
+- The database policies allow coach/staff/member reads for events/results and coach/staff inserts for events/results, while the current application helpers deny all capabilities to those roles. The members RLS policy allows coach/staff reads and staff inserts/updates, but the current members API gates those operations to owner/admin/referee or owner/admin respectively.
+- The members API selects `sport_catalogue_id`, `membership_number`, and `category`, and its insert writes those columns. The same migration's authenticated column grants list only `id, tenant_id, full_name, sport_type, status, created_at` for SELECT and only `tenant_id, full_name, sport_type` for INSERT. This is a concrete column-grant/API-contract mismatch that can cause authenticated member reads/writes to fail even when role checks pass.
+- These findings are source-level comparisons only. No live SQL was executed and no runtime behavior is claimed. Resolve the column-grant mismatch and role matrix together in a reviewed migration/code change, then test using authenticated users for each role and at least two tenants.
