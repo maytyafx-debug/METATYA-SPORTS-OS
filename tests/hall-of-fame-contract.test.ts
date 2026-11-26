@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath } from "../lib/sports/hall-of-fame.ts";
+import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath, isValidHallOfFameDateOnly } from "../lib/sports/hall-of-fame.ts";
 
 const tenantId = "18dbd7e2-bdb1-4a82-b742-b1c6b2e0128c";
 
@@ -14,6 +14,16 @@ test("minor publication requires both consent and guardian confirmation", () => 
   assert.equal(hasValidHallOfFameConsent(true, true, false), false);
   assert.equal(hasValidHallOfFameConsent(false, true, true), false);
   assert.equal(hasValidHallOfFameConsent(true, true, true), true);
+});
+
+test("achievement date validation rejects impossible calendar dates", () => {
+  assert.equal(isValidHallOfFameDateOnly("2026-11-26"), true);
+  assert.equal(isValidHallOfFameDateOnly("2024-02-29"), true);
+  assert.equal(isValidHallOfFameDateOnly("2025-02-29"), false);
+  assert.equal(isValidHallOfFameDateOnly("2026-02-31"), false);
+  assert.equal(isValidHallOfFameDateOnly("2026-13-01"), false);
+  assert.equal(isValidHallOfFameDateOnly("2026-2-01"), false);
+  assert.equal(isValidHallOfFameDateOnly("not-a-date"), false);
 });
 
 test("Hall of Fame object paths must be tenant-scoped and use generated file names", () => {
