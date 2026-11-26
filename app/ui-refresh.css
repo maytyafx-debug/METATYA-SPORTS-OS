@@ -1,0 +1,215 @@
+/* METATYA SPORTS OS — unified card-first interface refresh
+   Layout language inspired by compact mobile service dashboards.
+   Existing dark/green brand tokens are intentionally preserved. */
+
+:root {
+  --ui-card-radius: 20px;
+  --ui-card-border: rgba(174, 214, 196, .15);
+  --ui-card-shadow: 0 14px 34px rgba(0, 0, 0, .18);
+}
+
+.dashboard-layout {
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(30, 91, 62, .28), transparent 38%),
+    var(--bg);
+}
+.sidebar {
+  background: rgba(5, 14, 12, .94);
+  backdrop-filter: blur(18px);
+}
+.brand-mark, .public-brand-mark {
+  border-radius: 15px;
+  box-shadow: 0 8px 22px rgba(0, 184, 90, .16);
+}
+.content-area { gap: 22px; }
+.welcome-row {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-card-radius);
+  background: linear-gradient(125deg, rgba(17, 43, 31, .92), rgba(10, 25, 19, .92));
+  box-shadow: var(--ui-card-shadow);
+}
+.welcome-row h2 { font-size: clamp(21px, 2.5vw, 29px); }
+.stats-grid { gap: 14px; }
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 142px;
+  padding: 19px;
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+.stat-card::after {
+  content: "";
+  position: absolute;
+  inset: auto -22px -46px auto;
+  width: 112px;
+  height: 112px;
+  border: 1px solid rgba(97, 221, 162, .18);
+  border-radius: 50%;
+  box-shadow: 0 0 0 12px rgba(97, 221, 162, .035), 0 0 0 25px rgba(97, 221, 162, .025);
+  pointer-events: none;
+}
+.stat-card strong { font-size: 31px; }
+.content-panel, .module-section {
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+}
+.module-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+.module-card {
+  padding: 17px;
+  border-radius: 17px;
+  background: linear-gradient(150deg, #10251c, #0a1712);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.module-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(97, 221, 162, .38);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, .2);
+}
+.module-symbol {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  font-size: 12px;
+  box-shadow: inset 0 0 0 5px rgba(97, 221, 162, .07);
+}
+.module-card h4 { font-size: 14px; }
+.record-row { border-radius: 14px; padding: 15px; }
+.button, .nav-link, .status-chip { border-radius: 999px; }
+.field input, .field select, .module-search input, .tenant-picker select { border-radius: 13px; }
+.table-wrap { border: 1px solid var(--line); border-radius: 15px; }
+table { overflow: hidden; }
+
+/* Public website: the same compact, rounded service-card language. */
+.hall-page {
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(25, 79, 53, .35), transparent 42%),
+    #07110f;
+}
+.hall-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  max-width: none;
+  padding-inline: clamp(18px, 5vw, 70px);
+  background: rgba(5, 14, 12, .88);
+  backdrop-filter: blur(18px);
+}
+.hall-brand { display: inline-flex; align-items: center; gap: 9px; }
+.hall-hero {
+  max-width: 1360px;
+  padding: clamp(42px, 7vw, 82px) clamp(18px, 5vw, 70px) 38px;
+  text-align: right;
+}
+.hall-hero h1 {
+  max-width: 850px;
+  font-size: clamp(30px, 4.6vw, 54px);
+  line-height: 1.55;
+}
+.hall-hero > p { margin-right: 0; margin-left: auto; }
+.hall-admin-links { justify-content: flex-start !important; }
+.hall-section { max-width: 1360px; padding: 30px clamp(18px, 5vw, 70px); }
+.hall-stats { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.hall-stats article {
+  position: relative;
+  overflow: hidden;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 19px;
+  box-shadow: var(--ui-card-shadow);
+}
+.hall-stats article::after {
+  content: "";
+  position: absolute;
+  width: 104px;
+  height: 104px;
+  left: 14px;
+  top: 14px;
+  border: 1px solid rgba(101, 224, 164, .2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 10px rgba(101, 224, 164, .035), 0 0 0 21px rgba(101, 224, 164, .025);
+}
+.hall-stats article strong { font-size: 28px; }
+.hall-section-heading { margin-bottom: 18px; }
+.hall-section-heading h2 { font-size: clamp(20px, 2.7vw, 28px); }
+.hall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+.hall-card {
+  border-radius: 20px;
+  box-shadow: var(--ui-card-shadow);
+  transition: transform .18s ease, border-color .18s ease;
+}
+.hall-card:hover { transform: translateY(-3px); border-color: rgba(101, 224, 164, .38); }
+.hall-card-content { padding: 21px; }
+.hall-empty, .hall-recent-list article { border-radius: 17px; }
+.hall-footer { max-width: 1360px; }
+
+/* Smaller screens: keep the navigation and cards thumb-friendly. */
+@media (max-width: 1100px) {
+  .module-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dashboard-layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: auto;
+    max-height: none;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(5, 14, 12, .96);
+  }
+  .brand-lockup { padding: 2px 5px 10px; }
+  .brand-mark { width: 36px; height: 36px; }
+  .side-nav {
+    display: flex;
+    overflow-x: auto;
+    gap: 7px;
+    padding: 2px 0 5px;
+    scrollbar-width: thin;
+  }
+  .nav-link {
+    flex: 0 0 auto;
+    min-height: 39px;
+    padding: 8px 13px;
+    background: rgba(255,255,255,.025);
+  }
+  .nav-number { display: none; }
+  .sidebar-footer, .sidebar-caption { display: none; }
+  .topbar { padding: 14px 16px; }
+  .content-area { padding-top: 17px; gap: 15px; }
+  .welcome-row { padding: 17px; }
+  .stats-grid { gap: 9px; }
+  .stat-card { min-height: 120px; padding: 14px; }
+  .stat-card strong { font-size: 26px; }
+  .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .module-card { padding: 13px; }
+  .hall-header { padding: 12px 16px; }
+  .hall-header nav { gap: 12px; flex-wrap: wrap; }
+  .hall-hero { padding: 38px 18px 24px; }
+  .hall-section { padding: 22px 16px; }
+  .hall-stats { gap: 9px; }
+  .hall-stats article { min-height: 116px; padding: 14px; }
+  .hall-stats article::after { width: 76px; height: 76px; left: 8px; top: 20px; }
+  .hall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hall-card-content { padding: 15px; }
+}
+@media (max-width: 520px) {
+  .topbar-actions { gap: 8px; }
+  .organization-strip { border-radius: 14px; }
+  .content-panel, .module-section { padding: 14px; }
+  .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .module-card p { min-height: 0; }
+  .hall-header { align-items: center; flex-direction: row; }
+  .hall-header nav { justify-content: flex-end; gap: 8px 11px; }
+  .hall-header nav a { font-size: 10px; }
+  .hall-hero h1 { font-size: 28px; }
+  .hall-hero > p { font-size: 12px; }
+  .hall-stats article { padding: 11px 9px; }
+  .hall-stats article span { font-size: 10px; }
+  .hall-stats article strong { font-size: 23px; }
+  .hall-grid { grid-template-columns: 1fr; }
+}
