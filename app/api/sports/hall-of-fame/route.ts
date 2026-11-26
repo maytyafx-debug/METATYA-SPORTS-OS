@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const admin = context.supabase;
+    const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("sports_hall_of_fame").insert({
       tenant_id: context.tenantId,
       athlete_name: athleteName,
