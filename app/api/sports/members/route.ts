@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,created_at")
+    .select("id,full_name,sport_type,membership_number,category,status,created_at")
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false });
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: context.error }, { status: context.status });
   }
   if (!canCreateMember(context.role)) {
-    return NextResponse.json({ error: "اجازه ثبت عضو ندارید." }, { status: 403 });
+    return NextResponse.json({ error: "اجازه ثبت عضو را ندارید." }, { status: 403 });
   }
 
   const body: unknown = await req.json().catch(() => null);
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       membership_number: typeof membershipNumber === "string" ? membershipNumber.trim() : null,
       category: typeof category === "string" ? category.trim() : null,
     })
-    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
+    .select("id,full_name,sport_type,membership_number,category,status")
     .single();
 
   if (error) {
