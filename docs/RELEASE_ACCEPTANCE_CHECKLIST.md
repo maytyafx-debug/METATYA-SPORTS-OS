@@ -94,3 +94,36 @@ Production release is permitted only when all required gates are checked, eviden
 - [x] Seven FK covering indexes are added for tables available in the replayable chain. The eighth advisor finding remains deferred because the exact historical source for `sports_specialist_profile_history` is not in this release chain.
 - [x] Current-head CI and isolated migration replay both pass.
 - [ ] Live migration application, Auth password protection, Netlify environment configuration, integrated staging deploy, browser E2E, restore drill, and production acceptance remain open.
+
+
+## Final evidence refresh — 2026-11-26 (after PR #30 merge)
+
+### Verified code and staging state
+- PR #30 was squash-merged into integration branch as commit `cee143dd1c6b0aeb8e4649b9f40bf81de635c8b1`.
+- CI run #612 passed TypeScript, ESLint, tenant authorization tests, dependency audit, and production build: https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45808742291
+- Netlify staging deploy `6b081565dc6905a5eda18d76` reached `ready` for the exact merge commit. Immutable preview: https://6b081565dc6905a5eda18d76--mtx-sportsos-staging.netlify.app/
+- Browser visual review, admin/athlete authenticated smoke tests, public anonymous smoke tests, and role/tenant isolation E2E remain outstanding.
+- PR #24 remains draft/unmerged. No production branch merge or production deploy is authorized by the CI pass.
+
+### Live Supabase snapshot (read-only)
+- Project `megbqtoihsuouiaxpifl` is `ACTIVE_HEALTHY`, PostgreSQL 17.11.
+- Tenant `ilam-sports-board` is active and resolves to `18dbd7e2-bdb1-4a82-b742-b1c6b2e0128c`.
+- Live migration ledger contains 48 entries; integration branch contains 47 migration files.
+- Four repository migrations are not present in the live ledger: `20261119120000_sports_tenant_security_alignment.sql`, `20261119150000_sports_member_history_hardening.sql`, `20261119180000_010_volleyball_operational_module.sql`, and `20261119200000_016_member_history_audit_and_private_grant_revoke.sql`.
+- Five applied ledger entries have no matching source file in integration: `20261122121039_specialist_information_banks.sql`, `20261122121217_specialist_bank_privilege_hardening.sql`, `20261122121406_backfill_existing_athlete_profiles.sql`, `20261122121506_specialist_audit_after_write.sql`, and `20261122170424_sports_sensitive_fields_phase1_copy.sql`.
+- Do not run migrations until these two-way differences are reconciled from trustworthy source/backup evidence and a restorable backup is verified.
+
+### Live permissions and security findings
+- Live `sports_members`, `sports_events`, and `sports_results` policies are tenant-scoped and grant manager/referee access plus linked-member self-read where intended.
+- `lib/tenancy/permissions.ts` currently grants core member/event/result capabilities to owner/admin/referee; coach/staff/member remain denied by the application helper. Do not describe their core permissions as operational.
+- `app/api/sports/members/route.ts` selects `sport_catalogue_id`; live authenticated SELECT column grants do not include `sports_members.sport_catalogue_id`. INSERT and UPDATE grants are present. This is a confirmed read-column/API mismatch requiring a reviewed migration or compatible API change.
+- Security advisor reports three RLS-enabled tables without policies: `data_bank`, `finance_ledger`, and `monetization_opportunities`. Prior grant review found no anon/authenticated table grants; preserve the service-role-only boundary unless server-side caller review proves otherwise.
+- Security advisor reports callable SECURITY DEFINER functions. Sampled public functions had fixed search_path settings and explicit tenant/publication/consent checks, but every exposed function and its grants still needs object-by-object review.
+- Auth leaked-password protection was previously reported disabled; confirm and remediate in Supabase Auth settings before production acceptance.
+- These are read-only catalog/source findings. No live SQL mutation or authenticated end-to-end test was performed.
+
+### Environment and operations
+- Confirm `SUPABASE_SERVICE_ROLE_KEY` exists as a server/Functions-only secret in Netlify; previous inventory did not surface it. Do not expose or paste its value.
+- The live tenant row is confirmed active and matches the approved Ilam tenant ID. Netlify tenant slug/ID settings still need a fresh secret-safe read-back; do not claim a mismatch or change values until verified.
+- Run browser smoke tests, restore drill, monitoring/alert checks, privacy review, and production-domain acceptance.
+- No live database migration, seed/data write, secret update, environment-variable update, production deployment, or domain change was performed.
