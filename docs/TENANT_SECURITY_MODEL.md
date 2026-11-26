@@ -85,3 +85,8 @@ The table above remains the proposed target contract and must not be interpreted
 This is a documented mismatch, not an approved change to the target policy. Before granting the proposed coach/staff/member capabilities, reconcile every affected API handler, management page, and database RLS policy, then add positive and negative cross-layer tests. The owner-delete statement in the target table also conflicts with the current deny-all hard-delete tests; hard deletion remains disabled until a separately reviewed lifecycle/soft-delete design is approved.
 
 **Operational status: NOT VERIFIED.** This contract must not be marked operational until isolated RLS tests, API/page authorization coverage, and a restore drill pass.
+
+ 
+### Additional cross-layer evidence
+
+The current members, events, and results route handlers enforce the application helpers before querying through the authenticated tenant client. The tenant-security migration's RLS role arrays are broader than those helpers for coach/staff/member. In addition, the members route selects and inserts `sport_catalogue_id`, `membership_number`, and `category`, but the migration's authenticated column grants omit those fields. Treat these as unresolved API/RLS contract defects; do not infer runtime success from the migration replay CI. No live database was queried or changed during this source review.
