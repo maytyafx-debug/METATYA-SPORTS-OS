@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
@@ -18,7 +18,9 @@ export async function GET() {
     return NextResponse.json({ error: "سازمان عمومی برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
-    const admin = createSupabasePublicClient();
+    // The table intentionally denies direct SELECT to anon/authenticated browser roles.
+    // Public output is filtered here on the server with the service-role client.
+    const admin = createSupabaseAdminClient();
     const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
       .select("id")
       .eq("slug", publicTenantSlug)
