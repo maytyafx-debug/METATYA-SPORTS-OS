@@ -2,14 +2,15 @@
 
 This checklist is the release gate for the single Ilam provincial Sports OS application and its two connected portals. A successful branch build or isolated database replay is not a production release.
 
-## Current verified branch state
+## Current verified integration state (2026-11-26)
 
-- Branch: `feat/public-website-entry-v1` (PR #23, based on athlete-services integration PR #17)
-- Verified head: `e5b4f39f5dd6bd8e8d9e1566d547872c85784ca1`
-- CI: PASS — [run 45476096275](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45476096275)
-- Isolated migration replay, tenant hierarchy, FK index assertions, and security integration: PASS — [run 45476096126](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45476096126)
-- Scope: one Next.js application, one shared database model, one internal management portal, one public portal.
-- Live Supabase, Netlify environment, merge, and production deployment: NOT CHANGED.
+- Canonical integration branch: `integration/sports-os-unified-v1`
+- Verified integration head: `908aba09b94b4ec5659d26946f54b69b7c807e17` (PR #24; open, draft, unmerged at last read-back).
+- Quality CI: PASS — [run 45759347872](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45759347872), including TypeScript, ESLint, security/tenant tests, dependency audit, and production build.
+- Isolated migration replay/security assertions: PASS — [run 45759347844](https://github.com/maytyafx-debug/METATYA-SPORTS-OS/actions/runs/45759347844); 47 migration files replayed in CI. This is isolated CI evidence, not a local throwaway replay or live-database verification.
+- PR #26 UI refresh is a separate open, unmerged change; its PR-specific CI status was not verified at last read-back.
+- Scope remains one Next.js application, one shared database model, one internal management portal, and one public portal.
+- Live Supabase, Netlify environment, merge, and production deployment: NOT CHANGED by this work.
 
 ## Gate 1 — Code and database contract
 
@@ -94,3 +95,12 @@ Production release is permitted only when all required gates are checked, eviden
 - [x] Seven FK covering indexes are added for tables available in the replayable chain. The eighth advisor finding remains deferred because the exact historical source for `sports_specialist_profile_history` is not in this release chain.
 - [x] Current-head CI and isolated migration replay both pass.
 - [ ] Live migration application, Auth password protection, Netlify environment configuration, integrated staging deploy, browser E2E, restore drill, and production acceptance remain open.
+
+
+## RBAC drift found during integration audit (2026-11-26)
+
+- The role table in `docs/TENANT_SECURITY_MODEL.md` is a proposed target contract, not the currently enforced application matrix.
+- Current `lib/tenancy/permissions.ts` grants capabilities only to owner, admin, and referee. Coach, staff, and member currently have empty capability sets; the matching permission test explicitly asserts denial for those three roles.
+- Current application tests deny hard-delete capabilities for every role, including owner. This conflicts with the role table's owner-delete wording. Hard delete remains denied; do not grant it as a documentation-only fix.
+- Do not enable the documented coach/staff/member permissions until each API route, management page, and corresponding RLS policy is reconciled and positive/negative tests prove the same contract.
+- Release blocker: role/capability drift is unresolved. No claim of operational RBAC is permitted until this gate is closed with evidence.
