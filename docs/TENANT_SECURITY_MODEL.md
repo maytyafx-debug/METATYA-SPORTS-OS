@@ -71,3 +71,17 @@ Migration `20261124200000_sports_tenant_hierarchy.sql` adds `parent_tenant_id` a
 **Authorization rule:** hierarchy is organizational metadata, not an authorization shortcut. A membership in the provincial tenant does not grant access to a county, discipline federation, or club. Every API request still resolves a direct active membership for the selected tenant. Any future delegated administration must be introduced as an explicit, separately tested capability rather than implicit parent membership.
 
 The migration prevents self-parenting and cycles, uses a restrictive self-FK so parents with children cannot be deleted, and adds an isolated replay assertion for a province → county → club chain plus a negative cycle test. It has not been applied to the live Supabase project.
+
+
+## Implementation drift audit — 2026-11-26
+
+The table above remains the proposed target contract and must not be interpreted as proof of current enforcement. The integration branch currently implements the following application-level capability state in `lib/tenancy/permissions.ts`, confirmed by `tests/tenant-permissions.test.ts`:
+
+- `owner` and `admin`: read/create/update members, events, and results; manage memberships. Hard-delete capabilities are denied.
+- `referee`: read members/events/results and create results; no membership administration.
+- `coach`, `staff`, and `member`: currently have no application capabilities; tests assert denial for all listed read/create helpers.
+- Unknown or malformed roles are denied.
+
+This is a documented mismatch, not an approved change to the target policy. Before granting the proposed coach/staff/member capabilities, reconcile every affected API handler, management page, and database RLS policy, then add positive and negative cross-layer tests. The owner-delete statement in the target table also conflicts with the current deny-all hard-delete tests; hard deletion remains disabled until a separately reviewed lifecycle/soft-delete design is approved.
+
+**Operational status: NOT VERIFIED.** This contract must not be marked operational until isolated RLS tests, API/page authorization coverage, and a restore drill pass.
