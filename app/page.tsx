@@ -36,11 +36,13 @@ type SportResult = {
   notes: string | null;
   created_at: string;
 };
+type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
 type Payload = {
   error?: string;
   members?: Member[];
   events?: SportEvent[];
   results?: SportResult[];
+  report?: { totals: DashboardTotals };
 };
 
 const navigation = [
@@ -96,6 +98,8 @@ export default function DashboardPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [results, setResults] = useState<SportResult[]>([]);
+  const [stats, setStats] = useState<DashboardTotals | null>(null);
+  const [statsError, setStatsError] = useState("");
   const [memberName, setMemberName] = useState("");
   const [memberSportType, setMemberSportType] = useState("");
   const [memberSportCatalogueId, setMemberSportCatalogueId] = useState("");
@@ -209,6 +213,26 @@ export default function DashboardPage() {
     void initialize();
     return () => { active = false; };
   }, [router]);
+
+  useEffect(() => {
+    if (!tenantId) {
+      setStats(null);
+      setStatsError("");
+      return;
+    }
+    let active = true;
+    setStats(null);
+    setStatsError("");
+    void apiFetch("/api/sports/reports").then((payload) => {
+      if (active) {
+        setStats(payload.report?.totals ?? null);
+        if (!payload.report?.totals) setStatsError("آمار تجمیعی از سرویس دریافت نشد.");
+      }
+    }).catch((error) => {
+      if (active) setStatsError(error instanceof Error ? error.message : "دریافت آمار ناموفق بود.");
+    });
+    return () => { active = false; };
+  }, [tenantId, apiFetch]);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -363,6 +387,8 @@ export default function DashboardPage() {
                   setMembers([]);
                   setEvents([]);
                   setResults([]);
+                  setStats(null);
+                  setStatsError("");
                   setTenantId(event.target.value);
                   setMessage("");
                 }}>
@@ -404,11 +430,12 @@ export default function DashboardPage() {
           {tenantId && (
             <>
               <section className="stats-grid" aria-label="آمار پایه">
-                <article className="stat-card"><span>پرونده اعضا</span><strong>{members.length.toLocaleString("fa-IR")}</strong><small>داده‌های قابل مشاهده در سازمان فعال</small></article>
-                <article className="stat-card"><span>رویدادهای ثبت‌شده</span><strong>{events.length.toLocaleString("fa-IR")}</strong><small>برنامه‌ها و رویدادهای ثبت‌شده</small></article>
-                <article className="stat-card"><span>نتایج ثبت‌شده</span><strong>{results.length.toLocaleString("fa-IR")}</strong><small>سوابق نتیجه در دسترس</small></article>
+                <article className="stat-card"><span>پرونده اعضا</span><strong>{stats ? stats.members.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card"><span>رویدادهای ثبت‌شده</span><strong>{stats ? stats.events.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card"><span>نتایج ثبت‌شده</span><strong>{stats ? stats.results.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
                 <article className="stat-card stat-card-accent"><span>وضعیت سازمان</span><strong>فعال</strong><small>بر اساس عضویت معتبر حساب</small></article>
               </section>
+              {statsError && <p className="module-note" role="status">{statsError}</p>}
 
               <section className="content-panel" id="athletes">
                 <div className="section-heading">
@@ -492,7 +519,9 @@ export default function DashboardPage() {
                     <strong>مسیر تکمیل ماژول</strong>
                     <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
                   </div>
-                  {moduleRoutes[item.id] && <Link className="button button-quiet" href={moduleRoutes[item.id]}>ورود به بخش</Link>}
+                  {moduleRoutes[item.id]
+                    ? <Link className="button button-quiet" href={moduleRoutes[item.id]}>ورود به بخش</Link>
+                    : <Link className="button button-quiet" href={`/modules/${item.id}`}>مشاهده وضعیت توسعه</Link>}
                 </article>;
               })}
               {filteredModules.length === 0 && <p className="empty-cell">ماژولی با این عبارت پیدا نشد.</p>}
