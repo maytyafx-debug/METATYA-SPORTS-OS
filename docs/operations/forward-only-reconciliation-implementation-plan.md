@@ -4,11 +4,27 @@ Status: design and verification plan only. This document is not executable SQL a
 
 Project: Supabase `megbqtoihsuouiaxpifl`
 Baseline: `docs/operations/live-schema-reconciliation-findings-2026-11-26.md`
+Read-only preflight: `supabase/diagnostics/20261126_live_reconciliation_preflight.sql`
 Related PRs: #24 (integration), #34 (historical source recovery)
 
 ## Release boundary
 
 The live database is not a clean predecessor for the four absent historical migrations. Do not replay those files directly, synthesize migration-ledger rows, merge integration PRs, or deploy production from this plan. All schema work starts in a disposable isolated database restored from a verified backup.
+
+## Fresh live preflight — 2026-11-26
+
+A SELECT-only preflight was executed against the live project. It returned no personal member values and made no database changes.
+
+- The four historical migrations remain absent from the live ledger: `20261119120000`, `20261119150000`, `20261119180000`, `20261119200000`.
+- `private.sports_member_private` is missing.
+- `public.sports_member_history` exists with RLS enabled but FORCE RLS disabled.
+- The history table currently has zero rows.
+- Table ACL checks report anon and authenticated both have SELECT, INSERT, UPDATE, and DELETE privileges on `sports_member_history`. This is a high-priority least-privilege defect to remediate only in an isolated, tested forward migration.
+- `private.has_active_tenant_role(uuid,text[])` is missing.
+- All nine Volleyball operational relations are missing.
+- Aggregate counts: 5 tenants, 4 tenant memberships, 6 sports members, 0 member-history rows.
+
+These findings reinforce NO-GO for direct historical replay or live migration. In particular, the empty history table is not a reason to skip the audit design; first prove the intended audit capture and access paths in an isolated restored environment.
 
 ## Implementation units
 
@@ -81,6 +97,7 @@ The live database is not a clean predecessor for the four absent historical migr
 - Auth leaked-password protection: disabled; enable in Supabase Dashboard and verify.
 - Fresh Netlify Preview from the reconciliation head: not yet evidenced.
 - Browser E2E and public/admin/member acceptance: not yet evidenced.
+- Isolated Supabase branch: not created; the branch-creation flow requires cost confirmation and organization context.
 - Live schema changes and production deploy: intentionally not performed.
 
 ## Stop conditions
