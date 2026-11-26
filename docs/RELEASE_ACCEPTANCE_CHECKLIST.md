@@ -113,3 +113,12 @@ Read-only comparison of `app/api/sports/members/route.ts`, `events/route.ts`, `r
 - The database policies allow coach/staff/member reads for events/results and coach/staff inserts for events/results, while the current application helpers deny all capabilities to those roles. The members RLS policy allows coach/staff reads and staff inserts/updates, but the current members API gates those operations to owner/admin/referee or owner/admin respectively.
 - The members API selects `sport_catalogue_id`, `membership_number`, and `category`, and its insert writes those columns. The same migration's authenticated column grants list only `id, tenant_id, full_name, sport_type, status, created_at` for SELECT and only `tenant_id, full_name, sport_type` for INSERT. This is a concrete column-grant/API-contract mismatch that can cause authenticated member reads/writes to fail even when role checks pass.
 - These findings are source-level comparisons only. No live SQL was executed and no runtime behavior is claimed. Resolve the column-grant mismatch and role matrix together in a reviewed migration/code change, then test using authenticated users for each role and at least two tenants.
+
+
+## Netlify/runtime release blockers (read-only audit, 2026-11-26)
+
+- The currently published staging deploy inspected is an older PR #25 deploy built from commit `908aba09b94b4ec5659d26946f54b69b7c807e17`; it does not contain PR #30's portal/dashboard/module changes. Do not use it as verification of PR #30.
+- The staging site's environment inventory exposes the public Supabase URL/key and public tenant variables, but no `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY` key was present in the returned key inventory. Server routes that depend on `lib/supabase/admin.ts` therefore need an explicit secure runtime-configuration check before being considered operational. No secret value was requested or changed.
+- The configured `SPORTS_PUBLIC_TENANT_ID` does not match the approved Ilam tenant ID recorded for this deployment. Treat the public tenant binding as unresolved; do not rewrite the environment value until its intended usage and target are independently confirmed.
+- No Netlify environment variable, deploy, live database, or production setting was modified during this audit.
+- Release gate: obtain a fresh deploy from the reviewed integration candidate, verify server-only credentials through the secure Netlify UI, reconcile the public tenant binding, and run authenticated smoke tests before operational sign-off.
