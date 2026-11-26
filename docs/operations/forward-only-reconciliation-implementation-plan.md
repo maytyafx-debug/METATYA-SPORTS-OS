@@ -126,7 +126,7 @@ Their absence alongside later applied versions is further evidence that historic
 - `sports_members` and `sports_tenant_memberships` both have RLS and FORCE RLS enabled. Their direct table privileges differ from history; preserve existing column-level/self-service contracts when designing the repair.
 
 ### SECURITY DEFINER review inventory
-A fresh catalog read found 13 SECURITY DEFINER functions in `public`. The advisor reports 10 callable by `anon` and 11 by `authenticated`. The public-callable set includes the intended public read/submission RPCs:
+A fresh catalog read found 15 SECURITY DEFINER functions in `public`. The advisor reports 10 callable by `anon` and 11 by `authenticated`. The public-callable set includes the intended public read/submission RPCs:
 - `get_public_sports_announcements`
 - `get_public_sports_directory`
 - `get_public_sports_facility_availability`
