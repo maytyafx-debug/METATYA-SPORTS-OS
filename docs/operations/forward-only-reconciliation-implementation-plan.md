@@ -159,3 +159,23 @@ The application route contract also requires preserving the sport-catalogue iden
 A detailed source review and gate checklist is recorded in `docs/operations/source-contract-review-and-release-blockers-2026-11-26.md`.
 
 Production remains NO-GO: the historical ledger gap, member-history ACL and missing audit-trigger findings, missing live Volleyball relations, missing isolated restore evidence, disabled leaked-password protection, missing fresh Preview and browser acceptance remain release blockers. No production SQL, ledger write, merge, deploy, or paid resource creation was performed.
+
+## Deployment and commit-alignment verification — 2026-11-26 (read-only)
+
+### CI evidence tied to exact PR heads
+- PR #34 head `9488102e405ddcedee06dc126def22ef19dc72df`: Migration replay and security integration run #445 completed SUCCESS; CI run #625 completed SUCCESS.
+- PR #36 head `72c836be6723887ae62aadc245f5397a113896d8`: CI run #634 completed SUCCESS.
+- These are commit-associated workflow results. They do not prove that a restored live snapshot was replayed in an isolated database, nor do they substitute for browser acceptance.
+
+### Netlify preview alignment
+- Latest listed Preview deploy is `6b08399ce6a8ebb768260a43`, state READY, URL https://deploy-preview-25--mtx-sportsos-staging.netlify.app/.
+- Its deployed commit is `7454db6a3c80fff6dbd517e3c38d65c9da7a6d81`, which is the base commit of PR #36, not PR #36 head `72c836be6723887ae62aadc245f5397a113896d8`.
+- Therefore this deploy is not a fresh Preview for PR #36 or its current source head. It must not be cited as acceptance evidence for the reconciliation changes.
+- The available Netlify connector exposes deploy inspection but no deploy-trigger operation in this workspace. No deployment was triggered.
+
+### Current release decision
+- GitHub checks for the two PR heads above are green.
+- Netlify has a READY Preview, but it is commit-misaligned with the current PR #36 head.
+- Browser-based role acceptance and tenant-isolation E2E remain unverified.
+- Live schema still has the member-history ACL/audit gaps and missing Volleyball relations described above.
+- Production remains **NO-GO**. Keep PR #34 and PR #36 unmerged; do not apply historical SQL to production. No production data, schema, grants, migration ledger, or deployment was changed by this verification.
