@@ -27,8 +27,19 @@ const publicRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/route.ts", import.meta.url),
   "utf8",
 );
+const managerRouteSource = readFileSync(
+  new URL("../app/api/sports/hall-of-fame/manage/route.ts", import.meta.url),
+  "utf8",
+);
+const approvalRouteSource = readFileSync(
+  new URL("../app/api/sports/hall-of-fame/[id]/route.ts", import.meta.url),
+  "utf8",
+);
 
-test("public Hall of Fame API uses the server-only client", () => {
-  assert.match(publicRouteSource, /createSupabaseAdminClient/);
+test("Hall of Fame APIs use server-only access for protected table operations", () => {
+  for (const source of [publicRouteSource, managerRouteSource, approvalRouteSource]) {
+    assert.match(source, /createSupabaseAdminClient/);
+    assert.doesNotMatch(source, /context\.supabase/);
+  }
   assert.doesNotMatch(publicRouteSource, /createSupabasePublicClient/);
 });
