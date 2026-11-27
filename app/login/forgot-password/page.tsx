@@ -1,5 +1,7 @@
 "use client";
 
+import "../login.css";
+
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
