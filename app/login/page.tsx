@@ -16,7 +16,6 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-
     setBusy(true);
     setMessage("");
 
@@ -25,7 +24,6 @@ export default function LoginPage() {
         email: email.trim(),
         password,
       });
-
       if (error) {
         const knownMessages: Record<string, string> = {
           "Invalid login credentials": "ایمیل یا رمز عبور صحیح نیست.",
@@ -41,7 +39,6 @@ export default function LoginPage() {
         requestedNext === "/portal/athlete" || requestedNext === "/portal/account"
           ? requestedNext
           : "/";
-
       router.replace(next);
       router.refresh();
     } catch {
@@ -62,16 +59,11 @@ export default function LoginPage() {
               <small>SPORT OS · ILAM</small>
             </span>
           </Link>
-
           <div className="login-visual-copy">
             <span className="login-eyebrow"><i /> زیرساخت یکپارچه مدیریت ورزش</span>
             <h1>مدیریت هوشمند،<br /><em>آینده‌ای پویاتر</em></h1>
-            <p>
-              درگاه یکپارچه مدیریت و خدمات ورزشی استان ایلام؛
-              برای هماهنگی بهتر، تصمیم‌گیری دقیق‌تر و توسعه ورزش.
-            </p>
+            <p>درگاه یکپارچه مدیریت و خدمات ورزشی استان ایلام؛ برای هماهنگی بهتر، تصمیم‌گیری دقیق‌تر و توسعه ورزش.</p>
           </div>
-
           <div className="login-visual-footer">
             <span className="login-orbit" aria-hidden="true"><b>SPORT</b><strong>OS</strong></span>
             <span>یک سامانه، برای یک اکوسیستم ورزشی</span>
@@ -96,46 +88,21 @@ export default function LoginPage() {
             <form className="login-form" onSubmit={submit}>
               <div className="login-field">
                 <label htmlFor="login-email">ایمیل</label>
-                <input
-                  id="login-email"
-                  name="email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="username"
-                  placeholder="name@example.com"
-                  dir="ltr"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                  disabled={busy}
-                />
+                <input id="login-email" name="email" type="email" inputMode="email" autoComplete="username"
+                  placeholder="name@example.com" dir="ltr" value={email}
+                  onChange={(event) => setEmail(event.target.value)} required disabled={busy} />
               </div>
 
               <div className="login-field">
-                <div className="login-label-row">
-                  <label htmlFor="login-password">رمز عبور</label>
-                </div>
+                <div className="login-label-row"><label htmlFor="login-password">رمز عبور</label></div>
                 <div className="login-password-wrap">
-                  <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="رمز عبور حساب"
-                    dir="ltr"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                    disabled={busy}
-                  />
-                  <button
-                    className="login-password-toggle"
-                    type="button"
+                  <input id="login-password" name="password" type={showPassword ? "text" : "password"}
+                    autoComplete="current-password" placeholder="رمز عبور حساب" dir="ltr" value={password}
+                    onChange={(event) => setPassword(event.target.value)} required disabled={busy} />
+                  <button className="login-password-toggle" type="button"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
-                    aria-pressed={showPassword}
-                    disabled={busy}
-                  >
+                    aria-pressed={showPassword} disabled={busy}>
                     {showPassword ? "پنهان" : "نمایش"}
                   </button>
                 </div>
@@ -148,6 +115,10 @@ export default function LoginPage() {
                 <span className={busy ? "login-spinner" : "login-submit-arrow"} aria-hidden="true">{busy ? "" : "←"}</span>
               </button>
             </form>
+
+            <div className="login-recovery-link">
+              <Link href="/login/forgot-password">فراموشی رمز عبور؟</Link>
+            </div>
 
             <div className="login-security-note">
               <span aria-hidden="true">◇</span>
