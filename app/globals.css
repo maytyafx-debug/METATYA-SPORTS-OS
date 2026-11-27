@@ -417,3 +417,41 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .topbar-actions>button{width:100%}
 }
 @media(max-width:400px){.topbar-menu-panel{grid-template-columns:1fr}}
+
+
+/* Mobile-first form usability across management modules */
+:where(input,select,textarea,button,a){touch-action:manipulation}
+:where(input,select,textarea,button,a):focus-visible{outline:2px solid #61dda2;outline-offset:2px}
+.field{min-width:0}
+.field input,.field select,.field textarea,
+.form-grid input,.form-grid select,.form-grid textarea{
+  width:100%;max-width:100%;min-width:0;min-height:46px;
+}
+.field textarea,.form-grid textarea{min-height:112px;resize:vertical;line-height:1.8}
+.field input[type="checkbox"],.field input[type="radio"],
+.form-grid input[type="checkbox"],.form-grid input[type="radio"]{
+  width:20px;min-height:20px;height:20px;accent-color:var(--accent)
+}
+.form-actions{gap:9px;flex-wrap:wrap}
+.form-actions .button{min-height:44px}
+.content-area,.content-panel,.module-section,.module-card,.form-grid,.field{min-width:0}
+@media(max-width:760px){
+  .content-area{overflow-x:clip}
+  .form-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .form-grid>*{min-width:0;max-width:100%}
+  .field-wide,.form-actions{grid-column:1/-1}
+  .field input,.field select,.field textarea,
+  .form-grid input,.form-grid select,.form-grid textarea{font-size:16px}
+  .form-actions{display:grid;grid-template-columns:1fr}
+  .form-actions .button{width:100%;min-height:48px}
+  .table-wrap{max-width:100%;overscroll-behavior-x:contain}
+  .record-row{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:420px){
+  .content-area{padding-inline:10px}
+  .content-panel,.module-section{padding:12px}
+  .field input,.field select,.field textarea,
+  .form-grid input,.form-grid select,.form-grid textarea{padding-inline:11px}
+  .button{min-height:46px}
+  .public-nav{max-width:100%;overflow:visible}
+}
