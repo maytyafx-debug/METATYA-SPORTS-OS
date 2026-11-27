@@ -88,3 +88,41 @@ Later migrations are present, so direct replay of the missing historical files i
 ### Decision
 
 This fresh inspection confirms the previous NO-GO decision. The next safe engineering action is to build a reproducible disposable PostgreSQL 17 restore and validate a forward-only reconciliation against that copy. The connected live project remains read-only. No DDL, DML, ACL change, migration-ledger write, merge, or deployment was performed.
+
+
+## Unified source and workflow verification — 2026-11-28
+
+This verification is repository-only plus read-only inspection of the connected Supabase project. It does not authorize or perform a live schema change.
+
+### Historical migration source inventory
+
+The complete recursive Git tree for `security/parallel-hardening-prep-20261126` was inspected (47 migration files; tree response was not truncated). All four historical source files are present in the branch, with these exact blob SHAs:
+
+| Version | Source file | Git blob SHA |
+|---|---|---|
+| 20261119120000 | `20261119120000_sports_tenant_security_alignment.sql` | `74a71a2575fb488629711bcce2457b1e0191cb16` |
+| 20261119150000 | `20261119150000_sports_member_history_hardening.sql` | `7ec79ec9eaaf65e1a67edbe4c058051a88932c69` |
+| 20261119180000 | `20261119180000_010_volleyball_operational_module.sql` | `0c7cadf596ffa71e1ad035530c13845aa6bb9966` |
+| 20261119200000 | `20261119200000_016_member_history_audit_and_private_grant_revoke.sql` | `44a87d62b8dc28d25a2b18aabee88e692e2873a5` |
+
+Therefore, the four-version gap is specifically a live migration-ledger/catalog reconciliation issue, not a missing-source-file issue in this branch. Do not insert synthetic ledger rows and do not replay these historical files directly against Production. Their exact source content must be replayed only in a disposable PostgreSQL 17 environment and compared against the restored live snapshot.
+
+### Current live platform and branch state
+
+- Supabase project remains ACTIVE_HEALTHY on PostgreSQL 17.11 in eu-west-1.
+- Supabase branch listing returned zero branches; no paid branch or project was created.
+- The connected live migration ledger still ends at `20261125095034`; the four versions above remain absent.
+- The latest PR #37 head remains `9ad330fa746dcaac2645acbb737257843a346041` at the time of this check.
+- PR #37 remains Draft/open and unmerged.
+
+### Workflow evidence tied to the exact head
+
+The GitHub API currently lists CI run #701 and Migration replay/security integration run #498 for the exact head SHA above. Both runs report `completed/failure`, but their job records contain an empty `steps` array and completed almost immediately. This is not evidence of a failing test assertion; it is also not a passing CI result. Treat both checks as unresolved until a run with actual job steps and logs is available. No test success is claimed for this head.
+
+### Backup and restore gate
+
+No backup artifact, checksum, or isolated restore result is available in this workspace. The connected GitHub/Supabase tools do not expose a database dump download or local PostgreSQL restore operation. Do not claim that a backup or restore was executed. Continue only with no-cost source review and CI until an actual dump can be safely restored outside Production. Never place database credentials, connection strings, private member data, or encryption keys in GitHub or chat.
+
+### Current decision
+
+**Production remains NO-GO.** The source files are present, but live ledger/catalog drift, member-history ACL and audit-capture gaps, absent private sidecar, missing Volleyball relations, and the uncompleted backup/restore drill remain blockers. No Production DDL/DML, ACL change, ledger write, merge, deploy, or paid resource creation was performed during this verification.
