@@ -48,3 +48,43 @@ Continue with GitHub source review, documentation, and available free CI. Do not
 ## Release decision
 
 NO-GO for production migration or release until all required gates above have evidence. This review records verified blockers and the safe path forward; it does not claim the system is production-ready.
+
+
+## Fresh catalog verification — 2026-11-28 (read-only)
+
+A second, schema-qualified inspection was run directly against the connected PostgreSQL 17 project. It returned catalog metadata and privilege flags only; no member contact or birth-date values were selected.
+
+### Sidecar and audit objects
+
+- Neither `public.sports_member_private` nor `private.sports_member_private` exists in the live catalog.
+- `public.sports_member_history` exists, is owned by `postgres`, has RLS enabled, and has FORCE RLS disabled.
+- No non-internal trigger is attached to `public.sports_member_history`.
+- The only non-internal trigger found on the two inspected member relations is `sports_members_tenant_immutable`; no live member-history capture function or private-sidecar audit function with the expected names was found.
+- `public.sports_members` and `public.sports_tenant_memberships` both have RLS and FORCE RLS enabled.
+
+### Exact history table grants
+
+The live `information_schema.role_table_grants` result shows:
+- `anon`: DELETE, INSERT, REFERENCES, SELECT, TRIGGER, UPDATE.
+- `authenticated`: DELETE, INSERT, REFERENCES, SELECT, TRIGGER, UPDATE.
+- `service_role`: DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE.
+
+The existing history RLS policies are limited to authenticated active tenant owners/admins for SELECT and INSERT. These policies do not replace least-privilege table ACLs. The broad grants and absence of an audit trigger remain a release blocker.
+
+### Private column grants
+
+For `sports_members.phone` and `sports_members.birth_date`, the inspected column-level grants returned only `service_role` privileges (SELECT, INSERT, UPDATE, REFERENCES); no `anon` or `authenticated` column-level grants were present in that catalog view. This does not remove the need to verify effective table-level grants and application paths before any future schema change.
+
+### Migration ledger
+
+The live migration list ends at `20261125095034`. The four historical versions below remain absent:
+- `20261119120000`
+- `20261119150000`
+- `20261119180000`
+- `20261119200000`
+
+Later migrations are present, so direct replay of the missing historical files is not an acceptable repair. Do not synthesize ledger rows.
+
+### Decision
+
+This fresh inspection confirms the previous NO-GO decision. The next safe engineering action is to build a reproducible disposable PostgreSQL 17 restore and validate a forward-only reconciliation against that copy. The connected live project remains read-only. No DDL, DML, ACL change, migration-ledger write, merge, or deployment was performed.
