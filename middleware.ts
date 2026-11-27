@@ -12,7 +12,10 @@ export async function middleware(request: NextRequest) {
     path === "/login" ||
     path.startsWith("/login/") ||
     path === "/api/public/sports-inquiries" ||
-    path === "/api/public/sports-feed"
+    path === "/api/public/sports-feed" ||
+    path === "/sw.js" ||
+    path === "/manifest.webmanifest" ||
+    path.startsWith("/icons/")
   ) {
     return response;
   }
