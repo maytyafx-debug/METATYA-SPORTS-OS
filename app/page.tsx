@@ -382,39 +382,43 @@ export default function DashboardPage() {
             <span className="topbar-kicker">ILAM PROVINCIAL SPORTS BOARD</span>
             <h1>سامانه مدیریت هیئت ورزشی استان ایلام</h1>
           </div>
-          <div className="topbar-actions">
+          <div className="topbar-actions"> 
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
             <Link href="/public" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
-            <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
-            <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
-            <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
-            <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
-            <Link href="/honors" className="button button-quiet">ویترین افتخارات</Link>
-            <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
-            <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
-            <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
-            <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
-            <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
-            <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
-            <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
-            <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+            <details className="topbar-menu">
+              <summary className="button button-quiet">دسترسی‌های مدیریتی</summary>
+              <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
+                <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
+                <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
+                <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
+                <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
+                <Link href="/honors" className="button button-quiet">ویترین افتخارات</Link>
+                <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
+                <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
+                <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
+                <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
+                <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
+                <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
+                <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
+                <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+              </nav>
+            </details>
             {memberships.length > 1 && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
                 <select value={tenantId} onChange={(event) => {
+                  const nextTenantId = event.target.value;
+                  const activeUserId = memberships[0]?.user_id;
+                  if (activeUserId) {
+                    const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
+                    if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
+                    else window.localStorage.removeItem(storageKey);
+                  }
                   setMembers([]);
                   setEvents([]);
                   setResults([]);
                   setStats(null);
                   setStatsError("");
-                  const nextTenantId = event.target.value;
-                  try {
-                    const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
-                    if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
-                    else window.localStorage.removeItem(storageKey);
-                  } catch {
-                    // Do not block organization switching if browser storage is unavailable.
-                  }
                   setTenantId(nextTenantId);
                   setMessage("");
                 }}>
