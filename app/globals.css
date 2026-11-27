@@ -397,3 +397,23 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .public-sports-directory-heading{margin-top:30px}
 .public-sports-directory-heading h3{margin:0;font-size:18px}
 @media(max-width:900px){.public-nav-dropdown-menu{right:0;left:auto}}
+
+
+/* Compact, accessible navigation for the management dashboard */
+.topbar{position:relative;z-index:20}
+.topbar-actions{flex-wrap:wrap;min-width:0}
+.topbar-menu{position:relative;z-index:30}
+.topbar-menu>summary{list-style:none;cursor:pointer}
+.topbar-menu>summary::-webkit-details-marker{display:none}
+.topbar-menu-panel{position:absolute;z-index:40;top:calc(100% + 9px);inset-inline-end:0;width:min(620px,calc(100vw - 32px));padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:1px solid var(--line);border-radius:13px;background:#0a1712;box-shadow:0 18px 48px #0008}
+.topbar-menu-panel a{display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center;white-space:normal;line-height:1.7}
+@media(max-width:760px){
+  .topbar-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px}
+  .topbar-actions>.button,.topbar-actions>.topbar-menu,.topbar-actions>.tenant-picker{min-width:0;width:100%}
+  .topbar-menu{grid-column:1/-1}
+  .topbar-menu-panel{position:static;width:100%;margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tenant-picker{grid-column:1/-1}
+  .tenant-picker select{width:100%;max-width:none}
+  .topbar-actions>button{width:100%}
+}
+@media(max-width:400px){.topbar-menu-panel{grid-template-columns:1fr}}
