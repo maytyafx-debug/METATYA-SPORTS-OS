@@ -1,6 +1,7 @@
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
+import PublicSportsCatalogue from "./sports-catalogue";
 
 export const metadata = {
   title: "درگاه عمومی ورزش استان ایلام | METATYA SPORT OS",
@@ -38,6 +39,15 @@ export default function PublicSportsPortalPage() {
           <a href="#athletes">ورزشکاران</a>
           <a href="#honors">تالار افتخارات</a>
           <a href="#contact">ارتباط با ما</a>
+          <details className="public-nav-dropdown">
+            <summary>خدمات کاربران</summary>
+            <div className="public-nav-dropdown-menu">
+              <a href="#registration">ثبت‌نام اولیه</a>
+              <a href="#participation">شرکت در مسابقات</a>
+              <a href="#renewal">درخواست ثبت‌نام و تمدید</a>
+              <a href="#payment">پرداخت شهریه</a>
+            </div>
+          </details>
           <Link href="/portal/login" className="public-admin-link">پنل کاربری</Link>
         </nav>
       </header>
@@ -122,6 +132,11 @@ export default function PublicSportsPortalPage() {
           <span className="public-eyebrow">SPORTS DIRECTORY</span>
           <h2>رشته‌ها، هیئت‌ها و مراکز ورزشی</h2>
           <p>اطلاعات تماس عمومی فقط برای مراکزی نمایش داده می‌شود که توسط هیئت منتشر شده باشند.</p>
+        </div>
+        <PublicSportsCatalogue />
+        <div className="public-section-heading public-sports-directory-heading">
+          <h3>هیئت‌ها، باشگاه‌ها و مراکز ورزشی</h3>
+          <p>اطلاعات تکمیلی هر رشته و واحد استانی پس از ثبت و تأیید اطلاعات رسمی در این بخش نمایش داده می‌شود.</p>
         </div>
         <PublicSportsFeed section="directory" />
       </section>
