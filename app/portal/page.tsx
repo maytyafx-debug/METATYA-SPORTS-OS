@@ -48,7 +48,13 @@ export default function PublicSportsPortalPage() {
               <a href="#payment">پرداخت شهریه</a>
             </div>
           </details>
-          <Link href="/portal/login" className="public-admin-link">پنل کاربری</Link>
+          <details className="public-nav-dropdown">
+            <summary className="public-admin-link">پنل کاربری</summary>
+            <div className="public-nav-dropdown-menu">
+              <Link href="/portal/login">ورود ورزشکاران</Link>
+              <Link href="/">ورود مدیران و مسئولان</Link>
+            </div>
+          </details>
         </nav>
       </header>
 
