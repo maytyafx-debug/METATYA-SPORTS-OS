@@ -408,7 +408,6 @@ export default function DashboardPage() {
                 <span>سازمان فعال</span>
                 <select value={tenantId} onChange={(event) => {
                   const nextTenantId = event.target.value;
-                  const activeUserId = memberships[0]?.user_id;
                   if (activeUserId) {
                     const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
                     if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
