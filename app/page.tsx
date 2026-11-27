@@ -94,6 +94,7 @@ export default function DashboardPage() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [activeUserId, setActiveUserId] = useState("");
   const [tenantId, setTenantId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [events, setEvents] = useState<SportEvent[]>([]);
@@ -188,6 +189,7 @@ export default function DashboardPage() {
           router.replace("/login");
           return;
         }
+        if (active) setActiveUserId(user.id);
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
           .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
@@ -202,7 +204,23 @@ export default function DashboardPage() {
         const rows = data as unknown as Membership[];
         if (active) {
           setMemberships(rows);
-          if (rows.length === 1) setTenantId(rows[0].tenant_id);
+          let lastTenantId = "";
+          try {
+            lastTenantId = window.localStorage.getItem("metatya:sports-os:last-tenant:" + user.id) ?? "";
+          } catch {
+            // Storage may be unavailable; organization selection remains usable for this session.
+          }
+          const rememberedMembership = rows.find((item) => item.tenant_id === lastTenantId);
+          if (rememberedMembership) {
+            setTenantId(rememberedMembership.tenant_id);
+          } else if (lastTenantId) {
+            try {
+              window.localStorage.removeItem("metatya:sports-os:last-tenant:" + user.id);
+            } catch {
+              // Ignore unavailable browser storage.
+            }
+          }
+          if (!rememberedMembership && rows.length === 1) setTenantId(rows[0].tenant_id);
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "خطای ارتباط با سرویس");
@@ -389,7 +407,15 @@ export default function DashboardPage() {
                   setResults([]);
                   setStats(null);
                   setStatsError("");
-                  setTenantId(event.target.value);
+                  const nextTenantId = event.target.value;
+                  try {
+                    const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
+                    if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
+                    else window.localStorage.removeItem(storageKey);
+                  } catch {
+                    // Do not block organization switching if browser storage is unavailable.
+                  }
+                  setTenantId(nextTenantId);
                   setMessage("");
                 }}>
                   <option value="">انتخاب سازمان</option>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
+import PublicSportsCatalogue from "./sports-catalogue";
 
 export const metadata = {
   title: "درگاه عمومی ورزش استان ایلام | METATYA SPORT OS",
@@ -16,6 +17,10 @@ const services = [
   { number: "06", title: "پیگیری درخواست", detail: "مشاهده وضعیت درخواست از پنل شخصی ورزشکار.", href: "#tracking" },
   { number: "07", title: "باشگاه‌ها و مراکز", detail: "یافتن مراکز و باشگاه‌های منتشرشده توسط هیئت.", href: "#directory" },
   { number: "08", title: "اماکن و درخواست رزرو", detail: "مشاهده اماکن منتشرشده و ارسال درخواست غیرقطعی.", href: "/portal/facilities" },
+  { number: "09", title: "شرکت در مسابقات", detail: "مشاهده فراخوان‌ها، شرایط و مسیر پیگیری ثبت‌نام مسابقات.", href: "#participation" },
+  { number: "10", title: "درخواست تمدید عضویت", detail: "ارسال و پیگیری درخواست تمدید از پنل اختصاصی ورزشکار.", href: "#renewal" },
+  { number: "11", title: "پرداخت شهریه و هزینه‌ها", detail: "مشاهده وضعیت خدمات پرداخت؛ پرداخت آنلاین پس از فعال‌سازی درگاه.", href: "#payment" },
+  { number: "12", title: "ارتباط با هیئت", detail: "مشاهده راهنمای ارتباط و ارسال درخواست از مسیرهای رسمی.", href: "#contact" },
 ];
 
 export default function PublicSportsPortalPage() {
@@ -26,18 +31,34 @@ export default function PublicSportsPortalPage() {
           <span className="public-brand-mark">M</span>
           <span><strong>METATYA</strong><small>SPORTS PUBLIC PORTAL</small></span>
         </Link>
-        <nav className="public-nav" aria-label="ناوبری درگاه عمومی">
-          <a href="#news">اخبار</a>
-          <a href="#calendar">تقویم مسابقات</a>
-          <a href="#results">نتایج</a>
-          <Link href="/portal/facilities">اماکن ورزشی</Link>
-          <a href="#registration">عضویت</a>
-          <Link href="/portal/login" className="public-admin-link">ورود ورزشکار</Link>
-          <Link href="/login" className="public-admin-link">مدیریت</Link>
+        <nav className="public-nav" aria-label="منوی اصلی وب‌سایت عمومی">
+          <a href="#home">صفحه اصلی</a>
+          <a href="#sports">رشته‌های ورزشی</a>
+          <a href="#news">اخبار و اطلاعیه‌ها</a>
+          <a href="#calendar">مسابقات و رویدادها</a>
+          <a href="#athletes">ورزشکاران</a>
+          <a href="#honors">تالار افتخارات</a>
+          <a href="#contact">ارتباط با ما</a>
+          <details className="public-nav-dropdown">
+            <summary>خدمات کاربران</summary>
+            <div className="public-nav-dropdown-menu">
+              <a href="#registration">ثبت‌نام اولیه</a>
+              <a href="#participation">شرکت در مسابقات</a>
+              <a href="#renewal">درخواست ثبت‌نام و تمدید</a>
+              <a href="#payment">پرداخت شهریه</a>
+            </div>
+          </details>
+          <details className="public-nav-dropdown">
+            <summary className="public-admin-link">پنل کاربری</summary>
+            <div className="public-nav-dropdown-menu">
+              <Link href="/portal/login">ورود ورزشکاران</Link>
+              <Link href="/">ورود مدیران و مسئولان</Link>
+            </div>
+          </details>
         </nav>
       </header>
 
-      <section className="public-hero">
+      <section className="public-hero" id="home">
         <div className="public-hero-copy">
           <span className="public-eyebrow">ILAM PROVINCIAL SPORTS BOARD</span>
           <h1>همراه ورزش استان ایلام؛ از خبر و مسابقه تا خدمات ورزشکاران</h1>
@@ -112,11 +133,16 @@ export default function PublicSportsPortalPage() {
         <PublicSportsFeed section="honors" />
       </section>
 
-      <section className="public-section" id="directory">
+      <section className="public-section" id="sports">
         <div className="public-section-heading">
           <span className="public-eyebrow">SPORTS DIRECTORY</span>
-          <h2>باشگاه‌ها و مراکز ورزشی</h2>
+          <h2>رشته‌ها، هیئت‌ها و مراکز ورزشی</h2>
           <p>اطلاعات تماس عمومی فقط برای مراکزی نمایش داده می‌شود که توسط هیئت منتشر شده باشند.</p>
+        </div>
+        <PublicSportsCatalogue />
+        <div className="public-section-heading public-sports-directory-heading">
+          <h3>هیئت‌ها، باشگاه‌ها و مراکز ورزشی</h3>
+          <p>اطلاعات تکمیلی هر رشته و واحد استانی پس از ثبت و تأیید اطلاعات رسمی در این بخش نمایش داده می‌شود.</p>
         </div>
         <PublicSportsFeed section="directory" />
       </section>
@@ -146,7 +172,7 @@ export default function PublicSportsPortalPage() {
       <section className="public-tracking public-payment" id="payment">
         <div>
           <span className="public-eyebrow">PAYMENTS & RECEIPTS</span>
-          <h2>پرداخت و پیگیری مالی</h2>
+          <h2>پرداخت شهریه و هزینه خدمات</h2>
           <p>بخش پرداخت پس از اتصال درگاه معتبر، ثبت تراکنش، تطبیق مالی و صدور رسید فعال خواهد شد. در حال حاضر پرداخت آنلاین از این صفحه انجام نمی‌شود.</p>
         </div>
         <div className="public-tracking-actions">
@@ -156,10 +182,59 @@ export default function PublicSportsPortalPage() {
         </div>
       </section>
 
+      <section className="public-section" id="athletes">
+        <div className="public-section-heading">
+          <span className="public-eyebrow">ATHLETE INFORMATION & SERVICES</span>
+          <h2>ورزشکاران</h2>
+          <p>اطلاعات عمومی و مجاز ورزشکاران، معرفی دستاوردهای منتشرشده و راهنمای دریافت خدمات. اطلاعات پرونده، تماس و سوابق خصوصی فقط در پنل احرازشده و برای صاحب حساب یا افراد مجاز قابل مشاهده است.</p>
+        </div>
+        <div className="public-service-grid">
+          <a className="public-service-card public-service-link" href="#honors"><span>01</span><h3>معرفی قهرمانان</h3><p>مشاهده افتخارات و نتایج تأییدشده و منتشرشده.</p><small>مشاهده افتخارات ←</small></a>
+          <a className="public-service-card public-service-link" href="/portal/login"><span>02</span><h3>خدمات اختصاصی ورزشکار</h3><p>پیگیری درخواست‌ها و مشاهده اطلاعات مجاز پرونده پس از ورود.</p><small>ورود به پنل کاربری ←</small></a>
+        </div>
+      </section>
+
+      <section className="public-tracking" id="participation">
+        <div>
+          <span className="public-eyebrow">COMPETITION PARTICIPATION</span>
+          <h2>ثبت درخواست شرکت در مسابقات</h2>
+          <p>فراخوان‌ها، شرایط سنی و فنی، مدارک لازم و مهلت ثبت‌نام هر مسابقه باید در صفحه همان رویداد اعلام شود. پس از انتشار فراخوان، مسیر ثبت درخواست همان رویداد از این بخش در دسترس قرار می‌گیرد.</p>
+        </div>
+        <div className="public-tracking-actions">
+          <a className="public-primary-action" href="#calendar">مشاهده مسابقات و فراخوان‌ها</a>
+          <span>ثبت درخواست نهایی فقط مطابق شرایط اعلام‌شده هر مسابقه انجام می‌شود.</span>
+        </div>
+      </section>
+
+      <section className="public-tracking" id="renewal">
+        <div>
+          <span className="public-eyebrow">MEMBERSHIP RENEWAL</span>
+          <h2>درخواست تمدید عضویت</h2>
+          <p>ورزشکاران می‌توانند پس از ورود به پنل اختصاصی، درخواست تمدید عضویت را ارسال و وضعیت بررسی آن را پیگیری کنند.</p>
+        </div>
+        <div className="public-tracking-actions">
+          <Link href="/portal/login" className="public-primary-action">ورود به پنل و درخواست تمدید</Link>
+          <span>مشاهده پرونده و درخواست‌ها فقط پس از احراز هویت امکان‌پذیر است.</span>
+        </div>
+      </section>
+
+      <section className="public-tracking" id="contact">
+        <div>
+          <span className="public-eyebrow">CONTACT THE SPORTS BOARD</span>
+          <h2>ارتباط با هیئت</h2>
+          <p>اطلاعات تماس رسمی، نشانی و ساعات پاسخ‌گویی پس از تأیید و ثبت توسط هیئت در همین بخش منتشر می‌شود. برای شروع فرایند عضویت نیز می‌توانید درخواست خود را از فرم عمومی ارسال کنید.</p>
+        </div>
+        <div className="public-tracking-actions">
+          <a className="public-primary-action" href="#registration">ارسال درخواست عمومی</a>
+          <span>از انتشار شماره تماس یا نشانی تأییدنشده خودداری می‌شود.</span>
+        </div>
+      </section>
+
+
       <footer className="public-footer">
         <Link href="/portal" className="public-brand"><span className="public-brand-mark">M</span><span><strong>METATYA SPORT OS</strong><small>ILAM PROVINCIAL SPORTS BOARD</small></span></Link>
         <span>درگاه عمومی خدمات و اطلاع‌رسانی ورزشی استان ایلام</span>
-        <Link href="/login">ورود به مدیریت داخلی</Link>
+        <Link href="/login">ورود مسئولان هیئت</Link>
       </footer>
     </main>
   );
