@@ -5,12 +5,18 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
-  // Public portal and its narrowly scoped intake endpoint do not require a session.
-  if (path === "/portal" || path.startsWith("/portal/") || (path === "/api/public/sports-inquiries" || path === "/api/public/sports-feed")) {
+  // Public portal routes and password-recovery pages must remain reachable without a session.
+  if (
+    path === "/portal" ||
+    path.startsWith("/portal/") ||
+    path === "/login" ||
+    path.startsWith("/login/") ||
+    path === "/api/public/sports-inquiries" ||
+    path === "/api/public/sports-feed"
+  ) {
     return response;
   }
 
-  // Environment values can contain trailing whitespace or CRLF characters in Termux.
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const key = (
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -31,13 +37,8 @@ export async function middleware(request: NextRequest) {
     (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
     parsedUrl.hostname.length > 0;
 
-  // Do not let a missing or malformed public configuration crash middleware.
-  // Public portal routes remain accessible; the admin login remains reachable.
   if (!validUrl || !key) {
-    if (path !== "/login") {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-    return response;
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   let supabaseResponse = response;
@@ -49,9 +50,9 @@ export async function middleware(request: NextRequest) {
       setAll(items) {
         items.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({ request });
-        items.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
-        );
+        items.forEach(({ name, value, options }) => {
+          supabaseResponse.cookies.set(name, value, options);
+        });
       },
     },
   });
@@ -65,9 +66,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (path === "/login" && user) {
-    const requestedNext = request.nextUrl.searchParams.get("next");
-    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/";
-    return NextResponse.redirect(new URL(destination, request.url));
+    return NextResponse.redirect(new URL("/portal", request.url));
   }
 
   supabaseResponse.headers.set("Cache-Control", "private, no-store");
