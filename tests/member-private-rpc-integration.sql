@@ -163,6 +163,48 @@ END;
 $$;
 RESET ROLE;
 
+-- An active non-admin tenant role must not read or write private envelopes.
+INSERT INTO auth.users (id) VALUES
+  ('20000000-0000-4000-8000-000000000003')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.sports_tenant_memberships
+  (tenant_id, user_id, role, status)
+VALUES
+  ('30000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000003', 'coach', 'active')
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+  SET role = excluded.role, status = excluded.status;
+
+SELECT set_config('request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000003', true);
+SET LOCAL ROLE authenticated;
+DO $
+BEGIN
+  BEGIN
+    PERFORM public.upsert_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000001',
+      decode('aabbccdd','hex'), decode(repeat('99',12),'hex'),
+      decode(repeat('aa',16),'hex'), 1, 'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'active coach unexpectedly wrote a private envelope';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.get_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000001'
+    );
+    RAISE EXCEPTION 'active coach unexpectedly read a private envelope';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$;
+RESET ROLE;
+
 -- Invalid envelope dimensions must be rejected before persistence.
 SET LOCAL ROLE authenticated;
 DO $$
