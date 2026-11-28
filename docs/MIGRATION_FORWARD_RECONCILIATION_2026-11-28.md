@@ -9,7 +9,7 @@
 
 ## 1. Decision
 
-**Do not run the 11 unrecorded repository migrations as a batch. Do not insert or update migration-ledger rows manually. Do not recreate the missing historical migration by guessing its SQL.**
+**Do not run the 11 unrecorded repository migrations as a batch. Do not insert or update migration-ledger rows manually. The historical source for live version 20261128051545 has been recovered exactly; preserve it unchanged.**
 
 The live database has 49 recorded versions. The audited branch now contains 60 timestamped SQL files. Eleven repository versions are absent from the live ledger. The one live version whose source was previously missing (20261128051545) has now been recovered verbatim from PostgreSQL logs and restored to the repository. Some missing repository migrations are proposals, not historical migrations; some are security hardening; one introduces the volleyball operational schema.
 
@@ -106,7 +106,7 @@ The current source routes were re-read:
 
 This matches the narrow `service_role` member projection proposed in 28150000 (`id, tenant_id, full_name`) for these two routes. It does not replace a full inventory of scripts, external clients, integrations, or other service-role consumers.
 
-## 4. The unmatched live migration: 20261128051545
+## 4. Recovered live migration source: 20261128051545
 
 The live ledger contains:
 - version: `20261128051545`
@@ -157,7 +157,7 @@ No plaintext value was selected or returned by this audit.
 ### Gate B — isolated PostgreSQL 17 replay
 1. Build a disposable local PostgreSQL 17 instance; do not create a paid Supabase branch without separate cost approval.
 2. Replay the 49 recorded source migrations in exact version order, including the already documented history bridge fixture only in test setup (never as a production migration).
-3. Because source 51545 is missing, do not invent it. Model its *observed live schema effects* as a clearly labelled test fixture in a separate replay setup, not as a historical migration.
+3. Replay the restored 51545 SQL as the exact historical migration after the previously documented history-bridge fixture needed to model the unrecorded tenant_id schema precondition. Keep that bridge test-only; do not replace the recovered 51545 source with a schema-effects fixture.
 4. Replay candidate migrations in dependency order only after checking their preconditions.
 5. Run SQL assertions for tables, columns, constraints, indexes, triggers, functions, ownership, search_path, grants, RLS, Storage policies and tenant isolation.
 6. Compare the replay catalog with the fresh live snapshot; record every difference as matched, missing, extra or divergent.
