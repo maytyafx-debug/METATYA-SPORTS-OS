@@ -92,6 +92,7 @@ const plannedModules: Record<string, { description: string; status: string }> = 
 export default function DashboardPage() {
   const router = useRouter();
   const tenantRequestId = useRef(0);
+  const activeTenantId = useRef("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -177,7 +178,7 @@ export default function DashboardPage() {
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
     ]);
-    if (activeRequestId !== tenantRequestId.current || requestedTenantId !== tenantId) return;
+    if (activeRequestId !== tenantRequestId.current || requestedTenantId !== activeTenantId.current) return;
     setMembers(memberPayload.members ?? []);
     setEvents(eventPayload.events ?? []);
     setResults(resultPayload.results ?? []);
@@ -216,6 +217,7 @@ export default function DashboardPage() {
           }
           const rememberedMembership = rows.find((item) => item.tenant_id === lastTenantId);
           if (rememberedMembership) {
+            activeTenantId.current = rememberedMembership.tenant_id;
             setTenantId(rememberedMembership.tenant_id);
           } else if (lastTenantId) {
             try {
@@ -224,7 +226,7 @@ export default function DashboardPage() {
               // Ignore unavailable browser storage.
             }
           }
-          if (!rememberedMembership && rows.length === 1) setTenantId(rows[0].tenant_id);
+          if (!rememberedMembership && rows.length === 1) { activeTenantId.current = rows[0].tenant_id; setTenantId(rows[0].tenant_id); }
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "خطای ارتباط با سرویس");
@@ -423,6 +425,7 @@ export default function DashboardPage() {
                 <select value={tenantId} onChange={(event) => {
                   const nextTenantId = event.target.value;
                   tenantRequestId.current += 1;
+                  activeTenantId.current = nextTenantId;
                   setMessage("");
                   setResultMember("");
                   setResultEvent("");
