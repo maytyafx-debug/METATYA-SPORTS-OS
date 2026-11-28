@@ -12,6 +12,7 @@ DECLARE
   v_force boolean;
   v_select_policy_count integer;
   v_policy_qual text;
+  v_role text;
 BEGIN
   IF v_rel IS NULL THEN
     RAISE EXCEPTION 'legacy relation public.sports_member_private is missing';
@@ -67,6 +68,20 @@ BEGIN
     RAISE EXCEPTION 'legacy SELECT policy is not visibly constrained to active tenant owner/admin';
   END IF;
 
+  IF (SELECT count(*) FROM pg_policies p
+      WHERE p.schemaname='public' AND p.tablename='sports_member_private'
+        AND p.roles @> ARRAY['authenticated'::name]
+        AND p.cmd IN ('SELECT','INSERT','UPDATE','DELETE')) <> 4
+     OR EXISTS (
+       SELECT 1 FROM pg_policies p
+       WHERE p.schemaname='public' AND p.tablename='sports_member_private'
+         AND p.roles @> ARRAY['authenticated'::name]
+         AND p.cmd IN ('SELECT','INSERT','UPDATE','DELETE')
+         AND position('has_active_tenant_role' in coalesce(p.qual,'') || coalesce(p.with_check,'')) = 0
+     ) THEN
+    RAISE EXCEPTION 'legacy DML policies are missing or not tenant-role guarded';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger t
     WHERE t.tgrelid = v_rel
@@ -78,23 +93,25 @@ BEGIN
   END IF;
 
   IF to_regclass('private.sports_member_private') IS NOT NULL THEN
-    IF has_table_privilege('authenticated', 'private.sports_member_private', 'SELECT')
-       OR has_table_privilege('authenticated', 'private.sports_member_private', 'INSERT')
-       OR has_table_privilege('authenticated', 'private.sports_member_private', 'UPDATE')
-       OR has_table_privilege('authenticated', 'private.sports_member_private', 'DELETE')
-       OR has_table_privilege('service_role', 'private.sports_member_private', 'SELECT')
-       OR has_table_privilege('service_role', 'private.sports_member_private', 'INSERT')
-       OR has_table_privilege('service_role', 'private.sports_member_private', 'UPDATE')
-       OR has_table_privilege('service_role', 'private.sports_member_private', 'DELETE')
-       OR has_table_privilege('anon', 'private.sports_member_private', 'SELECT')
-       OR has_column_privilege('authenticated', 'private.sports_member_private', 'encrypted_payload', 'SELECT')
-       OR has_column_privilege('authenticated', 'private.sports_member_private', 'nonce', 'SELECT')
-       OR has_column_privilege('authenticated', 'private.sports_member_private', 'auth_tag', 'SELECT')
-       OR has_column_privilege('service_role', 'private.sports_member_private', 'encrypted_payload', 'SELECT')
-       OR has_column_privilege('service_role', 'private.sports_member_private', 'nonce', 'SELECT')
-       OR has_column_privilege('service_role', 'private.sports_member_private', 'auth_tag', 'SELECT') THEN
-      RAISE EXCEPTION 'API role has direct privilege on encrypted sidecar';
-    END IF;
+    FOREACH v_role IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+      IF has_table_privilege(v_role, 'private.sports_member_private', 'SELECT')
+         OR has_table_privilege(v_role, 'private.sports_member_private', 'INSERT')
+         OR has_table_privilege(v_role, 'private.sports_member_private', 'UPDATE')
+         OR has_table_privilege(v_role, 'private.sports_member_private', 'DELETE')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'encrypted_payload', 'SELECT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'nonce', 'SELECT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'auth_tag', 'SELECT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'key_version', 'SELECT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'encryption_algorithm', 'SELECT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'encrypted_payload', 'INSERT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'nonce', 'INSERT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'auth_tag', 'INSERT')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'encrypted_payload', 'UPDATE')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'nonce', 'UPDATE')
+         OR has_column_privilege(v_role, 'private.sports_member_private', 'auth_tag', 'UPDATE') THEN
+        RAISE EXCEPTION '% has direct privilege on encrypted sidecar', v_role;
+      END IF;
+    END LOOP;
   ELSE
     RAISE EXCEPTION 'encrypted sidecar private.sports_member_private is missing';
   END IF;
