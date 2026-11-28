@@ -68,7 +68,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM public.sports_specialist_profile_history h
-    WHERE coalesce(h.old_data, '{}'::jsonb) ?| ARRAY['phone','birth_date']
+    WHERE coalesce(h.old_data, '{}'::jsonb) ?| ARRAY['phone','birth_date','membership_number']
        OR coalesce(h.new_data, '{}'::jsonb) ?| ARRAY['phone','birth_date','membership_number']
   ) THEN
     RAISE EXCEPTION 'historical specialist audit rows still contain private phone/birth_date/membership_number keys';
