@@ -18,6 +18,7 @@ const statusLabel: Record<string, string> = {
 
 export default function AthleteAccountPage() {
   const tenantRequestId = useRef(0);
+  const activeTenantId = useRef("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [member, setMember] = useState<Member | null>(null);
@@ -30,9 +31,9 @@ export default function AthleteAccountPage() {
   const [linked, setLinked] = useState(false);
   const [managementAccess, setManagementAccess] = useState(false);
 
-  const apiFetch = useCallback(async (method = "GET", body?: unknown): Promise<Payload> => {
-    if (!tenantId) throw new Error("ابتدا سازمان را انتخاب کنید.");
-    const headers = new Headers({ "x-tenant-id": tenantId });
+  const apiFetch = useCallback(async (method = "GET", body?: unknown, requestedTenantId = tenantId): Promise<Payload> => {
+    if (!requestedTenantId) throw new Error("ابتدا سازمان را انتخاب کنید.");
+    const headers = new Headers({ "x-tenant-id": requestedTenantId });
     if (body !== undefined) headers.set("Content-Type", "application/json");
     const response = await fetch("/api/sports/member-self-service", {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store",
@@ -46,9 +47,9 @@ export default function AthleteAccountPage() {
     return payload;
   }, [tenantId]);
 
-  const load = useCallback(async (requestId = tenantRequestId.current) => {
-    const payload = await apiFetch();
-    if (requestId !== tenantRequestId.current) return;
+  const load = useCallback(async (requestedTenantId = activeTenantId.current, requestId = tenantRequestId.current) => {
+    const payload = await apiFetch("GET", undefined, requestedTenantId);
+    if (requestId !== tenantRequestId.current || requestedTenantId !== activeTenantId.current) return;
     setLinked(Boolean(payload.linked));
     setMember(payload.member ?? null);
     setRequests(payload.renewalRequests ?? []);
@@ -77,7 +78,7 @@ export default function AthleteAccountPage() {
         if (active) {
           setMemberships(athleteRows);
           setManagementAccess(hasManagementRole && athleteRows.length === 0);
-          if (athleteRows.length === 1) setTenantId(athleteRows[0].tenant_id);
+          if (athleteRows.length === 1) { activeTenantId.current = athleteRows[0].tenant_id; setTenantId(athleteRows[0].tenant_id); }
           if (!athleteRows.length && !hasManagementRole) {
             setMessage("حساب شما هنوز به‌عنوان عضو ورزشکار در سازمانی ثبت نشده است.");
           }
@@ -94,13 +95,14 @@ export default function AthleteAccountPage() {
 
   useEffect(() => {
     const requestId = ++tenantRequestId.current;
+    activeTenantId.current = tenantId;
     setLinked(false);
     setMember(null);
     setRequests([]);
     setCompetitionResults([]);
     setMessage("");
     if (!tenantId) return;
-    void load(requestId).catch((error) => {
+    void load(tenantId, requestId).catch((error) => {
       if (requestId === tenantRequestId.current) {
         setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
       }
@@ -115,10 +117,13 @@ export default function AthleteAccountPage() {
     setBusy(true);
     setMessage("");
     try {
-      const payload = await apiFetch("POST", { note });
+      const requestId = tenantRequestId.current;
+      const requestedTenantId = activeTenantId.current;
+      const payload = await apiFetch("POST", { note }, requestedTenantId);
+      if (requestId !== tenantRequestId.current || requestedTenantId !== activeTenantId.current) return;
       setNote("");
-      await load();
-      setMessage(payload.message || "درخواست ثبت شد.");
+      await load(requestedTenantId, requestId);
+      if (requestId === tenantRequestId.current) setMessage(payload.message || "درخواست ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت درخواست ناموفق بود.");
     } finally {
@@ -142,7 +147,7 @@ export default function AthleteAccountPage() {
             <div className="form-actions"><Link className="button button-primary" href="/">ورود به سامانه مدیریت</Link></div>
           </div>
         ) : <>
-        {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { tenantRequestId.current += 1; setLinked(false); setMember(null); setRequests([]); setCompetitionResults([]); setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
+        {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { tenantRequestId.current += 1; activeTenantId.current = event.target.value; setLinked(false); setMember(null); setRequests([]); setCompetitionResults([]); setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
         {tenantId && linked && member && <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBER PROFILE</span><h2>خلاصه پرونده</h2></div><span className="status-chip">{statusLabel[member.status] ?? member.status}</span></div>
