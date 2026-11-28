@@ -42,7 +42,7 @@ SELECT private.upsert_sports_member_private_envelope(
 );
 RESET ROLE;
 
-DO $
+DO $$
 DECLARE
   v_history jsonb;
 BEGIN
@@ -75,7 +75,7 @@ BEGIN
     RAISE EXCEPTION 'encrypted RPC audit did not retain actor metadata safely';
   END IF;
 END;
-$;
+$$;
 
 SELECT set_config('request.jwt.claim.sub',
   '20000000-0000-4000-8000-000000000002', true);
@@ -96,4 +96,46 @@ BEGIN
 END;
 $$;
 RESET ROLE;
+
+-- An authorized tenant admin must still be rejected when the member belongs
+-- to a different tenant, even when the caller is authorized for the supplied tenant.
+SELECT set_config('request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001', true);
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM private.upsert_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+      decode('aabbccdd','hex'), decode(repeat('55',12),'hex'),
+      decode(repeat('66',16),'hex'), 1, 'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'cross-tenant member reference unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+
+-- Invalid envelope dimensions must be rejected before persistence.
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM private.upsert_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000001',
+      decode('aabbccdd','hex'), decode(repeat('77',11),'hex'),
+      decode(repeat('88',16),'hex'), 1, 'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid nonce length unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+
 ROLLBACK;
