@@ -36,7 +36,7 @@ type RouteContext = { params: Promise<{ memberId: string }> };
 
 export async function GET(request: NextRequest, route: RouteContext) {
   const auth = await authorizedContext(request);
-  if (auth.response) return auth.response;
+  if ("response" in auth) return auth.response;
   const { context } = auth;
   const { memberId } = await route.params;
   if (!UUID.test(memberId)) return NextResponse.json({ error: "شناسه عضو معتبر نیست." }, { status: 400, headers: noStore });
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest, route: RouteContext) {
 
 export async function PUT(request: NextRequest, route: RouteContext) {
   const auth = await authorizedContext(request);
-  if (auth.response) return auth.response;
+  if ("response" in auth) return auth.response;
   const { context } = auth;
   const { memberId } = await route.params;
   if (!UUID.test(memberId)) return NextResponse.json({ error: "شناسه عضو معتبر نیست." }, { status: 400, headers: noStore });

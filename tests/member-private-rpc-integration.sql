@@ -100,7 +100,7 @@ RESET ROLE;
 -- The same authenticated tenant admin can retrieve the envelope through the
 -- public PostgREST RPC; the raw bytes are never selected from the private table.
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 DECLARE
   v_envelope record;
 BEGIN
@@ -109,21 +109,24 @@ BEGIN
     '30000000-0000-4000-8000-000000000001',
     '40000000-0000-4000-8000-000000000001'
   );
-  IF NOT FOUND OR v_envelope.encrypted_payload <> decode('aabbccdd','hex')
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'authorized read RPC returned no envelope';
+  END IF;
+  IF v_envelope.encrypted_payload <> decode('aabbccdd','hex')
      OR octet_length(v_envelope.nonce) <> 12
      OR octet_length(v_envelope.auth_tag) <> 16
      OR v_envelope.key_version <> 1 THEN
-    RAISE EXCEPTION 'authorized read RPC did not return the persisted envelope';
+    RAISE EXCEPTION 'authorized read RPC returned an unexpected envelope';
   END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- A different tenant admin cannot read the first tenant's envelope.
 SELECT set_config('request.jwt.claim.sub',
   '20000000-0000-4000-8000-000000000002', true);
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM * FROM public.get_sports_member_private_envelope(
@@ -135,7 +138,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- An authorized tenant admin must still be rejected when the member belongs
