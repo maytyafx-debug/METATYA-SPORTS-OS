@@ -69,6 +69,7 @@ test("decrypts historical key versions during rotation", () => {
 });
 
 test("rejects malformed payloads and invalid key material", () => {
+  process.env.SPORTS_MEMBER_PRIVATE_ACTIVE_KEY_VERSION = "1";
   assert.throws(() => encryptMemberPrivate({ phone: 4 as unknown as string, birth_date: null }, tenantA, memberA));
   const encrypted = encryptMemberPrivate({ phone: null, birth_date: null }, tenantA, memberA);
   const validKey = process.env.SPORTS_MEMBER_PRIVATE_KEY_V1;
