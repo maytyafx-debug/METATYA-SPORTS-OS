@@ -133,6 +133,44 @@ BEGIN
     RAISE EXCEPTION 'obsolete direct INSERT policy remains on member history';
   END IF;
 
+  -- The encrypted write RPC must derive actor identity from auth.uid(),
+  -- enforce tenant owner/admin membership, and remain unavailable to anon/service_role.
+  IF to_regprocedure('private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)') IS NULL THEN
+    RAISE EXCEPTION 'authenticated encrypted member-private write RPC is missing';
+  END IF;
+
+  IF NOT has_function_privilege(
+       'authenticated',
+       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION 'encrypted member-private RPC execute ACL is not least-privilege';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_roles r ON r.oid = p.proowner
+    WHERE n.nspname='private'
+      AND p.proname='upsert_sports_member_private_envelope'
+      AND r.rolname='postgres'
+      AND p.prosecdef
+      AND 'search_path=pg_catalog' = ANY (p.proconfig)
+  ) THEN
+    RAISE EXCEPTION 'encrypted member-private RPC must be postgres-owned SECURITY DEFINER with fixed search_path';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid='public.sports_member_history'::regclass
