@@ -37,7 +37,7 @@ begin
   if p_member_id is null then
     raise exception 'Member identifier is required' using errcode = '22023';
   end if;
-  if p_kind not in ('athlete','coach','referee') then
+  if p_kind is null or p_kind not in ('athlete','coach','referee') then
     raise exception 'Invalid specialist type' using errcode = '22023';
   end if;
   if p_full_name is null or length(trim(p_full_name)) < 2 or length(trim(p_full_name)) > 150 then
@@ -88,8 +88,14 @@ begin
     if p_profile - array['code','grade','permitted_sports','valid_until','status']::text[] <> '{}'::jsonb then
       raise exception 'Unsupported referee profile field' using errcode = '22023';
     end if;
-    if p_profile ? 'permitted_sports' and jsonb_typeof(p_profile->'permitted_sports') <> 'array' then
-      raise exception 'permitted_sports must be an array' using errcode = '22023';
+    if p_profile ? 'permitted_sports' and (
+      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
+      or exists (
+        select 1 from jsonb_array_elements(p_profile->'permitted_sports') item
+        where jsonb_typeof(item) <> 'string'
+      )
+    ) then
+      raise exception 'permitted_sports must be an array of strings' using errcode = '22023';
     end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
