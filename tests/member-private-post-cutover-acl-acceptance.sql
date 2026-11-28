@@ -42,6 +42,34 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema='public' AND table_name='sports_member_private'
+      AND grantee IN ('anon','authenticated','service_role')
+      AND privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+  ) THEN
+    RAISE EXCEPTION 'information_schema still reports direct API-role grants on legacy table';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema='private' AND table_name='sports_member_private'
+      AND grantee IN ('anon','authenticated','service_role')
+      AND privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+  ) THEN
+    RAISE EXCEPTION 'information_schema still reports direct API-role grants on encrypted sidecar';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies p
+    WHERE p.schemaname='public' AND p.tablename='sports_member_private'
+      AND p.cmd IN ('SELECT','ALL')
+      AND (p.roles @> ARRAY['authenticated'::name]
+           OR p.roles @> ARRAY['anon'::name]
+           OR p.roles @> ARRAY['public'::name])
+  ) THEN
+    RAISE EXCEPTION 'legacy direct-read RLS policy remains after cutover';
+  END IF;
+
   -- PUBLIC grants are represented by grantee OID 0 in ACL catalogs.
   IF EXISTS (
     SELECT 1
