@@ -35,7 +35,7 @@ A follow-up migration now redacts these keys from new audit snapshots and retain
 
 The database function `public.create_sports_specialist(uuid,text,text,text,text,jsonb)` is SECURITY INVOKER, accepts `p_phone`, and inserts into `sports_members.phone`. The tenant-security migration revoked authenticated INSERT on that private column and restored INSERT only for non-private directory columns. Consequently, the function's current insert contract is incompatible with the column ACL and is expected to fail for authenticated callers.
 
-No call to this RPC was found in the reviewed API routes and portal pages. Do not restore the old plaintext grant to make it work. A future server-side creation flow must create the non-private member/profile first and send the phone through the encrypted private API, or redesign the RPC contract without accepting plaintext.
+No call to this RPC was found in the reviewed API routes and portal pages. Do not restore the old plaintext grant to make it work. The new atomic encrypted specialist-creation RPC and server route described below replace this contract; the legacy function's EXECUTE privilege is revoked by the new migration.
 
 ### 4. Public inquiry contact details are a separate PII domain
 
@@ -53,3 +53,21 @@ Public inquiry flows store applicant and guardian contact phone fields in their 
 ## Execution boundary
 
 This inventory and its test/migration additions are repository changes only. No live SQL, ACL mutation, data backfill, historical cleanup, merge, or deployment was performed. PostgreSQL execution remains pending.
+
+## New atomic specialist-creation path (repository implementation)
+
+The following implementation was added to this branch:
+
+- `app/api/sports/specialists/route.ts` exposes a server-only POST route for athlete, coach, and referee creation. It resolves the active tenant from the authenticated session, permits only owner/admin, rejects unknown input keys, validates the profile and private payload, and returns no-store responses.
+- The route generates the member UUID before encryption. The Node.js AES-256-GCM helper binds the ciphertext to both tenant ID and this exact member ID as associated data. Missing key configuration fails closed before any database write.
+- `public.create_sports_specialist_encrypted(...)` accepts the pre-generated member UUID, non-private directory/profile fields, and ciphertext envelope only. It accepts no plaintext phone or birth-date argument. It verifies `auth.uid()`, active owner/admin membership, specialist kind, allowed profile keys, and envelope dimensions.
+- The RPC inserts the member row, specialist profile, and encrypted private sidecar in one PostgreSQL transaction. A failure at any step rolls back all three writes. The athlete profile's legacy `phone` and `birth_date` columns are not written and remain NULL for newly created records.
+- The RPC revokes EXECUTE on the legacy plaintext-phone `create_sports_specialist` function for PUBLIC, anon, authenticated, and service_role. No plaintext column grants are restored.
+- `tests/member-private-specialist-create-integration.sql` covers successful atomic creation, NULL legacy athlete private columns, envelope persistence, coach denial, cross-tenant denial, and legacy RPC execute revocation. The test uses transaction rollback.
+
+## Remaining work and verification limits
+
+- The new route creates specialist records atomically; editing existing specialist profile fields remains a separate follow-up.
+- Historical plaintext already copied into `sports_athlete_profiles` and old audit snapshots is not migrated or deleted by this change.
+- The SQL integration test has been added but has **not** been executed against PostgreSQL 17. GitHub Actions currently has the previously documented runner-allocation failure, and no local PostgreSQL server is available in this work session.
+- No Supabase live SQL, data backfill, merge, or deployment was performed. The new RPC is not active in the live database until a separately approved migration is applied.
