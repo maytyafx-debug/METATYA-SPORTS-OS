@@ -33,8 +33,8 @@ BEGIN
     RAISE EXCEPTION 'anon/service_role must not have legacy table SELECT';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.sports_members', 'phone', 'SELECT')
-     OR NOT has_column_privilege('authenticated', 'public.sports_members', 'birth_date', 'SELECT') THEN
+  IF has_column_privilege('authenticated', 'public.sports_members', 'phone', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.sports_members', 'birth_date', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated unexpectedly retains private plaintext access on general member directory';
   END IF;
 
