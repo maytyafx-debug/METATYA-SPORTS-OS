@@ -53,6 +53,27 @@ BEGIN
     RAISE EXCEPTION 'service_role member-history privileges are not SELECT-only';
   END IF;
 
+  -- Table-level REVOKE does not clear independent column ACLs.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    WHERE a.attrelid='public.sports_member_history'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND (
+        has_column_privilege('anon', a.attrelid, a.attname, 'INSERT') OR
+        has_column_privilege('anon', a.attrelid, a.attname, 'UPDATE') OR
+        has_column_privilege('anon', a.attrelid, a.attname, 'REFERENCES') OR
+        has_column_privilege('authenticated', a.attrelid, a.attname, 'INSERT') OR
+        has_column_privilege('authenticated', a.attrelid, a.attname, 'UPDATE') OR
+        has_column_privilege('authenticated', a.attrelid, a.attname, 'REFERENCES') OR
+        has_column_privilege('service_role', a.attrelid, a.attname, 'INSERT') OR
+        has_column_privilege('service_role', a.attrelid, a.attname, 'UPDATE') OR
+        has_column_privilege('service_role', a.attrelid, a.attname, 'REFERENCES')
+      )
+  ) THEN
+    RAISE EXCEPTION 'member-history column-level mutation privileges remain';
+  END IF;
+
   IF has_table_privilege('anon','private.sports_member_private','SELECT')
      OR has_table_privilege('anon','private.sports_member_private','INSERT')
      OR has_table_privilege('anon','private.sports_member_private','UPDATE')
