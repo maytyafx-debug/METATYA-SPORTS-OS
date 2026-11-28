@@ -165,3 +165,32 @@ The main dump's previously recorded SHA-256 is `627390e725c24e65a58069da81196e5f
 ### Updated release decision
 
 **Production remains NO-GO.** Backup files are now confirmed present on the owner's device, but the existing restore-test log has not yet been inspected and a reproducible isolated PostgreSQL 17 restore is not evidenced in this workspace. The latest CI and migration-replay runs are failures with unavailable job steps/logs. Live schema and ACL defects remain unresolved. No Production DDL/DML, grant/revoke, migration-ledger write, merge, deployment, or paid Supabase resource creation is authorized or performed by this addendum.
+
+
+## Historical local validation evidence supplied by project owner — 2026-11-28
+
+The project owner supplied the complete contents of `final-test-20261118-153453.log`. This is historical local validation evidence from Git branch `feat/sports-os-integrated-management-v1`, not a CI run for PR #37's current head.
+
+### Reported successful checks
+
+- `npm run typecheck` completed with `tsc --noEmit`.
+- `npm run test:security` completed and printed: `METATYA Sports OS static security checks passed.`
+- `npm run test:demo` completed and printed: `METATYA Sports OS demo validation passed.`
+- `npm run build` completed using Next.js 15.5.29.
+- Static page generation completed for 14/14 pages.
+- The report lists the home page, login, members, auth callback, middleware, and the displayed API routes as generated successfully.
+- Build output contained a compilation warning. The owner describes it as a non-blocking Edge Runtime warning; the supplied excerpt itself does not include the warning's detailed text, so its exact cause remains unverified.
+
+### Evidence scope and limits
+
+This log is useful positive evidence that the named local checks and build passed on the recorded historical branch at the time the log was generated. It does not establish:
+- that the same source revision is the current PR #37 head;
+- that GitHub Actions on PR #37 passed (the latest recorded CI and migration-replay jobs are completed/failure and expose no steps/logs);
+- that migrations replay cleanly against a disposable PostgreSQL 17 database;
+- that a real backup restore completed successfully;
+- that live tenant isolation, effective grants, audit capture, private-sidecar behavior, storage objects, or end-to-end browser workflows have passed acceptance;
+- that production environment variables, domains, secrets, monitoring, backups, and rollback procedures are verified.
+
+### Updated release assessment
+
+The historical local TypeScript/static-security/demo/build checks are now recorded as passed evidence for their reported branch and run. They do not override the outstanding database, migration, restore, current-commit CI, and production-readiness blockers. **Production remains NO-GO pending those gates and the project owner's explicit release approval.** No Production action was performed or authorized by this evidence.
