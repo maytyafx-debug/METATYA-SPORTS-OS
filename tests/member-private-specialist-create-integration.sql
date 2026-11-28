@@ -1,0 +1,141 @@
+\set ON_ERROR_STOP on
+-- Integration coverage for atomic specialist creation. All fixtures roll back.
+BEGIN;
+
+INSERT INTO auth.users (id) VALUES
+ ('21000000-0000-4000-8000-000000000001'),
+ ('21000000-0000-4000-8000-000000000002'),
+ ('21000000-0000-4000-8000-000000000003')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.sports_tenants (id,name,slug,status) VALUES
+ ('31000000-0000-4000-8000-000000000001','Specialist Tenant A','specialist-tenant-a','active'),
+ ('31000000-0000-4000-8000-000000000002','Specialist Tenant B','specialist-tenant-b','active')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.sports_tenant_memberships (tenant_id,user_id,role,status) VALUES
+ ('31000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000001','admin','active'),
+ ('31000000-0000-4000-8000-000000000002','21000000-0000-4000-8000-000000000002','admin','active'),
+ ('31000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000003','coach','active')
+ON CONFLICT (tenant_id,user_id) DO UPDATE SET role=excluded.role,status=excluded.status;
+
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  v_created record;
+BEGIN
+  SELECT * INTO v_created
+  FROM public.create_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000001',
+    '31000000-0000-4000-8000-000000000001',
+    'athlete',
+    'Atomic Specialist Athlete',
+    'volleyball',
+    '{"code":"ATH-001","gender":"unspecified","county":"Ilam","status":"active"}'::jsonb,
+    decode('aabbccdd','hex'),
+    decode(repeat('11',12),'hex'),
+    decode(repeat('22',16),'hex'),
+    1,
+    'AES-256-GCM'
+  );
+
+  IF v_created.member_id <> '41000000-0000-4000-8000-000000000001'
+     OR v_created.profile_id IS NULL OR v_created.profile_type <> 'athlete' THEN
+    RAISE EXCEPTION 'atomic specialist RPC returned unexpected identifiers';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_members
+    WHERE id='41000000-0000-4000-8000-000000000001'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND full_name='Atomic Specialist Athlete'
+  ) THEN
+    RAISE EXCEPTION 'member directory row was not created';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_athlete_profiles
+    WHERE member_id='41000000-0000-4000-8000-000000000001'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND athlete_code='ATH-001'
+      AND phone IS NULL AND birth_date IS NULL
+  ) THEN
+    RAISE EXCEPTION 'athlete profile missing or contains plaintext private fields';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.sports_member_private
+    WHERE member_id='41000000-0000-4000-8000-000000000001'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND encrypted_payload=decode('aabbccdd','hex')
+      AND octet_length(nonce)=12 AND octet_length(auth_tag)=16
+      AND key_version=1 AND encryption_algorithm='AES-256-GCM'
+  ) THEN
+    RAISE EXCEPTION 'encrypted private sidecar was not created atomically';
+  END IF;
+END;
+$$;
+
+-- A coach cannot create a specialist even when supplying a valid envelope.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000003',true);
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000002',
+      '31000000-0000-4000-8000-000000000001',
+      'athlete','Forbidden Coach Create','volleyball','{}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('33',12),'hex'),
+      decode(repeat('44',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'coach specialist creation unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+
+-- A tenant-A admin cannot create into tenant B.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000003',
+      '31000000-0000-4000-8000-000000000002',
+      'athlete','Cross Tenant Create','volleyball','{}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('55',12),'hex'),
+      decode(repeat('66',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'cross-tenant specialist creation unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+
+-- The legacy plaintext-phone RPC must no longer be executable by authenticated.
+DO $$
+BEGIN
+  IF has_function_privilege(
+    'authenticated',
+    'public.create_sports_specialist(uuid,text,text,text,text,jsonb)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'legacy plaintext specialist RPC remains executable';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+ROLLBACK;
