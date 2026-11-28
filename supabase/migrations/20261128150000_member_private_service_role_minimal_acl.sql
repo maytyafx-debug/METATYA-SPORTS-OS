@@ -6,8 +6,29 @@ begin;
 -- The two account-management routes need only these directory identifiers.
 -- Remove broad table grants, then restore the narrow read contract.
 revoke all privileges on table public.sports_members from service_role;
-revoke all privileges (phone, birth_date)
-  on table public.sports_members from service_role;
+
+-- Column ACLs are independent of table ACLs. Clear every existing member-column
+-- grant (including columns added by later migrations), then restore only the
+-- three read-only directory columns required by the account-management routes.
+do $
+declare
+  v_column record;
+begin
+  for v_column in
+    select a.attname
+    from pg_attribute a
+    where a.attrelid = 'public.sports_members'::regclass
+      and a.attnum > 0
+      and not a.attisdropped
+  loop
+    execute format(
+      'revoke all privileges (%I) on table public.sports_members from service_role',
+      v_column.attname
+    );
+  end loop;
+end;
+$;
+
 grant select (id, tenant_id, full_name)
   on table public.sports_members to service_role;
 
