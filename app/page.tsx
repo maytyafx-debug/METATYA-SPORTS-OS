@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -91,6 +91,7 @@ const plannedModules: Record<string, { description: string; status: string }> = 
 
 export default function DashboardPage() {
   const router = useRouter();
+  const tenantRequestId = useRef(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -168,16 +169,19 @@ export default function DashboardPage() {
     return payload;
   }, [tenantId, router]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (requestId?: number) => {
+    const activeRequestId = requestId ?? ++tenantRequestId.current;
+    const requestedTenantId = tenantId;
     const [memberPayload, eventPayload, resultPayload] = await Promise.all([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
     ]);
+    if (activeRequestId !== tenantRequestId.current || requestedTenantId !== tenantId) return;
     setMembers(memberPayload.members ?? []);
     setEvents(eventPayload.events ?? []);
     setResults(resultPayload.results ?? []);
-  }, [apiFetch]);
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -253,12 +257,22 @@ export default function DashboardPage() {
   }, [tenantId, apiFetch]);
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId) {
+      tenantRequestId.current += 1;
+      setMembers([]); setEvents([]); setResults([]);
+      return;
+    }
+    const requestId = ++tenantRequestId.current;
     let active = true;
-    void loadData().catch((error) => {
-      if (active) setMessage(error instanceof Error ? error.message : "خطای دریافت اطلاعات");
+    void loadData(requestId).catch((error) => {
+      if (active && requestId === tenantRequestId.current) {
+        setMessage(error instanceof Error ? error.message : "خطای دریافت اطلاعات");
+      }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (tenantRequestId.current === requestId) tenantRequestId.current += 1;
+    };
   }, [tenantId, loadData]);
 
   async function post(path: string, body: unknown) {
@@ -408,6 +422,10 @@ export default function DashboardPage() {
                 <span>سازمان فعال</span>
                 <select value={tenantId} onChange={(event) => {
                   const nextTenantId = event.target.value;
+                  tenantRequestId.current += 1;
+                  setMessage("");
+                  setResultMember("");
+                  setResultEvent("");
                   if (activeUserId) {
                     const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
                     if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
