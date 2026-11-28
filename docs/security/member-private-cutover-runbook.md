@@ -146,3 +146,24 @@ Limitations and follow-up:
 - The upload endpoint currently accepts PDFs in the same private bucket; the reviewed public listing does not expose document paths. A separate authenticated document-download workflow should be implemented and tested before documents are presented as a user-facing feature.
 - This review covers repository-tracked application code and migrations only. It does not establish the absence of manually created buckets, external clients, or old deployed clients outside this repository.
 - No live Storage policy, object, bucket, database, or production deployment was changed.
+
+## Management report, CSV export, and print/download privacy review
+
+The report feature currently exposes `GET /api/sports/reports` with JSON and CSV formats only; the reviewed application tree contains no server-side Excel/XLSX or PDF report export endpoint and no dedicated print route for management reports.
+
+Verified source-level controls:
+- The report API resolves the request tenant server-side and permits only `owner`, `admin`, or `staff`.
+- Member, event, result, facility, and booking aggregate queries are each constrained by the resolved `context.tenantId`; the browser-provided `x-tenant-id` is only an input to tenant resolution and is not used as a database filter directly.
+- The report selects counts only and emits aggregate totals/status counts. It does not select member names, phone numbers, birth dates, encrypted private payloads, or member-private sidecar rows.
+- Both JSON and CSV responses use `Cache-Control: private, no-store`. The browser requests the API with `cache: no-store` and downloads the CSV blob returned by that API.
+- CSV output uses fixed server-authored labels and numeric aggregate values; user-supplied strings are not interpolated into CSV cells, reducing spreadsheet formula-injection exposure in this endpoint.
+- The reports UI loads active memberships and sends the selected tenant ID in the request header. The API independently resolves and authorizes that tenant; client-side role checks are only a UI affordance, not the security boundary.
+
+Regression coverage added:
+- `tests/sports-report-export-privacy-contract.test.ts` contains five source-contract checks for role authorization, tenant predicates on each report source, aggregate-only projection, non-cacheable JSON/CSV output, fixed CSV columns, and browser request/download behavior.
+- The test is registered in `npm run test:security`.
+
+Limitations:
+- These are source-level checks. They do not replace runtime requests using two real tenant memberships, role-negative tests, response-body inspection, or browser download tests.
+- There is no dedicated Excel, PDF, or print-report workflow in the reviewed application tree. If introduced, each export must call the same server-side tenant authorization boundary and use an explicit field allowlist; client-side filtering must never be treated as access control.
+- No live database, export data, files, or production settings were changed.
