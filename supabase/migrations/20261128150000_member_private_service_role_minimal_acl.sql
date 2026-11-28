@@ -11,6 +11,14 @@ revoke all privileges (phone, birth_date)
 grant select (id, tenant_id, full_name)
   on table public.sports_members to service_role;
 
+-- Member history contains organization activity metadata and must remain behind
+-- authenticated tenant-scoped RLS. service_role bypasses RLS, so it receives
+-- no direct table or column privileges on this relation.
+revoke all privileges on table public.sports_member_history from service_role;
+revoke all privileges
+  (id, tenant_id, member_id, changed_by, change_type, old_data, new_data, created_at)
+  on table public.sports_member_history from service_role;
+
 -- Neither the encrypted sidecar nor its legacy plaintext predecessor is queried
 -- directly by application routes. Access to encrypted envelopes remains through
 -- SECURITY DEFINER RPCs which validate auth.uid() and active tenant membership.
