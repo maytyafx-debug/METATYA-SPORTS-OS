@@ -126,3 +126,42 @@ No backup artifact, checksum, or isolated restore result is available in this wo
 ### Current decision
 
 **Production remains NO-GO.** The source files are present, but live ledger/catalog drift, member-history ACL and audit-capture gaps, absent private sidecar, missing Volleyball relations, and the uncompleted backup/restore drill remain blockers. No Production DDL/DML, ACL change, ledger write, merge, deploy, or paid resource creation was performed during this verification.
+
+
+## Backup artifact discovery and latest release gate — 2026-11-28
+
+The project owner supplied a fresh Termux directory listing for `~/metatya-backups/`. The following local artifacts are reported present:
+
+| Artifact | Reported size | Reported timestamp |
+|---|---:|---|
+| `ilam-shooting-20261118-144521.dump` | 545 KiB | Nov 18, 14:47 |
+| `ilam-shooting-20261118-144521.dump.enc` | 545 KiB | Nov 18, 14:55 |
+| `ilam-restore-test.dump` | 545 KiB | Nov 18, 15:01 |
+| `final-test-20261118-153453.log` | 3.3 KiB | Nov 18, 15:36 |
+| `final-audit-20261118-153726.log` | 772 bytes | Nov 18, 15:37 |
+| `git-review-20261118-153818.log` | 8.0 KiB | Nov 18, 15:38 |
+| `storage-inventory.txt` | 1.1 KiB | Nov 18, 15:22 |
+
+The main dump's previously recorded SHA-256 is `627390e725c24e65a58069da81196e5fb8b47c65abba5c86471eb6466732f7f2`; its earlier `pg_restore --list` validation was recorded in project history. The directory listing establishes that the restore-test dump and logs exist on the owner's device, but their contents and the actual outcome of the restore test have not been read in this workspace. Do not equate file presence with a successful restore. No repeated file inventory or initial dump validation is requested here.
+
+### Latest GitHub verification for PR #37
+
+- PR #37 is still open, Draft, and unmerged.
+- The latest head is `24d876c2c8c6ea67b9fa01b51a4b6c783ec410eb`.
+- The combined commit status endpoint returned no status entries.
+- Workflow discovery now returns two runs associated with this commit: Migration replay/security integration run `46070393647` and CI run `46070393554`; both are completed with conclusion `failure`.
+- The corresponding job records expose no step list or logs (`steps: null`, `logs_url: null`). Therefore the failure cause is not diagnosable from the available GitHub evidence, and neither run proves a test assertion failure or a passing test suite.
+- No merge, deployment, or Production change was performed.
+
+### Latest Supabase read-only verification
+
+- Project remains `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-1`.
+- Supabase branch listing remains empty.
+- The migration ledger still ends at `20261125095034`; the four historical versions remain absent.
+- Security advisors currently report 10 anon-callable and 11 authenticated-callable SECURITY DEFINER functions, plus leaked-password protection disabled. Three RLS-enabled/no-policy INFO findings remain on `data_bank`, `finance_ledger`, and `monetization_opportunities`; do not add public policies merely to silence these notices.
+- Performance advisors report 36 foreign keys without covering indexes and 35 unused indexes. These are review candidates, not automatic instructions to add/drop indexes.
+- Health advisor returned no findings.
+
+### Updated release decision
+
+**Production remains NO-GO.** Backup files are now confirmed present on the owner's device, but the existing restore-test log has not yet been inspected and a reproducible isolated PostgreSQL 17 restore is not evidenced in this workspace. The latest CI and migration-replay runs are failures with unavailable job steps/logs. Live schema and ACL defects remain unresolved. No Production DDL/DML, grant/revoke, migration-ledger write, merge, deployment, or paid Supabase resource creation is authorized or performed by this addendum.
