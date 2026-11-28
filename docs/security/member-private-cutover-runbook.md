@@ -1,0 +1,61 @@
+# Member-private storage cutover runbook
+
+Status: planning only. This document does not authorize a production migration, plaintext backfill, ACL change, merge, or deployment.
+
+## Current verified state on PR #37
+
+- The new API route `/api/sports/members/[memberId]/private` reads and writes only encrypted envelopes through the authenticated RPCs.
+- The general members API rejects `phone` and `birth_date` and does not select those columns.
+- The member self-service and member-account routes inspected on this branch select only non-private member-directory fields.
+- The encrypted sidecar is `private.sports_member_private`; application-layer AES-256-GCM encryption/decryption occurs in the Node.js server runtime.
+- Migration `20261128110000_member_history_acl_and_encrypted_private_sidecar.sql` intentionally leaves the historical `public.sports_member_private` table in place and does not backfill it.
+- Migration `20261128150000_member_private_service_role_minimal_acl.sql` revokes service_role access to the legacy table, but does not revoke the existing authenticated-role compatibility access.
+- Therefore legacy plaintext may remain in both `public.sports_members` private columns and `public.sports_member_private`. This is not yet a completed storage cutover. Do not describe the legacy table as inaccessible to all API users.
+
+## Phase 0 — inventory and freeze
+
+Before changing access:
+1. Inventory every client, server route, scheduled task, edge function, report, export, and integration that reads or writes `sports_members.phone`, `sports_members.birth_date`, or `public.sports_member_private`.
+2. Record counts of legacy rows and null/non-null private fields per tenant using a read-only query in an isolated restored copy first.
+3. Identify records that exist only in one legacy source, conflicts between the two sources, and duplicate/invalid values. Never silently overwrite a non-null value.
+4. Confirm the server runtime has the active key and all historical key versions needed for decryption. Keys must remain secrets outside Git, SQL, browser code, and logs.
+5. Freeze any old write path before the backfill window, or implement and verify dual-write with a deterministic conflict policy. Do not run a one-time copy while old writers remain active.
+
+## Phase 1 — isolated backfill rehearsal
+
+1. Restore a verified backup into a disposable PostgreSQL 17 environment.
+2. Export only the minimum required legacy fields from that isolated copy into a controlled server-side migration worker. Do not put plaintext in SQL migration files, SQL logs, CI artifacts, or application logs.
+3. For each member, validate and normalize the payload, encrypt it in the Node.js server runtime using AES-256-GCM and tenant/member-bound authenticated context, then write the envelope through a narrowly scoped migration mechanism.
+4. Make the operation idempotent. Preserve existing encrypted envelopes unless a documented conflict rule explicitly selects a source of truth.
+5. Produce counts only: eligible, encrypted, skipped-empty, invalid, conflicting, failed. Never include phone numbers, birth dates, plaintext payloads, ciphertext, nonce, tags, or keys in reports.
+6. Verify each migrated envelope can be authenticated and decrypted in the isolated environment; compare normalized values in memory only, then discard them.
+7. Verify row counts and per-tenant totals; confirm no plaintext appears in audit history or logs.
+
+## Phase 2 — application cutover
+
+1. Route every read/write through the authenticated owner/admin API and RPC contract. The browser must never receive encryption keys or direct access to the private schema.
+2. Update all verified callers, reports, exports, and integrations. Fail closed if a caller still expects the legacy table.
+3. Test owner/admin success; coach/staff/member denial; inactive membership denial; cross-tenant read/write denial; unknown member denial; malformed envelope rejection; key rotation and unavailable-key behavior.
+4. Run negative checks against direct PostgREST access to both legacy plaintext surfaces and the encrypted sidecar.
+5. Only after all callers are migrated and tests pass, revoke authenticated access to `public.sports_member_private` and remove direct access to legacy plaintext columns. Keep rollback evidence and an approved recovery plan.
+
+## Phase 3 — retention and removal
+
+1. Confirm the agreed retention policy and legal/business requirements before deleting legacy plaintext.
+2. Take and verify a protected pre-removal backup.
+3. Remove legacy plaintext only in a separately reviewed migration after explicit approval. This is a destructive data operation and must not be bundled into the initial access cutover.
+4. Verify catalog ACLs, RLS policies, API behavior, audit metadata, backup/restore, and application telemetry after removal.
+
+## Required acceptance gates
+
+- A verified PostgreSQL 17 restore from the approved backup.
+- A complete caller inventory, including code outside this repository.
+- Successful isolated backfill rehearsal with reconciliation counts and no plaintext in logs/history.
+- Green full CI and migration replay on the exact candidate commit.
+- Passing positive and negative tenant/role/RPC/API tests.
+- Confirmed server-only key configuration and tested key rotation/recovery.
+- Separate explicit approval before any live DDL/DML, plaintext backfill, ACL cutover, deletion, merge, or production deployment.
+
+## Important limitation
+
+A repository-only scan cannot prove that no external client, dashboard, script, integration, or deployed older frontend accesses the legacy table directly. The compatibility table remains available to authenticated users under its existing policy until the cutover gate is completed.
