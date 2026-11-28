@@ -125,3 +125,24 @@ Regression coverage added:
 Important distinction: public directory telephone/address fields are deliberately public when a manager publishes a directory entry. Applicant and guardian phone numbers submitted through public inquiry forms are personal data and remain in the protected inquiry workflow. Public biographies/descriptions are human-authored content; review before publication is still required to prevent someone from inserting personal contact details into free-text copy.
 
 Limitations: these are source-level contract checks. They have not been executed in the repository checkout or against PostgreSQL, and no live data or ACL was changed. The database RPCs and grants still require isolated PostgreSQL 17 replay plus role-based anonymous/authenticated integration tests before production approval.
+
+## Storage, uploaded files, and download authorization review
+
+The repository's storage surface was reviewed on this branch:
+
+- The `sports-honors` bucket is configured private, with an 8 MiB file-size limit and an allowlist of JPEG, PNG, WebP, AVIF, and PDF MIME types. The upload API independently checks file signatures and enforces the same size ceiling.
+- `POST /api/sports/hall-of-fame/upload` requires a resolved tenant and owner/admin membership. It generates a random object name under `<tenant UUID>/hall-of-fame/`, rejects unsupported or mismatched content, and uploads with `upsert: false`. The response is `private, no-store`.
+- Storage manager SELECT/INSERT/DELETE policies parse the first path segment as a tenant UUID and require the current authenticated user to have an active owner/admin membership in that exact tenant. This prevents an administrator of one tenant from directly accessing another tenant's private files through these policies.
+- Public storage SELECT is not bucket-wide. It delegates to `can_read_public_sports_honor_image`, whose active-tenant replacement checks the associated `sports_honors` row, `is_public`, consent approval, and guardian confirmation for a minor.
+- The public sports-feed RPC filters published honors by tenant slug and publication/consent rules before the server requests a short-lived signed image URL. The Hall of Fame API similarly filters approved records and only signs the `image_url` field. The public Hall of Fame projection does not return `document_url`; uploaded PDF documents therefore do not enter that public image flow.
+- The legacy `paid-packs` bucket is also configured private. No application-level upload/download route referencing that bucket was found in the reviewed repository tree.
+
+Regression coverage added:
+- `tests/sports-storage-privacy-contract.test.ts` checks private bucket configuration, upload authorization and validation, tenant-prefixed paths, manager policy conditions, public publication gates, signed-image behavior, and exclusion of Hall of Fame document URLs from the public projection. It is included in `npm run test:security`.
+- `tests/sports-storage-rls-assertions.sql` is a read-only catalog assertion for bucket privacy/size, manager storage policies, and public-image function gates. It is intended for a disposable PostgreSQL/Supabase-compatible environment.
+
+Limitations and follow-up:
+- The SQL catalog assertion and role-based cross-tenant upload/download tests have not been executed. Source assertions do not replace actual signed-in user tests for tenant A versus tenant B, anon, and authenticated roles.
+- The upload endpoint currently accepts PDFs in the same private bucket; the reviewed public listing does not expose document paths. A separate authenticated document-download workflow should be implemented and tested before documents are presented as a user-facing feature.
+- This review covers repository-tracked application code and migrations only. It does not establish the absence of manually created buckets, external clients, or old deployed clients outside this repository.
+- No live Storage policy, object, bucket, database, or production deployment was changed.
