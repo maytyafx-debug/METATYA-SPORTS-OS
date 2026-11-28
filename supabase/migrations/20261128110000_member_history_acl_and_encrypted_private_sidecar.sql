@@ -79,7 +79,7 @@ from public, anon, authenticated, service_role;
 revoke all (id, tenant_id, member_id, changed_by, change_type, old_data, new_data, created_at)
 on table public.sports_member_history
 from public, anon, authenticated, service_role;
-grant select on table public.sports_member_history to authenticated, service_role;
+grant select on table public.sports_member_history to authenticated;
 
 create or replace function private.reject_sports_member_history_mutation()
 returns trigger
