@@ -77,3 +77,16 @@ Two SQL files separate the temporary compatibility state from the future cutover
 - `tests/member-private-cutover-acl-assertions.sql` is a future-only, read-only catalog acceptance gate. It must fail against the current compatibility state. Run it only after a separately reviewed cutover migration has revoked all direct API-role and PUBLIC table/column privileges on the legacy plaintext table and removed its compatibility policies. It also requires no direct API-role/PUBLIC access to the encrypted sidecar and authenticated-only RPC execution.
 
 Neither file performs GRANT/REVOKE, DDL, or DML. Neither is wired into the current CI workflow. The current-state test does not prove deployed/live ACL state, and the future gate does not replace role-behavior tests for owner/admin, coach/staff/member, anon, service_role, and cross-tenant RPC denial. Both SQL files remain unexecuted until a disposable PostgreSQL 17 environment is available.
+
+
+## Specialist API plaintext-write audit
+
+The branch review of the current specialist and member API routes found:
+
+- `POST /api/sports/specialists` and `PUT /api/sports/specialists/[memberId]` accept the explicit `privateData` payload, validate it, encrypt it in the Node.js runtime with tenant/member-bound AES-GCM context, and pass only the encrypted envelope to their atomic RPCs.
+- The create/update RPC migrations write the envelope to `private.sports_member_private`; their signatures contain no plaintext phone or birth-date parameters. Both require `auth.uid()`, an active owner/admin membership for the supplied tenant, and a member row belonging to that tenant for updates. EXECUTE is granted to authenticated only.
+- The legacy `create_sports_specialist` plaintext-phone RPC is revoked from PUBLIC, anon, authenticated, and service_role.
+- The generic `POST /api/sports/members` explicitly rejects `phone` and `birth_date`; its GET selects only directory fields. Member self-service and account-link/provision routes reviewed here select only non-private directory/account fields. The dedicated private member API uses the encrypted-envelope RPCs.
+- The athlete-profile ACL migration removes table and column grants before restoring only a minimal safe metadata column contract; it separately blocks direct reads of potentially unredacted specialist history. The corresponding catalog assertion file checks those private-column/history boundaries.
+
+The specialist SQL integration test was extended with negative cases for coach update and cross-tenant update, in addition to the existing create-denial cases. This is a repository-level source review, not proof that every external client, old deployed frontend, script, or integration has been inventoried. SQL integration and catalog assertions have not yet been executed against PostgreSQL 17; no live database was changed.
