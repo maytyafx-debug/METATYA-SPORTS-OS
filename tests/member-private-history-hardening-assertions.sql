@@ -108,11 +108,11 @@ BEGIN
     RAISE EXCEPTION 'service_role retains direct access to a member-private sidecar';
   END IF;
 
-  IF NOT has_column_privilege('service_role','public.sports_members','SELECT','id')
-     OR NOT has_column_privilege('service_role','public.sports_members','SELECT','tenant_id')
-     OR NOT has_column_privilege('service_role','public.sports_members','SELECT','full_name')
-     OR has_column_privilege('service_role','public.sports_members','SELECT','phone')
-     OR has_column_privilege('service_role','public.sports_members','SELECT','birth_date') THEN
+  IF NOT has_column_privilege('service_role','public.sports_members','id','SELECT')
+     OR NOT has_column_privilege('service_role','public.sports_members','tenant_id','SELECT')
+     OR NOT has_column_privilege('service_role','public.sports_members','full_name','SELECT')
+     OR has_column_privilege('service_role','public.sports_members','phone','SELECT')
+     OR has_column_privilege('service_role','public.sports_members','birth_date','SELECT') THEN
     RAISE EXCEPTION 'service_role member-directory SELECT ACL is not least-privilege';
   END IF;
 
