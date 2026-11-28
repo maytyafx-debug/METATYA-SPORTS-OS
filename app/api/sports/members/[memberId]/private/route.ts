@@ -7,21 +7,12 @@ import {
   type EncryptedMemberPrivate,
 } from "@/lib/security/member-private-crypto";
 import { parseMemberPrivatePayload } from "@/lib/security/member-private-validation";
+import { postgresByteaToBase64, base64ToPostgresBytea } from "@/lib/security/member-private-bytea";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function byteaToBase64(value: unknown): string {
-  if (typeof value !== "string" || !/^\\x(?:[0-9a-f]{2})+$/.test(value)) {
-    throw new Error("Invalid bytea returned by the database.");
-  }
-  return Buffer.from(value.slice(2), "hex").toString("base64");
-}
-
-function base64ToBytea(value: string): string {
-  return `\\x${Buffer.from(value, "base64").toString("hex")}`;
-}
 
 async function authorizedContext(request: NextRequest) {
   const context = await resolveTenant(request);
@@ -56,9 +47,9 @@ export async function GET(request: NextRequest, route: RouteContext) {
 
   try {
     const envelope: EncryptedMemberPrivate = {
-      encrypted_payload: byteaToBase64(row.encrypted_payload),
-      nonce: byteaToBase64(row.nonce),
-      auth_tag: byteaToBase64(row.auth_tag),
+      encrypted_payload: postgresByteaToBase64(row.encrypted_payload),
+      nonce: postgresByteaToBase64(row.nonce),
+      auth_tag: postgresByteaToBase64(row.auth_tag),
       key_version: Number(row.key_version),
       encryption_algorithm: row.encryption_algorithm,
     };
@@ -90,9 +81,9 @@ export async function PUT(request: NextRequest, route: RouteContext) {
   const { error } = await context.supabase.rpc("upsert_sports_member_private_envelope", {
     p_tenant_id: context.tenantId,
     p_member_id: memberId,
-    p_encrypted_payload: base64ToBytea(encrypted.encrypted_payload),
-    p_nonce: base64ToBytea(encrypted.nonce),
-    p_auth_tag: base64ToBytea(encrypted.auth_tag),
+    p_encrypted_payload: base64ToPostgresBytea(encrypted.encrypted_payload),
+    p_nonce: base64ToPostgresBytea(encrypted.nonce),
+    p_auth_tag: base64ToPostgresBytea(encrypted.auth_tag),
     p_key_version: encrypted.key_version,
     p_encryption_algorithm: encrypted.encryption_algorithm,
   });
