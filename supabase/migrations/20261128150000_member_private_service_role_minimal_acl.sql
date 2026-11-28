@@ -10,7 +10,7 @@ revoke all privileges on table public.sports_members from service_role;
 -- Column ACLs are independent of table ACLs. Clear every existing member-column
 -- grant (including columns added by later migrations), then restore only the
 -- three read-only directory columns required by the account-management routes.
-do $
+do $acl$
 declare
   v_column record;
 begin
@@ -27,7 +27,7 @@ begin
     );
   end loop;
 end;
-$;
+$acl$;
 
 grant select (id, tenant_id, full_name)
   on table public.sports_members to service_role;
