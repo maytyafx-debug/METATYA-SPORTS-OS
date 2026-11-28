@@ -43,15 +43,15 @@ BEGIN
         has_column_privilege('anon',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('anon',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('anon',a.attrelid,a.attname,'UPDATE')
-        OR has_column_privilege('anon',a.attrelid,a.attname,'DELETE')
+        
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'UPDATE')
-        OR has_column_privilege('authenticated',a.attrelid,a.attname,'DELETE')
+        
         OR has_column_privilege('service_role',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('service_role',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('service_role',a.attrelid,a.attname,'UPDATE')
-        OR has_column_privilege('service_role',a.attrelid,a.attname,'DELETE')
+        
       )
   ) THEN
     RAISE EXCEPTION 'post-cutover failure: API-role column ACL remains on legacy member-private table';
@@ -75,6 +75,17 @@ BEGIN
   WHERE c.oid='private.sports_member_private'::regclass;
   IF NOT v_rls OR NOT v_force_rls THEN
     RAISE EXCEPTION 'encrypted sidecar must retain ENABLE and FORCE RLS';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_class c,
+         LATERAL aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) x
+    WHERE c.oid='private.sports_member_private'::regclass
+      AND x.grantee=0
+      AND x.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER')
+  ) THEN
+    RAISE EXCEPTION 'post-cutover failure: PUBLIC retains an encrypted-sidecar table grant';
   END IF;
 
   IF has_table_privilege('anon','private.sports_member_private','SELECT')
