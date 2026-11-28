@@ -71,3 +71,12 @@ The following implementation was added to this branch:
 - Historical plaintext already copied into `sports_athlete_profiles` and old audit snapshots is not migrated or deleted by this change.
 - The SQL integration test has been added but has **not** been executed against PostgreSQL 17. GitHub Actions currently has the previously documented runner-allocation failure, and no local PostgreSQL server is available in this work session.
 - No Supabase live SQL, data backfill, merge, or deployment was performed. The new RPC is not active in the live database until a separately approved migration is applied.
+
+### Atomic specialist profile update
+
+- `app/api/sports/specialists/[memberId]/route.ts` now exposes PUT for an existing athlete, coach, or referee profile. It validates the member UUID, active tenant context, owner/admin role, profile allowlist, and private payload.
+- The route encrypts phone and birth date in Node.js with AES-256-GCM and AAD bound to the exact tenant/member IDs. It sends only the encrypted envelope to PostgreSQL.
+- `public.update_sports_specialist_encrypted(...)` updates the directory row, the matching tenant-scoped specialist profile, and the encrypted sidecar in one transaction. It rejects a missing member/profile and rolls back all changes on any error.
+- The sidecar upsert uses its composite primary key `(member_id, tenant_id)`; no plaintext phone/birth-date fields are updated. Existing audit triggers retain redaction behavior.
+- The specialist integration SQL test now covers creation followed by update, directory/profile field changes, encrypted envelope replacement, and continued NULL values in legacy athlete private columns. The workflow step runs this combined test after migration replay.
+- This remains repository implementation only. The SQL test and migration have not yet been executed on PostgreSQL 17; no live database mutation, merge, or deploy occurred.
