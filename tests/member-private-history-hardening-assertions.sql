@@ -162,7 +162,7 @@ BEGIN
   SELECT new_data INTO v_data
   FROM public.sports_member_history
   WHERE member_id=v_member_id
-  ORDER BY created_at DESC
+    AND new_data->>'private_fields_changed'='true'
   LIMIT 1;
 
   IF v_data IS NULL OR v_data ? 'phone' OR v_data ? 'birth_date'
@@ -179,7 +179,7 @@ BEGIN
   SELECT new_data INTO v_data
   FROM public.sports_member_history
   WHERE member_id=v_member_id
-  ORDER BY created_at DESC
+    AND new_data->>'encrypted_private_record_present'='true'
   LIMIT 1;
 
   IF v_data IS NULL
