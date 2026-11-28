@@ -35,8 +35,8 @@ Recommended phase-one hierarchy:
 
 ```text
 sports_events (existing, canonical dated/public event)
-  1
-  └── N sports_competitions
+  0..1 parent per competition; 0..N competitions per event
+  └── N sports_competitions (event_id nullable)
         ├── N sports_competition_categories
         ├── N sports_competition_rounds
         ├── N sports_competition_registrations
@@ -49,13 +49,13 @@ sports_events (existing, canonical dated/public event)
 
 ### Decisions
 
-1. **Event → Competition: one-to-many.** One event may contain multiple independently configured competitions (for example, distinct age/division/format groups) without creating duplicate event rows. A competition belongs to exactly one event in phase one, using tenant-aware `(event_id, tenant_id)` reference. Competitions without a parent event are deferred; the existing proposed DDL already models the parent as required.
-2. **Event is not a competition.** An event may have zero competitions and remains valid as a standalone public/operational event.
-3. **Public representation:** default to one event card. Competition details may be nested or linked from that card. Do not emit one duplicate event card per child competition.
+1. **Event → Competition: optional one-to-many.** One event may contain multiple independently configured competitions (for example, distinct age/division/format groups) without creating duplicate event rows. A competition may reference zero or one event; when populated, use the tenant-aware `(event_id, tenant_id)` reference. This reconciles the shared design with the existing sport-specific source model, where competitions can exist independently.
+2. **Event is not a competition.** An event may have zero competitions and remains valid as a standalone public/operational event; a competition may also exist without a public event.
+3. **Public representation:** default to one event card when an event exists. Competition details may be nested or linked from that card. Do not emit one duplicate event card per child competition. Standalone competitions require a separately defined public listing policy.
 4. **Category belongs to a competition.** A category is not a tenant-global category and cannot be referenced across competitions or tenants.
 5. **Round belongs to a competition.** Parent rounds must remain within the same competition and tenant. Cycle prevention requires transactional validation; a simple self-FK is not sufficient.
 6. **Schedule unit belongs to a competition.** A scheduled session/slot may represent a sport-specific unit; it is not automatically a team match.
-7. **Match remains a distinct team fixture.** It must not be inferred from an event, schedule row, or individual result.
+7. **Match remains a distinct team fixture.** It must not be inferred from an event, schedule row, or individual result. The inspected volleyball source permits `event_id` and `competition_id` on a match to be independently nullable; if both are populated, enforce that the event matches the competition's optional parent.
 
 The one-to-many choice is the recommended logical model for multi-division events. It is not a claim that current live data already contains competition rows or that the DDL is approved for execution.
 
@@ -216,16 +216,17 @@ No UI/API route should independently perform a multi-step sequence that can leav
 
 These are intentionally not guessed:
 
-1. Whether one member/team may submit multiple entries in the same competition/category.
-2. Whether withdrawn registrations may be resubmitted and whether participant codes may be reused.
-3. Whether a team entry is in phase one or deferred until shared teams and team memberships exist.
-4. Whether one schedule slot may contain multiple entries and what capacity means for each sport.
-5. Which competition result metric schemas, units, precision, tie and ranking rules are required by each sport module.
-6. Whether a competition result is publicly publishable independently from its parent event (parent event must remain published either way).
-7. Whether the public feed displays aggregate standings, per-participant outcomes, or both.
-8. Whether competition-level registration is open to self-service members, authorized staff, or both.
-9. Exact consent/guardian approval rules for public participant identity and under-18 publication.
-10. The canonical competition-result date for reports and exports.
+1. Whether a standalone competition without an event is publicly listed, and under which publication workflow.
+2. Whether one member/team may submit multiple entries in the same competition/category.
+3. Whether withdrawn registrations may be resubmitted and whether participant codes may be reused.
+4. Whether a team entry is in phase one or deferred until shared teams and team memberships exist.
+5. Whether one schedule slot may contain multiple entries and what capacity means for each sport.
+6. Which competition result metric schemas, units, precision, tie and ranking rules are required by each sport module.
+7. Whether a competition result is publicly publishable independently from its parent event (if a parent event exists, its publication gate must remain satisfied).
+8. Whether the public feed displays aggregate standings, per-participant outcomes, or both.
+9. Whether competition-level registration is open to self-service members, authorized staff, or both.
+10. Exact consent/guardian approval rules for public participant identity and under-18 publication.
+11. The canonical competition-result date for reports and exports.
 
 ## 10. Implementation gates
 
@@ -244,4 +245,4 @@ Before executable DDL or API wiring:
 
 ## 11. Current outcome
 
-This record defines a recommended logical model and explicit unresolved decisions only. It does not create or modify database objects, API routes, UI, RLS policies, grants, or production data. No tests, build, migration replay, merge or deployment are claimed or authorized.
+This record defines a recommended logical model and explicit unresolved decisions only. Its event-parent cardinality was corrected after reviewing the branch's competition reconciliation addendum and volleyball source migration. It does not create or modify database objects, API routes, UI, RLS policies, grants, or production data. No tests, build, migration replay, merge or deployment are claimed or authorized.
