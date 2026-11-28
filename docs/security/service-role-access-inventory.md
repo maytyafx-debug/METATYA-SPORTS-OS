@@ -35,3 +35,12 @@ Scope: all 38 TypeScript API route files under `app/api/`, the shared `lib/supab
 ## Verification limits
 
 This review used source files at the stated PR head. It did not execute SQL, inspect production runtime traffic, change Supabase grants, merge the PR, or deploy the application.
+
+## Follow-up ACL hardening added to this PR
+
+A subsequent migration, `20261128150000_member_private_service_role_minimal_acl.sql`, now:
+- Revokes broad table privileges on `public.sports_members` from `service_role`, then grants only column-level SELECT on `id`, `tenant_id`, and `full_name` for the two account-management lookups identified above.
+- Revokes direct table and column privileges from `service_role` on both `private.sports_member_private` (encrypted sidecar) and `public.sports_member_private` (legacy plaintext compatibility table).
+- Leaves the authenticated, tenant-scoped SECURITY DEFINER RPCs as the intended access boundary for encrypted envelopes.
+
+The SQL assertion suite was updated to verify this narrower contract. These changes are committed to the PR branch only; they have **not** been applied to the live Supabase database. PostgreSQL replay is still required before this ACL change can be considered validated.
