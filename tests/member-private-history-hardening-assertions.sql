@@ -64,6 +64,17 @@ BEGIN
     RAISE EXCEPTION 'client roles have direct access to encrypted private sidecar';
   END IF;
 
+  IF to_regclass('public.sports_member_private') IS NOT NULL THEN
+    IF has_table_privilege('anon','public.sports_member_private','SELECT')
+       OR has_table_privilege('anon','public.sports_member_private','INSERT')
+       OR has_table_privilege('authenticated','public.sports_member_private','SELECT')
+       OR has_table_privilege('authenticated','public.sports_member_private','INSERT')
+       OR has_table_privilege('authenticated','public.sports_member_private','UPDATE')
+       OR has_table_privilege('authenticated','public.sports_member_private','DELETE') THEN
+      RAISE EXCEPTION 'legacy plaintext public sidecar remains directly accessible to client roles';
+    END IF;
+  END IF;
+
   IF NOT has_schema_privilege('service_role','private','USAGE')
      OR NOT has_table_privilege('service_role','private.sports_member_private','SELECT')
      OR NOT has_table_privilege('service_role','private.sports_member_private','INSERT')
