@@ -115,7 +115,7 @@ begin
     (member_id, tenant_id, encrypted_payload, nonce, auth_tag, key_version, encryption_algorithm)
   values
     (p_member_id, p_tenant_id, p_encrypted_payload, p_nonce, p_auth_tag, p_key_version, p_encryption_algorithm)
-  on conflict (member_id) do update
+  on conflict (member_id, tenant_id) do update
     set encrypted_payload=excluded.encrypted_payload,
         nonce=excluded.nonce,
         auth_tag=excluded.auth_tag,
