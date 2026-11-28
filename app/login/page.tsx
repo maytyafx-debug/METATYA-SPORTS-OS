@@ -36,7 +36,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/portal");
+      router.replace("/");
       router.refresh();
     } catch {
       setMessage("ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.");
