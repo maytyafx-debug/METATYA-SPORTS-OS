@@ -31,8 +31,8 @@ BEGIN
     RAISE EXCEPTION 'specialist audit trigger must be SECURITY DEFINER, owned by postgres, with fixed pg_catalog search_path';
   END IF;
 
-  IF position('to_jsonb(new) - ''phone'' - ''birth_date''' in v_definition) = 0
-     OR position('to_jsonb(old) - ''phone'' - ''birth_date''' in v_definition) = 0
+  IF position('to_jsonb(new) - ''phone'' - ''birth_date'' - ''membership_number''' in v_definition) = 0
+     OR position('to_jsonb(old) - ''phone'' - ''birth_date'' - ''membership_number''' in v_definition) = 0
      OR position('private_fields_changed' in v_definition) = 0
      OR position('private_fields_present' in v_definition) = 0 THEN
     RAISE EXCEPTION 'specialist audit function does not redact private fields into metadata markers';
@@ -69,9 +69,9 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.sports_specialist_profile_history h
     WHERE coalesce(h.old_data, '{}'::jsonb) ?| ARRAY['phone','birth_date']
-       OR coalesce(h.new_data, '{}'::jsonb) ?| ARRAY['phone','birth_date']
+       OR coalesce(h.new_data, '{}'::jsonb) ?| ARRAY['phone','birth_date','membership_number']
   ) THEN
-    RAISE EXCEPTION 'historical specialist audit rows still contain private phone/birth_date keys';
+    RAISE EXCEPTION 'historical specialist audit rows still contain private phone/birth_date/membership_number keys';
   END IF;
 END;
 $assert$;
