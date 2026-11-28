@@ -3,7 +3,7 @@
 **Snapshot:** 2026-11-28  
 **Target repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
 **Target branch:** `security/parallel-hardening-prep-20261126`  
-**Reviewed code commit:** `2a59e134e9a0311881cef1b25dd4bafd51ee80b0`  
+**Reviewed code commit:** `f8badd6e7d0a31fb92fc3bd7a23a8e291ed1fe10`  
 **Supabase project:** `megbqtoihsuouiaxpifl` (PostgreSQL 17.11)  
 **Mode:** read-only live inspection + source analysis. No SQL writes or migration execution.
 
