@@ -13,6 +13,7 @@ DECLARE
   v_select_policy_count integer;
   v_policy_qual text;
   v_role text;
+  v_specialist_rpc text;
 BEGIN
   IF v_rel IS NULL THEN
     RAISE EXCEPTION 'legacy relation public.sports_member_private is missing';
@@ -105,6 +106,36 @@ BEGIN
       AND (t.tgtype & 1) = 1
   ) THEN
     RAISE EXCEPTION 'expected legacy private-table audit trigger is missing';
+  END IF;
+
+  -- The athlete profile currently retains plaintext copies under an admin-only RLS policy.
+  IF to_regclass('public.sports_athlete_profiles') IS NULL THEN
+    RAISE EXCEPTION 'sports_athlete_profiles is missing';
+  END IF;
+  IF NOT has_column_privilege('authenticated', 'public.sports_athlete_profiles', 'phone', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.sports_athlete_profiles', 'birth_date', 'SELECT') THEN
+    RAISE EXCEPTION 'expected current authenticated plaintext column grants on athlete profiles';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.sports_athlete_profiles'::regclass) THEN
+    RAISE EXCEPTION 'athlete profile RLS is not enabled';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies p
+    WHERE p.schemaname='public' AND p.tablename='sports_athlete_profiles'
+      AND p.cmd='ALL' AND p.roles @> ARRAY['authenticated'::name]
+      AND position('owner' in coalesce(p.qual,'')) > 0
+      AND position('admin' in coalesce(p.qual,'')) > 0
+  ) THEN
+    RAISE EXCEPTION 'athlete profile policy is not visibly owner/admin scoped';
+  END IF;
+
+  v_specialist_rpc := pg_get_functiondef(
+    'public.create_sports_specialist(uuid,text,text,text,text,jsonb)'::regprocedure
+  );
+  IF position('insert into public.sports_members' in lower(v_specialist_rpc)) = 0
+     OR position('phone' in lower(v_specialist_rpc)) = 0
+     OR has_column_privilege('authenticated', 'public.sports_members', 'phone', 'INSERT') THEN
+    RAISE EXCEPTION 'specialist creation RPC contract does not match the restricted phone column ACL';
   END IF;
 
   IF to_regclass('private.sports_member_private') IS NOT NULL THEN
