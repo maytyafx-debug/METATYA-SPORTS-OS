@@ -134,7 +134,7 @@
 این Migrationها نباید به‌صورت دسته‌ای روی Production اجرا یا با دستکاری Ledger «اجراشده» علامت‌گذاری شوند. چهار Migration قدیمی 19120000 تا 19200000 وابستگی‌های زیرساخت Tenant، history و Volleyball دارند. هفت Migration جدید 28110000 تا 28195000 مسیر رمزگذاری و سخت‌سازی خصوصی را گسترش می‌دهند.
 
 ### 6.3 یک Migration زنده بدون منبع هم‌نسخه
-نسخه `20261128051545` با نام `sports_member_history_acl_and_private_member_table` در Ledger زنده وجود دارد. منبع SQL دقیق آن از PostgreSQL logs در timestamp `2026-11-28 05:15:45.255 UTC` بازیابی و در فایل `supabase/migrations/20261128051545_sports_member_history_acl_and_private_member_table.sql` ثبت شد. این فایل منبع تاریخی است و نباید با Migrationهای 28110000 به بعد یکی فرض شود.
+نسخه `20261128051545` با نام `sports_member_history_acl_and_private_member_table` در Ledger زنده وجود دارد. منبع SQL دقیق آن از PostgreSQL logs در timestamp `2026-11-28 05:15:45.255 UTC` بازیابی و در فایل `supabase/migrations/20261128051545_sports_member_history_acl_and_private_member_table.sql` ثبت شد؛ سپس متن فایل با آرایه `statements` در Ledger زنده، با طول 3047 بایت، byte-for-byte برابر تأیید شد. این فایل منبع تاریخی است و نباید با Migrationهای 28110000 به بعد یکی فرض شود.
 
 ### 6.4 اختلاف مهم sidecar اطلاعات خصوصی
 بررسی catalog زنده نشان داد:
