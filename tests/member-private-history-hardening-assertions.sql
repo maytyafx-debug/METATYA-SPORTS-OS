@@ -12,6 +12,18 @@ BEGIN
   IF to_regclass('private.sports_member_private') IS NULL THEN
     RAISE EXCEPTION 'encrypted private.sports_member_private is missing';
   END IF;
+  IF to_regclass('public.sports_members_id_tenant_id_uidx') IS NULL THEN
+    RAISE EXCEPTION 'tenant-composite member key required by encrypted sidecar FK is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='private.sports_member_private'::regclass
+      AND confrelid='public.sports_members'::regclass
+      AND contype='f'
+  ) THEN
+    RAISE EXCEPTION 'encrypted sidecar tenant-scoped member foreign key is missing';
+  END IF;
 
   SELECT c.relrowsecurity, c.relforcerowsecurity
     INTO v_rls, v_force_rls
