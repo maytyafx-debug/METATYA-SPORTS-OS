@@ -23,13 +23,13 @@ Migration `20261122170424_sports_sensitive_fields_phase1_copy.sql` adds `phone` 
 
 Migration `20261122121039_specialist_information_banks.sql` grants authenticated SELECT/INSERT/UPDATE on the specialist profile tables. Its athlete-profile RLS policy restricts rows to active owner/admin users in the same tenant, but the sensitive columns remain plaintext and directly queryable by those authorized users.
 
-The current encrypted-envelope API does not read or write these profile columns. Therefore, closing only `public.sports_member_private` and the original `sports_members` columns would not complete private-data cutover. Future acceptance must also cover `sports_athlete_profiles.phone` and `sports_athlete_profiles.birth_date`.
+The current encrypted-envelope API does not read or write these profile columns. Migration `20261128195000_specialist_private_column_acl_hardening.sql` now revokes direct client-role access to athlete-profile `phone`, `birth_date`, and `membership_number`, while retaining only the non-private profile-column contract for authenticated owner/admin users under RLS. The plaintext columns remain stored and are not yet encrypted/backfilled; therefore this is an access restriction, not a completed storage cutover.
 
 ### 2. Specialist audit snapshots may duplicate plaintext
 
 The original `public.sports_specialist_profile_audit()` trigger serializes the complete profile row with `to_jsonb(NEW)` and `to_jsonb(OLD)`. Because the athlete profile later gained `phone` and `birth_date`, future and possibly existing history snapshots may contain those values in `sports_specialist_profile_history.old_data/new_data`.
 
-A follow-up migration now redacts these keys from new audit snapshots and retains only boolean markers. It does not rewrite historical audit rows. Historical-row cleanup requires a separate reviewed retention/redaction plan.
+A follow-up migration now redacts these keys from new audit snapshots and retains only boolean markers. It does not rewrite historical audit rows. Migration `20261128195000_specialist_private_column_acl_hardening.sql` now revokes direct table/column access to the specialist history table for client roles until a separately approved historical cleanup and redacted read path exist. Historical-row cleanup remains a separate reviewed retention/redaction operation.
 
 ### 3. Legacy specialist creation RPC is incompatible with the new column ACL
 
@@ -47,7 +47,7 @@ Public inquiry flows store applicant and guardian contact phone fields in their 
 - Ensure specialist audit snapshots contain no `phone` or `birth_date` keys; assess historical rows separately.
 - Replace or retire the incompatible `create_sports_specialist` plaintext-phone contract without restoring direct authenticated column grants.
 - Inventory external clients, scheduled jobs, scripts, admin dashboards, and deployed frontend versions before legacy table/column cutover.
-- Extend the post-cutover ACL acceptance test to cover specialist-profile columns and specialist-history JSON.
+- Run `tests/member-private-specialist-column-acl-assertions.sql` to verify direct private-column and potentially unredacted history access is denied.
 - Run full PostgreSQL 17 migration replay and negative role/tenant tests before merge or production operations.
 
 ## Execution boundary
@@ -69,7 +69,7 @@ The following implementation was added to this branch:
 
 - The new route creates specialist records atomically; editing existing specialist profile fields remains a separate follow-up.
 - Historical plaintext already copied into `sports_athlete_profiles` and old audit snapshots is not migrated or deleted by this change.
-- The SQL integration test has been added but has **not** been executed against PostgreSQL 17. GitHub Actions currently has the previously documented runner-allocation failure, and no local PostgreSQL server is available in this work session.
+- The SQL integration and ACL assertion tests have been added but have **not** been executed against PostgreSQL 17. GitHub Actions currently has the previously documented runner-allocation failure, and no local PostgreSQL server is available in this work session.
 - No Supabase live SQL, data backfill, merge, or deployment was performed. The new RPC is not active in the live database until a separately approved migration is applied.
 
 ### Atomic specialist profile update
@@ -80,3 +80,11 @@ The following implementation was added to this branch:
 - The sidecar upsert uses its composite primary key `(member_id, tenant_id)`; no plaintext phone/birth-date fields are updated. Existing audit triggers retain redaction behavior.
 - The specialist integration SQL test now covers creation followed by update, directory/profile field changes, encrypted envelope replacement, and continued NULL values in legacy athlete private columns. The workflow step runs this combined test after migration replay.
 - This remains repository implementation only. The SQL test and migration have not yet been executed on PostgreSQL 17; no live database mutation, merge, or deploy occurred.
+
+
+### Specialist private-column access restriction
+
+- Migration `20261128195000_specialist_private_column_acl_hardening.sql` clears table- and column-level grants on `sports_athlete_profiles`, then restores only the non-private athlete profile columns needed for tenant-scoped owner/admin operations. Direct access to legacy `phone`, `birth_date`, and `membership_number` is denied to anon, authenticated, and service_role.
+- The same migration revokes direct client-role access to `sports_specialist_profile_history`, because historical snapshots may still contain plaintext values. It does not delete or rewrite any history row.
+- `tests/member-private-specialist-column-acl-assertions.sql` checks these ACL boundaries and the retained safe metadata contract. The migration replay workflow now invokes this test after specialist creation integration.
+- This is a repository-only ACL proposal. It has not run against PostgreSQL 17 or the live Supabase project. The legacy plaintext values remain stored pending a separately reviewed encrypted cutover and historical retention decision.
