@@ -7,7 +7,7 @@ test("PostgreSQL bytea hex conversion round-trips every envelope component", () 
   const values = ["AAECAwQFBgcICQoL", "EBESExQVFhcYGRobHB0eHw==", "YWJjZGVmZ2hpamtsbW5vcA=="];
   for (const value of values) {
     const sqlBytea = base64ToPostgresBytea(value);
-    assert.match(sqlBytea, /^\\\\x[0-9a-f]+$/);
+    assert.match(sqlBytea, /^\\x[0-9a-f]+$/);
     assert.equal(postgresByteaToBase64(sqlBytea), value);
   }
 });
@@ -16,7 +16,7 @@ test("bytea conversion rejects malformed and empty values", () => {
   assert.throws(() => base64ToPostgresBytea(""));
   assert.throws(() => base64ToPostgresBytea("not base64!"));
   assert.throws(() => postgresByteaToBase64("abc"));
-  assert.throws(() => postgresByteaToBase64("\\\\xzz"));
+  assert.throws(() => postgresByteaToBase64("\\xzz"));
 });
 
 test("encrypted envelope survives PostgreSQL bytea serialization", () => {
