@@ -173,7 +173,7 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     JOIN pg_roles r ON r.oid = p.proowner
-    WHERE n.nspname='public'
+    WHERE n.nspname='private'
       AND p.proname='upsert_sports_member_private_envelope'
       AND r.rolname='postgres'
       AND p.prosecdef
