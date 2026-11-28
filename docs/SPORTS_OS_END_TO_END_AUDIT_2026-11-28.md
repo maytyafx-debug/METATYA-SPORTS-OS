@@ -16,7 +16,7 @@
 
 بااین‌حال محصول کامل یا آماده بهره‌برداری نیست. موانع اصلی:
 
-1. **اختلاف مخزن و دیتابیس:** 59 فایل Migration در شاخه ممیزی در برابر 49 نسخه در Ledger زنده؛ 11 فایل مخزن در Ledger نیستند و یک نسخه زنده منبع متناظر در مخزن ندارد.
+1. **اختلاف مخزن و دیتابیس:** 60 فایل Migration در شاخه ممیزی در برابر 49 نسخه در Ledger زنده؛ 11 فایل مخزن در Ledger نیستند. منبع نسخه زنده 20261128051545 بازیابی و byte-for-byte با Ledger تطبیق داده شده است.
 2. **ماژول والیبال روی دیتابیس زنده حاضر نیست:** API و صفحه آن وجود دارند، اما جدول‌های `sports_volleyball_*` و helper وابسته در دیتابیس زنده وجود ندارند.
 3. **رمزگذاری اطلاعات خصوصی هنوز end-to-end عملیاتی نیست:** Migrationهای جدید و RPCهای موردنیاز در Ledger زنده نیستند؛ جدول legacy در schema عمومی قرار دارد و RPCهای جدید در دیتابیس وجود ندارند؛ کلیدهای لازم در Netlify site بررسی‌شده ثبت نشده‌اند.
 4. **بازیابی Backup اثبات نشده:** فایل/گزارش موجود جایگزین Restore واقعی PostgreSQL 17 و تطبیق داده نیست.
@@ -32,8 +32,8 @@
 |---|---:|
 | صفحات `page.tsx` | 27 |
 | API routeها | 40 |
-| فایل‌های Migration | 59 |
-| فایل‌های آزمون `tests/` | 34 |
+| فایل‌های Migration | 60 |
+| فایل‌های آزمون `tests/` | 35 |
 | Supabase tables در تمام schemaهای فهرست‌شده | 79 |
 | Migrationهای ثبت‌شده در دیتابیس زنده | 49 |
 | Supabase Edge Function | 0 |
@@ -164,7 +164,7 @@
 
 ## 6.7 برنامه تطبیق Migration
 
-بررسی دقیق‌تر، نسخه زنده `20261128051545` با نام `sports_member_history_acl_and_private_member_table` را به‌عنوان یک نسخه بدون منبع SQL متناظر در شاخه ممیزی و شاخه بازیابی بررسی‌شده شناسایی کرد. فایل متناظر را نباید از روی نام یا ساختار زنده حدس زد. ترتیب امن، بازپخش ایزوله و ساخت Migrationهای forward-only حداقلی است.
+نسخه زنده `20261128051545` در ابتدا فاقد فایل منبع در شاخه ممیزی بود؛ SQL آن از PostgreSQL logs بازیابی و با آرایه `statements` در Ledger زنده byte-for-byte تطبیق داده شد. فایل تاریخی اکنون در مخزن ثبت شده است. 11 Migration دیگر همچنان در Ledger زنده ثبت نشده‌اند.
 
 جزئیات 49 ردیف Ledger، 11 نسخه ثبت‌نشده در مخزن، منبع بازیابی‌شده 51545، وابستگی هر Migration و اثرهای catalog زنده در سند جداگانه ثبت شده است:
 `docs/MIGRATION_FORWARD_RECONCILIATION_2026-11-28.md`.
@@ -178,7 +178,7 @@
 - هیچ مرورگر E2E، تست واقعی دو حساب/دو Tenant، یا تست Storage role-behavior در این snapshot اجرا نشده است.
 
 ### 7.2 CI فعلی
-برای commit `274e10191daaae469682a7d06ff124334283e591`:
+برای آخرین commit دارای workflow بررسی‌شده در این snapshot، `215c710c9ff726eae344a06975b7cb0fd7968a86`:
 - CI: run `46147414408` — failure
 - Migration Replay: run `46147414407` — failure
 - هر Job بدون Step اجراشده و بدون log قابل بررسی برگشته است.
@@ -214,7 +214,7 @@ Netlify site بررسی‌شده:
 | PR | وضعیت ثبت‌شده | توضیح |
 |---|---|---|
 | #24 | Open / Draft / Unmerged | ادغام یکپارچه‌سازی محصول؛ 90 فایل تغییر، 231 commit؛ base: `feat/sports-os-complete-product-v1`، head: `integration/sports-os-unified-v1` |
-| #37 | Open / Draft / Unmerged | سخت‌سازی اطلاعات خصوصی و آماده‌سازی restore drill؛ 54 فایل تغییر؛ base: `integration/sports-os-unified-v1`، head: `security/parallel-hardening-prep-20261126` |
+| #37 | Open / Draft / Unmerged | سخت‌سازی اطلاعات خصوصی و آماده‌سازی restore drill؛ 63 فایل تغییر؛ base: `integration/sports-os-unified-v1`، head: `security/parallel-hardening-prep-20261126` |
 
 PRها نباید با هم اشتباه گرفته شوند. PR37 بر پایه شاخه integration است و همچنان Draft است. هیچ Merge یا Production deploy در این ممیزی انجام نشد.
 
@@ -231,7 +231,7 @@ Read-back منبع کد و حضور آزمون‌ها انجام شده و 7 ب�
 ## 10. اولویت‌بندی یکپارچه کارهای باقی‌مانده
 
 ### P0 — موانع انتشار و صحت داده
-1. بازیابی منبع Migration زنده `20261128051545` و تکمیل ledger تطبیقی هر 59 فایل در برابر 49 نسخه زنده.
+1. **تکمیل شد:** بازیابی منبع Migration زنده `20261128051545` و تطبیق byte-for-byte با Ledger؛ اکنون 60 فایل منبع در برابر 49 نسخه زنده وجود دارد و 11 فایل همچنان اجرا/ثبت نشده‌اند.
 2. طراحی forward-only reconciliation برای 11 Migration غایب؛ اجرای کامل روی PostgreSQL 17 ایزوله، بدون دست‌کاری Production.
 3. تکمیل زنجیره sidecar خصوصی، RPCها، ACL و cutover با حفظ داده legacy؛ آزمون منفی نقش‌ها و cross-tenant.
 4. ثبت امن secretهای لازم در محیط درست Netlify؛ عدم استفاده از کلیدهای آزمایشی یا ثبت کلید در Git.
