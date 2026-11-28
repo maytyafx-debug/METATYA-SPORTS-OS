@@ -138,12 +138,12 @@
 
 ### 6.4 اختلاف مهم sidecar اطلاعات خصوصی
 بررسی catalog زنده نشان داد:
-- schema به نام `private` وجود دارد، اما `private.sports_member_private` وجود ندارد.
-- `public.sports_member_private` وجود دارد و ستون‌های آن شامل `birth_date`، `phone_encrypted` و `national_id_encrypted` است.
+- schema به نام `private` وجود دارد، اما `private.sports_member_private` و helper `private.has_active_tenant_role(uuid,text[])` وجود ندارند.
+- `public.sports_member_private` وجود دارد و ستون‌های آن شامل `birth_date`، `phone_encrypted` و `national_id_encrypted` است؛ این جدول قدیمی با sidecar رمزگذاری‌شده جدید یکسان نیست.
 - RPCهای `public.get_sports_member_private_envelope` و `public.upsert_sports_member_private_envelope` وجود ندارند.
-- helper `private.has_active_tenant_role(uuid,text[])` وجود ندارد.
-- جدول public فعلی RLS و FORCE RLS دارد و Policy مشاهده‌شده آن برای SELECT مدیران است؛ اما `service_role` همچنان privilege خواندن جدول‌های `sports_members`، `sports_member_history` و `sports_member_private` را دارد.
-- ستون‌های حساس legacy در جدول `sports_members` نیز در schema باقی‌اند. در بررسی قبلی privilege، anon/authenticated دسترسی مستقیم SELECT به phone و birth_date نداشتند؛ این موضوع جایگزین حذف مسیر legacy یا کمینه‌سازی service_role نیست.
+- جدول `sports_members` همچنان ستون‌های `phone` و `birth_date` دارد و `sports_athlete_profiles` نیز ستون‌های `phone` و `birth_date` دارد.
+- `service_role` در snapshot زنده privilegeهای SELECT/INSERT/UPDATE/DELETE روی `sports_members`، `sports_member_history`، `sports_member_private`، `sports_athlete_profiles` و `sports_specialist_profile_history` دارد.
+- بنابراین سخت‌سازی 28110000 تا 28195000 در دیتابیس زنده اجرا نشده و API رمزگذاری جدید تا تکمیل زنجیره، secretها و آزمون‌های نقش/tenant عملیاتی محسوب نمی‌شود.
 
 نتیجه: API جدید رمزگذاری‌شده در PR37 به RPCهایی وابسته است که در دیتابیس زنده حاضر نیستند. تا پیش از forward reconciliation، تست ایزوله و ثبت کلیدهای محیطی، این قابلیت را نباید عملیاتی اعلام کرد.
 
@@ -161,6 +161,13 @@
 - `paid-packs`: حداکثر 20 MiB، HTML/PDF/XLSX.
 
 کد آپلود تالار افتخارات بررسی امضای واقعی فایل و مسیر tenant-bound دارد. آزمون‌های runtime واقعی cross-tenant و signed URL هنوز اجرا نشده‌اند. مسیر امن و کامل دانلود اسناد خصوصی PDF هنوز باید به‌صورت مستقل طراحی و آزموده شود.
+
+## 6.7 برنامه تطبیق Migration
+
+بررسی دقیق‌تر، نسخه زنده `20261128051545` با نام `sports_member_history_acl_and_private_member_table` را به‌عنوان یک نسخه بدون منبع SQL متناظر در شاخه ممیزی و شاخه بازیابی بررسی‌شده شناسایی کرد. فایل متناظر را نباید از روی نام یا ساختار زنده حدس زد. ترتیب امن، بازپخش ایزوله و ساخت Migrationهای forward-only حداقلی است.
+
+جزئیات 49 ردیف Ledger، 11 نسخه ثبت‌نشده در مخزن، وابستگی هر Migration و اثرهای catalog زنده در سند جداگانه ثبت شده است:
+`docs/MIGRATION_FORWARD_RECONCILIATION_2026-11-28.md`.
 
 ## 7. آزمون، CI و کیفیت انتشار
 
@@ -210,6 +217,16 @@ Netlify site بررسی‌شده:
 | #37 | Open / Draft / Unmerged | سخت‌سازی اطلاعات خصوصی و آماده‌سازی restore drill؛ 54 فایل تغییر؛ base: `integration/sports-os-unified-v1`، head: `security/parallel-hardening-prep-20261126` |
 
 PRها نباید با هم اشتباه گرفته شوند. PR37 بر پایه شاخه integration است و همچنان Draft است. هیچ Merge یا Production deploy در این ممیزی انجام نشد.
+
+## 9.1 اصلاحات رابط کاربری پس از ممیزی
+
+در همین شاخه، اصلاحات زیر ثبت شده‌اند:
+- ورود مدیریتی پس از موفقیت به داشبورد داخلی `/` هدایت می‌شود، نه درگاه عمومی `/portal`.
+- پنل ورزشکار هنگام تغییر سازمان، اطلاعات سازمان قبلی را پاک می‌کند و پاسخ دیررس را نادیده می‌گیرد.
+- داشبورد اصلی، استعدادیابی و ماژول والیبال از شناسه درخواست و Tenant فعال برای جلوگیری از بازنویسی state با پاسخ قدیمی استفاده می‌کنند.
+- پنج آزمون قراردادی به `tests/tenant-switch-stale-response-contract.test.ts` افزوده و به `test:security` متصل شده‌اند.
+
+Read-back منبع کد و حضور آزمون‌ها انجام شده و 7 بررسی ایستای منبع موفق بوده‌اند. اجرای واقعی Node test، TypeScript، lint و build هنوز به‌دلیل نبود checkout/runtime پروژه در این محیط انجام نشده است؛ CI نیز برای commit نهایی هنوز نتیجه‌ای برنگردانده است.
 
 ## 10. اولویت‌بندی یکپارچه کارهای باقی‌مانده
 
