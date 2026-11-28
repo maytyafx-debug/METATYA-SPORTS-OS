@@ -95,7 +95,7 @@ The source file was absent from the audited PR37 branch, the historical recovery
 
 `supabase/migrations/20261128051545_sports_member_history_acl_and_private_member_table.sql`
 
-The log entry also records the migration name and timestamped version in the same transaction. This is stronger provenance than reconstructing SQL from the resulting schema. The file was restored to Git only; no live SQL was run.
+The log entry also records the migration name and timestamped version in the same transaction. The restored file was then compared byte-for-byte with the `statements` array stored in `supabase_migrations.schema_migrations`: **3047 bytes on both sides, exact equality confirmed**. This is direct source-provenance verification, not a schema-based reconstruction. The file was restored to Git only; no live SQL was run.
 
 ### Live effects observed (catalog evidence, not source provenance)
 
@@ -170,7 +170,7 @@ No plaintext value was selected or returned by this audit.
 | 49 live ledger rows read | PASS |
 | 59 repository migration files counted | PASS |
 | 11 missing repository versions enumerated | PASS |
-| 51545 source recovered from PostgreSQL logs and restored to Git | PASS |
+| 51545 source recovered, restored, and byte-compared with live ledger statements | PASS |
 | Relevant live table/column/constraint/trigger/ACL snapshot | PASS |
 | Exact source of 51545 recovered and restored | PASS |
 | Disposable PostgreSQL 17 replay | **NOT RUN** — no isolated DB runtime available in this environment |
