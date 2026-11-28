@@ -18,9 +18,40 @@ DECLARE
     'public.get_sports_member_private_envelope(uuid,uuid)'
   );
   v_role text;
+  v_specialist_rpc text;
 BEGIN
   IF v_legacy IS NULL OR v_sidecar IS NULL THEN
     RAISE EXCEPTION 'legacy relation or encrypted sidecar is missing';
+  END IF;
+
+  -- Specialist-profile plaintext columns must also be removed from the API-facing ACL.
+  IF to_regclass('public.sports_athlete_profiles') IS NULL THEN
+    RAISE EXCEPTION 'sports_athlete_profiles is missing';
+  END IF;
+  FOREACH v_role IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+    IF has_column_privilege(v_role, 'public.sports_athlete_profiles', 'phone', 'SELECT')
+       OR has_column_privilege(v_role, 'public.sports_athlete_profiles', 'birth_date', 'SELECT') THEN
+      RAISE EXCEPTION '% still has direct SELECT on plaintext athlete-profile columns', v_role;
+    END IF;
+  END LOOP;
+
+  -- The legacy specialist RPC must no longer insert plaintext into sports_members.
+  IF to_regprocedure('public.create_sports_specialist(uuid,text,text,text,text,jsonb)') IS NOT NULL THEN
+    v_specialist_rpc := lower(pg_get_functiondef(
+      'public.create_sports_specialist(uuid,text,text,text,text,jsonb)'::regprocedure
+    ));
+    IF position('insert into public.sports_members' in v_specialist_rpc) > 0
+       AND position('phone' in v_specialist_rpc) > 0 THEN
+      RAISE EXCEPTION 'legacy specialist RPC still has a plaintext phone insert contract';
+    END IF;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.sports_specialist_profile_history h
+    WHERE coalesce(h.old_data, '{}'::jsonb) ?| ARRAY['phone','birth_date']
+       OR coalesce(h.new_data, '{}'::jsonb) ?| ARRAY['phone','birth_date']
+  ) THEN
+    RAISE EXCEPTION 'specialist audit history still contains plaintext private keys';
   END IF;
 
   -- No API role may directly read the legacy plaintext table or its columns.
