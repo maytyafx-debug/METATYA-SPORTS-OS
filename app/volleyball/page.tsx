@@ -79,6 +79,7 @@ export default function VolleyballPage() {
   }, [tenantId, router]);
 
   const load = useCallback(async () => {
+    if (tenantId !== activeTenantId.current) return;
     const requestId = ++tenantRequestId.current;
     const [t, m, p, co] = await Promise.all([
       apiFetch("/api/sports/volleyball/teams"),
