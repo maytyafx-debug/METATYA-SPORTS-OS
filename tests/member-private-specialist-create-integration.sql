@@ -198,4 +198,47 @@ BEGIN
 END;
 $$;
 
+
+-- A coach cannot update an existing specialist even with a valid encrypted envelope.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000003',true);
+SET LOCAL ROLE authenticated;
+DO $
+BEGIN
+  BEGIN
+    PERFORM * FROM public.update_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000001',
+      '31000000-0000-4000-8000-000000000001',
+      'athlete','Coach Must Not Update','volleyball','{"code":"BAD"}'::jsonb,
+      decode('ccddeeaa','hex'),decode(repeat('99',12),'hex'),
+      decode(repeat('aa',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'coach specialist update unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$;
+RESET ROLE;
+
+-- Tenant-A admin cannot update a member belonging to tenant B.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $
+BEGIN
+  BEGIN
+    PERFORM * FROM public.update_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000001',
+      '31000000-0000-4000-8000-000000000002',
+      'athlete','Cross Tenant Update','volleyball','{"code":"BAD"}'::jsonb,
+      decode('ddeeaabb','hex'),decode(repeat('bb',12),'hex'),
+      decode(repeat('cc',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'cross-tenant specialist update unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$;
+RESET ROLE;
+
 ROLLBACK;
