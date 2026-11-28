@@ -24,6 +24,7 @@ const statusNames: Record<string, string> = { scheduled: "برنامه‌ریز�
 
 export default function VolleyballPage() {
   const tenantRequestId = useRef(0);
+  const activeTenantId = useRef("");
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [tenantId, setTenantId] = useState("");
@@ -85,7 +86,7 @@ export default function VolleyballPage() {
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/volleyball/competitions"),
     ]);
-    if (requestId !== tenantRequestId.current) return;
+    if (requestId !== tenantRequestId.current || tenantId !== activeTenantId.current) return;
     setTeams(t.teams ?? []); setMatches(m.matches ?? []); setSets(m.sets ?? []);
     setMembers(p.members ?? []); setCompetitions(co.competitions ?? []);
   }, [apiFetch]);
@@ -105,7 +106,7 @@ export default function VolleyballPage() {
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
         if (!rows.length) { if (active) setMessage("حساب شما به سازمان فعالی متصل نیست."); return; }
-        if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); }
+        if (active) { setMemberships(rows); if (rows.length === 1) { activeTenantId.current = rows[0].tenant_id; setTenantId(rows[0].tenant_id); } }
       } catch (e) { if (active) setMessage(e instanceof Error ? e.message : "خطای ورود"); }
       finally { if (active) setReady(true); }
     }
@@ -208,7 +209,7 @@ export default function VolleyballPage() {
     </div></header>
     <main className="shell grid">
       <section><h1 className="page-heading">مدیریت والیبال</h1><p className="muted">باشگاه، تیم‌ها، فهرست بازیکنان، برنامه مسابقات و ثبت و تأیید نتایج</p></section>
-      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{tenantRequestId.current += 1;setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setMembers([]);setPlayers([]);setCompetitions([]);setStandings([]);setSelectedTeam("");setSelectedMatch("");setSelectedCompetition("");setMessage("");}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
+      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{tenantRequestId.current += 1;activeTenantId.current=e.target.value;setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setMembers([]);setPlayers([]);setCompetitions([]);setStandings([]);setSelectedTeam("");setSelectedMatch("");setSelectedCompetition("");setMessage("");}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
       {selectedMembership && <p className="muted">سازمان: {selectedMembership.sports_tenants?.name ?? "سازمان فعال"} | نقش: {selectedMembership.role}</p>}
       {message && <section className="panel status" role="status"><p>{message}</p></section>}
       {!tenantId && memberships.length > 1 && <section className="panel"><p>برای مشاهده اطلاعات، سازمان فعال را انتخاب کنید.</p></section>}
