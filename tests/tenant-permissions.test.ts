@@ -8,6 +8,7 @@ import {
   canReadEvents,
   canReadMembers,
   canReadResults,
+  canReadVolleyballOperations,
   hasTenantCapability,
 } from "../lib/tenancy/permissions.ts";
 
@@ -53,4 +54,14 @@ test("unknown or malformed roles are denied by default", () => {
   assert.equal(hasTenantCapability("superuser", "members:read"), false);
   assert.equal(hasTenantCapability("", "results:create"), false);
   assert.equal(hasTenantCapability("OWNER", "memberships:manage"), false);
+});
+
+
+test("volleyball operational rosters are not readable by ordinary member accounts", () => {
+  for (const role of ["owner", "admin", "referee", "coach", "staff"]) {
+    assert.equal(canReadVolleyballOperations(role), true);
+  }
+  for (const role of ["member", "guest", "", "OWNER"]) {
+    assert.equal(canReadVolleyballOperations(role), false);
+  }
 });
