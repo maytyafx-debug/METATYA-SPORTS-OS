@@ -11,7 +11,7 @@
 
 **Do not run the 11 unrecorded repository migrations as a batch. Do not insert or update migration-ledger rows manually. Do not recreate the missing historical migration by guessing its SQL.**
 
-The live database has 49 recorded versions. The audited branch contains 59 timestamped SQL files. Eleven repository versions are absent from the live ledger, and one live version has no matching source file in the audited/recovery branches inspected. Some missing repository migrations are proposals, not historical migrations; some are security hardening; one introduces the volleyball operational schema.
+The live database has 49 recorded versions. The audited branch now contains 60 timestamped SQL files. Eleven repository versions are absent from the live ledger. The one live version whose source was previously missing (20261128051545) has now been recovered verbatim from PostgreSQL logs and restored to the repository. Some missing repository migrations are proposals, not historical migrations; some are security hardening; one introduces the volleyball operational schema.
 
 The correct route is a reviewed, forward-only reconciliation with a disposable PostgreSQL 17 replay, schema/catalog comparison, and explicit approval before any live DDL.
 
@@ -91,13 +91,11 @@ The live ledger contains:
 - version: `20261128051545`
 - name: `sports_member_history_acl_and_private_member_table`
 
-No matching timestamped SQL file was found in:
-- the audited PR37 branch;
-- the historical `recovery/migration-sources-20261126` branch;
-- the recovery branch tree and migration-source audit reviewed in this pass;
-- the GitHub commit-path lookup for the expected filename.
+The source file was absent from the audited PR37 branch, the historical recovery branch and the GitHub commit-path lookup. It was then recovered from the PostgreSQL log entry at **2026-11-28 05:15:45.255 UTC**, emitted by the Supabase management API. The extracted SQL body matches the live catalog effects observed for the history ACL and `public.sports_member_private` table. The exact SQL body has been restored as:
 
-This does **not** prove the migration was run manually, only that its exact source is not presently recoverable from the sources inspected. Its exact SQL must be obtained from the original operator artifact, SQL editor history, migration artifact, or another verified source. A reconstructed file must never be passed off as the historical source or used to backfill the old ledger row.
+`supabase/migrations/20261128051545_sports_member_history_acl_and_private_member_table.sql`
+
+The log entry also records the migration name and timestamped version in the same transaction. This is stronger provenance than reconstructing SQL from the resulting schema. The file was restored to Git only; no live SQL was run.
 
 ### Live effects observed (catalog evidence, not source provenance)
 
@@ -131,7 +129,7 @@ No plaintext value was selected or returned by this audit.
 ## 6. Safe forward-only work sequence
 
 ### Gate A — recover and freeze provenance
-1. Obtain the exact 51545 source if it exists in an external operator artifact. Record SHA-256 and provenance.
+1. **Completed:** obtain the exact 51545 source from the PostgreSQL log entry, restore the timestamped SQL file to Git, and record its provenance.
 2. Preserve every historical migration byte-for-byte. Do not rename old timestamps or edit ledger rows.
 3. Freeze a fresh read-only snapshot of all 49 live ledger rows and all relevant catalog objects.
 
@@ -172,9 +170,9 @@ No plaintext value was selected or returned by this audit.
 | 49 live ledger rows read | PASS |
 | 59 repository migration files counted | PASS |
 | 11 missing repository versions enumerated | PASS |
-| 51545 unmatched live source identified | PASS |
+| 51545 source recovered from PostgreSQL logs and restored to Git | PASS |
 | Relevant live table/column/constraint/trigger/ACL snapshot | PASS |
-| Exact source of 51545 recovered | **BLOCKED** |
+| Exact source of 51545 recovered and restored | PASS |
 | Disposable PostgreSQL 17 replay | **NOT RUN** — no isolated DB runtime available in this environment |
 | Candidate migration replay | **NOT RUN** |
 | Production reconciliation | **NOT APPROVED / NOT PERFORMED** |
