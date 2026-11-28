@@ -10,7 +10,8 @@ Status: planning only. This document does not authorize a production migration, 
 - The encrypted sidecar is `private.sports_member_private`; application-layer AES-256-GCM encryption/decryption occurs in the Node.js server runtime.
 - Migration `20261128110000_member_history_acl_and_encrypted_private_sidecar.sql` intentionally leaves the historical `public.sports_member_private` table in place and does not backfill it.
 - Migration `20261128150000_member_private_service_role_minimal_acl.sql` revokes service_role access to the legacy table, but does not revoke the existing authenticated-role compatibility access.
-- Therefore legacy plaintext may remain in both `public.sports_members` private columns and `public.sports_member_private`. This is not yet a completed storage cutover. Do not describe the legacy table as inaccessible to all API users.
+- Migration `20261128195000_specialist_private_column_acl_hardening.sql` additionally denies direct client-role access to legacy `sports_athlete_profiles.phone`, `birth_date`, and `membership_number`, and temporarily denies direct access to specialist audit history while historical snapshots may contain plaintext. The columns and values remain stored; no backfill or deletion occurred.
+- Therefore legacy plaintext may remain in `public.sports_members`, `public.sports_member_private`, and the locked athlete-profile columns. This is not yet a completed storage cutover. Do not describe all legacy private data as inaccessible to every existing integration or external client.
 
 ## Phase 0 — inventory and freeze
 
@@ -37,7 +38,7 @@ Before changing access:
 2. Update all verified callers, reports, exports, and integrations. Fail closed if a caller still expects the legacy table.
 3. Test owner/admin success; coach/staff/member denial; inactive membership denial; cross-tenant read/write denial; unknown member denial; malformed envelope rejection; key rotation and unavailable-key behavior.
 4. Run negative checks against direct PostgREST access to both legacy plaintext surfaces and the encrypted sidecar.
-5. Only after all callers are migrated and tests pass, revoke authenticated access to `public.sports_member_private` and remove direct access to legacy plaintext columns. Keep rollback evidence and an approved recovery plan.
+5. The specialist athlete-profile columns are now denied through direct client-role ACLs, but their stored plaintext remains. Complete the encrypted backfill and reconciliation before considering column removal. Separately, revoke authenticated compatibility access to `public.sports_member_private` only after all callers are migrated and tests pass. Keep rollback evidence and an approved recovery plan.
 
 ## Phase 3 — retention and removal
 
@@ -59,3 +60,10 @@ Before changing access:
 ## Important limitation
 
 A repository-only scan cannot prove that no external client, dashboard, script, integration, or deployed older frontend accesses the legacy table directly. The compatibility table remains available to authenticated users under its existing policy until the cutover gate is completed.
+
+## Specialist profile ACL hardening (repository proposal)
+
+- Migration `20261128195000_specialist_private_column_acl_hardening.sql` denies direct anon/authenticated/service_role access to the legacy athlete profile `phone`, `birth_date`, and `membership_number` columns. Non-private profile columns remain available to authenticated owner/admin users under the existing tenant RLS policy.
+- The same migration blocks direct reads/writes of specialist audit history until historical plaintext snapshots have a reviewed cleanup and a redacted read path. It deliberately does not mutate historical rows.
+- The read-only assertion file `tests/member-private-specialist-column-acl-assertions.sql` is included in the migration replay workflow.
+- This ACL restriction is not an encryption/backfill or deletion. Existing plaintext values remain in the database and require a separate isolated rehearsal, explicit approval, and verified backup before any destructive cleanup.
