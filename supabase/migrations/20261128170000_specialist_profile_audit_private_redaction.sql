@@ -38,10 +38,11 @@ begin
   end if;
 
   v_old_data := to_jsonb(old) - 'phone' - 'birth_date' - 'membership_number';
-  v_new_data := to_jsonb(new) - 'phone' - 'birth_date';
+  v_new_data := to_jsonb(new) - 'phone' - 'birth_date' - 'membership_number';
   v_private_changed :=
     (to_jsonb(old) ->> 'phone') is distinct from (to_jsonb(new) ->> 'phone')
-    or (to_jsonb(old) ->> 'birth_date') is distinct from (to_jsonb(new) ->> 'birth_date');
+    or (to_jsonb(old) ->> 'birth_date') is distinct from (to_jsonb(new) ->> 'birth_date')
+    or (to_jsonb(old) ->> 'membership_number') is distinct from (to_jsonb(new) ->> 'membership_number');
 
   if v_private_changed then
     v_old_data := v_old_data || jsonb_build_object('private_fields_changed', true);
