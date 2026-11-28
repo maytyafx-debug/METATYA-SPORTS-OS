@@ -72,6 +72,18 @@ BEGIN
     RAISE EXCEPTION 'PUBLIC has a direct legacy member-private table grant';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a,
+         LATERAL aclexplode(coalesce(a.attacl, '{}'::aclitem[])) x
+    WHERE a.attrelid='public.sports_member_private'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND x.grantee=0
+      AND x.privilege_type IN ('SELECT','INSERT','UPDATE','REFERENCES')
+  ) THEN
+    RAISE EXCEPTION 'PUBLIC has a direct legacy member-private column grant';
+  END IF;
+
   SELECT count(*) INTO v_policy_count
   FROM pg_policies
   WHERE schemaname='public' AND tablename='sports_member_private';
