@@ -18,10 +18,8 @@ begin
 end;
 $$;
 
--- The sidecar FK is tenant-composite. Ensure the referenced key exists even
--- when the canonical member table only has a single-column id primary key.
-create unique index if not exists sports_members_id_tenant_id_uidx
-  on public.sports_members (id, tenant_id);
+-- The canonical sports_members migration already declares UNIQUE (id, tenant_id),
+-- which supplies the referenced key for the composite sidecar foreign key.
 
 create schema if not exists private;
 revoke all on schema private from public, anon;
