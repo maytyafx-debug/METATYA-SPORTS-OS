@@ -1,12 +1,18 @@
 -- Redact private contact and birth-date values from specialist profile audit snapshots.
 -- This protects future history rows; historical snapshots require a separate reviewed
 -- data-retention/redaction operation after inventory and backup verification.
+--
+-- The trigger writes to specialist history after the caller's profile DML. The
+-- authenticated history-table grants are intentionally removed by the privacy
+-- hardening chain, so this trigger must execute with its trusted owner privileges.
+-- auth.uid() still reads the request JWT identity for accurate actor attribution.
 begin;
 
 create or replace function public.sports_specialist_profile_audit()
 returns trigger
 language plpgsql
-set search_path = pg_catalog, public
+security definer
+set search_path = pg_catalog
 as $$
 declare
   v_old_data jsonb;
@@ -27,7 +33,6 @@ begin
       (tenant_id, profile_type, profile_id, member_id, action, old_data, new_data, changed_by)
     values
       (new.tenant_id, tg_argv[0], new.id, new.member_id, 'create', null, v_new_data, (select auth.uid()));
-    new.updated_at := now();
     return new;
   end if;
 
@@ -47,9 +52,12 @@ begin
   values
     (new.tenant_id, tg_argv[0], new.id, new.member_id, 'update', v_old_data, v_new_data, (select auth.uid()));
 
-  new.updated_at := now();
   return new;
 end;
 $$;
+
+alter function public.sports_specialist_profile_audit() owner to postgres;
+revoke all on function public.sports_specialist_profile_audit()
+  from public, anon, authenticated, service_role;
 
 commit;
