@@ -57,12 +57,12 @@ BEGIN
     RAISE EXCEPTION 'authenticated member-history privileges are not SELECT-only';
   END IF;
 
-  IF NOT has_table_privilege('service_role','public.sports_member_history','SELECT')
-     OR has_table_privilege('service_role','public.sports_member_history','INSERT')
-     OR has_table_privilege('service_role','public.sports_member_history','UPDATE')
-     OR has_table_privilege('service_role','public.sports_member_history','DELETE')
-     OR has_table_privilege('service_role','public.sports_member_history','TRUNCATE') THEN
-    RAISE EXCEPTION 'service_role member-history privileges are not SELECT-only';
+  IF has_table_privilege('service_role','public.sports_member_history','SELECT')
+      OR has_table_privilege('service_role','public.sports_member_history','INSERT')
+      OR has_table_privilege('service_role','public.sports_member_history','UPDATE')
+      OR has_table_privilege('service_role','public.sports_member_history','DELETE')
+      OR has_table_privilege('service_role','public.sports_member_history','TRUNCATE') THEN
+    RAISE EXCEPTION 'service_role must not have direct member-history table privileges';
   END IF;
 
   -- Table-level REVOKE does not clear independent column ACLs.
@@ -78,6 +78,7 @@ BEGIN
         has_column_privilege('authenticated', a.attrelid, a.attname, 'INSERT') OR
         has_column_privilege('authenticated', a.attrelid, a.attname, 'UPDATE') OR
         has_column_privilege('authenticated', a.attrelid, a.attname, 'REFERENCES') OR
+        has_column_privilege('service_role', a.attrelid, a.attname, 'SELECT') OR
         has_column_privilege('service_role', a.attrelid, a.attname, 'INSERT') OR
         has_column_privilege('service_role', a.attrelid, a.attname, 'UPDATE') OR
         has_column_privilege('service_role', a.attrelid, a.attname, 'REFERENCES')
