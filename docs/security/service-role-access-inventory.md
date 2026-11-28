@@ -45,3 +45,19 @@ A subsequent migration, `20261128150000_member_private_service_role_minimal_acl.
 - Leaves the authenticated, tenant-scoped SECURITY DEFINER RPCs as the intended access boundary for encrypted envelopes.
 
 The SQL assertion suite was updated to verify this narrower contract. These changes are committed to the PR branch only; they have **not** been applied to the live Supabase database. PostgreSQL replay is still required before this ACL change can be considered validated.
+
+
+## Follow-up repository-wide consumer inventory
+
+Reviewed the complete tracked Git tree at commit `42abe45bb3992b50eedd7ecac68eb48f85f2e7af` (226 tracked files; tree response was not truncated), then inspected the deployment workflows, package scripts, the only tracked manual SQL bootstrap script, the shared admin-client factory, and the member-history/private-data migrations.
+
+- No `supabase/functions/` Edge Function directory or tracked scheduled-job/worker implementation exists in this repository tree.
+- The `scripts/` tree contains only `scripts/manual/bootstrap_ilam_football_tenant.sql`; it does not instantiate a Supabase service-role client or query the member-history/private-data relations.
+- `package.json` defines build, lint, typecheck, test and local Next.js commands; it contains no cron, queue, worker, or scheduled task command.
+- The inspected GitHub Actions workflows are CI and migration replay workflows. They are not scheduled application jobs. No service-role key reference was found in their workflow source.
+- The tracked application-side service-role factory remains `lib/supabase/admin.ts`; its API call sites are covered by the route-level inventory above.
+- Migration history includes an earlier broad `service_role` SELECT grant on `sports_member_history` in `20261119200000_016_member_history_audit_and_private_grant_revoke.sql`. The later `20261128110000` migration removes that grant and grants history SELECT only to `authenticated`; `20261128150000` adds a final explicit table/column revoke for `service_role`. The final ACL assertion now rejects table-level and column-level SELECT or mutation privileges for that role on member history.
+
+### Scope limitation
+
+This is a complete inventory of the tracked repository tree at the cited commit, not a complete inventory of the deployed Supabase project. It cannot rule out dashboard-created Edge Functions, external schedulers, integrations, manual SQL run outside this repository, or secrets and consumers configured in Netlify/Supabase dashboards. Those external consumers remain unverified. No live database, deployment, or secret settings were changed.
