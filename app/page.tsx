@@ -171,8 +171,9 @@ export default function DashboardPage() {
   }, [tenantId, router]);
 
   const loadData = useCallback(async (requestId?: number) => {
-    const activeRequestId = requestId ?? ++tenantRequestId.current;
     const requestedTenantId = tenantId;
+    if (requestedTenantId !== activeTenantId.current) return;
+    const activeRequestId = requestId ?? ++tenantRequestId.current;
     const [memberPayload, eventPayload, resultPayload] = await Promise.all([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
