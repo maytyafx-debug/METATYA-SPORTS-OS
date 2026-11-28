@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -23,6 +23,7 @@ const positionNames: Record<string, string> = {
 const statusNames: Record<string, string> = { scheduled: "برنامه‌ریزی‌شده", live: "در حال برگزاری", completed: "پایان‌یافته", cancelled: "لغوشده", pending: "در انتظار نتیجه", submitted: "ارسال‌شده برای تأیید", approved: "تأییدشده", rejected: "نیازمند اصلاح" };
 
 export default function VolleyballPage() {
+  const tenantRequestId = useRef(0);
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [tenantId, setTenantId] = useState("");
@@ -77,12 +78,14 @@ export default function VolleyballPage() {
   }, [tenantId, router]);
 
   const load = useCallback(async () => {
+    const requestId = ++tenantRequestId.current;
     const [t, m, p, co] = await Promise.all([
       apiFetch("/api/sports/volleyball/teams"),
       apiFetch("/api/sports/volleyball/matches"),
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/volleyball/competitions"),
     ]);
+    if (requestId !== tenantRequestId.current) return;
     setTeams(t.teams ?? []); setMatches(m.matches ?? []); setSets(m.sets ?? []);
     setMembers(p.members ?? []); setCompetitions(co.competitions ?? []);
   }, [apiFetch]);
@@ -111,10 +114,15 @@ export default function VolleyballPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId) {
+      tenantRequestId.current += 1;
+      setTeams([]); setMatches([]); setSets([]); setMembers([]);
+      setCompetitions([]); setStandings([]); setPlayers([]);
+      return;
+    }
     let active = true;
     void load().catch(e => { if (active) setMessage(e instanceof Error ? e.message : "دریافت اطلاعات ناموفق بود."); });
-    return () => { active = false; };
+    return () => { active = false; tenantRequestId.current += 1; };
   }, [tenantId, load]);
 
   useEffect(() => {
@@ -200,7 +208,7 @@ export default function VolleyballPage() {
     </div></header>
     <main className="shell grid">
       <section><h1 className="page-heading">مدیریت والیبال</h1><p className="muted">باشگاه، تیم‌ها، فهرست بازیکنان، برنامه مسابقات و ثبت و تأیید نتایج</p></section>
-      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setPlayers([]);setCompetitions([]);setStandings([]);setSelectedTeam("");setSelectedMatch("");setSelectedCompetition("");}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
+      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{tenantRequestId.current += 1;setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setMembers([]);setPlayers([]);setCompetitions([]);setStandings([]);setSelectedTeam("");setSelectedMatch("");setSelectedCompetition("");setMessage("");}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
       {selectedMembership && <p className="muted">سازمان: {selectedMembership.sports_tenants?.name ?? "سازمان فعال"} | نقش: {selectedMembership.role}</p>}
       {message && <section className="panel status" role="status"><p>{message}</p></section>}
       {!tenantId && memberships.length > 1 && <section className="panel"><p>برای مشاهده اطلاعات، سازمان فعال را انتخاب کنید.</p></section>}
