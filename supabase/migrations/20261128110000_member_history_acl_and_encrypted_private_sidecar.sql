@@ -68,108 +68,12 @@ drop policy if exists sports_member_history_insert_admin on public.sports_member
 
 revoke all privileges on table public.sports_member_history
 from public, anon, authenticated, service_role;
-grant select on table public.sports_member_history to authenticated, service_role;
 
-create or replace function private.reject_sports_member_history_mutation()
-returns trigger
-language plpgsql
-set search_path = pg_catalog
-as $$
-begin
-  raise exception 'sports member history is append-only'
-    using errcode = '55000';
-end;
-$$;
-alter function private.reject_sports_member_history_mutation() owner to postgres;
-revoke all on function private.reject_sports_member_history_mutation()
+-- Remove legacy column-level grants as well as table-level grants. PostgreSQL
+-- keeps column ACLs independently, so a table REVOKE alone is insufficient.
+revoke all (id, tenant_id, member_id, changed_by, change_type, old_data, new_data, created_at)
+on table public.sports_member_history
 from public, anon, authenticated, service_role;
-
-drop trigger if exists sports_member_history_immutable on public.sports_member_history;
-drop trigger if exists sports_member_history_no_truncate on public.sports_member_history;
-create trigger sports_member_history_immutable
-before update or delete on public.sports_member_history
-for each row execute function private.reject_sports_member_history_mutation();
-create trigger sports_member_history_no_truncate
-before truncate on public.sports_member_history
-for each statement execute function private.reject_sports_member_history_mutation();
-
--- The historical public.sports_member_private relation remains a compatibility
--- surface for the current application and its existing RLS contract. Do not
--- move, revoke, or drop it in this migration. Its plaintext-to-AEAD backfill
--- and client-path cutover require a separate reviewed application change.
-
--- Remove direct API-role access to legacy plaintext columns. The encrypted
--- sidecar below is the only approved future storage contract for private data.
--- METATYA Sports OS: forward-only member history ACL hardening and encrypted private sidecar.
--- This migration is safe for isolated replay only until separately reviewed and approved.
--- It does not backfill or copy plaintext private fields; application-layer AEAD is required.
-begin;
-
-do $$
-begin
-  if to_regclass('public.sports_members') is null then
-    raise exception 'Required relation public.sports_members is missing';
-  end if;
-  if to_regclass('public.sports_member_history') is null then
-    raise exception 'Required relation public.sports_member_history is missing';
-  end if;
-  if to_regclass('public.sports_tenant_memberships') is null
-     or to_regclass('public.sports_tenants') is null then
-    raise exception 'Required tenant authorization relations are missing';
-  end if;
-end;
-$$;
-
-create schema if not exists private;
-revoke all on schema private from public, anon;
-grant usage on schema private to authenticated, service_role;
-
--- Keep the canonical tenant-role helper available for RLS policies even when
--- the historical source migration that originally introduced it is absent.
-create or replace function private.has_active_tenant_role(
-  p_tenant_id uuid,
-  p_roles text[] default null
-)
-returns boolean
-language sql
-stable
-security definer
-set search_path = pg_catalog
-as $$
-  select exists (
-    select 1
-    from public.sports_tenant_memberships as m
-    join public.sports_tenants as t on t.id = m.tenant_id
-    where m.tenant_id = p_tenant_id
-      and m.user_id = (select auth.uid())
-      and m.status = 'active'
-      and t.status = 'active'
-      and (p_roles is null or m.role = any (p_roles))
-  );
-$$;
-alter function private.has_active_tenant_role(uuid, text[]) owner to postgres;
-revoke all on function private.has_active_tenant_role(uuid, text[]) from public, anon;
-grant execute on function private.has_active_tenant_role(uuid, text[]) to authenticated;
-
--- Member history is readable only through the tenant-admin RLS policy.
--- Client roles cannot append, mutate, delete, truncate, or maintain this table.
-alter table public.sports_member_history enable row level security;
-alter table public.sports_member_history force row level security;
-
-drop policy if exists sports_member_history_select_admin on public.sports_member_history;
-create policy sports_member_history_select_admin
-on public.sports_member_history
-for select to authenticated
-using (
-  (select private.has_active_tenant_role(
-    tenant_id, array['owner', 'admin']::text[]
-  ))
-);
-
-drop policy if exists sports_member_history_insert_admin on public.sports_member_history;
-
-revoke all privileges on table public.sports_member_history
-from public, anon, authenticated;
 grant select on table public.sports_member_history to authenticated, service_role;
 
 create or replace function private.reject_sports_member_history_mutation()
