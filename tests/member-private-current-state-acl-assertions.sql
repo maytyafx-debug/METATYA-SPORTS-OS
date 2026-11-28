@@ -33,6 +33,11 @@ BEGIN
     RAISE EXCEPTION 'anon/service_role must not have legacy table SELECT';
   END IF;
 
+  IF NOT has_column_privilege('authenticated', 'public.sports_members', 'phone', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.sports_members', 'birth_date', 'SELECT') THEN
+    RAISE EXCEPTION 'authenticated unexpectedly retains private plaintext access on general member directory';
+  END IF;
+
   IF NOT has_column_privilege('authenticated', v_rel, 'phone', 'SELECT')
      OR NOT has_column_privilege('authenticated', v_rel, 'birth_date', 'SELECT') THEN
     RAISE EXCEPTION 'authenticated compatibility access to legacy plaintext columns was not found';
@@ -49,7 +54,7 @@ BEGIN
   FROM pg_policies p
   WHERE p.schemaname = 'public'
     AND p.tablename = 'sports_member_private'
-    AND p.cmd = 'SELECT'
+    AND p.cmd IN ('SELECT','ALL')
     AND (p.roles @> ARRAY['authenticated'::name] OR p.roles @> ARRAY['public'::name]);
 
   IF v_select_policy_count <> 1 THEN
@@ -81,7 +86,13 @@ BEGIN
        OR has_table_privilege('service_role', 'private.sports_member_private', 'INSERT')
        OR has_table_privilege('service_role', 'private.sports_member_private', 'UPDATE')
        OR has_table_privilege('service_role', 'private.sports_member_private', 'DELETE')
-       OR has_table_privilege('anon', 'private.sports_member_private', 'SELECT') THEN
+       OR has_table_privilege('anon', 'private.sports_member_private', 'SELECT')
+       OR has_column_privilege('authenticated', 'private.sports_member_private', 'encrypted_payload', 'SELECT')
+       OR has_column_privilege('authenticated', 'private.sports_member_private', 'nonce', 'SELECT')
+       OR has_column_privilege('authenticated', 'private.sports_member_private', 'auth_tag', 'SELECT')
+       OR has_column_privilege('service_role', 'private.sports_member_private', 'encrypted_payload', 'SELECT')
+       OR has_column_privilege('service_role', 'private.sports_member_private', 'nonce', 'SELECT')
+       OR has_column_privilege('service_role', 'private.sports_member_private', 'auth_tag', 'SELECT') THEN
       RAISE EXCEPTION 'API role has direct privilege on encrypted sidecar';
     END IF;
   ELSE
