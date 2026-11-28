@@ -67,3 +67,13 @@ A repository-only scan cannot prove that no external client, dashboard, script, 
 - The same migration blocks direct reads/writes of specialist audit history until historical plaintext snapshots have a reviewed cleanup and a redacted read path. It deliberately does not mutate historical rows.
 - The read-only assertion file `tests/member-private-specialist-column-acl-assertions.sql` is included in the migration replay workflow.
 - This ACL restriction is not an encryption/backfill or deletion. Existing plaintext values remain in the database and require a separate isolated rehearsal, explicit approval, and verified backup before any destructive cleanup.
+
+
+## Legacy ACL verification gates
+
+Two SQL files separate the temporary compatibility state from the future cutover acceptance state:
+
+- `tests/member-private-legacy-current-state-assertions.sql` characterizes the current migration contract on a disposable PostgreSQL 17 database: the legacy table retains ENABLE/FORCE RLS; authenticated retains compatibility CRUD grants; the four known RLS policies bind SELECT/INSERT/UPDATE to active tenant owner/admin and DELETE to active tenant owner; anon and service_role have no direct table access; PUBLIC has no direct table/column grants; and the encrypted read RPC remains authenticated-only.
+- `tests/member-private-cutover-acl-assertions.sql` is a future-only, read-only catalog acceptance gate. It must fail against the current compatibility state. Run it only after a separately reviewed cutover migration has revoked all direct API-role and PUBLIC table/column privileges on the legacy plaintext table and removed its compatibility policies. It also requires no direct API-role/PUBLIC access to the encrypted sidecar and authenticated-only RPC execution.
+
+Neither file performs GRANT/REVOKE, DDL, or DML. Neither is wired into the current CI workflow. The current-state test does not prove deployed/live ACL state, and the future gate does not replace role-behavior tests for owner/admin, coach/staff/member, anon, service_role, and cross-tenant RPC denial. Both SQL files remain unexecuted until a disposable PostgreSQL 17 environment is available.
