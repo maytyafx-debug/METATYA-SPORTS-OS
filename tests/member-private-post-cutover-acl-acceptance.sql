@@ -34,6 +34,14 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Direct access to the old plaintext columns on the general member directory is also forbidden.
+  FOREACH v_role IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+    IF has_column_privilege(v_role, 'public.sports_members', 'phone', 'SELECT')
+       OR has_column_privilege(v_role, 'public.sports_members', 'birth_date', 'SELECT') THEN
+      RAISE EXCEPTION '% still has direct SELECT on sports_members private columns', v_role;
+    END IF;
+  END LOOP;
+
   -- PUBLIC grants are represented by grantee OID 0 in ACL catalogs.
   IF EXISTS (
     SELECT 1
@@ -51,7 +59,18 @@ BEGIN
     IF has_table_privilege(v_role, v_sidecar, 'SELECT')
        OR has_table_privilege(v_role, v_sidecar, 'INSERT')
        OR has_table_privilege(v_role, v_sidecar, 'UPDATE')
-       OR has_table_privilege(v_role, v_sidecar, 'DELETE') THEN
+       OR has_table_privilege(v_role, v_sidecar, 'DELETE')
+       OR has_column_privilege(v_role, v_sidecar, 'encrypted_payload', 'SELECT')
+       OR has_column_privilege(v_role, v_sidecar, 'nonce', 'SELECT')
+       OR has_column_privilege(v_role, v_sidecar, 'auth_tag', 'SELECT')
+       OR has_column_privilege(v_role, v_sidecar, 'key_version', 'SELECT')
+       OR has_column_privilege(v_role, v_sidecar, 'encryption_algorithm', 'SELECT')
+       OR has_column_privilege(v_role, v_sidecar, 'encrypted_payload', 'INSERT')
+       OR has_column_privilege(v_role, v_sidecar, 'nonce', 'INSERT')
+       OR has_column_privilege(v_role, v_sidecar, 'auth_tag', 'INSERT')
+       OR has_column_privilege(v_role, v_sidecar, 'encrypted_payload', 'UPDATE')
+       OR has_column_privilege(v_role, v_sidecar, 'nonce', 'UPDATE')
+       OR has_column_privilege(v_role, v_sidecar, 'auth_tag', 'UPDATE') THEN
       RAISE EXCEPTION '% has direct privileges on encrypted sidecar', v_role;
     END IF;
   END LOOP;
