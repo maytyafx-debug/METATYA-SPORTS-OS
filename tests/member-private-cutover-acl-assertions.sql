@@ -23,14 +23,23 @@ BEGIN
      OR has_table_privilege('anon','public.sports_member_private','INSERT')
      OR has_table_privilege('anon','public.sports_member_private','UPDATE')
      OR has_table_privilege('anon','public.sports_member_private','DELETE')
+     OR has_table_privilege('anon','public.sports_member_private','TRUNCATE')
+     OR has_table_privilege('anon','public.sports_member_private','REFERENCES')
+     OR has_table_privilege('anon','public.sports_member_private','TRIGGER')
      OR has_table_privilege('authenticated','public.sports_member_private','SELECT')
      OR has_table_privilege('authenticated','public.sports_member_private','INSERT')
      OR has_table_privilege('authenticated','public.sports_member_private','UPDATE')
      OR has_table_privilege('authenticated','public.sports_member_private','DELETE')
+     OR has_table_privilege('authenticated','public.sports_member_private','TRUNCATE')
+     OR has_table_privilege('authenticated','public.sports_member_private','REFERENCES')
+     OR has_table_privilege('authenticated','public.sports_member_private','TRIGGER')
      OR has_table_privilege('service_role','public.sports_member_private','SELECT')
      OR has_table_privilege('service_role','public.sports_member_private','INSERT')
      OR has_table_privilege('service_role','public.sports_member_private','UPDATE')
-     OR has_table_privilege('service_role','public.sports_member_private','DELETE') THEN
+     OR has_table_privilege('service_role','public.sports_member_private','DELETE')
+     OR has_table_privilege('service_role','public.sports_member_private','TRUNCATE')
+     OR has_table_privilege('service_role','public.sports_member_private','REFERENCES')
+     OR has_table_privilege('service_role','public.sports_member_private','TRIGGER') THEN
     RAISE EXCEPTION 'post-cutover failure: an API role retains direct legacy member-private table access';
   END IF;
 
@@ -43,14 +52,20 @@ BEGIN
         has_column_privilege('anon',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('anon',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('anon',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('anon',a.attrelid,a.attname,'REFERENCES')
+        OR has_column_privilege('anon',a.attrelid,a.attname,'REFERENCES')
         
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('authenticated',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'REFERENCES')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'REFERENCES')
         
         OR has_column_privilege('service_role',a.attrelid,a.attname,'SELECT')
         OR has_column_privilege('service_role',a.attrelid,a.attname,'INSERT')
         OR has_column_privilege('service_role',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'REFERENCES')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'REFERENCES')
         
       )
   ) THEN
@@ -104,14 +119,23 @@ BEGIN
      OR has_table_privilege('anon','private.sports_member_private','INSERT')
      OR has_table_privilege('anon','private.sports_member_private','UPDATE')
      OR has_table_privilege('anon','private.sports_member_private','DELETE')
+     OR has_table_privilege('anon','private.sports_member_private','TRUNCATE')
+     OR has_table_privilege('anon','private.sports_member_private','REFERENCES')
+     OR has_table_privilege('anon','private.sports_member_private','TRIGGER')
      OR has_table_privilege('authenticated','private.sports_member_private','SELECT')
      OR has_table_privilege('authenticated','private.sports_member_private','INSERT')
      OR has_table_privilege('authenticated','private.sports_member_private','UPDATE')
      OR has_table_privilege('authenticated','private.sports_member_private','DELETE')
+     OR has_table_privilege('authenticated','private.sports_member_private','TRUNCATE')
+     OR has_table_privilege('authenticated','private.sports_member_private','REFERENCES')
+     OR has_table_privilege('authenticated','private.sports_member_private','TRIGGER')
      OR has_table_privilege('service_role','private.sports_member_private','SELECT')
      OR has_table_privilege('service_role','private.sports_member_private','INSERT')
      OR has_table_privilege('service_role','private.sports_member_private','UPDATE')
-     OR has_table_privilege('service_role','private.sports_member_private','DELETE') THEN
+     OR has_table_privilege('service_role','private.sports_member_private','DELETE')
+     OR has_table_privilege('service_role','private.sports_member_private','TRUNCATE')
+     OR has_table_privilege('service_role','private.sports_member_private','REFERENCES')
+     OR has_table_privilege('service_role','private.sports_member_private','TRIGGER') THEN
     RAISE EXCEPTION 'post-cutover failure: an API role has direct encrypted-sidecar table access';
   END IF;
 
