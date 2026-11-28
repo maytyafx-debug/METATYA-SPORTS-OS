@@ -171,6 +171,32 @@ BEGIN
     RAISE EXCEPTION 'post-cutover failure: PUBLIC retains an encrypted-sidecar column grant';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    WHERE a.attrelid IN (
+      'public.sports_member_private'::regclass,
+      'private.sports_member_private'::regclass
+    )
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND (
+        has_column_privilege('anon',a.attrelid,a.attname,'SELECT')
+        OR has_column_privilege('anon',a.attrelid,a.attname,'INSERT')
+        OR has_column_privilege('anon',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('anon',a.attrelid,a.attname,'REFERENCES')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'SELECT')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'INSERT')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('authenticated',a.attrelid,a.attname,'REFERENCES')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'SELECT')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'INSERT')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'UPDATE')
+        OR has_column_privilege('service_role',a.attrelid,a.attname,'REFERENCES')
+      )
+  ) THEN
+    RAISE EXCEPTION 'post-cutover failure: direct column privileges remain for an API role on a private member table';
+  END IF;
+
   -- PostgREST-facing RPCs are the only client access path: authenticated only.
   IF NOT has_function_privilege(
        'authenticated',
