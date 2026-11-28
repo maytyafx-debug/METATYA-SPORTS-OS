@@ -116,6 +116,25 @@ BEGIN
     RAISE EXCEPTION 'service_role member-directory SELECT ACL is not least-privilege';
   END IF;
 
+  -- Catch inherited/legacy column grants on any other member field too.
+  -- The service role may read only the three directory columns above and may
+  -- not mutate or reference any member column directly.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    WHERE a.attrelid='public.sports_members'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND (
+        (a.attname NOT IN ('id', 'tenant_id', 'full_name')
+          AND has_column_privilege('service_role', a.attrelid, a.attname, 'SELECT'))
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'INSERT')
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'UPDATE')
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'REFERENCES')
+      )
+  ) THEN
+    RAISE EXCEPTION 'service_role has member-column privileges outside the read-only directory contract';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM pg_attribute a
