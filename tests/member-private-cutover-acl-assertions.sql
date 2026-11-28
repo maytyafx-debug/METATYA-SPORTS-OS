@@ -68,6 +68,18 @@ BEGIN
     RAISE EXCEPTION 'post-cutover failure: PUBLIC retains a legacy member-private table grant';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a,
+         LATERAL aclexplode(coalesce(a.attacl, '{}'::aclitem[])) x
+    WHERE a.attrelid='public.sports_member_private'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND x.grantee=0
+      AND x.privilege_type IN ('SELECT','INSERT','UPDATE','REFERENCES')
+  ) THEN
+    RAISE EXCEPTION 'post-cutover failure: PUBLIC retains a legacy member-private column grant';
+  END IF;
+
   -- Encrypted sidecar remains inaccessible directly, even to service_role.
   SELECT c.relrowsecurity, c.relforcerowsecurity
     INTO v_rls, v_force_rls
@@ -121,6 +133,18 @@ BEGIN
       )
   ) THEN
     RAISE EXCEPTION 'post-cutover failure: direct encrypted-sidecar column ACL remains';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a,
+         LATERAL aclexplode(coalesce(a.attacl, '{}'::aclitem[])) x
+    WHERE a.attrelid='private.sports_member_private'::regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND x.grantee=0
+      AND x.privilege_type IN ('SELECT','INSERT','UPDATE','REFERENCES')
+  ) THEN
+    RAISE EXCEPTION 'post-cutover failure: PUBLIC retains an encrypted-sidecar column grant';
   END IF;
 
   -- PostgREST-facing RPCs are the only client access path: authenticated only.
