@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1]
   pull_request:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, integration/sports-os-unified-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1]
   workflow_dispatch:
 
 permissions:
@@ -24,15 +24,43 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Prepare diagnostic log directory
+        run: mkdir -p .ci-diagnostics
       - name: Install dependencies
-        run: npm install
+        shell: bash
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee .ci-diagnostics/npm-ci.log
       - name: TypeScript check
-        run: npm run typecheck
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee .ci-diagnostics/typecheck.log
       - name: ESLint
-        run: npm run lint
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run lint 2>&1 | tee .ci-diagnostics/lint.log
       - name: Tenant authorization and volleyball scoring tests
-        run: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee .ci-diagnostics/tests.log
       - name: Production dependency audit
-        run: npm audit --omit=dev
+        shell: bash
+        run: |
+          set -o pipefail
+          npm audit --omit=dev 2>&1 | tee .ci-diagnostics/npm-audit.log
       - name: Production build
-        run: npm run build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee .ci-diagnostics/build.log
+      - name: Upload CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
