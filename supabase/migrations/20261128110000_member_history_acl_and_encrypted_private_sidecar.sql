@@ -153,9 +153,7 @@ declare
 begin
   if tg_op = 'INSERT' then
     v_new_data := to_jsonb(new) - 'phone' - 'birth_date';
-    v_private_changed :=
-      (to_jsonb(new) -> 'phone') is not null
-      or (to_jsonb(new) -> 'birth_date') is not null;
+    v_private_changed := new.phone is not null or new.birth_date is not null;
     if v_private_changed then
       v_new_data := v_new_data || jsonb_build_object('private_fields_present', true);
     end if;
