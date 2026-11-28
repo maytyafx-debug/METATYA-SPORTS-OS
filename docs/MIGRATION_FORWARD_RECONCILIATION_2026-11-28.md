@@ -205,3 +205,20 @@ No plaintext value was selected or returned by this audit.
 | Production reconciliation | **NOT APPROVED / NOT PERFORMED** |
 
 **Release decision: BLOCKED. Preserve live data and continue with isolated replay preparation.**
+
+
+## 9. Live catalog refresh — 2026-11-28 (read-only)
+
+A fresh read-only Supabase catalog inspection was performed after the assignment-authorization integration review.
+
+- Migration ledger returned **49 recorded versions**, ending at `20261128051545`; no additional migration was recorded by this refresh.
+- The live `public` schema contains the core sports tables `sports_tenants`, `sports_tenant_memberships`, `sports_members`, `sports_events`, and `sports_results`, plus the other previously inventoried sports tables.
+- A targeted catalog query for public table names containing `assign` or `volleyball` returned **zero rows**.
+- A second targeted query for all public base tables beginning `sports_` confirmed there are no `sports_team_assignments`, `sports_competition_assignments`, or `sports_volleyball_*` relations in the live schema.
+- This is consistent with the 49-entry ledger and confirms that the historical volleyball migration is not represented as an applied schema in the current catalog snapshot.
+
+### Consequence for assignment schema design
+
+Do not create assignment tables with foreign keys to volleyball team/competition/match tables before those resource tables have a reconciled, approved, and replay-tested forward migration. The generic assignment design must be sequenced after the resource schema, or introduced together in one isolated, dependency-ordered migration set.
+
+The live catalog refresh was read-only. No table, policy, grant, function, row, or migration-ledger entry was created or changed.
