@@ -97,12 +97,23 @@ BEGIN
     RAISE EXCEPTION 'client roles have direct access to encrypted private sidecar';
   END IF;
 
-  IF NOT has_schema_privilege('service_role','private','USAGE')
-     OR NOT has_table_privilege('service_role','private.sports_member_private','SELECT')
-     OR NOT has_table_privilege('service_role','private.sports_member_private','INSERT')
-     OR NOT has_table_privilege('service_role','private.sports_member_private','UPDATE')
-     OR NOT has_table_privilege('service_role','private.sports_member_private','DELETE') THEN
-    RAISE EXCEPTION 'server-only service_role access to encrypted sidecar is incomplete';
+  IF has_table_privilege('service_role','private.sports_member_private','SELECT')
+     OR has_table_privilege('service_role','private.sports_member_private','INSERT')
+     OR has_table_privilege('service_role','private.sports_member_private','UPDATE')
+     OR has_table_privilege('service_role','private.sports_member_private','DELETE')
+     OR has_table_privilege('service_role','public.sports_member_private','SELECT')
+     OR has_table_privilege('service_role','public.sports_member_private','INSERT')
+     OR has_table_privilege('service_role','public.sports_member_private','UPDATE')
+     OR has_table_privilege('service_role','public.sports_member_private','DELETE') THEN
+    RAISE EXCEPTION 'service_role retains direct access to a member-private sidecar';
+  END IF;
+
+  IF NOT has_column_privilege('service_role','public.sports_members','SELECT','id')
+     OR NOT has_column_privilege('service_role','public.sports_members','SELECT','tenant_id')
+     OR NOT has_column_privilege('service_role','public.sports_members','SELECT','full_name')
+     OR has_column_privilege('service_role','public.sports_members','SELECT','phone')
+     OR has_column_privilege('service_role','public.sports_members','SELECT','birth_date') THEN
+    RAISE EXCEPTION 'service_role member-directory SELECT ACL is not least-privilege';
   END IF;
 
   SELECT count(*) INTO v_data_columns
