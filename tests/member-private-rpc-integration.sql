@@ -34,7 +34,7 @@ ON CONFLICT (id) DO NOTHING;
 SELECT set_config('request.jwt.claim.sub',
   '20000000-0000-4000-8000-000000000001', true);
 SET LOCAL ROLE authenticated;
-SELECT private.upsert_sports_member_private_envelope(
+SELECT public.upsert_sports_member_private_envelope(
   '30000000-0000-4000-8000-000000000001',
   '40000000-0000-4000-8000-000000000001',
   decode('aabbccdd','hex'), decode(repeat('11',12),'hex'),
@@ -83,7 +83,7 @@ SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   BEGIN
-    PERFORM private.upsert_sports_member_private_envelope(
+    PERFORM public.upsert_sports_member_private_envelope(
       '30000000-0000-4000-8000-000000000001',
       '40000000-0000-4000-8000-000000000001',
       decode('aabbccdd','hex'), decode(repeat('33',12),'hex'),
@@ -97,6 +97,47 @@ END;
 $$;
 RESET ROLE;
 
+-- The same authenticated tenant admin can retrieve the envelope through the
+-- public PostgREST RPC; the raw bytes are never selected from the private table.
+SET LOCAL ROLE authenticated;
+DO $
+DECLARE
+  v_envelope record;
+BEGIN
+  SELECT * INTO v_envelope
+  FROM public.get_sports_member_private_envelope(
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001'
+  );
+  IF NOT FOUND OR v_envelope.encrypted_payload <> decode('aabbccdd','hex')
+     OR octet_length(v_envelope.nonce) <> 12
+     OR octet_length(v_envelope.auth_tag) <> 16
+     OR v_envelope.key_version <> 1 THEN
+    RAISE EXCEPTION 'authorized read RPC did not return the persisted envelope';
+  END IF;
+END;
+$;
+RESET ROLE;
+
+-- A different tenant admin cannot read the first tenant's envelope.
+SELECT set_config('request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000002', true);
+SET LOCAL ROLE authenticated;
+DO $
+BEGIN
+  BEGIN
+    PERFORM * FROM public.get_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000001'
+    );
+    RAISE EXCEPTION 'cross-tenant encrypted read unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$;
+RESET ROLE;
+
 -- An authorized tenant admin must still be rejected when the member belongs
 -- to a different tenant, even when the caller is authorized for the supplied tenant.
 SELECT set_config('request.jwt.claim.sub',
@@ -105,7 +146,7 @@ SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   BEGIN
-    PERFORM private.upsert_sports_member_private_envelope(
+    PERFORM public.upsert_sports_member_private_envelope(
       '30000000-0000-4000-8000-000000000001',
       '40000000-0000-4000-8000-000000000002',
       decode('aabbccdd','hex'), decode(repeat('55',12),'hex'),
@@ -124,7 +165,7 @@ SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   BEGIN
-    PERFORM private.upsert_sports_member_private_envelope(
+    PERFORM public.upsert_sports_member_private_envelope(
       '30000000-0000-4000-8000-000000000001',
       '40000000-0000-4000-8000-000000000001',
       decode('aabbccdd','hex'), decode(repeat('77',11),'hex'),

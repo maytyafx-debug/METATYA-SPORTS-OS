@@ -135,26 +135,37 @@ BEGIN
 
   -- The encrypted write RPC must derive actor identity from auth.uid(),
   -- enforce tenant owner/admin membership, and remain unavailable to anon/service_role.
-  IF to_regprocedure('private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)') IS NULL THEN
+  IF to_regprocedure('public.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)') IS NULL THEN
     RAISE EXCEPTION 'authenticated encrypted member-private write RPC is missing';
   END IF;
 
   IF NOT has_function_privilege(
        'authenticated',
-       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'public.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
        'EXECUTE'
      )
      OR has_function_privilege(
        'anon',
-       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'public.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
        'EXECUTE'
      )
      OR has_function_privilege(
        'service_role',
-       'private.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
+       'public.upsert_sports_member_private_envelope(uuid,uuid,bytea,bytea,bytea,smallint,text)',
        'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'encrypted member-private RPC execute ACL is not least-privilege';
+  END IF;
+
+ 
+  IF NOT has_function_privilege(
+       'authenticated',
+       'public.get_sports_member_private_envelope(uuid,uuid)',
+       'EXECUTE'
+     )
+     OR has_function_privilege('anon','public.get_sports_member_private_envelope(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('service_role','public.get_sports_member_private_envelope(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'encrypted member-private read RPC execute ACL is not least-privilege';
   END IF;
 
   IF NOT EXISTS (
