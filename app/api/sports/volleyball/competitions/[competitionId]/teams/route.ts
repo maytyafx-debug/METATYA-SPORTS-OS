@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { canReadVolleyballOperations } from "@/lib/tenancy/permissions";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET(req:NextRequest,ctx:{params:Promise<{competitionId:string}>}) {
   const c=await resolveTenant(req);
   if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
+  if (!canReadVolleyballOperations(c.role)) return NextResponse.json({ error: "اجازه مشاهده فهرست عملیاتی والیبال را ندارید." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   const {competitionId}=await ctx.params;
   if(!UUID.test(competitionId))return NextResponse.json({error:"شناسه رقابت معتبر نیست."},{status:400});
   const {data,error}=await c.supabase.from("sports_volleyball_competition_teams")
