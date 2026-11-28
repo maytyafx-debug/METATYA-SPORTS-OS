@@ -90,3 +90,19 @@ The branch review of the current specialist and member API routes found:
 - The athlete-profile ACL migration removes table and column grants before restoring only a minimal safe metadata column contract; it separately blocks direct reads of potentially unredacted specialist history. The corresponding catalog assertion file checks those private-column/history boundaries.
 
 The specialist SQL integration test was extended with negative cases for coach update and cross-tenant update, in addition to the existing create-denial cases. This is a repository-level source review, not proof that every external client, old deployed frontend, script, or integration has been inventoried. SQL integration and catalog assertions have not yet been executed against PostgreSQL 17; no live database was changed.
+
+## Audit history, reports, and read-path review
+
+A source review on this branch covered the member and specialist history migrations/triggers, the management reports endpoint, the member directory/self-service endpoints, and the dedicated specialist create/update routes:
+
+- The member-history trigger in `20261128110000_member_history_acl_and_encrypted_private_sidecar.sql` removes `phone` and `birth_date` from both old/new JSON snapshots. If either changes, it records only boolean metadata markers; the encrypted-sidecar trigger records record-presence metadata and never serializes ciphertext, nonce, or authentication tags.
+- The specialist-profile audit function in `20261128170000_specialist_profile_audit_private_redaction.sql` removes `phone` and `birth_date` from old/new JSON snapshots and records boolean markers only. The earlier trigger implementation in the historical migrations captured full row JSON; the new function replaces that behavior for future writes.
+- Historical specialist snapshots are not rewritten by the redaction migration. Migration `20261128195000_specialist_private_column_acl_hardening.sql` therefore revokes direct access to the specialist history table for anon, authenticated, and service_role until a separately reviewed historical cleanup and safe read path exist. The migration retains the rows.
+- The management report route returns tenant-scoped aggregate counts only. Its JSON and CSV outputs contain totals and booking-status counts; it does not select member-private columns or query either private sidecar/history table.
+- The reviewed member directory and member self-service routes do not select `phone` or `birth_date`. The specialist create/update routes accept private data only to validate and encrypt it in Node.js before calling the encrypted RPCs.
+
+New regression coverage:
+- `tests/member-private-report-and-audit-contract.test.ts` checks the report output/read contract and the member/specialist audit redaction definitions. It is included in `npm run test:security`.
+- `tests/member-private-specialist-audit-redaction-assertions.sql` now requires all three specialist audit triggers, verifies the redaction markers/function definition, checks that API roles cannot directly read specialist history, and fails if historical rows still contain phone/birth-date JSON keys.
+
+Limitations: source-level tests do not prove runtime behavior or the absence of external callers. The SQL assertion is a read-only acceptance check and has not been run against PostgreSQL 17. If historical specialist rows contain private keys, the assertion intentionally fails; no historical rows were modified or deleted in this work. No live SQL, migration, merge, or deployment was performed.
