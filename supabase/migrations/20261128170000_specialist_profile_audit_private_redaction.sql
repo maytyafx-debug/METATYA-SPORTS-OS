@@ -16,8 +16,8 @@ begin
   if tg_op = 'INSERT' then
     v_new_data := to_jsonb(new) - 'phone' - 'birth_date';
     v_private_changed :=
-      (to_jsonb(new) -> 'phone') is not null
-      or (to_jsonb(new) -> 'birth_date') is not null;
+      (to_jsonb(new) ->> 'phone') is not null
+      or (to_jsonb(new) ->> 'birth_date') is not null;
 
     if v_private_changed then
       v_new_data := v_new_data || jsonb_build_object('private_fields_present', true);
@@ -34,8 +34,8 @@ begin
   v_old_data := to_jsonb(old) - 'phone' - 'birth_date';
   v_new_data := to_jsonb(new) - 'phone' - 'birth_date';
   v_private_changed :=
-    (to_jsonb(old) -> 'phone') is distinct from (to_jsonb(new) -> 'phone')
-    or (to_jsonb(old) -> 'birth_date') is distinct from (to_jsonb(new) -> 'birth_date');
+    (to_jsonb(old) ->> 'phone') is distinct from (to_jsonb(new) ->> 'phone')
+    or (to_jsonb(old) ->> 'birth_date') is distinct from (to_jsonb(new) ->> 'birth_date');
 
   if v_private_changed then
     v_old_data := v_old_data || jsonb_build_object('private_fields_changed', true);
