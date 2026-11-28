@@ -77,3 +77,15 @@ This is a server-only storage contract. The service-role key must remain server-
 - Backfill is idempotent and reports counts only, never personal values.
 
 No keys, plaintext copies, DDL, or data changes are included in this package.
+
+## Forward migration implementation package — 2026-11-28
+
+The Draft PR now includes `supabase/migrations/20261128110000_member_history_acl_and_encrypted_private_sidecar.sql`.
+
+- It creates `private.sports_member_private` with an AES-256-GCM envelope contract (ciphertext, 12-byte nonce, 16-byte authentication tag, key version, and algorithm identifier), tenant-bound composite foreign key, forced RLS, and service-role-only table grants.
+- It hardens `public.sports_member_history`: forced RLS, tenant-admin SELECT policy, no direct INSERT/UPDATE/DELETE/TRUNCATE for API roles, service-role SELECT only, and append-only UPDATE/DELETE/TRUNCATE guards.
+- It installs audit triggers for member and encrypted-sidecar changes. History JSON records metadata only and excludes plaintext private fields and encrypted envelope bytes.
+- It does not backfill, copy, decrypt, or delete any private data. The existing `public.sports_member_private` relation is intentionally retained unchanged as a compatibility surface for the current application and existing replay tests. It remains a legacy plaintext design and is a separate security/release blocker until server-side encryption/backfill and application cutover are implemented and verified.
+- This migration is committed to the PR branch only. It has not been applied to Supabase or Production.
+
+A dedicated PostgreSQL replay assertion file was added at `tests/member-private-history-hardening-assertions.sql`. It checks ACLs, RLS, append-only guards, server-only access to the encrypted sidecar, and redaction of both plaintext and encrypted payloads from audit JSON.
