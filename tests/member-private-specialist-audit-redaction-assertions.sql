@@ -9,6 +9,9 @@ DECLARE
   v_definition text;
   v_trigger_count integer;
   v_role text;
+  v_is_security_definer boolean;
+  v_owner text;
+  v_config text[];
 BEGIN
   IF to_regprocedure('public.sports_specialist_profile_audit()') IS NULL THEN
     RAISE EXCEPTION 'specialist profile audit trigger function is missing';
@@ -16,6 +19,17 @@ BEGIN
 
   SELECT pg_get_functiondef('public.sports_specialist_profile_audit()'::regprocedure)
     INTO v_definition;
+
+  SELECT p.prosecdef, r.rolname, p.proconfig
+    INTO v_is_security_definer, v_owner, v_config
+  FROM pg_proc p
+  JOIN pg_roles r ON r.oid = p.proowner
+  WHERE p.oid = 'public.sports_specialist_profile_audit()'::regprocedure;
+
+  IF NOT v_is_security_definer OR v_owner <> 'postgres'
+     OR NOT coalesce(v_config @> ARRAY['search_path=pg_catalog'], false) THEN
+    RAISE EXCEPTION 'specialist audit trigger must be SECURITY DEFINER, owned by postgres, with fixed pg_catalog search_path';
+  END IF;
 
   IF position('to_jsonb(new) - ''phone'' - ''birth_date''' in v_definition) = 0
      OR position('to_jsonb(old) - ''phone'' - ''birth_date''' in v_definition) = 0
@@ -43,6 +57,9 @@ BEGIN
 
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
     IF has_table_privilege(v_role, 'public.sports_specialist_profile_history', 'SELECT')
+       OR has_table_privilege(v_role, 'public.sports_specialist_profile_history', 'INSERT')
+       OR has_table_privilege(v_role, 'public.sports_specialist_profile_history', 'UPDATE')
+       OR has_table_privilege(v_role, 'public.sports_specialist_profile_history', 'DELETE')
        OR has_column_privilege(v_role, 'public.sports_specialist_profile_history', 'old_data', 'SELECT')
        OR has_column_privilege(v_role, 'public.sports_specialist_profile_history', 'new_data', 'SELECT') THEN
       RAISE EXCEPTION 'role % can directly read potentially unredacted specialist history', v_role;
