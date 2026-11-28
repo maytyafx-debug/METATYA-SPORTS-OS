@@ -93,18 +93,10 @@ create trigger sports_member_history_no_truncate
 before truncate on public.sports_member_history
 for each statement execute function private.reject_sports_member_history_mutation();
 
--- Restrict the historical plaintext sidecar, if it exists in a restored chain.
--- It remains owner-only for now; a separate server-side job must encrypt and
--- verify every value before any legacy plaintext removal is considered.
-do $$
-begin
-  if to_regclass('public.sports_member_private') is not null then
-    execute 'alter table public.sports_member_private enable row level security';
-    execute 'alter table public.sports_member_private force row level security';
-    execute 'revoke all privileges on table public.sports_member_private from public, anon, authenticated, service_role';
-  end if;
-end;
-$$;
+-- The historical public.sports_member_private relation remains a compatibility
+-- surface for the current application and its existing RLS contract. Do not
+-- move, revoke, or drop it in this migration. Its plaintext-to-AEAD backfill
+-- and client-path cutover require a separate reviewed application change.
 
 -- Remove direct API-role access to legacy plaintext columns. The encrypted
 -- sidecar below is the only approved future storage contract for private data.
@@ -203,7 +195,7 @@ after insert or update on public.sports_members
 for each row execute function private.capture_sports_member_history();
 
 -- Encrypted-sidecar audit stores metadata only, never the encrypted bytes.
-create or replace function private.capture_sports_member_private_history()
+create or replace function private.capture_encrypted_sports_member_private_history()
 returns trigger
 language plpgsql
 security definer
@@ -254,14 +246,14 @@ begin
   return new;
 end;
 $$;
-alter function private.capture_sports_member_private_history() owner to postgres;
-revoke all on function private.capture_sports_member_private_history()
+alter function private.capture_encrypted_sports_member_private_history() owner to postgres;
+revoke all on function private.capture_encrypted_sports_member_private_history()
 from public, anon, authenticated, service_role;
 
 drop trigger if exists sports_member_private_encrypted_audit_history
 on private.sports_member_private;
 create trigger sports_member_private_encrypted_audit_history
 after insert or update or delete on private.sports_member_private
-for each row execute function private.capture_sports_member_private_history();
+for each row execute function private.capture_encrypted_sports_member_private_history();
 
 commit;
