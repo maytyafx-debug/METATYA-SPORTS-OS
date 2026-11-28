@@ -116,6 +116,24 @@ BEGIN
     RAISE EXCEPTION 'service_role member-directory SELECT ACL is not least-privilege';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    WHERE a.attrelid IN (
+      'private.sports_member_private'::regclass,
+      'public.sports_member_private'::regclass
+    )
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND (
+        has_column_privilege('service_role', a.attrelid, a.attname, 'SELECT')
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'INSERT')
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'UPDATE')
+        OR has_column_privilege('service_role', a.attrelid, a.attname, 'REFERENCES')
+      )
+  ) THEN
+    RAISE EXCEPTION 'service_role retains column-level access to a member-private sidecar';
+  END IF;
+
   SELECT count(*) INTO v_data_columns
   FROM information_schema.columns
   WHERE table_schema='private'
