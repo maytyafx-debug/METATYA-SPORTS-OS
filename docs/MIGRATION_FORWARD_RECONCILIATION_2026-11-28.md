@@ -3,7 +3,7 @@
 **Snapshot:** 2026-11-28  
 **Target repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
 **Target branch:** `security/parallel-hardening-prep-20261126`  
-**Reviewed commit before this document:** `b9e1924a59a62a69f3484c5f3a4246a33e70dccb`  
+**Reviewed code commit:** `3c381dff381b3ea6c8ce6ab9aa889a900c1b57a6`  
 **Supabase project:** `megbqtoihsuouiaxpifl` (PostgreSQL 17.11)  
 **Mode:** read-only live inspection + source analysis. No SQL writes or migration execution.
 
@@ -80,7 +80,7 @@ The correct route is a reviewed, forward-only reconciliation with a disposable P
 | 20261128110000 | `20261128110000_member_history_acl_and_encrypted_private_sidecar.sql` | Creates private encrypted sidecar, helper, member history hardening, triggers; explicitly preserves legacy public table and does not backfill. | **Potential forward migration after compatibility review and isolated replay.** |
 | 20261128133000 | `20261128133000_member_private_authenticated_write_rpc.sql` | Depends on private sidecar/helper and member table; authenticated tenant-bound envelope read/write RPCs. | **Blocked until 28110000 passes.** |
 | 20261128150000 | `20261128150000_member_private_service_role_minimal_acl.sql` | Reduces service_role to member directory identifiers and revokes direct private/history access. | **High-priority security delta; blocked until route inventory and replay pass.** |
-| 20261128170000 | `20261128170000_specialist_profile_audit_private_redaction.sql` | Replaces specialist audit trigger function to redact phone/date from future history snapshots. | **Requires historical trigger and row-shape checks. Does not clean old snapshots.** |
+| 20261128170000 | `20261128170000_specialist_profile_audit_private_redaction.sql` | Replaces specialist audit trigger function to redact phone/date from future history snapshots. | **Source-level ACL dependency fixed:** function now runs as `SECURITY DEFINER` owned by postgres with fixed `pg_catalog` search path, so authenticated profile writes can append redacted history after direct history grants are revoked. Requires isolated trigger/actor-attribution tests; does not clean old snapshots. |
 | 20261128183000 | `20261128183000_create_specialist_encrypted_atomic_rpc.sql` | Depends on private helper/sidecar and specialist profile tables; atomic creation with encrypted envelope. | **Blocked until 28110000 and API contract tests pass.** |
 | 20261128190000 | `20261128190000_update_specialist_encrypted_atomic_rpc.sql` | Atomic specialist update and encrypted envelope replacement. | **Blocked until 28183000/replay and update-route compatibility pass.** |
 | 20261128195000 | `20261128195000_specialist_private_column_acl_hardening.sql` | Restricts athlete-profile column ACL and blocks direct specialist-history access. | **High-priority security delta; blocked until replay and all read paths are verified.** |
@@ -105,6 +105,12 @@ The current source routes were re-read:
 - `app/api/sports/member-accounts/provision/route.ts` uses the admin client for `sports_members.select("id,full_name")`.
 
 This matches the narrow `service_role` member projection proposed in 28150000 (`id, tenant_id, full_name`) for these two routes. It does not replace a full inventory of scripts, external clients, integrations, or other service-role consumers.
+
+### Specialist audit-trigger privilege dependency
+
+The historical trigger function created by `20261122121506_specialist_audit_after_write.sql` was an invoker-context PL/pgSQL function that inserts into `public.sports_specialist_profile_history`. The privacy chain later revokes direct history-table privileges from authenticated callers (`20261128110000` and `20261128195000`) while retaining authenticated column-level writes on `sports_athlete_profiles`. Without a definer boundary, a direct authenticated profile write could therefore fail when its AFTER trigger attempts to insert the audit row.
+
+The source in `20261128170000_specialist_profile_audit_private_redaction.sql` has now been corrected: the trigger function is `SECURITY DEFINER`, owned by `postgres`, uses fixed `search_path = pg_catalog`, and keeps all table references schema-qualified. `auth.uid()` remains the actor source, while the function's owner privileges permit the trigger-only history insert. This is a source correction in PR37 only; it has not been run against PostgreSQL. Isolated SQL tests must verify (1) an authenticated profile write succeeds and emits a redacted history row with the correct actor, and (2) that caller still cannot directly read or insert into specialist history.
 
 ## 4. Recovered live migration source: 20261128051545
 
@@ -189,7 +195,7 @@ No plaintext value was selected or returned by this audit.
 | Gate | Result |
 |---|---|
 | 49 live ledger rows read | PASS |
-| 59 repository migration files counted | PASS |
+| 60 repository migration files counted | PASS |
 | 11 missing repository versions enumerated | PASS |
 | 51545 source recovered, restored, and byte-compared with live ledger statements | PASS |
 | Relevant live table/column/constraint/trigger/ACL snapshot | PASS |
