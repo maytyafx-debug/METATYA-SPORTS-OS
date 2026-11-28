@@ -26,6 +26,21 @@ BEGIN
     RAISE EXCEPTION 'legacy table must have both ENABLE and FORCE ROW LEVEL SECURITY';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema='public' AND table_name='sports_member_private'
+      AND grantee='authenticated' AND privilege_type='SELECT'
+  ) THEN
+    RAISE EXCEPTION 'information_schema does not report authenticated legacy SELECT grant';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema='public' AND table_name='sports_member_private'
+      AND grantee IN ('anon','service_role')
+  ) THEN
+    RAISE EXCEPTION 'information_schema reports unexpected anon/service_role legacy grants';
+  END IF;
+
   IF NOT has_table_privilege('authenticated', v_rel, 'SELECT') THEN
     RAISE EXCEPTION 'expected current compatibility SELECT grant for authenticated';
   END IF;
