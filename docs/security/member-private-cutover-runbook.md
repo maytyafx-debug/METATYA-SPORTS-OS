@@ -106,3 +106,22 @@ New regression coverage:
 - `tests/member-private-specialist-audit-redaction-assertions.sql` now requires all three specialist audit triggers, verifies the redaction markers/function definition, checks that API roles cannot directly read specialist history, and fails if historical rows still contain phone/birth-date JSON keys.
 
 Limitations: source-level tests do not prove runtime behavior or the absence of external callers. The SQL assertion is a read-only acceptance check and has not been run against PostgreSQL 17. If historical specialist rows contain private keys, the assertion intentionally fails; no historical rows were modified or deleted in this work. No live SQL, migration, merge, or deployment was performed.
+
+## Public website and anonymous API privacy review
+
+The public website data path was reviewed on this branch:
+
+- `app/public/page.tsx` consumes only the public sports feed endpoint. `app/api/public/sports-feed/route.ts` delegates to tenant-slug-scoped publication RPCs for feed items, announcements, directory entries, and honors; it does not query member, athlete-profile, or encrypted-private tables.
+- The public event/result feed RPC returns only explicitly published events and results, and requires the active tenant slug. The public announcement RPC returns only active-tenant announcements within their publication window.
+- The public directory RPC reads only `sports_public_directory` rows where `is_public = true`. Its `public_phone` and `public_address` fields are intentionally publishable directory contact details, not member-private contact fields. The public landing page currently does not render the phone field.
+- The public honors RPC requires `is_public = true`, approved consent whenever a recipient display name is present, and guardian confirmation for a minor. It projects display/achievement fields only. The separate Hall of Fame endpoint also filters to approved records and consent/guardian gates, and uses an explicit display-field projection.
+- Public membership and facility inquiry endpoints accept applicant/guardian contact data only as submission inputs. They do not expose a public GET/list endpoint for those submissions. The reviewed management queue APIs require an authenticated tenant manager (or the configured facility staff role) and return `private, no-store`.
+- The public facility endpoint returns public facility details and approved occupancy time ranges; contact details submitted in a facility inquiry are not included in those outputs.
+
+Regression coverage added:
+- `tests/public-sports-privacy-contract.test.ts` checks public feed RPC boundaries, publication filters, consent gates, explicit public-directory contact fields, and the absence of public inquiry read handlers.
+- The test is included in `npm run test:security`.
+
+Important distinction: public directory telephone/address fields are deliberately public when a manager publishes a directory entry. Applicant and guardian phone numbers submitted through public inquiry forms are personal data and remain in the protected inquiry workflow. Public biographies/descriptions are human-authored content; review before publication is still required to prevent someone from inserting personal contact details into free-text copy.
+
+Limitations: these are source-level contract checks. They have not been executed in the repository checkout or against PostgreSQL, and no live data or ACL was changed. The database RPCs and grants still require isolated PostgreSQL 17 replay plus role-based anonymous/authenticated integration tests before production approval.
