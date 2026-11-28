@@ -93,6 +93,11 @@ jobs:
         run: |
           set -o pipefail
           psql -v ON_ERROR_STOP=1 -f tests/member-private-specialist-create-integration.sql 2>&1 | tee .ci-diagnostics/member-private-specialist-create.log
+      - name: Verify specialist private-column and history ACLs
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/member-private-specialist-column-acl-assertions.sql 2>&1 | tee .ci-diagnostics/member-private-specialist-column-acl.log
       - name: Verify privacy, tenant isolation and member history
         shell: bash
         run: |
