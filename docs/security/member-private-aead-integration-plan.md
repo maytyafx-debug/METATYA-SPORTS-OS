@@ -22,7 +22,7 @@ Status: application/API integration implemented on PR #37 branch. The SQL migrat
 
 ## Verification status
 
-- Local Node.js 22 isolated run of the crypto and payload-validation tests: **8 passed, 0 failed**.
+- Local Node.js 22 isolated run of the crypto, payload-validation, and PostgreSQL bytea serialization tests: **11 passed, 0 failed**. The envelope was encrypted, converted to PostgreSQL hex bytea form, converted back, and successfully authenticated/decrypted.
 - SQL integration assertions cover authorized write/read, actor attribution, cross-tenant read/write denial, member/tenant substitution, malformed nonce rejection, and metadata-only audit. They have **not** been executed against PostgreSQL yet.
 - The latest CI and migration-replay jobs again completed with failure before Runner allocation; job payloads contain no steps and no downloadable logs. This does not establish a source-code failure.
 - The Netlify site currently has no member-private key variables. An attempt to add the runtime secret through the connected Netlify account was rejected with HTTP 403; no environment variable was changed.
