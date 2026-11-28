@@ -138,4 +138,64 @@ END;
 $$;
 RESET ROLE;
 
+
+-- Update the just-created athlete profile and replace its encrypted envelope atomically.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+  v_updated record;
+BEGIN
+  SELECT * INTO v_updated
+  FROM public.update_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000001',
+    '31000000-0000-4000-8000-000000000001',
+    'athlete',
+    'Updated Atomic Specialist',
+    'basketball',
+    '{"code":"ATH-002","gender":"unspecified","county":"Ilam County","status":"active"}'::jsonb,
+    decode('bbccddee','hex'),
+    decode(repeat('77',12),'hex'),
+    decode(repeat('88',16),'hex'),
+    1,
+    'AES-256-GCM'
+  );
+  IF v_updated.member_id <> '41000000-0000-4000-8000-000000000001'
+     OR v_updated.profile_id IS NULL OR v_updated.profile_type <> 'athlete' THEN
+    RAISE EXCEPTION 'atomic specialist update returned unexpected identifiers';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_members
+    WHERE id='41000000-0000-4000-8000-000000000001'
+      AND full_name='Updated Atomic Specialist'
+      AND sport_type='basketball'
+  ) THEN
+    RAISE EXCEPTION 'member directory fields were not updated';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_athlete_profiles
+    WHERE member_id='41000000-0000-4000-8000-000000000001'
+      AND athlete_code='ATH-002' AND county='Ilam County'
+      AND phone IS NULL AND birth_date IS NULL
+  ) THEN
+    RAISE EXCEPTION 'athlete profile fields were not updated safely';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.sports_member_private
+    WHERE member_id='41000000-0000-4000-8000-000000000001'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND encrypted_payload=decode('bbccddee','hex')
+      AND octet_length(nonce)=12 AND octet_length(auth_tag)=16
+  ) THEN
+    RAISE EXCEPTION 'encrypted sidecar was not replaced during update';
+  END IF;
+END;
+$$;
+
 ROLLBACK;
