@@ -27,7 +27,7 @@ Scope: all 38 TypeScript API route files under `app/api/`, the shared `lib/supab
 
 ## Decision and remaining risk
 
-1. **Do not revoke broad `service_role` table privileges as a quick fix.** That role is the server-side elevated credential and the existing account-linking, Auth provisioning, and Hall of Fame server routes depend on it. A blanket ACL change could break those flows.
+1. **Do not revoke `service_role` globally or across unrelated tables.** Existing account-linking, Auth provisioning, and Hall of Fame routes still depend on elevated server-side operations. Apply table-specific least-privilege grants only after each call site has been inventoried. The member-data migrations now retain only the directory-column reads needed by account-linking routes, revoke direct access to both private sidecars, and remove `service_role` access to member history because that role bypasses RLS.
 2. The route-level inventory shows no current service-role application query for the legacy plaintext private columns. This is useful evidence, but it does **not** prove those columns are inaccessible to every server-side script, Edge Function, external integration, or database role.
 3. The legacy plaintext columns and their live ACLs still require a separate migration/retirement plan. Keep the encrypted sidecar path and authenticated RPC boundary; do not remove legacy columns or alter live grants until all readers/writers, backups, and restore compatibility are accounted for.
 4. Next verification should enumerate non-route consumers (scripts, scheduled jobs, Edge Functions, and external integrations), then run isolated PostgreSQL privilege assertions for `anon`, `authenticated`, and `service_role`. No live ACL changes are authorized by this review.
@@ -41,6 +41,7 @@ This review used source files at the stated PR head. It did not execute SQL, ins
 A subsequent migration, `20261128150000_member_private_service_role_minimal_acl.sql`, now:
 - Revokes broad table privileges on `public.sports_members` from `service_role`, then grants only column-level SELECT on `id`, `tenant_id`, and `full_name` for the two account-management lookups identified above.
 - Revokes direct table and column privileges from `service_role` on both `private.sports_member_private` (encrypted sidecar) and `public.sports_member_private` (legacy plaintext compatibility table).
+- Revokes direct table and column privileges from `service_role` on `public.sports_member_history`; tenant-scoped RLS is meaningful only for the authenticated client role because `service_role` bypasses RLS.
 - Leaves the authenticated, tenant-scoped SECURITY DEFINER RPCs as the intended access boundary for encrypted envelopes.
 
 The SQL assertion suite was updated to verify this narrower contract. These changes are committed to the PR branch only; they have **not** been applied to the live Supabase database. PostgreSQL replay is still required before this ACL change can be considered validated.
