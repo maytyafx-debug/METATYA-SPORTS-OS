@@ -178,7 +178,7 @@ ON CONFLICT (tenant_id, user_id) DO UPDATE
 SELECT set_config('request.jwt.claim.sub',
   '20000000-0000-4000-8000-000000000003', true);
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM public.upsert_sports_member_private_envelope(
@@ -202,7 +202,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Invalid envelope dimensions must be rejected before persistence.
