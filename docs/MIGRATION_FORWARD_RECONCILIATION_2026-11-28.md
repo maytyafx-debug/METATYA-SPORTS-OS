@@ -73,7 +73,7 @@ The correct route is a reviewed, forward-only reconciliation with a disposable P
 
 | Version | File | Purpose / dependency notes | Disposition |
 |---|---|---|---|
-| 20261119120000 | `20261119120000_sports_tenant_security_alignment.sql` | Defines `private.has_active_tenant_role`, tenant role constraints, immutable tenant triggers, last-owner protection, RLS and policies; also creates/backfills a legacy public private-member table. It overlaps existing live tenant policies and the live legacy sidecar. | **Do not apply unchanged.** Extract required deltas only after catalog diff. |
+| 20261119120000 | `20261119120000_sports_tenant_security_alignment.sql` | Defines `private.has_active_tenant_role`, tenant role constraints, immutable tenant triggers, last-owner protection, RLS and policies; also creates/backfills a legacy public private-member table. It overlaps existing live tenant policies and the live legacy sidecar. | **Cannot apply unchanged:** the live `public.sports_member_private` has `phone_encrypted`/ `national_id_encrypted`, not `phone`; `CREATE TABLE IF NOT EXISTS` leaves the live table unchanged, then the migration's INSERT references the missing `phone` column and fails. Extract required deltas only after catalog diff. |
 | 20261119150000 | `20261119150000_sports_member_history_hardening.sql` | Depends on helper from 19120000 and `sports_member_history`; policy/grant hardening and indexes. | **Blocked by 19120000 review.** |
 | 20261119180000 | `20261119180000_010_volleyball_operational_module.sql` | Creates volleyball teams, rosters, competitions, matches, officials, sets, result audit, RPCs and RLS. | **Required for volleyball, but not safe until replayed.** Live `sports_volleyball_*` relations and private helper are absent. |
 | 20261119200000 | `20261119200000_016_member_history_audit_and_private_grant_revoke.sql` | Depends on 19120000/19150000/19180000; hardens grants, audit and append-only history. | **Blocked by all prior dependency checks.** |
@@ -84,6 +84,27 @@ The correct route is a reviewed, forward-only reconciliation with a disposable P
 | 20261128183000 | `20261128183000_create_specialist_encrypted_atomic_rpc.sql` | Depends on private helper/sidecar and specialist profile tables; atomic creation with encrypted envelope. | **Blocked until 28110000 and API contract tests pass.** |
 | 20261128190000 | `20261128190000_update_specialist_encrypted_atomic_rpc.sql` | Atomic specialist update and encrypted envelope replacement. | **Blocked until 28183000/replay and update-route compatibility pass.** |
 | 20261128195000 | `20261128195000_specialist_private_column_acl_hardening.sql` | Restricts athlete-profile column ACL and blocks direct specialist-history access. | **High-priority security delta; blocked until replay and all read paths are verified.** |
+
+## 3.1 Confirmed incompatibility in the older tenant-alignment proposal
+
+The live schema snapshot and source SQL prove that `20261119120000_sports_tenant_security_alignment.sql` is not merely unrecorded; it is incompatible with the current live legacy private-member table if run unchanged:
+
+- The migration contains `CREATE TABLE IF NOT EXISTS public.sports_member_private (... phone text, birth_date date ...)`.
+- The live table already exists with columns `id, tenant_id, member_id, birth_date, phone_encrypted, national_id_encrypted, created_at, updated_at`; it has no `phone` column.
+- The migration then runs `INSERT INTO public.sports_member_private (member_id, tenant_id, phone, birth_date) SELECT ...`.
+- Because the existing table is not altered by `CREATE TABLE IF NOT EXISTS`, that INSERT references a missing column and will fail.
+
+Therefore 19120000 must not be replayed unchanged on the current live schema or a faithful live-schema fixture. Its required shared helper, tenant-policy and trigger changes must be extracted into a new minimal forward migration that does not recreate/backfill the incompatible legacy sidecar.
+
+The volleyball migration 19180000 calls `private.has_active_tenant_role` in its RLS policies and therefore depends on a safe shared helper definition. The helper is absent from the live DB. Do not run the volleyball migration until the helper and the rest of its dependencies are introduced in a tested forward-only sequence.
+
+### Service-role route compatibility note
+
+The current source routes were re-read:
+- `app/api/sports/member-accounts/route.ts` uses the admin client for `sports_members.select("id")`; the wider member directory read uses the authenticated tenant context.
+- `app/api/sports/member-accounts/provision/route.ts` uses the admin client for `sports_members.select("id,full_name")`.
+
+This matches the narrow `service_role` member projection proposed in 28150000 (`id, tenant_id, full_name`) for these two routes. It does not replace a full inventory of scripts, external clients, integrations, or other service-role consumers.
 
 ## 4. The unmatched live migration: 20261128051545
 
