@@ -264,3 +264,83 @@ $$;
 ROLLBACK;
 
 \echo 'Member history ACL, append-only, encrypted sidecar and redacted audit assertions passed.'
+
+
+
+-- Exercise the authenticated RPC with two isolated tenants and verify actor attribution.
+-- All fixture rows and encrypted envelopes are rolled back after the assertions.
+BEGIN;
+INSERT INTO auth.users (id) VALUES
+  ('20000000-0000-4000-8000-000000000001'),
+  ('20000000-0000-4000-8000-000000000002')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.sports_tenants (id, name, slug, status) VALUES
+  ('30000000-0000-4000-8000-000000000001', 'RPC Tenant A', 'rpc-tenant-a', 'active'),
+  ('30000000-0000-4000-8000-000000000002', 'RPC Tenant B', 'rpc-tenant-b', 'active')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.sports_tenant_memberships
+  (tenant_id, user_id, role, status)
+VALUES
+  ('30000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000001', 'admin', 'active'),
+  ('30000000-0000-4000-8000-000000000002',
+   '20000000-0000-4000-8000-000000000002', 'admin', 'active')
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+  SET role = excluded.role, status = excluded.status;
+
+INSERT INTO public.sports_members
+  (id, tenant_id, full_name, sport_type, status)
+VALUES
+  ('40000000-0000-4000-8000-000000000001',
+   '30000000-0000-4000-8000-000000000001', 'RPC Member A', 'volleyball', 'active'),
+  ('40000000-0000-4000-8000-000000000002',
+   '30000000-0000-4000-8000-000000000002', 'RPC Member B', 'volleyball', 'active')
+ON CONFLICT (id) DO NOTHING;
+
+SELECT set_config('request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001', true);
+SET LOCAL ROLE authenticated;
+SELECT private.upsert_sports_member_private_envelope(
+  '30000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000001',
+  decode('aabbccdd','hex'), decode(repeat('11',12),'hex'),
+  decode(repeat('22',16),'hex'), 1, 'AES-256-GCM'
+);
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_member_history
+    WHERE tenant_id='30000000-0000-4000-8000-000000000001'
+      AND member_id='40000000-0000-4000-8000-000000000001'
+      AND changed_by='20000000-0000-4000-8000-000000000001'
+      AND new_data->>'encrypted_private_record_present'='true'
+  ) THEN
+    RAISE EXCEPTION 'encrypted RPC audit did not retain the authenticated actor';
+  END IF;
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000002', true);
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM private.upsert_sports_member_private_envelope(
+      '30000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000001',
+      decode('aabbccdd','hex'), decode(repeat('33',12),'hex'),
+      decode(repeat('44',16),'hex'), 1, 'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'cross-tenant encrypted write unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+ROLLBACK;
