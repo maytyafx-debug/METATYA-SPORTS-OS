@@ -42,19 +42,40 @@ SELECT private.upsert_sports_member_private_envelope(
 );
 RESET ROLE;
 
-DO $$
+DO $
+DECLARE
+  v_history jsonb;
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.sports_member_history
+    SELECT 1 FROM private.sports_member_private
     WHERE tenant_id='30000000-0000-4000-8000-000000000001'
       AND member_id='40000000-0000-4000-8000-000000000001'
-      AND changed_by='20000000-0000-4000-8000-000000000001'
-      AND new_data->>'encrypted_private_record_present'='true'
+      AND encrypted_payload=decode('aabbccdd','hex')
+      AND octet_length(nonce)=12
+      AND octet_length(auth_tag)=16
+      AND key_version=1
+      AND encryption_algorithm='AES-256-GCM'
   ) THEN
-    RAISE EXCEPTION 'encrypted RPC audit did not retain the authenticated actor';
+    RAISE EXCEPTION 'authorized RPC did not persist the expected encrypted envelope';
+  END IF;
+
+  SELECT new_data INTO v_history
+  FROM public.sports_member_history
+  WHERE tenant_id='30000000-0000-4000-8000-000000000001'
+    AND member_id='40000000-0000-4000-8000-000000000001'
+    AND changed_by='20000000-0000-4000-8000-000000000001'
+    AND new_data->>'encrypted_private_record_present'='true'
+  ORDER BY created_at DESC
+  LIMIT 1;
+
+  IF v_history IS NULL
+     OR v_history ? 'encrypted_payload'
+     OR v_history ? 'nonce'
+     OR v_history ? 'auth_tag' THEN
+    RAISE EXCEPTION 'encrypted RPC audit did not retain actor metadata safely';
   END IF;
 END;
-$$;
+$;
 
 SELECT set_config('request.jwt.claim.sub',
   '20000000-0000-4000-8000-000000000002', true);
