@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { encryptMemberPrivate } from "@/lib/security/member-private-crypto";
+import { encryptMemberPrivate, type EncryptedMemberPrivate } from "@/lib/security/member-private-crypto";
 import { parseMemberPrivatePayload } from "@/lib/security/member-private-validation";
 import { base64ToPostgresBytea } from "@/lib/security/member-private-bytea";
 
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
 
   // Generate the member UUID first so AES-GCM AAD is bound to the exact persisted ID.
   const memberId = randomUUID();
-  let encrypted;
+  let encrypted: EncryptedMemberPrivate;
   try {
     encrypted = encryptMemberPrivate(privateData, context.tenantId, memberId);
   } catch {
