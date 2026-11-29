@@ -136,8 +136,21 @@ Rollback must not delete audit events or restore unsafe direct-write paths; pref
 
 ## 9. Evidence limits and next gate
 
-The prior 2026-11-29 read-only review documents the live catalog/ledger observations in `docs/security/service-role-access-inventory.md`. The source migration `20261119120000_sports_tenant_security_alignment.sql` exists on this branch but was absent from the observed live ledger. The live ledger included `20261128051545`; the exact source file and its dependency relationship were **not established in this design pass**.
+The prior 2026-11-29 read-only review documents the live catalog/ledger observations in `docs/security/service-role-access-inventory.md`. The source migration `20261119120000_sports_tenant_security_alignment.sql` exists on this branch but was absent from the observed live ledger. The exact source for live-applied `20261128051545` is present at `supabase/migrations/20261128051545_sports_member_history_acl_and_private_member_table.sql`; the repository reconciliation record reports a byte-for-byte match (3047 bytes) against the SQL statements stored in the live migration ledger. That migration changes member-history ACLs and creates the legacy public private-member table; it does not add membership lifecycle controls.
 
 No lifecycle migration, event table, RPC, test execution, or production control is claimed to exist as a result of this design.
 
 **Next gate:** finish read-only provenance reconciliation, especially the exact `20261128051545` source and every later migration. Then prepare a narrowly scoped migration and isolated tests. Production changes remain separately gated by explicit authorization.
+
+
+## 10. Provenance findings incorporated after the first draft
+
+The repository's `docs/MIGRATION_FORWARD_RECONCILIATION_2026-11-28.md` and exact migration sources were inspected after this design was first committed:
+
+- `20261128051545_sports_member_history_acl_and_private_member_table.sql` is recovered source for an already-live migration and is documented as byte-identical to the live ledger's stored statements. Preserve it unchanged; it is not a membership-lifecycle migration.
+- `20261128110000_member_history_acl_and_encrypted_private_sidecar.sql` explicitly provides `private.has_active_tenant_role(uuid,text[])` and creates `private.sports_member_private`; it does not create tenant-membership lifecycle history or lifecycle RPCs.
+- `20261128133000_member_private_authenticated_write_rpc.sql` depends on that helper and private sidecar. These private-member RPCs are unrelated to membership status/role transitions and must not be repurposed as such.
+- The existing reconciliation record establishes a concrete incompatibility in `20261119120000`: the live `public.sports_member_private` has encrypted columns and no `phone` column, while the historical migration's later INSERT references `phone`. Its `CREATE TABLE IF NOT EXISTS` does not transform the existing table. Running it unchanged against a faithful live-schema fixture would fail.
+- Therefore the missing membership triggers/policies from `20261119120000` must be extracted, reconciled against current live objects, and introduced only as narrowly scoped forward changes. The historical migration must remain unchanged.
+
+This provenance update does not change the design-only status or authorize any migration execution.
