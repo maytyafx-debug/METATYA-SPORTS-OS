@@ -1,21 +1,20 @@
 # Secure member-account provisioning saga — design contract
 
-Status: design only; no application code or database schema changed.
+Status: application invitation route exists; durable database saga is not implemented. This document is a forward-looking design contract, not an executable migration.
 Branch: `security/parallel-hardening-prep-20261126`
 Date: 2026-11-29
 
 ## 1. Evidence and current behavior
 
 The current handler `POST /api/sports/member-accounts/provision`:
-1. resolves an authenticated active tenant and requires `memberships:manage`;
-2. validates member ID, email, password length, and caller boolean `email_ownership_confirmed`;
-3. reads the member through a service-role client with tenant filter;
-4. creates an Auth user using Admin API and sets `email_confirm: true`;
-5. inserts an active `member` membership;
-6. inserts `sports_member_accounts`;
-7. on failure, attempts compensating deletes, including Auth Admin `deleteUser`.
+1. resolves an authenticated tenant and requires the membership-management capability;
+2. validates the member UUID and normalized email; it does not accept a password or caller-asserted email ownership;
+3. reads the member within the resolved tenant;
+4. checks `sports_member_accounts` for an existing link before sending an invitation;
+5. sends a Supabase Auth invitation using `inviteUserByEmail`, which leaves email acceptance/verification to the recipient;
+6. reads or inserts a tenant membership in `invited` state and returns a review-required response for partial outcomes.
 
-The route's caller-supplied `email_ownership_confirmed === true` is not independent proof of email control. The current flow creates a confirmed account without a verification challenge. Auth creation, membership insertion, and account-link insertion are not one database transaction.
+The route does not yet persist a durable operation or append-only saga events. Auth invitation, membership creation, and account-link creation are not one database transaction. The current implementation therefore prevents a repeat invitation for an already-linked member, but it does not yet guarantee idempotent recovery after an ambiguous provider response or a process crash. A successful invitation is not equivalent to an accepted invitation, verified identity, active membership, or completed account link.
 
 The schema baseline has unique `(tenant_id,user_id)` membership and `ON DELETE CASCADE` from membership to Auth user. A hard delete can therefore erase membership state. The account-link relation is written server-side per migration `20261124141100`.
 
