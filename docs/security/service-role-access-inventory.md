@@ -299,3 +299,63 @@ Required tests before implementation sign-off:
 Recommended direction remains a durable provisioning saga with idempotency, explicit operation states, verified compensation, and reconciliation; plus a narrowly scoped transactional database write boundary for membership/link consistency. Do not remove current uniqueness constraints. No code or database change is authorized by this assessment.
 
 No tests or load tests were run. No live writes, Auth mutations, grants, RLS changes, or deployments were performed.
+
+
+## Tenant membership lifecycle and live security-alignment gap — 2026-11-29
+
+This review examined the membership table definition, the relevant lifecycle/API routes, the source migration that defines membership protections, and the live Supabase catalog/migration ledger. All live database inspection was read-only; no membership rows or personal data were selected.
+
+### Application lifecycle write-path review
+
+Reviewed:
+- `app/api/tenancy/route.ts`
+- `app/api/sports/member-accounts/route.ts`
+- `app/api/sports/member-accounts/provision/route.ts`
+- `app/api/sports/members/route.ts`
+- `app/api/sports/member-self-service/route.ts`
+- `lib/tenancy/resolve-tenant.ts`
+- `lib/tenancy/permissions.ts`
+
+Findings:
+- `GET /api/tenancy` reads only active memberships and active tenants; it does not change membership state.
+- `POST /api/sports/member-accounts/provision` is the identified application route that inserts a new active `member` membership. It does not implement reactivation of an existing `left` or `suspended` row.
+- The existing-account link route reads active `member` memberships but writes only `sports_member_accounts`.
+- Member creation and member self-service renewal requests write to other tables; the inspected handlers do not update tenant-membership role/status.
+- No dedicated application API for suspend, leave, role change, reinstate, or membership-history review was identified in these inspected paths. This is a scoped source review, not proof that no external or untracked writer exists.
+
+### Live membership schema and constraints
+
+Read-only live catalog results for `public.sports_tenant_memberships`:
+- Columns: `id`, `tenant_id`, `user_id`, `role`, `status`, `created_at` only.
+- Unique `(tenant_id, user_id)` means a user can have only one membership row per tenant, regardless of whether its status is `invited`, `active`, `suspended`, or `left`.
+- The live role CHECK includes `owner`, `admin`, `referee`, `coach`, `staff`, and `member`.
+- The live status CHECK includes `invited`, `active`, `suspended`, and `left`.
+- There is no `updated_at`, status-change timestamp, actor, reason, or lifecycle-version column.
+- No separate membership history/audit table was found in the live `public` or `private` schemas.
+- No user-defined trigger was found on the live membership table.
+- The only live RLS policy returned for this table is authenticated SELECT of the caller's own row. The `authenticated` role has SELECT table privilege only. The `service_role` has broad INSERT/UPDATE/DELETE privileges and bypasses RLS.
+
+### Important source-versus-live discrepancy
+
+The branch contains `supabase/migrations/20261119120000_sports_tenant_security_alignment.sql`. Its source defines:
+- a trigger preventing changes to membership `tenant_id` and `user_id`;
+- a trigger preventing removal/demotion/suspension of the last active tenant owner;
+- tenant-scoped authenticated SELECT/INSERT/UPDATE/DELETE policies for owner/admin membership management, with owner-only restrictions for owner membership changes.
+
+However, the live `supabase_migrations.schema_migrations` ledger contains `20261117090249` and `20261128051545`, but **does not contain `20261119120000`**. Consistently, the live catalog has none of the membership triggers or management policies described by that source migration. The protections in that migration must therefore be treated as branch-source intent, not deployed database controls.
+
+This is a P1 deployment-alignment/security gap for privileged membership lifecycle operations. Do not assume the last-active-owner guard or identity immutability is active in production. The broad `service_role` grant makes the trusted server/database writer boundary especially important.
+
+### Safe lifecycle and reactivation design
+
+1. Preserve the existing unique `(tenant_id,user_id)` constraint. Never delete/reinsert a historical membership merely to bypass it.
+2. Reactivation, if approved by the tenant's policy, should update the existing row in place through a narrowly scoped transactional operation. It must validate the actor's current tenant role at write time, the target tenant/user, allowed prior state, target role, and the invariant that a tenant retains at least one active owner.
+3. Define an explicit transition matrix before implementation. At minimum, distinguish invitation acceptance, voluntary leave, administrative suspension, reinstatement, and role change; do not let a generic status update silently perform several of these actions.
+4. Add an append-only membership event history with tenant, membership ID, prior/new role and status, actor, timestamp, reason, and request/correlation ID. Keep current state in the membership row and use the event log for audit; avoid relying on `created_at` as lifecycle history.
+5. Enforce tenant/user identity immutability and last-active-owner protection in the database, not only in UI/API checks. Reconcile the source migration with the live migration ledger and all deployed writers before any rollout.
+6. Add tests for every allowed/denied transition, stale authorization, concurrent owner removal, reactivation of `left` and `suspended` rows, cross-tenant attempts, and audit-event atomicity.
+7. Before applying any migration, review restore compatibility and the full deployed writer inventory. No live DDL/DML/ACL/policy change is authorized by this assessment.
+
+### Verification limits
+
+This step inspected route source and live catalog metadata only. No membership data, user identity, email, phone, or other personal row value was read. No test suite, build, migration replay, live write, Auth mutation, merge, or deployment was performed.
