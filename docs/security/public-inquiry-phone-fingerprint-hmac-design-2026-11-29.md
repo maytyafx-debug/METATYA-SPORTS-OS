@@ -151,3 +151,41 @@ A second read-only catalog check confirms that the SELECT privileges on both `va
 A scan of installed SQL function definitions found no non-Vault application function that references either Vault relation. The only matches were Vault's own `create_secret` and `update_secret` routines. This does not rule out external SQL clients or dynamic SQL, but it means no in-database application consumer was found in the catalog scan.
 
 **Disposition:** treat the `service_role` Vault grant as a platform-provisioned broad privilege requiring a separate access review, not as an application grant to revoke casually. The HMAC design remains blocked on an approved least-privilege secret access pattern. No ACL was changed.
+
+
+### Least-privilege architecture follow-up — 2026-11-29
+
+A further read-only inspection examined role attributes/memberships, RLS mode and policies, table ACLs, rate-limit indexes, and triggers for both intake tables.
+
+#### Additional live evidence
+
+- `service_role` has `BYPASSRLS` and is a member of the `authenticator` role path; `postgres` is also recorded as a member of `service_role` with admin option. Do not use `service_role` as the owner of the HMAC helper: it is not a least-privilege execution identity.
+- `sports_public_inquiries` is owned by `postgres`, has RLS enabled but not FORCE RLS, and grants `authenticated` SELECT only (plus owner and `service_role` table privileges). Its current policies cover authenticated manager SELECT/UPDATE; no INSERT policy was found.
+- `sports_public_facility_inquiries` is owned by `postgres`, has both RLS and FORCE RLS, and grants `authenticated` SELECT only (plus owner and `service_role` table privileges). Its current policies cover authenticated manager SELECT/UPDATE; no INSERT policy was found.
+- Both tables have a tenant/fingerprint/created-at rate-limit index, so the proposed versioned fingerprint equality lookup has a matching index shape. This is not a query-plan or load-test result.
+- The facility table has an AFTER UPDATE audit trigger invoking `private.audit_public_facility_inquiry_decision()`. No INSERT trigger was found on either intake table in this inspection.
+- No role-specific INSERT/SELECT policy currently exists for a dedicated HMAC helper identity. A `NOLOGIN` helper role without `BYPASSRLS` therefore cannot simply replace `postgres` as function owner: it would need narrowly scoped table grants and role-targeted RLS policies that preserve tenant validation, rate-limit reads, and insert checks on both tables, including the facility table's FORCE RLS behavior.
+
+#### Architecture options and disposition
+
+| Option | Security and compatibility assessment | Disposition |
+|---|---|---|
+| `service_role`-owned HMAC helper reading Vault | `service_role` has `BYPASSRLS` and explicit Vault SELECT privileges. This compounds broad privileges and is not least privilege. | Reject as the target design. |
+| Dedicated `NOLOGIN` helper role + role-targeted RLS + narrowly callable Vault getter | Technically possible in principle, but requires carefully constrained INSERT/SELECT policies for both intake tables, FORCE RLS proof, and a secret getter that exposes only the intended key. Granting the helper role direct SELECT on `vault.decrypted_secrets` would expose every decrypted Vault secret to that role, so that shortcut is not acceptable. Existing explicit `service_role` Vault SELECT remains an independent exposure even if the new helper is isolated. | Keep as a research alternative only; no DDL or ACL change. |
+| Trusted server endpoint + server-side secret outside Vault | Removes direct public RPC dependence on database-side HMAC, provided the endpoint owns canonicalization/rate limiting and all direct anon/authenticated EXECUTE paths are removed or safely gated in the same contract migration. A server environment secret avoids adding this HMAC key to the broadly readable Vault view. Requires a confirmed deployment secret-write path; the previously observed Netlify 403 means this is not currently provisioned. | Preferred direction, conditional on verified secret provisioning and an atomic, tested RPC cutover. |
+| Keep direct public RPC and place key in Vault | `service_role` can currently read decrypted Vault secrets directly; a compromised service-role credential could read the HMAC key. | Blocked until the platform Vault ACL model is separately resolved and approved. |
+
+#### Required design controls for the preferred direction
+
+1. The public route must become the sole trusted intake boundary for both general and facility inquiry paths. Preserve each path's exact normalization, consent/guardian checks, tenant/facility validation, advisory-lock serialization, 24-hour window, threshold, and response semantics.
+2. The general path must cover the actual route chain `submit_sports_public_inquiry_with_catalogue` → `submit_sports_public_inquiry`. The facility route remains a separate flow. No route-only patch is sufficient while a direct database RPC remains callable by `anon`.
+3. The cutover must atomically prevent direct public execution of the fingerprinting base functions and catalogue wrapper, while ensuring the trusted server path still has only the minimum required database permissions. Review authenticated direct callers as well as anon callers; do not assume the wrapper is the only external client.
+4. Prefer a narrowly scoped server database operation that does not require exposing a general `service_role` credential to the browser. Do not put a service-role key or HMAC secret in any `NEXT_PUBLIC_` variable, client bundle, logs, or repository.
+5. Keep the current MD5 compatibility read for at least the existing 24-hour rate-limit window plus a verified deployment margin after all old writers are retired. New writes must be HMAC-only. Retire legacy comparison only after aggregate-only checks prove no recent legacy rows remain.
+6. Prove rollback behavior, rate-limit concurrency, and direct PostgREST denial in an isolated PostgreSQL 17/Supabase-compatible environment before any production change.
+
+#### Current conclusion
+
+The live ACL/RLS evidence makes the simple Vault-backed `NOLOGIN` role proposal materially more complex than it first appeared. The preferred path is now a trusted server boundary with an external server-side secret, but it remains blocked by the unverified deployment secret-provisioning path and by the need to inventory every direct RPC consumer. Do not create a Vault key, grant a role access to all decrypted Vault secrets, add RLS policies, revoke RPC grants, or alter production data as part of this design step.
+
+All evidence above is read-only. No production SQL writes, secret writes, ACL changes, policy changes, application changes, merge, or deployment occurred.
