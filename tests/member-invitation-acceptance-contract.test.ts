@@ -47,3 +47,7 @@ test("acceptance page validates invite token type and never trusts tenant metada
   assert.match(page, /x-tenant-id": tenantId/);
   assert.doesNotMatch(page, /user_metadata|app_metadata/);
 });
+
+test("acceptance page wraps useSearchParams in a Suspense boundary for production rendering", () => {
+  assert.match(page, /<Suspense[\s\S]*<AcceptAthleteInvitationContent\s*\/>[\s\S]*<\/Suspense>/);
+});
