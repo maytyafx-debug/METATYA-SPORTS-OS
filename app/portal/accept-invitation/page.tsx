@@ -18,16 +18,23 @@ export default function AcceptAthleteInvitationPage() {
       const tenantId = searchParams.get("tenant") ?? "";
       const tokenHash = searchParams.get("token_hash") ?? "";
       const type = searchParams.get("type");
-      if (!UUID.test(tenantId) || !tokenHash || type !== "invite") {
-        throw new Error("پیوند دعوت معتبر نیست یا منقضی شده است. از مدیر سازمان درخواست دعوت تازه کنید.");
+      const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const fragmentType = fragment.get("type");
+      if (!UUID.test(tenantId)) {
+        throw new Error("شناسه سازمان در پیوند دعوت معتبر نیست.");
       }
 
       const supabase = createSupabaseBrowserClient();
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: "invite",
-      });
-      if (verifyError) throw new Error("تأیید دعوت‌نامه انجام نشد. ممکن است پیوند منقضی یا قبلاً استفاده شده باشد.");
+      if (tokenHash) {
+        if (type !== "invite") throw new Error("نوع پیوند دعوت معتبر نیست.");
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: "invite",
+        });
+        if (verifyError) throw new Error("تأیید دعوت‌نامه انجام نشد. ممکن است پیوند منقضی یا قبلاً استفاده شده باشد.");
+      } else if (fragmentType && fragmentType !== "invite") {
+        throw new Error("این پیوند برای پذیرش دعوت عضویت نیست.");
+      }
 
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user?.email_confirmed_at) {
