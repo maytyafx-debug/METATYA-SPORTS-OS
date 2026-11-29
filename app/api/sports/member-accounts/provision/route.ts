@@ -40,6 +40,17 @@ export async function POST(request: NextRequest) {
   if (memberError) return NextResponse.json({ error: "بررسی پرونده ورزشکار ناموفق بود." }, { status: 500, headers: noStore });
   if (!member) return NextResponse.json({ error: "پرونده در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
 
+  // Check the member-to-account uniqueness boundary before creating an Auth user.
+  // This prevents sending an invitation for a member that is already linked.
+  const { data: existingLink, error: linkReadError } = await admin.from("sports_member_accounts")
+    .select("id,member_id,user_id").eq("tenant_id", context.tenantId).eq("member_id", memberId).maybeSingle();
+  if (linkReadError) {
+    return NextResponse.json({ error: "بررسی اتصال قبلی پرونده ناموفق بود." }, { status: 503, headers: noStore });
+  }
+  if (existingLink) {
+    return NextResponse.json({ error: "این پرونده قبلاً به یک حساب کاربری متصل شده است؛ دعوت جدید ارسال نشد." }, { status: 409, headers: noStore });
+  }
+
   // Do not silently bind an existing identity by email. Existing accounts use
   // the separately authorized account-linking flow.
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
@@ -57,17 +68,6 @@ export async function POST(request: NextRequest) {
         ? "این ایمیل از قبل حساب دارد؛ از مسیر اتصال حساب موجود استفاده کنید."
         : "ارسال دعوت‌نامه ناموفق بود. وضعیت ایمیل را بررسی کرده و دوباره تلاش کنید.",
     }, { status: duplicate ? 409 : 502, headers: noStore });
-  }
-
-  // Check the member-to-account uniqueness boundary before creating an Auth user.
-  // This prevents sending an invitation for a member that is already linked.
-  const { data: existingLink, error: linkReadError } = await admin.from("sports_member_accounts")
-    .select("id,member_id,user_id").eq("tenant_id", context.tenantId).eq("member_id", memberId).maybeSingle();
-  if (linkReadError) {
-    return NextResponse.json({ error: "بررسی اتصال قبلی پرونده ناموفق بود." }, { status: 503, headers: noStore });
-  }
-  if (existingLink) {
-    return NextResponse.json({ error: "این پرونده قبلاً به یک حساب کاربری متصل شده است؛ دعوت جدید ارسال نشد." }, { status: 409, headers: noStore });
   }
 
   const userId = invited.user.id;
