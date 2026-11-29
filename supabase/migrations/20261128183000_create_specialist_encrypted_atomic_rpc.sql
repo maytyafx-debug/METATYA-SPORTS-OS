@@ -96,8 +96,14 @@ begin
        or length(coalesce(p_profile->>'code','')) > 150
        or length(coalesce(p_profile->>'specialty','')) > 150
        or length(coalesce(p_profile->>'grade','')) > 150
-       or (nullif(p_profile->>'valid_until','') is not null
-           and (p_profile->>'valid_until' !~ '^\\d{4}-\\d{2}-\\d{2}
+       or (nullif(p_profile->>'valid_until','') is not null and
+           (length(p_profile->>'valid_until') <> 10
+            or substring(p_profile->>'valid_until' from 5 for 1) <> '-'
+            or substring(p_profile->>'valid_until' from 8 for 1) <> '-'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid coach profile values' using errcode = '22023';
+    end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
     insert into public.sports_coach_profiles
@@ -116,16 +122,26 @@ begin
        or coalesce(jsonb_typeof(p_profile->'valid_until'),'null') not in ('string','null')
        or length(coalesce(p_profile->>'code','')) > 150
        or length(coalesce(p_profile->>'grade','')) > 150
-       or (nullif(p_profile->>'valid_until','') is not null
-           and (p_profile->>'valid_until' !~ '^\\d{4}-\\d{2}-\\d{2}
-    if p_profile ? 'permitted_sports' and (
-      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
-      or exists (
-        select 1 from jsonb_array_elements(p_profile->'permitted_sports') item
-        where jsonb_typeof(item) <> 'string'
-      )
-    ) then
-      raise exception 'permitted_sports must be an array of strings' using errcode = '22023';
+       or (nullif(p_profile->>'valid_until','') is not null and
+           (length(p_profile->>'valid_until') <> 10
+            or substring(p_profile->>'valid_until' from 5 for 1) <> '-'
+            or substring(p_profile->>'valid_until' from 8 for 1) <> '-'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid referee profile values' using errcode = '22023';
+    end if;
+    if p_profile ? 'permitted_sports' then
+      if jsonb_typeof(p_profile->'permitted_sports') <> 'array' then
+        raise exception 'permitted_sports must be an array' using errcode = '22023';
+      end if;
+      if jsonb_array_length(p_profile->'permitted_sports') > 30
+         or exists (
+           select 1 from jsonb_array_elements(p_profile->'permitted_sports') as e(item)
+           where jsonb_typeof(e.item) <> 'string'
+              or length(e.item #>> '{}') not between 1 and 100
+         ) then
+        raise exception 'permitted_sports must contain at most 30 strings of 1-100 characters' using errcode = '22023';
+      end if;
     end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
