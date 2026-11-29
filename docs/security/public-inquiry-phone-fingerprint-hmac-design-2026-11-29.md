@@ -273,3 +273,37 @@ The database RPC must accept a versioned digest as a trusted server input, not a
 This source inspection confirms the listed in-repository route callsites only. It does **not** prove that no external PostgREST clients, scheduled integrations, scripts outside the repository, or other deployment consumers invoke the current public RPCs. A complete external-consumer confirmation remains a release gate. The existing server-role helper's presence also does not prove that the production service-role key or a new HMAC secret is currently configured in Netlify.
 
 **No application code or environment variable was changed.** This is a static source trace only; no runtime tests, secret provisioning, deploy, or live database change occurred.
+
+
+### Production server-secret readiness check — 2026-11-29
+
+A read-only Netlify environment-variable inventory was performed against the **Primary** site `mtx-sportsos-7q4m9v` (site ID `6ac610fa-0350-4bf0-9938-5e4d1ac67aef`). The separate staging/other-account site was not queried or changed. Only variable names, scope, context, secret flags, and value presence were retained; values were not copied into this document.
+
+The Primary site currently has four variables:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `SPORTS_PUBLIC_TENANT_SLUG`
+
+All four are configured with context `all` and scopes `builds`, `functions`, `post_processing`, and `runtime`; none is marked secret. No value is reproduced here.
+
+The following variables are absent:
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SPORTS_PUBLIC_INQUIRY_HMAC_SECRET)
+- `SPORTS_MEMBER_PRIVATE_ACTIVE_KEY_VERSION`
+- `SPORTS_MEMBER_PRIVATE_KEY_V1`
+
+The HMAC variable name above is a proposed name for the trusted server-side design, not an existing setting. The absent service-role key is an additional readiness blocker for the proposed route-to-restricted-RPC approach if it uses the repository's existing `createSupabaseAdminClient()` helper. The public intake routes currently use the publishable/anon server client and can continue doing so only while the old public RPC contract remains in force.
+
+#### Readiness consequences
+
+1. Do not implement or deploy Option C on the assumption that a service-role key is available in the Primary Netlify production context; the read-only inventory says it is not configured there.
+2. A future cutover must provision a valid service-role credential and a new high-entropy HMAC secret as separate secret variables, both limited to the `functions` scope and `production` context, after an approved deployment/configuration plan. Never place either in a `NEXT_PUBLIC_*` variable, browser bundle, repository, migration literal, or build scope unless a separately reviewed platform requirement proves it necessary.
+3. Secret creation/configuration is not authorized by this inventory. No Netlify variable was created, updated, deleted, or redeployed.
+4. Existing private-member encryption variables are also absent from this site. This is recorded as an environment readiness fact only; it does not authorize or perform a separate encryption cutover.
+
+#### Consumer inventory boundary
+
+The target-branch source trace confirms the two application intake paths and their exact RPC chain as documented above. GitHub's code-search endpoint returned zero indexed matches for the target repository/query, so it cannot be used as proof of a complete repository-wide callsite inventory for this non-default branch. The previously fetched route, form, helper, and migration files are direct evidence for those paths only. No claim is made that external PostgREST consumers, separately deployed functions, local scripts, or integrations have been exhaustively identified.
+
+**Current disposition:** the architecture direction remains server-side HMAC + restricted server-to-database RPC, but implementation is blocked by (a) missing Primary-site service-role and HMAC secret variables, (b) incomplete external consumer inventory, and (c) the need to define and test the new restricted RPC contract. No environment values or secrets were exposed or changed.
