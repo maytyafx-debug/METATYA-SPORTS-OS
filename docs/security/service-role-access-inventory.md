@@ -103,3 +103,37 @@ Read-only inspection of the Primary Netlify site found:
 - Obtain a successful deploy of the intended reviewed commit only after the owner authorizes deployment and the account-credit blocker is resolved without purchasing or upgrading anything unless separately approved.
 - After that deploy, verify server-only runtime configuration through an authorized secret-presence check and exercise the five routes with safe test identities. Do not log or expose secret values.
 - Until then, classify the Service Role production dependency as **confirmed in source, configuration absent in the inspected Netlify environment, deployed-code applicability unproven**.
+
+## Production dependency and route failure behavior — 2026-11-29
+
+Follow-up source trace at `security/parallel-hardening-prep-20261126` inspected the five API routes importing `createSupabaseAdminClient()` and the shared factory.
+
+### Factory behavior
+
+`lib/supabase/admin.ts` reads `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. If either is absent/blank, it throws `Server-side Supabase service role configuration is missing.` The key is not read from a browser-visible variable and the client disables persisted/refreshable auth state.
+
+### Route-level behavior when the key is absent
+
+| Route | Methods | Missing-key behavior | Elevated operation |
+|---|---|---|---|
+| `/api/sports/member-accounts` | GET, POST | Local factory wrapper catches and returns HTTP 503 with a configuration message | Tenant membership/link reads and member-account insert |
+| `/api/sports/member-accounts/provision` | POST | Local try/catch returns HTTP 503 | Auth user create/delete compensation; tenant membership and account-link writes |
+| `/api/sports/hall-of-fame/[id]` | PATCH | Outer try/catch returns HTTP 503 | Read consent state and update approval state |
+| `/api/sports/hall-of-fame/manage` | GET | Outer try/catch returns HTTP 503 | Tenant-scoped management list |
+| `/api/sports/hall-of-fame` | GET, POST | Outer try/catch returns HTTP 503 | Public approved/consented list and signed image URLs; manager insert |
+
+The source therefore establishes deterministic route-level 503 handling when the factory cannot be initialized. It does not establish that every route has recently been invoked in production or that the currently published deploy has the variable.
+
+### Netlify Primary read-only observation
+
+On 2026-11-29, the Primary site project record reported a currently published deploy in state `ready`. The five most recent deploy records included two `main` / `production` deploys marked `skipped` with the explicit reason `account credit usage exceeded`; this is a deploy scheduling/account-credit condition, not evidence of a source build failure.
+
+A read-only observability query for the preceding 24-hour window returned empty result sets for top functions, status-code counts, URLs, and a request-log query filtered to the five route paths above. This means the connector supplied no matching observations in that queried window; it is **not** proof of zero traffic, absence of errors, or successful route execution. Function-level runtime logs were not available in the returned evidence.
+
+### Operational conclusion
+
+- `SUPABASE_SERVICE_ROLE_KEY` is a required server-runtime dependency for these five routes, consistent with `.env.example`.
+- Its absence would cause the route-specific 503 responses described above; the current published deploy's actual secret presence remains unverified by this inspection.
+- Do not infer that the two skipped deploys caused the current published deploy to fail.
+- Provisioning the key, changing its scope, retrying a deploy, or changing account billing/credits requires separate explicit authorization. Keep it server/Functions-runtime-only; never expose it to browser bundles.
+- No secret values were read, generated, or changed. No route was invoked, no deployment was started, and no live Supabase DDL/DML/ACL/policy was executed.
