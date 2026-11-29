@@ -37,6 +37,8 @@ test("API separates athlete submission from owner/admin decision and limits tena
   assert.match(route, /registration_deadline/);
   assert.match(route, /max_participants/);
   assert.match(route, /ثبت‌نام فقط برای رویداد منتشرشده/);
+  assert.match(route, /status: "withdrawn"/);
+  assert.match(route, /\.eq\("submitted_by", context\.user\.id\)/);
 });
 
 test("athlete portal displays registration status and submits against published event IDs", () => {
@@ -44,6 +46,7 @@ test("athlete portal displays registration status and submits against published 
   assert.match(page, /\/api\/sports\/event-registrations/);
   assert.match(page, /در انتظار بررسی/);
   assert.match(page, /ثبت درخواست شرکت/);
+  assert.match(page, /پس‌گرفتن درخواست/);
 });
 
 const manager = readFileSync(new URL("../app/portal/manage-events/event-registration-manager.tsx", import.meta.url), "utf8");
