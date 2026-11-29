@@ -180,3 +180,45 @@ The route accepts an initial password in the JSON body and passes it to Auth Adm
 - Reconcile the desired flow with the existing-account linking route so account ownership is verified without permitting cross-tenant linking.
 
 No application code, database schema, Auth user, membership, account link, secret, or deployment was changed in this review. No live Supabase write was performed.
+
+## Live uniqueness and referential-integrity review for account links — 2026-11-29
+
+Read-only catalog inspection of the live Supabase project `megbqtoihsuouiaxpifl` (PostgreSQL catalog; no row values selected):
+
+### `public.sports_member_accounts`
+
+- Primary key: `id`.
+- Unique `(tenant_id, member_id)`: one linked account at most per member within a tenant.
+- Unique `(tenant_id, user_id)`: one member-account link at most per user within a tenant.
+- Foreign keys:
+  - `(member_id, tenant_id)` -> `sports_members(id, tenant_id)`, ON DELETE CASCADE.
+  - `tenant_id` -> `sports_tenants(id)`, ON DELETE CASCADE.
+  - `user_id` -> `auth.users(id)`, ON DELETE CASCADE.
+  - `linked_by` -> `auth.users(id)`, ON DELETE SET NULL.
+
+### `public.sports_tenant_memberships`
+
+- Primary key: `id`.
+- Unique `(tenant_id, user_id)`: one membership row per user per tenant, regardless of membership status.
+- Foreign keys:
+  - `tenant_id` -> `sports_tenants(id)`, ON DELETE CASCADE.
+  - `user_id` -> `auth.users(id)`, ON DELETE CASCADE.
+- Role and status CHECK constraints restrict values to the declared role/status sets.
+
+### Integrity conclusions
+
+1. The live unique indexes prevent duplicate account links for the same member/tenant and prevent one user from linking to multiple member records within the same tenant. A user can still have separate links in different tenants, consistent with tenant-scoped uniqueness.
+2. The membership unique constraint prevents inserting a second membership row for the same user/tenant, even if an earlier row is `left` or `suspended`. Re-provisioning must therefore define reactivation/update behavior rather than assume a fresh insert will work.
+3. **A database-level cross-table invariant is not present:** `sports_member_accounts` has no foreign key to `sports_tenant_memberships` (nor a composite constraint proving that the linked user has an active `member` role in the same tenant). The route currently checks this in application logic for existing-account linking, while the provisioning route creates both rows in sequence. Other privileged writers or future code paths could create a link without the matching membership unless all writes are constrained through a trusted transactional RPC or equivalent database enforcement.
+4. The composite member/tenant foreign key does prevent a link from pairing a member ID with a different tenant ID. Auth-user deletion cascades to both membership and account-link rows; member or tenant deletion also cascades to account links. These cascades help cleanup but do not make the three-step Auth/Postgres provisioning workflow atomic.
+5. A failed attempt to create a new membership because a `left` or `suspended` row already exists is currently treated as a generic membership-insert failure; the route then attempts to delete the newly created Auth user. This is safe only if the deletion result is checked and the operation is reconciled when deletion fails.
+
+### Non-destructive remediation direction
+
+- Keep the existing unique constraints; do not weaken tenant scoping.
+- Define whether rejoining should reactivate an existing membership row or require a reviewed lifecycle transition. Do not delete historical membership rows merely to make provisioning succeed.
+- Move the membership + member-account link database writes behind a narrowly scoped transaction/RPC that validates tenant, member, user, role, status, and uniqueness together. Keep Auth user creation as a separately tracked saga step with idempotency and verified compensation.
+- If direct table writes remain, add a database-enforced consistency mechanism only after reviewing all existing writers and lifecycle transitions; avoid a simplistic FK that cannot express active-role semantics.
+- Add tests for same-tenant duplicate member, same-tenant duplicate user, cross-tenant reuse, historical `left` membership, suspended membership, mismatched tenant/member, and failures at each saga stage.
+
+This review read catalog metadata only. It did not inspect member names, emails, phone numbers, account IDs, or other personal row data. No DDL/DML, ACL, policy, Auth, or application-code change was performed.
