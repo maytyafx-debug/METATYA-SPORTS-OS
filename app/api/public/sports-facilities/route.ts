@@ -34,6 +34,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 8192) {
+    return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413, headers: noStore });
+  }
   const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
   if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
   const body: unknown = await request.json().catch(() => null);
@@ -51,6 +55,7 @@ export async function POST(request: NextRequest) {
       phone.length < 8 || phone.length > 32 ||
       (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
       !Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts ||
+      starts < Date.now() || ends - starts > 8 * 60 * 60 * 1000 ||
       (count !== null && (!Number.isSafeInteger(count) || count < 1 || count > 10000)) ||
       (purpose !== null && purpose.length > 1000) || input.privacy_consent !== true) {
     return NextResponse.json({ error: "اطلاعات درخواست یا رضایت‌نامه معتبر نیست." }, { status: 400, headers: noStore });

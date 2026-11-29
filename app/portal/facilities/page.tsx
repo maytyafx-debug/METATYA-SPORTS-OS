@@ -14,21 +14,40 @@ export default function PublicFacilitiesPage() {
   const [form, setForm] = useState({ applicant_name: "", contact_phone: "", contact_email: "", starts_at: "", ends_at: "", attendee_count: "", purpose: "", privacy_consent: false });
 
   useEffect(() => {
-    fetch("/api/public/sports-facilities", { cache: "no-store" })
+    const controller = new AbortController();
+    let active = true;
+    fetch("/api/public/sports-facilities", { cache: "no-store", signal: controller.signal })
       .then(async r => { if (!r.ok) throw new Error("اماکن عمومی در دسترس نیستند."); return r.json(); })
-      .then(data => setFacilities(data.facilities ?? []))
-      .catch(e => setMessage(e instanceof Error ? e.message : "دریافت اماکن ناموفق بود."));
+      .then(data => { if (active) setFacilities(data.facilities ?? []); })
+      .catch(e => {
+        if (active && e instanceof Error && e.name !== "AbortError") {
+          setMessage(e.message || "دریافت اماکن ناموفق بود.");
+        }
+      });
+    return () => { active = false; controller.abort(); };
   }, []);
 
   useEffect(() => {
     if (!facilityId || !form.starts_at || !form.ends_at) { setOccupied([]); return; }
-    const from = new Date(form.starts_at).toISOString();
-    const to = new Date(form.ends_at).toISOString();
+    const startsAt = Date.parse(form.starts_at);
+    const endsAt = Date.parse(form.ends_at);
+    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt) {
+      setOccupied([]);
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    setOccupied([]);
+    const from = new Date(startsAt).toISOString();
+    const to = new Date(endsAt).toISOString();
     const query = "?facility_id=" + encodeURIComponent(facilityId) + "&from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to);
-    fetch("/api/public/sports-facilities" + query, { cache: "no-store" })
+    fetch("/api/public/sports-facilities" + query, { cache: "no-store", signal: controller.signal })
       .then(async r => { if (!r.ok) throw new Error("تقویم ظرفیت در دسترس نیست."); return r.json(); })
-      .then(data => setOccupied(data.occupied ?? []))
-      .catch(() => setOccupied([]));
+      .then(data => { if (active) setOccupied(data.occupied ?? []); })
+      .catch(error => {
+        if (active && !(error instanceof Error && error.name === "AbortError")) setOccupied([]);
+      });
+    return () => { active = false; controller.abort(); };
   }, [facilityId, form.starts_at, form.ends_at]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
