@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export default function AcceptAthleteInvitationPage() {
+function AcceptAthleteInvitationContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [message, setMessage] = useState("در حال تأیید دعوت‌نامه و فعال‌سازی عضویت…");
@@ -80,5 +80,21 @@ export default function AcceptAthleteInvitationPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function AcceptAthleteInvitationPage() {
+  return (
+    <Suspense fallback={
+      <main className="public-portal" dir="rtl">
+        <section className="public-section">
+          <div className="content-panel">
+            <p role="status" aria-live="polite">در حال آماده‌سازی صفحه پذیرش دعوت…</p>
+          </div>
+        </section>
+      </main>
+    }>
+      <AcceptAthleteInvitationContent />
+    </Suspense>
   );
 }
