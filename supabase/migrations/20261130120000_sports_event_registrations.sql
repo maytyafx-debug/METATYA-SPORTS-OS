@@ -82,14 +82,25 @@ BEGIN
     END IF;
   END IF;
 
-  IF NEW.status IN ('submitted','approved') AND
-     (TG_OP = 'INSERT' OR OLD.status NOT IN ('submitted','approved')) THEN
+  IF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
+    IF OLD.status <> 'submitted' OR NEW.status NOT IN ('approved','rejected','withdrawn') THEN
+      RAISE EXCEPTION 'invalid event registration status transition' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.status IN ('approved','rejected') AND NEW.reviewed_by IS NULL THEN
+      RAISE EXCEPTION 'reviewer is required for an administrative decision' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.status = 'withdrawn' AND NEW.reviewed_by IS NOT NULL THEN
+      RAISE EXCEPTION 'withdrawal cannot set an administrative reviewer' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF NEW.status IN ('submitted','approved') THEN
     SELECT count(*) INTO v_count
     FROM public.sports_event_registrations r
     WHERE r.event_id = NEW.event_id
       AND r.tenant_id = NEW.tenant_id
       AND r.status IN ('submitted','approved')
-      AND (TG_OP = 'INSERT' OR r.id <> NEW.id);
+      AND r.id <> NEW.id;
 
     IF v_event.max_participants IS NOT NULL AND v_count >= v_event.max_participants THEN
       RAISE EXCEPTION 'event capacity has been reached' USING ERRCODE = '23514';
@@ -193,6 +204,7 @@ WITH CHECK (
   AND reviewed_at IS NULL
 );
 
+REVOKE ALL ON FUNCTION public.enforce_sports_event_registration_capacity() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.sports_event_registrations FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.sports_event_registrations TO authenticated;
 
