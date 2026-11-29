@@ -140,7 +140,7 @@ export default function PublicSportsPortalPage() {
           <p>اطلاعات تماس عمومی فقط برای مراکزی نمایش داده می‌شود که توسط هیئت منتشر شده باشند.</p>
         </div>
         <PublicSportsCatalogue />
-        <div className="public-section-heading public-sports-directory-heading">
+        <div id="directory" className="public-section-heading public-sports-directory-heading">
           <h3>هیئت‌ها، باشگاه‌ها و مراکز ورزشی</h3>
           <p>اطلاعات تکمیلی هر رشته و واحد استانی پس از ثبت و تأیید اطلاعات رسمی در این بخش نمایش داده می‌شود.</p>
         </div>
