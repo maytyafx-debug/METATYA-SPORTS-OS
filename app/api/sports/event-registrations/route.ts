@@ -105,8 +105,11 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!["owner", "admin"].includes(context.role)) {
-    return NextResponse.json({ error: "فقط مدیر مجاز می‌تواند درباره ثبت‌نام مسابقه تصمیم بگیرد." }, { status: 403, headers: noStore });
+
+  const isAdmin = ["owner", "admin"].includes(context.role);
+  const isMember = context.role === "member";
+  if (!isAdmin && !isMember) {
+    return NextResponse.json({ error: "اجازه تغییر وضعیت این درخواست را ندارید." }, { status: 403, headers: noStore });
   }
 
   const body: unknown = await request.json().catch(() => null);
@@ -117,20 +120,32 @@ export async function PATCH(request: NextRequest) {
   const id = typeof input.id === "string" ? input.id : "";
   const status = input.status;
   const decisionNote = note(input.decision_note);
-  if (!UUID.test(id) || !["approved", "rejected"].includes(String(status)) || decisionNote === undefined) {
+  if (!UUID.test(id) || !["approved", "rejected", "withdrawn"].includes(String(status)) || decisionNote === undefined) {
     return NextResponse.json({ error: "شناسه، وضعیت یا توضیح تصمیم معتبر نیست." }, { status: 400, headers: noStore });
   }
+  if (isMember && (status !== "withdrawn" || decisionNote !== null)) {
+    return NextResponse.json({ error: "ورزشکار فقط می‌تواند درخواست در انتظار بررسی خود را پس بگیرد." }, { status: 403, headers: noStore });
+  }
+  if (isAdmin && status === "withdrawn") {
+    return NextResponse.json({ error: "مدیر باید درخواست را تأیید یا رد کند." }, { status: 400, headers: noStore });
+  }
 
-  const { data, error } = await context.supabase
+  const update = isAdmin
+    ? { status, decision_note: decisionNote, reviewed_by: context.user.id }
+    : { status: "withdrawn" as const };
+  let query = context.supabase
     .from("sports_event_registrations")
-    .update({ status, decision_note: decisionNote, reviewed_by: context.user.id })
+    .update(update)
     .eq("tenant_id", context.tenantId)
     .eq("id", id)
-    .eq("status", "submitted")
+    .eq("status", "submitted");
+  if (isMember) query = query.eq("submitted_by", context.user.id);
+
+  const { data, error } = await query
     .select("id,event_id,member_id,status,decision_note,reviewed_by,reviewed_at,updated_at")
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: "ثبت تصمیم مدیریتی ناموفق بود؛ ظرفیت رویداد را بررسی کنید." }, { status: 409, headers: noStore });
+  if (error) return NextResponse.json({ error: "ثبت تغییر وضعیت ناموفق بود؛ ظرفیت رویداد را بررسی کنید." }, { status: 409, headers: noStore });
   if (!data) return NextResponse.json({ error: "درخواست یافت نشد یا قبلاً بررسی شده است." }, { status: 404, headers: noStore });
   return NextResponse.json({ registration: data }, { headers: noStore });
 }
