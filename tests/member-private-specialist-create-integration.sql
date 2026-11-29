@@ -234,6 +234,34 @@ BEGIN
   END;
 
   BEGIN
+    PERFORM * FROM public.create_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000006',
+      '31000000-0000-4000-8000-000000000001',
+      'coach','Invalid Coach Date','volleyball',
+      '{"valid_until":"2026-02-30","status":"active"}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
+      decode(repeat('22',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid coach calendar date unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22008' THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.update_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000001',
+      '31000000-0000-4000-8000-000000000001',
+      'referee','Invalid Referee Date Update','volleyball',
+      '{"valid_until":"2026-02-30","status":"active"}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
+      decode(repeat('22',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid referee calendar date unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22008' THEN
+    NULL;
+  END;
+
+  BEGIN
     PERFORM * FROM public.update_sports_specialist_encrypted(
       '41000000-0000-4000-8000-000000000001',
       '31000000-0000-4000-8000-000000000001',
