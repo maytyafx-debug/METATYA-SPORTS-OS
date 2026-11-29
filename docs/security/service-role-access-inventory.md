@@ -137,3 +137,46 @@ A read-only observability query for the preceding 24-hour window returned empty 
 - Do not infer that the two skipped deploys caused the current published deploy to fail.
 - Provisioning the key, changing its scope, retrying a deploy, or changing account billing/credits requires separate explicit authorization. Keep it server/Functions-runtime-only; never expose it to browser bundles.
 - No secret values were read, generated, or changed. No route was invoked, no deployment was started, and no live Supabase DDL/DML/ACL/policy was executed.
+
+## Athlete account provisioning consistency and email-ownership review — 2026-11-29
+
+Source-reviewed:
+- `app/api/sports/member-accounts/provision/route.ts`
+- `app/api/sports/member-accounts/route.ts`
+- `lib/tenancy/resolve-tenant.ts`
+- `lib/tenancy/permissions.ts`
+- `tests/tenant-permissions.test.ts`
+
+### Verified controls
+
+- Both account-management routes resolve the caller from the authenticated Supabase session and an active tenant membership.
+- The provisioning route additionally requires `canManageMemberships`, currently limited to `owner` and `admin`.
+- The member record is looked up with both member ID and active tenant ID before provisioning.
+- The route assigns the new tenant membership the fixed `member` role; the request cannot choose a privileged role.
+- The existing-account linking route checks that the target user already has an active `member` membership in the same tenant.
+- The permission unit test covers owner/admin allowed and ordinary member/referee/coach/staff denied for membership management. This is source inspection of the test, not evidence that the test was executed in this step.
+
+### Findings requiring remediation design
+
+**P1 — Email ownership is represented by a client-supplied boolean, not verified proof.**
+The route accepts `email_ownership_confirmed === true` from the request body and then calls Auth Admin `createUser` with `email_confirm: true`. The boolean does not prove control of the mailbox. This design can create an already-confirmed account for an address supplied by an authorized manager without an email challenge. A manager's tenant permission does not itself establish that the athlete owns that address.
+
+Preferred direction: use an invitation/confirmation flow that sends a verification link to the submitted address and does not grant an authenticated active member session or mark the address confirmed until the identity provider verifies it. If a separate administrator-assisted exception is needed, define an auditable, explicit policy and do not treat a request boolean as proof.
+
+**P1 — Multi-system provisioning is a saga with unchecked compensation results.**
+The route performs Auth user creation, tenant-membership insert, then member-account link insert as separate operations. On the latter two failures it attempts compensating deletes, but ignores errors returned by `deleteUser` and membership deletion. The response can therefore claim that compensation occurred even when the compensating operation itself failed. This can leave an orphan Auth user or active tenant membership. No atomic transaction spans Supabase Auth and Postgres.
+
+Preferred direction: make provisioning stateful and idempotent. Persist a server-generated operation/idempotency identifier and explicit pending/complete/compensation-required states; verify each compensation result; retain a reconciliation path for incomplete operations; and return a non-success state that does not falsely claim cleanup when cleanup is unverified. Do not attempt to simulate a cross-service SQL transaction.
+
+**P2 — Password is accepted as a manager-supplied request field.**
+The route accepts an initial password in the JSON body and passes it to Auth Admin. Source inspection does not show whether callers, browser state, telemetry, or upstream logging retain it. Avoiding an administrator-selected password and using a verified invitation/set-password flow reduces handling and disclosure surfaces.
+
+### Remaining verification before code changes
+
+- Inspect database uniqueness and foreign-key constraints for `sports_member_accounts` and `sports_tenant_memberships`, including whether a member or user can be linked more than once and the intended one-to-one/one-to-many cardinality.
+- Inspect all UI callers and tests for the provisioning endpoint and current password handling.
+- Define invitation expiry, resend, duplicate-email, already-registered-user, cancellation, and tenant-removal behavior.
+- Add failure-injection tests for each stage and each compensation failure; assert that incomplete operations remain discoverable and recoverable.
+- Reconcile the desired flow with the existing-account linking route so account ownership is verified without permitting cross-tenant linking.
+
+No application code, database schema, Auth user, membership, account link, secret, or deployment was changed in this review. No live Supabase write was performed.
