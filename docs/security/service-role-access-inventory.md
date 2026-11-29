@@ -257,3 +257,45 @@ The two identified route handlers enforce tenant and role checks before writes, 
 The GitHub code-search connector did not return indexed results for these table names, so this review is not an exhaustive repository-wide callsite proof. The two known route files were fetched directly from the active branch and inspected. Before treating the route inventory as exhaustive, obtain a complete source-tree/code-search inventory for all `sports_member_accounts` and `sports_tenant_memberships` references, including server actions, scripts, jobs, tests, and any separate deployment repository. Then review every privileged writer against the same tenant/member invariants.
 
 No application code, database object, grant, policy, Auth user, row data, or deployment was changed in this review. Live queries were read-only; no personal row values were selected.
+
+## Concurrent requests, idempotency, and failure-stage assessment — 2026-11-29
+
+This is a source-and-constraint assessment, not a concurrency test run. The two route handlers were read from the active hardening branch; the live unique constraints and grants were inspected read-only.
+
+### Existing-account linking (POST /api/sports/member-accounts)
+
+- Two concurrent requests attempting to claim the same member in one tenant, or the same user in one tenant, are serialized by the existing unique constraints. At most one insert can succeed for each uniqueness dimension; the losing request should receive PostgreSQL unique violation 23505, which the route maps to HTTP 409.
+- The membership check and link insert are separate operations. Membership can be suspended or changed after the check and before the insert. The link table has no database invariant requiring the target membership to remain active with role member; therefore a time-of-check/time-of-use race remains.
+- The route does not accept a client tenant ID; it uses the resolved tenant context. This reduces caller-controlled tenant substitution on this path.
+
+### New-account provisioning (POST /api/sports/member-accounts/provision)
+
+- Two concurrent requests for the same email rely on Auth's duplicate-email behavior; there is no application idempotency key or durable provisioning operation record.
+- Two requests for the same member with different emails can both create Auth users and memberships because membership uniqueness is per tenant/user, not per member. The member-account unique constraint should allow only one final link. The losing request enters compensation, but current code does not inspect the membership-delete or Auth-delete result.
+- Concurrent changes to the manager's membership after resolveTenant and before the privileged writes are not revalidated at the point of each write. This is another privileged workflow time-of-check/time-of-use gap.
+- Failure after Auth creation but before membership insert attempts Auth deletion; its result is ignored. Failure after membership creation attempts membership deletion and Auth deletion; both results are ignored. The returned Persian message therefore cannot establish that cleanup actually completed.
+- A retry after partial failure has no durable operation state to reconcile. The caller may see a generic conflict while orphaned Auth or membership state remains.
+
+### Constraints that do and do not protect
+
+- UNIQUE (tenant_id, member_id) and UNIQUE (tenant_id, user_id) on account links protect against duplicate link claims under concurrency.
+- UNIQUE (tenant_id, user_id) on memberships protects against duplicate membership rows for one user/tenant, but does not prevent two users being provisioned for the same member before the account-link constraint arbitrates.
+- The composite member/tenant FK protects tenant/member pairing, but no cross-table FK/trigger/RPC ensures an active member-role membership for every account link.
+- No user-defined triggers were found on either target table, and no deployed routine writer was found by the live routine-source scan.
+
+### Test evidence and remaining work
+
+Several plausible colocated test paths were queried directly and returned NOT_FOUND. This is not proof that the repository has no tests; the repository-wide source/test inventory remains incomplete because code search was not indexed for these identifiers. No test suite, build, or load/concurrency test was executed in this review.
+
+Required tests before implementation sign-off:
+1. Parallel same-member/different-user link attempts: exactly one link persists.
+2. Parallel same-user/different-member link attempts: exactly one link persists.
+3. Membership role/status changes between authorization check and link write.
+4. Parallel provisioning for one member with different emails, including unique-link loser.
+5. Inject failures after Auth create, membership insert, and link insert; assert every compensation result and durable reconciliation state.
+6. Retry the same idempotency key and ensure the same operation result without duplicate Auth/membership/link records.
+7. Manager permission revocation during provisioning and cross-tenant negative cases.
+
+Recommended direction remains a durable provisioning saga with idempotency, explicit operation states, verified compensation, and reconciliation; plus a narrowly scoped transactional database write boundary for membership/link consistency. Do not remove current uniqueness constraints. No code or database change is authorized by this assessment.
+
+No tests or load tests were run. No live writes, Auth mutations, grants, RLS changes, or deployments were performed.
