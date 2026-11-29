@@ -12,7 +12,9 @@ The current handler `POST /api/sports/member-accounts/provision`:
 3. reads the member within the resolved tenant;
 4. checks `sports_member_accounts` for an existing link before sending an invitation;
 5. sends a Supabase Auth invitation using `inviteUserByEmail`, which leaves email acceptance/verification to the recipient;
-6. reads or inserts a tenant membership in `invited` state and returns a review-required response for partial outcomes.
+6. reads or inserts a tenant membership in `invited` state;
+7. checks for a conflicting user-to-member link and inserts `sports_member_accounts` when no link exists;
+8. returns a review-required response for partial outcomes rather than deleting the invited identity.
 
 The route does not yet persist a durable operation or append-only saga events. Auth invitation, membership creation, and account-link creation are not one database transaction. The current implementation therefore prevents a repeat invitation for an already-linked member, but it does not yet guarantee idempotent recovery after an ambiguous provider response or a process crash. A successful invitation is not equivalent to an accepted invitation, verified identity, active membership, or completed account link.
 
