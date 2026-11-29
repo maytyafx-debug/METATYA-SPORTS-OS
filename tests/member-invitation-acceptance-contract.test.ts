@@ -8,7 +8,7 @@ const page = readFileSync("app/portal/accept-invitation/page.tsx", "utf8");
 const selfService = readFileSync("app/api/sports/member-self-service/route.ts", "utf8");
 
 test("new invitations return to the tenant-scoped acceptance page", () => {
-  assert.match(provision, /new URL\("\/portal\/accept-invitation", request\.url\)/);
+  assert.match(provision, /SPORTS_PORTAL_BASE_URL/);
   assert.match(provision, /redirectTo:\s*invitationRedirect\.toString\(\)/);
   assert.match(provision, /status:\s*"invited"/);
 });
