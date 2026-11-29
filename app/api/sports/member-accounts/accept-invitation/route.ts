@@ -12,8 +12,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "شناسه سازمان معتبر نیست." }, { status: 400, headers: noStore });
   }
 
-  let supabase;
-  let admin;
+  let supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  let admin: ReturnType<typeof createSupabaseAdminClient>;
   try {
     supabase = await createSupabaseServerClient();
     admin = createSupabaseAdminClient();
