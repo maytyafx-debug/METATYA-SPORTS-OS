@@ -970,3 +970,18 @@ No job steps or logs were exposed by the connector read-back. Therefore the resu
 6. Keep live Supabase access read-only. No DDL, DML, ACL, migration, secret, Auth, or Storage changes were performed during this audit.
 7. The next P0 gate remains the isolated PostgreSQL 17 restore/replay and backup/Storage reconciliation. The current connected runtime has not established access to the user's Termux dump bytes or a local PostgreSQL 17 restore toolchain; the existing backup must not be requested again or represented as restored.
 
+### Follow-up CI execution-boundary diagnosis — 2026-11-29
+
+The two workflow runs triggered for this exact documentation commit were inspected again through the GitHub Actions run, job, logs and artifact endpoints:
+
+| Workflow | Run | Job | Final state | Job steps | Logs | Artifacts |
+|---|---:|---:|---|---|---|---|
+| CI | 46223759013 | 141224052206 (`quality`) | completed / failure | `null` | download endpoint returned HTTP 404 BlobNotFound | none |
+| Migration replay and security integration | 46223759018 | 141224052209 (`migration-replay`) | completed / failure | `null` | download endpoint returned HTTP 404 BlobNotFound | none |
+
+Both runs were created at `2026-11-29T04:12:19Z` and updated at `2026-11-29T04:12:22Z`; each therefore reached a terminal failure within approximately three seconds. The workflow definitions contain ordinary first steps (checkout, then setup/bootstrap), but the GitHub job API exposes no executed steps. No artifact exists from which to recover the tee diagnostic files.
+
+**Conclusion:** these runs provide no evidence that checkout, dependency installation, TypeScript, lint, tests, build, PostgreSQL service startup, bootstrap, or migration replay began. They also do not prove a source-code defect. The available evidence points to a workflow/job execution boundary before observable step execution, but does not identify the platform-side cause. Do not edit application code or migration SQL to "fix" these failures without a reproducible failing step.
+
+The CI workflow definitions were inspected read-only. No workflow rerun, workflow-dispatch, permission change, repository setting change, or paid runner/service action was initiated. The next diagnostic must obtain a run that exposes job steps/logs (or an explicit GitHub Actions runner/policy error) before any code-level remediation is justified.
+
