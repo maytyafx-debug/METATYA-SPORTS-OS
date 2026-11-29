@@ -222,3 +222,38 @@ Read-only catalog inspection of the live Supabase project `megbqtoihsuouiaxpifl`
 - Add tests for same-tenant duplicate member, same-tenant duplicate user, cross-tenant reuse, historical `left` membership, suspended membership, mismatched tenant/member, and failures at each saga stage.
 
 This review read catalog metadata only. It did not inspect member names, emails, phone numbers, account IDs, or other personal row data. No DDL/DML, ACL, policy, Auth, or application-code change was performed.
+
+## Account and membership table write-path review — 2026-11-29
+
+Reviewed the two known application API handlers on the active hardening branch:
+- `app/api/sports/member-accounts/route.ts`
+- `app/api/sports/member-accounts/provision/route.ts`
+
+Read-only live database inspection covered grants, RLS policies, routines referencing either table, and table triggers.
+
+### Application write paths verified
+
+1. `POST /api/sports/member-accounts` is the existing-account link writer. It resolves the authenticated tenant, requires membership-management permission, validates the member under the resolved tenant, verifies an active `member` membership for the target user in the same tenant, then inserts the link with the server-derived `linked_by`.
+2. `POST /api/sports/member-accounts/provision` creates an Auth user, inserts an active `member` tenant membership, then inserts the member-account link. Its compensation results remain unchecked as documented above.
+3. The GET handler in `member-accounts/route.ts` is read-only. It uses the admin client for membership candidates and links, and the authenticated tenant client for member records.
+4. The live routine source scan found no deployed database function that writes to either account/membership table. The one function that reads membership for authorization is not a writer. A related specialist-creation function inserts a `sports_members` row and profile, but does not write either account/membership table.
+5. The live catalog reports no user-defined triggers on either target table.
+
+### Live database access boundary
+
+- RLS is enabled on both tables.
+- No row-level policies were returned for either table in the live `pg_policies` inspection.
+- `authenticated` has SELECT table privilege only; no direct INSERT, UPDATE, or DELETE grant was found.
+- `service_role` has broad table privileges including INSERT, UPDATE, and DELETE and bypasses RLS.
+- Therefore, ordinary authenticated browser clients cannot directly write these tables through their table grants. The two server routes use the privileged admin client, so their application-level validation is the effective write boundary for those paths.
+- This does not constrain other trusted server code, service-role credentials, SQL operators, or future privileged writers. The live catalog scan cannot prove that no such external writer exists.
+
+### Security assessment
+
+The two identified route handlers enforce tenant and role checks before writes, and the existing-account link path verifies the target's active member membership. However, the consistency invariant is not enforced by RLS, a trigger, or a database write RPC. It remains dependent on every privileged writer preserving the same checks. The provision route's sequential multi-system workflow and unchecked compensation remain the most direct operational integrity gap.
+
+### Scope limitation and next verification
+
+The GitHub code-search connector did not return indexed results for these table names, so this review is not an exhaustive repository-wide callsite proof. The two known route files were fetched directly from the active branch and inspected. Before treating the route inventory as exhaustive, obtain a complete source-tree/code-search inventory for all `sports_member_accounts` and `sports_tenant_memberships` references, including server actions, scripts, jobs, tests, and any separate deployment repository. Then review every privileged writer against the same tenant/member invariants.
+
+No application code, database object, grant, policy, Auth user, row data, or deployment was changed in this review. Live queries were read-only; no personal row values were selected.
