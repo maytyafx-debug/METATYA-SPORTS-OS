@@ -224,7 +224,7 @@ BEGIN
       '41000000-0000-4000-8000-000000000005',
       '31000000-0000-4000-8000-000000000001',
       'referee','Invalid Referee Sports','volleyball',
-      '{"permitted_sports":[""],"status":"active"}'::jsonb,
+      '{"permitted_sports":["   "],"status":"active"}'::jsonb,
       decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
       decode(repeat('22',16),'hex'),1,'AES-256-GCM'
     );
