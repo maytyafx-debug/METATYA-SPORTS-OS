@@ -67,3 +67,41 @@ Both `.github/workflows/ci.yml` and `.github/workflows/migration-replay.yml` dec
 ## Safety boundary
 
 This document is a review artifact only. It intentionally contains no executable SQL and does not authorize a live migration, ACL change, deploy, merge, or branch rewrite.
+
+
+## Target-branch consumer and function-body trace — 2026-11-29
+
+The active hardening branch was inspected directly (not the default-branch-only code-search index).
+
+### Confirmed application contract
+
+- The only confirmed application RPC callsite found in the inspected public route is `app/api/public/sports-facilities/route.ts`.
+- The route requires `facility_id`, `from`, and `to` together; parses both endpoints; rejects invalid timestamps, `to <= from`, and windows greater than **31 × 24 hours**; then calls the RPC with normalized ISO timestamps.
+- The route returns the full RPC result as `occupied`; it does not request pagination or pass a limit/cursor.
+- The route uses `createSupabaseServerClient`, not the service-role admin client.
+- The RPC is also directly executable by `anon` and `authenticated` according to the migration grants. Therefore, the 31-day route guard is not an RPC-level security boundary.
+
+### Confirmed database contract
+
+- The effective definition is in `20261125093927_sports_facility_hours_and_blocks.sql`, replacing the earlier definition.
+- It returns a two-column shape: `starts_at`, `ends_at`.
+- It uses `UNION ALL` to return overlapping approved booking intervals and active facility-block intervals, ordered by start time.
+- It does not apply a row limit, pagination, endpoint validation, or maximum query-window validation.
+- It filters to active tenants, active and public facilities, and public-booking-enabled facilities. It does not return block reasons or booking metadata.
+- The earlier `20261125093837_sports_public_facility_intake.sql` has an eight-hour maximum for **inquiry duration**, but that is a separate intake contract and is not evidence for the availability query horizon.
+
+### Test coverage gap
+
+- `tests/public-facility-intake-assertions.sql` verifies the public result shape indirectly through counts and checks that approved bookings and active blocks are both returned.
+- Its availability calls use three-hour intervals. It has no assertions for NULL, equal, reversed, over-31-day, or very broad windows, nor for result-volume behavior.
+- The current route's 31-day cap is confirmed application behavior, but it is not proof that the product owner approved 31 days as the authoritative direct-RPC contract.
+
+### Remediation direction
+
+1. Preserve the current RPC signature and two-column result shape for compatibility.
+2. The **31-day route limit** is the only currently evidenced product-facing horizon. Before adopting it as the database limit, verify it against public calendar UI behavior and product documentation; do not silently infer owner approval from code.
+3. Do not add a silent row cap: the current consumer expects the complete occupied-interval array and has no cursor protocol. First establish a defensible maximum result bound from the approved horizon and scheduling constraints, or design an explicit versioned pagination contract.
+4. Add direct `anon` RPC boundary assertions for NULL/equal/reversed/31-day/over-31-day inputs and broad-range rejection, plus dense-interval behavior and unchanged ordering/columns.
+5. Keep the existing tenant/public/booking-enabled filters and both interval sources intact.
+
+**Status:** consumer and function-body trace completed for the confirmed public route. Product approval of the 31-day horizon and a safe output-bound contract remain release blockers. No application code, SQL migration, or live database object was changed.
