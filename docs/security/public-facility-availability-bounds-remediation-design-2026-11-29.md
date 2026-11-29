@@ -141,3 +141,32 @@ After the approved contract and forward migration exist:
 3. Preserve the workflow diagnostic artifacts and require a successful run before any production rollout is considered.
 
 **Current state:** test cases and fixture/CI placement are specified; no executable assertion file is added yet because the maximum-window and output-bound contracts are not approved. This avoids committing a test that encodes an invented product limit or fails for a deliberately unresolved contract.
+
+
+## Public product documentation and adjacent-consumer review — 2026-11-29
+
+### Product contract evidence
+
+The target-branch document `docs/PUBLIC_FACILITY_BOOKING_CONTRACT.md` explicitly describes the public calendar as an informational snapshot of approved-booking start/end intervals, not a guarantee of availability at submission time. It defines no supported calendar horizon, no pagination, and no maximum number of intervals. The separate inquiry contract permits a request duration up to eight hours; that is not a calendar-query horizon.
+
+### Adjacent consumers reviewed
+
+- `app/api/public/sports-facilities/route.ts`: the confirmed public availability RPC caller. It enforces the 31 × 24-hour route guard and returns the complete RPC result.
+- `app/api/sports/facility-bookings/route.ts`: internal booking workflow; it reads/writes operational booking records and does not call the public availability RPC.
+- `app/api/sports/facility-calendar/route.ts` and `app/facilities/calendar-manager.tsx`: internal manager calendar; it reads weekly hours and active blocks directly through tenant-scoped authenticated requests. It does not call the public availability RPC.
+- `app/facilities/page.tsx`: internal facilities management UI. It embeds the manager calendar and booking workflows; it does not establish a public-calendar date-range policy.
+- `app/public/page.tsx`: public landing page inspected; it presents announcements, directory and honors. No public facility-calendar UI or call to the availability endpoint was found there.
+- Repository tree inspection showed the documented facility booking contract and the routes above as the facility/calendar-related application paths. No second availability RPC callsite was found in the reviewed target-branch paths.
+
+### Conclusion
+
+The 31-day maximum is confirmed as an API implementation guard, but **not** as an explicit public product requirement. The public product contract does not specify a horizon or pagination policy, and the inspected public landing page does not expose a calendar UI. Therefore this review does not authorize promoting 31 days into a database-level product guarantee.
+
+### Next safe implementation boundary
+
+- Keep 31 days as the current route-level behavior until the product owner records the intended public calendar horizon.
+- The database RPC still needs direct-call input validation regardless of the eventual horizon; however, its maximum must come from an approved product contract.
+- A result cap remains unjustified: the documented snapshot semantics and current full-array consumer do not define truncation behavior. Do not cap results or introduce a cursor without a coordinated API contract.
+- The next code-independent task is to record the missing product decision as an explicit release blocker and ensure the future SQL assertion suite is parameterized from that signed-off value.
+
+**Status:** adjacent consumers and the public product contract reviewed on the active branch. No new public UI, API caller, pagination protocol, or product-approved horizon was found. No code, SQL, CI workflow, or live resource was changed.
