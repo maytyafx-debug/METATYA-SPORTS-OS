@@ -53,6 +53,9 @@ export async function POST(request: NextRequest) {
 
   // Do not silently bind an existing identity by email. Existing accounts use
   // the separately authorized account-linking flow.
+  const invitationRedirect = new URL("/portal/accept-invitation", request.url);
+  invitationRedirect.searchParams.set("tenant", context.tenantId);
+
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: {
       sports_os_invited: true,
@@ -60,6 +63,7 @@ export async function POST(request: NextRequest) {
       provisioned_member_id: memberId,
       invited_by: context.user.id,
     },
+    redirectTo: invitationRedirect.toString(),
   });
   if (inviteError || !invited.user) {
     const duplicate = /already|registered|exists/i.test(inviteError?.message ?? "");
