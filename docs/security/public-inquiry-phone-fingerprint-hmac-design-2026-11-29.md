@@ -1,0 +1,97 @@
+# Public inquiry phone-fingerprint HMAC migration design — 2026-11-29
+
+**Status:** design-only. No secret was created or read, no function or table was changed, and no production data was queried or modified for this document.
+
+**Finding:** F-2 in `docs/security/security-definer-function-review-2026-11-29.md`.
+
+## 1. Exact source findings
+
+Two public intake SECURITY DEFINER functions currently use unkeyed MD5 fingerprints:
+
+| Intake path | Stored column | Current normalization before MD5 | Rate limit |
+|---|---|---|---|
+| General public inquiry: `public.submit_sports_public_inquiry(...)` | `sports_public_inquiries.phone_fingerprint` | Converts Persian/Arabic digits to ASCII; strips characters except digits and plus; hashes tenant UUID + phone | 3 per tenant/phone in 24 hours; returns NULL when exceeded |
+| Public facility inquiry: `public.submit_public_sports_facility_inquiry(...)` | `sports_public_facility_inquiries.contact_fingerprint` | Removes whitespace only; hashes tenant UUID + colon + phone | 3 per tenant/phone in 24 hours; raises SQLSTATE 54000 when exceeded |
+
+The paths have different input canonicalization and different rate-limit responses. Do not unify or silently change either API contract as part of the cryptographic replacement.
+
+The intake routes call these database RPCs. Therefore a server-only HMAC in a Next.js route would not protect the RPCs from direct PostgREST callers while the anon EXECUTE grants remain. The keyed operation must be enforced at the trusted database boundary, or the public RPC contract must be deliberately moved behind a trusted server endpoint in a separately reviewed change.
+
+## 2. Recommended design
+
+Use PostgreSQL `pgcrypto.hmac()` with a high-entropy secret stored in Supabase Vault (or an equivalently protected server-side secret store), never in a migration literal, repository file, client bundle, ordinary table readable by API roles, or logs.
+
+Suggested logical construction:
+
+- Canonicalize each phone using that intake path's existing rules first. A future normalization change requires its own compatibility decision.
+- Include a domain separator identifying the intake path and a stable tenant identifier in the HMAC message.
+- Compute HMAC-SHA-256 and store a fixed, versioned representation such as `hmac-sha256:v2:<hex>`.
+- Keep the general-inquiry and facility-inquiry domains distinct, so a fingerprint from one table cannot be correlated with the other merely by matching values.
+- Use a key version identifier. The database helper must fail closed if the active key is missing, malformed, or unavailable; it must never fall back to MD5 or accept an unkeyed digest.
+- Restrict Vault secret read access to the narrowly scoped SECURITY DEFINER helper. Fix its `search_path`, schema-qualify objects, and do not grant API roles direct Vault access.
+
+Vault availability, extension availability, ownership, and exact access semantics must be confirmed in an isolated PostgreSQL 17/Supabase-compatible replay before selecting concrete SQL. No Vault secret currently exists by virtue of this design.
+
+## 3. Safe transition without a phone-number backfill
+
+The current 24-hour rate-limit window allows a bounded compatibility transition without rewriting historical fingerprints:
+
+1. Provision a fresh random HMAC key as a server-side secret, with a key-version label. Do not reuse any key previously generated in a failed configuration attempt.
+2. Deploy the database helper and replace both intake functions atomically in one reviewed migration. Every new accepted inquiry writes only the versioned HMAC fingerprint.
+3. For the rate-limit lookup during the transition, calculate both:
+   - the legacy MD5 value using the exact legacy normalization and input format for that intake path; and
+   - the active HMAC value.
+   Count matching rows for either value within the existing 24-hour window. This preserves the existing limit for rows written immediately before cutover while new inserts use HMAC only.
+4. Keep legacy MD5 compatibility for at least 24 hours plus an operational clock-skew/deployment margin after the last old writer is proven retired. Because the RPC is replaced transactionally, confirm there are no old database instances or alternate writers before starting this retirement clock.
+5. Remove the legacy MD5 comparison in a later migration only after the compatibility window has elapsed and the count of recent legacy rows is zero. Do not expose phone values to perform this check; use aggregate counts only.
+6. Historical MD5 values older than the rate-limit window do not need a phone-based backfill for rate-limit correctness. Retain or purge them only under a separately approved data-retention policy. Do not reconstruct or export phone lists for migration.
+
+A dual-key rotation (current + previous HMAC keys) is a separate lifecycle from the MD5 cutover. During a key rotation, the helper must compute current and previous HMAC fingerprints for lookup while writing only the current version. Retire the previous key only after the maximum rate-limit lookback and any approved operational overlap have elapsed. Never rotate by silently changing the key while leaving recent rows unreadable to the limiter.
+
+## 4. Concurrency and rate-limit invariants
+
+- Preserve the transaction-scoped advisory lock so concurrent requests for the same tenant and canonical phone cannot race past the threshold.
+- Derive the lock input from the keyed fingerprint (or another non-PII stable lock token); do not use raw phone data in lock labels, diagnostics, or logs.
+- Preserve the existing tenant scope and 24-hour window.
+- Preserve each intake path's existing response semantics unless a separately versioned API change is approved.
+- Ensure the fingerprint index supports the versioned equality lookup. If dual-read requires multiple values, test the query plan and index behavior under realistic row counts.
+- Avoid returning fingerprint values from any public RPC or route response.
+
+## 5. PostgreSQL 17 test plan
+
+Add isolated tests before implementation:
+
+1. HMAC-SHA-256 known-answer vector matches the expected result.
+2. Same tenant, same canonical phone, same intake domain yields the same digest.
+3. Different tenants yield different digests for the same phone.
+4. Different intake domains yield different digests for the same tenant and phone.
+5. Different phone numbers yield different digests; tests must not log real or production phone values.
+6. Persian/Arabic digit conversion and separator behavior remain identical to the current general-inquiry path.
+7. Facility path whitespace behavior remains identical to its current implementation until separately changed.
+8. Missing, malformed, or inaccessible active key causes a fail-closed error and does not insert a row.
+9. During transition, a recent legacy MD5 row counts toward the same three-per-24-hour limit.
+10. A new HMAC row counts toward the same limit; the fourth request is rejected using the path's existing response behavior.
+11. Rows outside the 24-hour window do not count.
+12. Concurrent submissions cannot exceed the threshold.
+13. Rotation reads both active and previous HMAC versions but writes only the active version.
+14. API roles cannot read Vault secrets or invoke internal key-management helpers directly.
+15. Direct anon RPC invocation receives the same rate limit as the application route.
+16. No plaintext phone, key, or raw HMAC secret appears in SQL errors, logs, or public responses.
+
+Run the full historical migration replay on PostgreSQL 17 and all existing public-inquiry/facility assertions. Also test both direct PostgREST RPC access and the Next.js route path; route-only tests are insufficient.
+
+## 6. Release gates
+
+- Confirm Supabase Vault is available and its access model works in the target project.
+- Confirm exact phone canonicalization and legacy MD5 formats from the deployed function definitions, not only repository source.
+- Inventory all direct RPC callers and confirm no alternate writer bypasses the migration.
+- Approve key generation, storage, access, rotation, backup, and incident-revocation ownership.
+- Prove the migration and rollback/recovery sequence on an isolated PostgreSQL 17 environment.
+- Confirm the live database has the expected function definitions and table/index state before any production migration.
+- Keep all production writes blocked until backup/recovery evidence, secret provisioning, CI replay, and explicit rollout authorization are complete.
+
+## 7. Non-goals
+
+This change does not encrypt the contact_phone columns, remove existing inquiry access, alter consent/guardian validation, change the rate limit, change phone-number normalization, or make old fingerprints anonymous. HMAC reduces offline guessing of the fingerprint but does not replace access controls, retention limits, or encryption of contact data.
+
+**Safety boundary:** this is a proposal only. No live SQL, secret-store write, application change, deploy, merge, or branch rewrite was performed.
