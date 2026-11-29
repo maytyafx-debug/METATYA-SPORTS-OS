@@ -136,7 +136,7 @@ begin
          or exists (
            select 1 from jsonb_array_elements(p_profile->'permitted_sports') as e(item)
            where jsonb_typeof(e.item) <> 'string'
-              or length(e.item #>> '{}') not between 1 and 100
+              or length(btrim(e.item #>> '{}')) not between 1 and 100
          ) then
         raise exception 'permitted_sports must contain at most 30 strings of 1-100 characters' using errcode = '22023';
       end if;
@@ -261,7 +261,7 @@ commit;
       or exists (
         select 1 from jsonb_array_elements(p_profile->'permitted_sports') as e(item)
         where jsonb_typeof(e.item) <> 'string'
-           or length(e.item #>> '{}') not between 1 and 100
+           or length(btrim(e.item #>> '{}')) not between 1 and 100
       )
     ) then
       raise exception 'permitted_sports must contain at most 30 strings of 1-100 characters' using errcode = '22023';
