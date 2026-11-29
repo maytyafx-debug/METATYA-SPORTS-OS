@@ -60,6 +60,7 @@ AS $$
 DECLARE
   v_event public.sports_events%ROWTYPE;
   v_count integer;
+  v_needs_capacity_check boolean := false;
 BEGIN
   SELECT * INTO v_event
   FROM public.sports_events
@@ -83,6 +84,7 @@ BEGIN
     IF v_event.registration_deadline IS NOT NULL AND v_event.registration_deadline <= now() THEN
       RAISE EXCEPTION 'event registration deadline has passed' USING ERRCODE = '23514';
     END IF;
+    v_needs_capacity_check := true;
   ELSE
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.event_id IS DISTINCT FROM OLD.event_id
@@ -104,6 +106,10 @@ BEGIN
          (NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.decision_note IS NOT NULL) THEN
         RAISE EXCEPTION 'withdrawal cannot contain administrative review data' USING ERRCODE = '23514';
       END IF;
+      IF NEW.status IN ('approved','rejected') THEN
+        NEW.reviewed_at := now();
+      END IF;
+      v_needs_capacity_check := NEW.status IN ('submitted','approved');
     ELSE
       IF NEW.decision_note IS DISTINCT FROM OLD.decision_note
          OR NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
@@ -113,8 +119,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF NEW.status IN ('submitted','approved') AND
-     (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status) THEN
+  IF v_needs_capacity_check THEN
     SELECT count(*) INTO v_count
     FROM public.sports_event_registrations r
     WHERE r.event_id = NEW.event_id
@@ -128,9 +133,6 @@ BEGIN
   END IF;
 
   NEW.updated_at := now();
-  IF TG_OP = 'UPDATE' AND NEW.status IN ('approved','rejected') AND OLD.status IS DISTINCT FROM NEW.status THEN
-    NEW.reviewed_at := now();
-  END IF;
   RETURN NEW;
 END;
 $$;
