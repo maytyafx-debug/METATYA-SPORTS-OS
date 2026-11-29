@@ -189,3 +189,59 @@ A further read-only inspection examined role attributes/memberships, RLS mode an
 The live ACL/RLS evidence makes the simple Vault-backed `NOLOGIN` role proposal materially more complex than it first appeared. The preferred path is now a trusted server boundary with an external server-side secret, but it remains blocked by the unverified deployment secret-provisioning path and by the need to inventory every direct RPC consumer. Do not create a Vault key, grant a role access to all decrypted Vault secrets, add RLS policies, revoke RPC grants, or alter production data as part of this design step.
 
 All evidence above is read-only. No production SQL writes, secret writes, ACL changes, policy changes, application changes, merge, or deployment occurred.
+
+
+### Dedicated-role and trusted-endpoint architecture assessment — 2026-11-29
+
+A further read-only review examined the live intake-table RLS configuration, policies, and relevant PostgreSQL role attributes. No row contents were selected.
+
+#### Live table and role facts
+
+| Table | RLS | FORCE RLS | Current policy shape |
+|---|---:|---:|---|
+| `public.sports_public_inquiries` | enabled | **disabled** | Authenticated tenant owner/admin SELECT and UPDATE policies; no dedicated intake-helper policy |
+| `public.sports_public_facility_inquiries` | enabled | **enabled** | Authenticated tenant owner/admin/staff SELECT and UPDATE policies; no dedicated intake-helper policy |
+| `public.sports_public_facility_inquiry_decisions` | enabled | enabled | Service-role SELECT policy only |
+
+Both intake tables are owned by `postgres`. The application roles `anon` and `authenticated` have no direct INSERT grant on either intake table. The `service_role` has INSERT and SELECT grants and has `BYPASSRLS`; `postgres` also has `BYPASSRLS`. Neither `anon` nor `authenticated` has `BYPASSRLS`. No inquiry-related sequence was found by the read-only name scan.
+
+The existing table policies are designed for management reads/updates, not a separate non-login intake-helper role. A new helper owner cannot simply inherit the current policy behavior. In particular, FORCE RLS on the facility inquiry table means an ordinary non-owner, non-BYPASSRLS helper role would be subject to RLS; the current manager and service-role policies do not authorize that helper role. The general inquiry table does not FORCE RLS, but a non-owner helper still does not become the table owner and should not be assumed to bypass RLS.
+
+#### Option comparison
+
+**Option A — Vault reader role with NOLOGIN, owning only a private HMAC helper**
+
+- A dedicated NOLOGIN role could own a private SECURITY DEFINER helper and receive only the Vault schema/view privileges needed to read a selected secret. API roles would receive no EXECUTE on that helper. The public intake functions, still owned by their existing trusted owner, would call the helper and receive only a digest.
+- This isolates the HMAC helper from the broader intake-table write path and avoids giving the helper role inquiry-table privileges.
+- However, a NOLOGIN role is not automatically a Vault least-privilege boundary: SELECT on `vault.decrypted_secrets` is relation-wide unless a separately proven narrower access mechanism is available. The helper's fixed secret-name filter and non-executable API boundary reduce exposure, but the role would still technically be able to read the view's other rows if its privileges were misused.
+- Most importantly, this option **does not solve the existing explicit SELECT grant for `service_role` on `vault.decrypted_secrets` and `vault.secrets`**. If the HMAC key is stored in Vault while that broad service-role grant remains, a service-role credential retains database permission to read it. This option is therefore blocked until the platform-provisioned grant is resolved or an approved exception explicitly accepts the exposure.
+- Do not give the helper role table INSERT/SELECT privileges on inquiry tables unless a separate, narrowly scoped RLS/policy design is proven. The current policies do not authorize it, and adding broad tenant-wide SELECT policy would be an unjustified expansion.
+
+**Option B — Keep the HMAC helper owned by postgres and read Vault directly**
+
+- This is the simplest database call chain and avoids introducing a new RLS-constrained role for the inquiry tables.
+- It does not meet the current least-privilege objective while the service-role Vault grants remain: the HMAC key would be readable by the service-role database role as well as postgres.
+- Do not select this option merely because the current postgres-owned RPCs already work.
+
+**Option C — Move HMAC calculation to a trusted server endpoint; database accepts only server-computed fingerprint**
+
+- Keep the HMAC key in a server-side environment secret, not Vault, and calculate the keyed digest only in the trusted server runtime. Never return the digest or key to the browser.
+- Change the intake database contract so the public RPC no longer accepts a raw phone and computes an unkeyed digest. The trusted server submits the versioned digest to a narrowly granted database RPC; direct anon execution of the old raw-phone intake functions must be removed in the same reviewed cutover, after every caller has been inventoried.
+- The application route currently uses `submit_sports_public_inquiry_with_catalogue(...)`, which delegates to `submit_sports_public_inquiry(...)`. Both wrapper and base function must be considered. The facility route/function is a separate path. A route-only change is insufficient while any old direct anon RPC remains executable.
+- The database must continue to own the atomic rate-limit check, advisory lock, 24-hour window, tenant validation, consent/guardian checks, and existing response semantics. Only fingerprint computation moves to the trusted server. A service-role-only RPC is one possible boundary, but its grants, argument validation, tenant binding, and server-client usage require explicit review; do not assume service_role bypass makes the design safe by itself.
+- The HMAC secret is then not stored in Vault, so the existing service_role Vault SELECT grant does not expose this particular key. The platform-wide Vault grant remains a separate security finding and should still be tracked.
+- This option changes the public RPC contract and must be coordinated with the actual route callsites and any external direct RPC consumers. It is not a drop-in application-only patch.
+
+#### Current recommendation and gates
+
+**Preferred direction for the next design iteration: Option C, subject to a complete caller inventory and a database RPC contract review.** It avoids placing a new HMAC secret in a Vault that service_role can currently read. This is a design preference, not implementation authorization.
+
+Before drafting an implementation migration:
+1. Search the complete target branch for every call to the three live RPCs, including generated clients, tests, scripts, and edge/server functions; identify any external consumers that cannot be found in repository search.
+2. Verify whether the actual general inquiry and facility intake routes can safely compute HMAC server-side without exposing the key or digest to client code, logs, tracing, or error payloads.
+3. Define the new server-to-database RPC signatures and grant matrix; explicitly prove that anon cannot invoke a raw-phone or caller-supplied-fingerprint bypass.
+4. Preserve tenant resolution, catalogue validation, consent/guardian checks, canonicalization, advisory locking, 24-hour dual-read transition, and each path's existing response behavior.
+5. Test the new route and direct database RPC as separate trust boundaries in isolated PostgreSQL 17/Supabase-compatible replay.
+6. Keep the Vault service_role grant as a separate platform-level finding; do not revoke it without a full platform consumer review and explicit authorization.
+
+**No implementation was performed:** no role, policy, grant, function, secret, migration, application file, or production data was changed. The queries above were catalog/ACL metadata reads only.
