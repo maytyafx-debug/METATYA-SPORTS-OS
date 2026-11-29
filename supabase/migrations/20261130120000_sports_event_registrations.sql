@@ -208,4 +208,50 @@ REVOKE ALL ON FUNCTION public.enforce_sports_event_registration_capacity() FROM 
 REVOKE ALL ON public.sports_event_registrations FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.sports_event_registrations TO authenticated;
 
+
+CREATE OR REPLACE FUNCTION public.get_public_sports_registration_events(p_tenant_slug text)
+RETURNS TABLE (
+  event_id uuid,
+  title text,
+  sport_type text,
+  event_date timestamptz,
+  location text,
+  registration_deadline timestamptz,
+  max_participants integer,
+  active_registrations bigint,
+  capacity_available boolean
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+  SELECT
+    e.id,
+    e.title,
+    e.sport_type,
+    e.event_date,
+    e.location,
+    e.registration_deadline,
+    e.max_participants,
+    count(r.id) FILTER (WHERE r.status IN ('submitted','approved')) AS active_registrations,
+    (e.max_participants IS NULL OR count(r.id) FILTER (WHERE r.status IN ('submitted','approved')) < e.max_participants) AS capacity_available
+  FROM public.sports_events e
+  JOIN public.sports_tenants t ON t.id = e.tenant_id
+  LEFT JOIN public.sports_event_registrations r
+    ON r.event_id = e.id AND r.tenant_id = e.tenant_id
+  WHERE t.slug = p_tenant_slug
+    AND t.status = 'active'
+    AND e.is_public = true
+    AND e.status = 'scheduled'
+    AND e.registration_open = true
+    AND e.event_date > now()
+    AND (e.registration_deadline IS NULL OR e.registration_deadline > now())
+  GROUP BY e.id
+  ORDER BY e.event_date ASC;
+$;
+
+REVOKE ALL ON FUNCTION public.get_public_sports_registration_events(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_sports_registration_events(text) TO anon, authenticated;
+
 COMMIT;
