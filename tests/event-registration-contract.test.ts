@@ -36,6 +36,7 @@ test("API separates athlete submission from owner/admin decision and limits tena
   assert.match(route, /\.eq\("status", "submitted"\)/);
   assert.match(route, /registration_deadline/);
   assert.match(route, /max_participants/);
+  assert.match(route, /مهلت ثبت‌نام باید پیش از زمان برگزاری رویداد/);
   assert.match(route, /ثبت‌نام فقط برای رویداد منتشرشده/);
   assert.match(route, /status: "withdrawn"/);
   assert.match(route, /\.eq\("submitted_by", context\.user\.id\)/);
