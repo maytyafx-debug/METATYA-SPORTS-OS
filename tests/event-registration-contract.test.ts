@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const migration = readFileSync(new URL("../supabase/migrations/20261130120000_sports_event_registrations.sql", import.meta.url), "utf8");
+const route = readFileSync(new URL("../app/api/sports/event-registrations/route.ts", import.meta.url), "utf8");
+const page = readFileSync(new URL("../app/portal/competitions/competition-registration.tsx", import.meta.url), "utf8");
+
+test("event registration schema enforces tenant-safe event and member relationships", () => {
+  assert.match(migration, /FOREIGN KEY \(event_id, tenant_id\)/);
+  assert.match(migration, /FOREIGN KEY \(member_id, tenant_id\)/);
+  assert.match(migration, /sports_event_registrations_active_member_unique/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /FORCE ROW LEVEL SECURITY/);
+});
+
+test("event registration requires a linked active member and published open event", () => {
+  assert.match(migration, /registration_open/);
+  assert.match(migration, /v_event\.is_public/);
+  assert.match(migration, /m\.status = 'active'/);
+  assert.match(migration, /tm\.role = 'member'/);
+  assert.match(migration, /submitted_by = \(SELECT auth\.uid\(\)\)/);
+});
+
+test("capacity is serialized by locking the event row before counting active registrations", () => {
+  assert.match(migration, /FOR UPDATE/);
+  assert.match(migration, /max_participants/);
+  assert.match(migration, /status IN \('submitted','approved'\)/);
+});
+
+test("API separates athlete submission from owner/admin decision and limits tenant scope", () => {
+  assert.match(route, /context\.role !== "member"/);
+  assert.match(route, /\["owner", "admin"\]/);
+  assert.match(route, /\.eq\("tenant_id", context\.tenantId\)/);
+  assert.match(route, /\.eq\("status", "submitted"\)/);
+});
+
+test("athlete portal displays registration status and submits against published event IDs", () => {
+  assert.match(page, /\/api\/public\/sports-feed/);
+  assert.match(page, /\/api\/sports\/event-registrations/);
+  assert.match(page, /در انتظار بررسی/);
+  assert.match(page, /ثبت درخواست شرکت/);
+});
