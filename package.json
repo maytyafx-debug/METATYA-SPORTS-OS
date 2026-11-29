@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:security": "node --experimental-strip-types --test tests/assignment-authorization.test.ts tests/tenant-switch-stale-response-contract.test.ts tests/tenant-permissions.test.ts tests/member-private-crypto.test.ts tests/member-account-provisioning-email-validation.test.ts tests/member-private-validation.test.ts tests/member-private-bytea.test.ts tests/member-private-report-and-audit-contract.test.ts tests/public-sports-privacy-contract.test.ts tests/sports-storage-privacy-contract.test.ts tests/sports-report-export-privacy-contract.test.ts",
+    "test:security": "node --experimental-strip-types --test tests/assignment-authorization.test.ts tests/tenant-switch-stale-response-contract.test.ts tests/tenant-permissions.test.ts tests/member-private-crypto.test.ts tests/member-account-provisioning-email-validation.test.ts tests/member-private-validation.test.ts tests/member-private-bytea.test.ts tests/member-private-report-and-audit-contract.test.ts tests/public-sports-privacy-contract.test.ts tests/sports-storage-privacy-contract.test.ts tests/sports-report-export-privacy-contract.test.ts tests/member-invitation-acceptance-contract.test.ts",
     "test:volleyball": "node --experimental-strip-types --test tests/volleyball-scoring.test.ts",
     "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:hall-of-fame",
     "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
