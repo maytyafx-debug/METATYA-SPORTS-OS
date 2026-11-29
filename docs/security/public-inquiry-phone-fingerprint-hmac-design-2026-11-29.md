@@ -245,3 +245,31 @@ Before drafting an implementation migration:
 6. Keep the Vault service_role grant as a separate platform-level finding; do not revoke it without a full platform consumer review and explicit authorization.
 
 **No implementation was performed:** no role, policy, grant, function, secret, migration, application file, or production data was changed. The queries above were catalog/ACL metadata reads only.
+
+
+### Application call-chain trace — 2026-11-29
+
+The following target-branch files were fetched and inspected at commit `edac6d37847efcb3b8f7c907a2e54c275eb51138`:
+
+| Path | Observed behavior | HMAC cutover implication |
+|---|---|---|
+| `app/portal/registration-form.tsx` | Browser form POSTs to `/api/public/sports-inquiries`; it does not call Supabase RPC directly | Browser contract can remain stable if server route owns HMAC |
+| `app/api/public/sports-inquiries/route.ts` | Uses `createSupabaseServerClient()` (publishable/anon key + cookies), normalizes phone, then calls `submit_sports_public_inquiry_with_catalogue` | This is the verified general-inquiry application caller. It currently sends the raw phone to the public RPC and does not compute HMAC |
+| `supabase/migrations/20261125093149_sports_catalogue_public_submission_rpc.sql` | Catalogue wrapper validates the selected sport and delegates to `submit_sports_public_inquiry`; after insert it updates the selected catalogue ID | Both wrapper and base function must be migrated together; preserve canonical catalogue validation and update behavior |
+| `app/api/public/sports-facilities/route.ts` | POST uses `createSupabaseServerClient()` and calls `submit_public_sports_facility_inquiry` with raw phone; GET separately calls public facility-list/availability RPCs | Facility intake is a second verified public caller; only the POST intake path needs HMAC contract work |
+| `app/api/sports/public-inquiries/route.ts` | Authenticated management route reads inquiries and calls `review_sports_public_inquiry`; it does not submit public inquiries | Preserve as a management workflow; it is not an intake writer |
+| `app/api/sports/public-facility-inquiries/route.ts` | Authenticated management route reads/updates facility inquiry rows; it does not call the public intake RPC | Preserve as a management workflow; it is not an intake writer |
+| `lib/supabase/server.ts` | Server client uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or legacy anon key | Existing public intake routes execute with public API credentials, consistent with the live anon EXECUTE grants |
+| `lib/supabase/admin.ts` | Existing server-only helper reads `SUPABASE_SERVICE_ROLE_KEY` and creates a non-persistent service-role client | A trusted route-to-database path is technically represented in the codebase, but actual environment provisioning and deployment are separate unverified gates |
+
+The general form's current phone normalization in the route matches the deployed general-intake normalization. The facility route currently trims the input, while the database function removes whitespace before hashing; keep the database's existing facility canonicalization semantics in the compatibility design rather than silently substituting the general form's normalization.
+
+#### Implications for Option C
+
+The source trace supports a stable browser-facing design: keep both public form endpoints, calculate the path-specific HMAC only in the server route using a server-only environment secret, then call a new narrowly granted server-to-database RPC using the existing admin-client pattern. The database remains responsible for tenant/facility validation, catalogue binding where applicable, consent and guardian checks, advisory locking, dual-read rate limiting, inserts, and response semantics.
+
+The database RPC must accept a versioned digest as a trusted server input, not a raw phone from anon. The old public raw-phone RPCs must lose anon/authenticated EXECUTE in the same reviewed cutover; otherwise callers can bypass the server HMAC path. Keep any server-to-database RPC EXECUTE grant restricted to the trusted server role, and ensure no client bundle can import or receive the admin client or HMAC key.
+
+This source inspection confirms the listed in-repository route callsites only. It does **not** prove that no external PostgREST clients, scheduled integrations, scripts outside the repository, or other deployment consumers invoke the current public RPCs. A complete external-consumer confirmation remains a release gate. The existing server-role helper's presence also does not prove that the production service-role key or a new HMAC secret is currently configured in Netlify.
+
+**No application code or environment variable was changed.** This is a static source trace only; no runtime tests, secret provisioning, deploy, or live database change occurred.
