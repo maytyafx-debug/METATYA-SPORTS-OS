@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     .order("event_date");
 
   if (error) return NextResponse.json({ error: "دریافت رویدادها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ events: data ?? [] }, { headers: noStore });
+  return NextResponse.json({ events: data ?? [], can_manage: canCreateEvent(context.role) }, { headers: noStore });
 }
 
 export async function POST(req: NextRequest) {
