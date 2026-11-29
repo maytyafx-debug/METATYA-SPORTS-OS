@@ -59,6 +59,17 @@ export async function POST(request: NextRequest) {
     }, { status: duplicate ? 409 : 502, headers: noStore });
   }
 
+  // Check the member-to-account uniqueness boundary before creating an Auth user.
+  // This prevents sending an invitation for a member that is already linked.
+  const { data: existingLink, error: linkReadError } = await admin.from("sports_member_accounts")
+    .select("id,member_id,user_id").eq("tenant_id", context.tenantId).eq("member_id", memberId).maybeSingle();
+  if (linkReadError) {
+    return NextResponse.json({ error: "بررسی اتصال قبلی پرونده ناموفق بود." }, { status: 503, headers: noStore });
+  }
+  if (existingLink) {
+    return NextResponse.json({ error: "این پرونده قبلاً به یک حساب کاربری متصل شده است؛ دعوت جدید ارسال نشد." }, { status: 409, headers: noStore });
+  }
+
   const userId = invited.user.id;
   const { data: existingMembership, error: membershipReadError } = await admin.from("sports_tenant_memberships")
     .select("id,role,status").eq("tenant_id", context.tenantId).eq("user_id", userId).maybeSingle();
@@ -76,23 +87,6 @@ export async function POST(request: NextRequest) {
     });
     if (error) {
       return NextResponse.json({ user_id: userId, state: "needs_review", error: "دعوت ارسال شد اما ثبت عضویت انجام نشد؛ حساب حذف نشده و نیازمند بررسی مدیریتی است." }, { status: 202, headers: noStore });
-    }
-  }
-
-  const { data: existingLink, error: linkReadError } = await admin.from("sports_member_accounts")
-    .select("id,member_id,user_id").eq("tenant_id", context.tenantId).eq("member_id", memberId).maybeSingle();
-  if (linkReadError) {
-    return NextResponse.json({ user_id: userId, state: "needs_review", error: "دعوت و عضویت ثبت شد اما بررسی اتصال پرونده ناموفق بود." }, { status: 202, headers: noStore });
-  }
-  if (existingLink && existingLink.user_id !== userId) {
-    return NextResponse.json({ user_id: userId, state: "needs_review", error: "این پرونده قبلاً به حساب دیگری متصل شده است." }, { status: 409, headers: noStore });
-  }
-  if (!existingLink) {
-    const { error } = await admin.from("sports_member_accounts").insert({
-      tenant_id: context.tenantId, member_id: memberId, user_id: userId, linked_by: context.user.id,
-    });
-    if (error) {
-      return NextResponse.json({ user_id: userId, state: "needs_review", error: "دعوت و عضویت ثبت شد اما اتصال پرونده ناموفق بود؛ حذف جبرانی حساب انجام نشد." }, { status: 202, headers: noStore });
     }
   }
 
