@@ -1,6 +1,6 @@
 # Athlete invitation acceptance and membership activation
 
-Status: implementation added on `feat/member-invitation-activation-v1`; not deployed.
+Status: implementation added on `feat/member-invitation-activation-v1`; not deployed or runtime-verified.
 Scope: tenant-scoped acceptance of manager-issued athlete invitations.
 
 ## Flow
@@ -20,10 +20,21 @@ Scope: tenant-scoped acceptance of manager-issued athlete invitations.
 - No Auth user or membership is hard-deleted during failure handling.
 - Responses are private and non-cacheable.
 
-## Required Supabase and runtime configuration\n- Set `SPORTS_PORTAL_BASE_URL` to the canonical public portal origin (HTTPS in production).\n- Add the exact `/portal/accept-invitation` URL pattern to Supabase Auth Redirect URLs.\n- In the **Invite user** email template, use `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=invite` in the invitation link. If using `{{ .ConfirmationURL }}`, confirm the redirect lands on the portal page with a usable authenticated session.\n- The server-side Supabase secret/service key must be configured only in server runtime secrets; never expose it through a `NEXT_PUBLIC_` variable.\n\n## Deployment and verification blockers
-- This branch is based on the open Draft PR #37 head and is intentionally separate; PR #37 and PR #38 are not modified or merged.
-- The Supabase project used in prior read-only checks has no active athlete records or linked accounts in tenant `ilam-sports-board`; code changes do not populate production data.
-- The current Netlify Production deployment points to a different repository/branch, and required server-side secrets were previously found missing.
-- Supabase redirect URL allow-list must include the deployed origin plus `/portal/accept-invitation` before live invitation testing.
-- Run the new static contract test and full typecheck/build/CI; then exercise a real invitation in a disposable tenant before considering production rollout.
-- No production migration or database write is required by this implementation. No live user was invited or activated.
+## Required Supabase and runtime configuration
+- Set `SPORTS_PORTAL_BASE_URL` to the canonical public portal origin (HTTPS in production).
+- Add the exact `/portal/accept-invitation` URL pattern to Supabase Auth Redirect URLs for the deployed origin.
+- In the **Invite user** email template, use `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=invite` in the invitation link. If using `{{ .ConfirmationURL }}`, verify that it returns to the portal page with a usable authenticated session.
+- Configure `NEXT_PUBLIC_SUPABASE_URL` and the public publishable/anon key for the browser/server session client.
+- Configure `SUPABASE_SERVICE_ROLE_KEY` only as a server-side runtime secret. Never expose it through a `NEXT_PUBLIC_` variable or client bundle.
+- Confirm the Auth email/OTP expiry and redirect allow-list in the intended environment before sending invitations.
+
+## Verification and release gates
+- The contract test is included in `npm run test:security` and therefore in `npm test`; it still must be executed by a functioning CI runner or an authorized local environment.
+- Run `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` against the exact PR head.
+- Exercise invitation delivery, expired/used token rejection, wrong-tenant rejection, unverified-email rejection, conflicting-link rejection, idempotent acceptance, and successful portal access in a disposable tenant with synthetic records.
+- Confirm the deployed Netlify site uses this canonical repository/branch and has the required runtime variables. The previously inspected Production site was connected to a different repository/branch and lacked the required server-side secret; that must be rechecked before release.
+- The prior read-only audit found no active athlete records or linked accounts in tenant `ilam-sports-board`; the code change does not create or import production member records.
+- No production migration or database write is required by this implementation. No live user has been invited or activated by this work.
+
+## Current status
+Code and documentation are present on the Draft PR branch. No CI run was returned for the recorded head, no test/typecheck/build result is verified, and no deployment or end-to-end invitation has been completed. Do not treat this feature as production-ready until every release gate above is evidenced.
