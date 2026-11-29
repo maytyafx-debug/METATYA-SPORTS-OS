@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type FeedItem = { item_type: "event" | "result"; item_id: string; title: string; sport_type: string | null; event_date: string; location: string | null; };
+type FeedItem = { event_id: string; title: string; sport_type: string | null; event_date: string; location: string | null; registration_deadline: string | null; max_participants: number | null; active_registrations: number; capacity_available: boolean; };
 type Registration = { id: string; event_id: string; status: "submitted" | "approved" | "rejected" | "withdrawn"; decision_note: string | null; created_at: string; };
 const labels: Record<Registration["status"], string> = { submitted: "در انتظار بررسی", approved: "تأیید شده", rejected: "رد شده", withdrawn: "انصراف داده‌شده" };
 
@@ -19,14 +19,14 @@ export default function CompetitionRegistration() {
     setLoading(true);
     try {
       const [feedResponse, registrationsResponse] = await Promise.all([
-        fetch("/api/public/sports-feed", { cache: "no-store" }),
+        fetch("/api/public/sports-registration-events", { cache: "no-store" }),
         fetch("/api/sports/event-registrations", { cache: "no-store" }),
       ]);
       const feed = await feedResponse.json();
       const own = await registrationsResponse.json();
       if (!feedResponse.ok) throw new Error(feed.error || "تقویم مسابقات در دسترس نیست.");
       if (!registrationsResponse.ok) throw new Error(own.error || "برای مشاهده و ثبت‌نام، ابتدا وارد حساب ورزشکار شوید.");
-      setEvents((feed.items ?? []).filter((item: FeedItem) => item.item_type === "event"));
+      setEvents((feed.events ?? []) as FeedItem[]);
       setRegistrations(own.registrations ?? []);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
@@ -65,8 +65,8 @@ export default function CompetitionRegistration() {
         <div className="public-table-wrap"><table className="public-data-table">
           <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>محل</th><th>وضعیت درخواست</th></tr></thead>
           <tbody>{events.map((event) => {
-            const registration = registrations.find((item) => item.event_id === event.item_id && item.status !== "withdrawn");
-            return <tr key={event.item_id}><td>{event.title}</td><td>{event.sport_type || "—"}</td><td>{new Date(event.event_date).toLocaleDateString("fa-IR")}</td><td>{event.location || "اعلام نشده"}</td><td>{registration ? labels[registration.status] : "بدون درخواست"}</td></tr>;
+            const registration = registrations.find((item) => item.event_id === event.event_id && item.status !== "withdrawn");
+            return <tr key={event.item_id}><td>{event.title}</td><td>{event.sport_type || "—"}</td><td>{new Date(event.event_date).toLocaleDateString("fa-IR")}</td><td>{event.location || "اعلام نشده"}</td><td>{registration ? labels[registration.status] : event.capacity_available ? "ظرفیت باز" : "ظرفیت تکمیل"}</td></tr>;
           })}</tbody>
         </table></div>
       )}
