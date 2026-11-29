@@ -105,3 +105,39 @@ The active hardening branch was inspected directly (not the default-branch-only 
 5. Keep the existing tenant/public/booking-enabled filters and both interval sources intact.
 
 **Status:** consumer and function-body trace completed for the confirmed public route. Product approval of the 31-day horizon and a safe output-bound contract remain release blockers. No application code, SQL migration, or live database object was changed.
+
+
+## PostgreSQL 17 test-suite preparation — 2026-11-29
+
+The existing migration-replay workflow already runs `tests/public-facility-intake-assertions.sql` after the full migration chain. The new boundary suite should be a separate file and a separate workflow step, placed immediately after that existing public-facility assertion step. It must not be wired into CI until the forward migration implementing the approved contract is present; otherwise the current schema is expected to fail the new negative assertions.
+
+### Reusable fixture and execution context
+
+- Reuse the synthetic public facility `30000000-0000-4000-8000-000000000002` created and published by `tests/public-facility-intake-assertions.sql`.
+- Run direct-RPC boundary cases under `SET ROLE anon`, not only through the Next.js route.
+- Keep the existing three-hour fixture assertions unchanged as regression coverage for approved bookings and active blocks.
+- Run the new file after the existing fixture file, because the facility and its synthetic schedule records are created there.
+
+### Required assertion groups
+
+1. **Invalid endpoints:** NULL start, NULL end, equal endpoints, and reversed endpoints must each raise the single documented invalid-input SQLSTATE. The assertion must fail if the RPC returns normally, including an empty result.
+2. **Approved boundary:** an interval exactly equal to the signed-off maximum must be accepted; a window one second beyond it and a broad multi-year interval must be rejected with the documented over-limit SQLSTATE.
+3. **No data leakage:** repeat invalid and over-limit checks as `anon`; verify the function returns only `starts_at` and `ends_at`, and preserve the existing approved-booking/active-block and tenant/publication filters.
+4. **Dense schedules:** seed multiple synthetic approved intervals and active blocks within the allowed horizon. Verify every expected interval is returned exactly once (subject to the documented overlap semantics), with no silent truncation.
+5. **Ordering:** verify nondecreasing `starts_at`. The current SQL orders only by the first column, so equal-start rows have no deterministic tie order. If deterministic order is required by the chosen output contract, the forward migration and assertion should agree on a stable secondary key such as `ends_at`; do not imply pagination exists today.
+6. **Compatibility:** verify the existing two output columns, unchanged function signature and anon/authenticated execute grants, plus the existing three-hour fixture behavior.
+
+### Decisions deliberately not embedded in tests
+
+- The 31-day route guard is the only currently evidenced application horizon, but product/operations approval is still required before treating it as the database contract.
+- No row cap or pagination assertion can be finalized yet. The current caller consumes the complete array and no cursor contract exists. A silent row cap is unacceptable because it could hide occupied intervals.
+- The existing indexes cover facility/start/end lookups for bookings and facility/start/end lookups for active blocks, but this is not a proof of a maximum result cardinality. The schema does not provide a fixed upper bound on the number of schedule rows inside a 31-day interval.
+
+### CI activation gate
+
+After the approved contract and forward migration exist:
+1. Add `psql -v ON_ERROR_STOP=1 -f tests/public-facility-availability-bounds-assertions.sql` immediately after the existing public-facility assertion command in `.github/workflows/migration-replay.yml`.
+2. Replay the full migration chain on PostgreSQL 17 and run both public-facility test files.
+3. Preserve the workflow diagnostic artifacts and require a successful run before any production rollout is considered.
+
+**Current state:** test cases and fixture/CI placement are specified; no executable assertion file is added yet because the maximum-window and output-bound contracts are not approved. This avoids committing a test that encodes an invented product limit or fails for a deliberately unresolved contract.
