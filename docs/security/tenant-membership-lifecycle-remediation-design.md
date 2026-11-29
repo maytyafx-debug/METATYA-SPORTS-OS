@@ -154,3 +154,54 @@ The repository's `docs/MIGRATION_FORWARD_RECONCILIATION_2026-11-28.md` and exact
 - Therefore the missing membership triggers/policies from `20261119120000` must be extracted, reconciled against current live objects, and introduced only as narrowly scoped forward changes. The historical migration must remain unchanged.
 
 This provenance update does not change the design-only status or authorize any migration execution.
+
+
+## 11. Tracked writer inventory and concrete API findings — 2026-11-29
+
+The prior route-level inventory in `docs/security/service-role-access-inventory.md` covers all 38 tracked TypeScript API route files at its cited review commit. The focused re-fetch for this lifecycle pass confirms the following current-branch paths and must be treated as the implementation baseline:
+
+### Confirmed membership access paths
+
+| Path | Membership operation | Boundary / finding |
+|---|---|---|
+| `app/api/tenancy/route.ts` | SELECT active memberships for the authenticated user | Authenticated server client; read-only |
+| `lib/tenancy/resolve-tenant.ts` | SELECT the caller's active membership and active tenant | Authenticated server client; derives user from `auth.getUser()`; honors `x-tenant-id` only after membership filtering |
+| `app/api/sports/member-accounts/route.ts` GET | SELECT active member-role memberships | Service-role client; explicit tenant/status/role filters; no membership mutation |
+| `app/api/sports/member-accounts/route.ts` POST | SELECT target membership, then INSERT account link | Service-role client; requires `canManageMemberships` and target membership already active with role `member`; does not mutate membership |
+| `app/api/sports/member-accounts/provision/route.ts` POST | INSERT new active `member` membership; on later link failure DELETE that membership | Service-role client; only tracked application route found in the earlier complete 38-route inventory that writes `sports_tenant_memberships` |
+| `app/api/sports/member-self-service/route.ts` | SELECT caller's account link and renewal requests; INSERT renewal request | Authenticated server client; does not mutate tenant membership |
+| `app/api/sports/members/route.ts` | Member-profile create/read | Authenticated tenant client; no tenant-membership write |
+
+The shared role capability map grants `memberships:manage` to both `owner` and `admin`. The provisioning route's `resolveTenant` result is therefore the current application authorization gate, but it is resolved before the later service-role writes. The DB mutation boundary must revalidate the actor and tenant authorization transactionally rather than trusting a role value captured earlier in the HTTP request.
+
+### Provisioning route risks requiring coordinated remediation
+
+1. **Privileged direct membership writes:** provisioning uses `admin.from("sports_tenant_memberships").insert(...)`. This bypasses RLS and will also bypass any policy-only authorization model. The DB trigger/invariant layer and a restricted transactional operation must cover service-role calls.
+2. **Non-atomic Auth + database workflow:** Auth user creation, membership insert, account-link insert, and compensating deletions are separate requests. A failure between operations can leave partial state; the current compensation path deletes the membership row if account linking fails. This is incompatible with a strict retained-membership/audit-history lifecycle and may erase evidence.
+3. **Unsafe compensation semantics:** replace the membership-delete compensation with one database transaction that inserts the membership and account link together and emits the membership event. If that transaction fails, neither database row should persist. Auth user cleanup is a separate Auth operation and must be idempotent, narrowly scoped to the just-created user, and only performed after confirming no committed tenant membership/account link references it.
+4. **Unproven email ownership assertion:** `email_ownership_confirmed === true` is a caller-supplied boolean, and the route sets `email_confirm: true` when creating the Auth user. Neither action proves control of the email address. Replace this with an actual verified invitation/confirmation flow bound to the intended identity; never treat the boolean as proof.
+5. **Actor attribution:** `provisioned_by` and `linked_by` are supplied from the resolved authenticated user in application code, but the membership insert itself has no actor/event record. The lifecycle transaction must derive actor from a trusted authenticated context or use an explicitly defined server provisioning actor and record the initiating owner/admin separately as the request initiator.
+
+### Historical trigger design review
+
+The absent-from-live source migration `20261119120000_sports_tenant_security_alignment.sql` contains:
+- a `BEFORE UPDATE` identity trigger that blocks changes to membership `tenant_id` and `user_id`;
+- a `BEFORE UPDATE OR DELETE` last-active-owner trigger that takes a tenant-scoped advisory transaction lock and counts other active owners;
+- authenticated RLS policies for owner/admin membership reads/inserts/updates and owner-only delete/owner-role operations.
+
+These are source definitions only, not deployed live controls. The owner guard's lock currently covers owner removal operations, not a single uniform lifecycle operation contract. The new forward migration should avoid copying this file wholesale; use one consistent tenant-scoped lock and one transactional lifecycle entry point for every owner-set mutation. Keep immutable identity enforcement in the database so service-role writers cannot change tenant/user identity.
+
+### Required provisioning cutover contract
+
+The eventual route change should:
+1. Authenticate the initiating user and resolve the active tenant as today.
+2. Require the appropriate active owner/admin capability, then pass the actor identity and tenant context to a restricted server-side operation; the database must recheck the authorization state inside the transaction.
+3. Create the Auth user in an unconfirmed/invitation-pending state or use a verified invitation flow; do not set `email_confirm: true` based only on request input.
+4. Invoke one database transaction to create the membership and account link, plus the append-only membership event, with a single idempotency key.
+5. On database failure, leave no membership, account link, or event row. If the newly created Auth user is orphaned, clean up only that exact user after a reference check; never delete a membership row as compensation.
+6. Do not automatically reactivate a pre-existing `left` or `suspended` membership. Route it to an explicit reinstatement transition with reason and event.
+7. Test the Auth/database failure boundaries, duplicate user, duplicate membership, duplicate link, retry, stale admin authorization, and cleanup behavior in an isolated environment.
+
+### Evidence boundary
+
+The earlier complete repository inventory is a tracked-tree review, not proof about dashboard-created or external writers. Before production design approval, re-check the current tracked tree and the live catalog/ledger read-only, and explicitly account for any external writer discovered. No route code, SQL, Auth user, live grant, or deployment was changed during this review.
