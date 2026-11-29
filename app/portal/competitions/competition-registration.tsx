@@ -75,7 +75,7 @@ export default function CompetitionRegistration() {
         <label htmlFor="competition-event">انتخاب رویداد</label>
         <select id="competition-event" value={selected} onChange={(event) => setSelected(event.target.value)}>
           <option value="">یک رویداد را انتخاب کنید</option>
-          {events.filter((event) => !registeredIds.has(event.event_id)).map((event) => <option key={event.event_id} value={event.event_id}>{event.title} — {new Date(event.event_date).toLocaleDateString("fa-IR")}</option>)}
+          {events.filter((event) => !registeredIds.has(event.event_id) && event.capacity_available).map((event) => <option key={event.event_id} value={event.event_id}>{event.title} — {new Date(event.event_date).toLocaleDateString("fa-IR")}</option>)}
         </select>
         <label htmlFor="competition-note">توضیحات (اختیاری)</label>
         <textarea id="competition-note" maxLength={1000} rows={3} value={applicantNote} onChange={(event) => setApplicantNote(event.target.value)} />
