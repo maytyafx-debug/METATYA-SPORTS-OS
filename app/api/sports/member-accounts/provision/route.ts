@@ -36,9 +36,12 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: member, error: memberError } = await admin.from("sports_members")
-    .select("id,full_name").eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
+    .select("id,full_name,status").eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
   if (memberError) return NextResponse.json({ error: "بررسی پرونده ورزشکار ناموفق بود." }, { status: 500, headers: noStore });
   if (!member) return NextResponse.json({ error: "پرونده در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
+  if (member.status !== "active") {
+    return NextResponse.json({ error: "برای پرونده غیرفعال امکان ارسال دعوت حساب ورزشکار وجود ندارد." }, { status: 409, headers: noStore });
+  }
 
   // Check the member-to-account uniqueness boundary before creating an Auth user.
   // This prevents sending an invitation for a member that is already linked.
