@@ -53,8 +53,19 @@ export async function POST(request: NextRequest) {
 
   // Do not silently bind an existing identity by email. Existing accounts use
   // the separately authorized account-linking flow.
-  const invitationRedirect = new URL("/portal/accept-invitation", request.url);
-  invitationRedirect.searchParams.set("tenant", context.tenantId);
+  const configuredPortalUrl = process.env.SPORTS_PORTAL_BASE_URL?.trim();
+  let invitationRedirect: URL;
+  try {
+    if (!configuredPortalUrl) throw new Error("Missing portal URL");
+    const portalBase = new URL(configuredPortalUrl);
+    if (process.env.NODE_ENV === "production" && portalBase.protocol !== "https:") {
+      throw new Error("Production portal URL must use HTTPS");
+    }
+    invitationRedirect = new URL("/portal/accept-invitation", portalBase.origin);
+    invitationRedirect.searchParams.set("tenant", context.tenantId);
+  } catch {
+    return NextResponse.json({ error: "نشانی امن درگاه ورزشکاران روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
 
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: {
