@@ -71,6 +71,9 @@ BEGIN
   END IF;
 
   IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'submitted' OR NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.decision_note IS NOT NULL THEN
+      RAISE EXCEPTION 'new event registrations must start in submitted state' USING ERRCODE = '23514';
+    END IF;
     IF NOT v_event.is_public OR v_event.status <> 'scheduled' OR NOT v_event.registration_open THEN
       RAISE EXCEPTION 'event registration is not open' USING ERRCODE = '23514';
     END IF;
@@ -80,21 +83,38 @@ BEGIN
     IF v_event.registration_deadline IS NOT NULL AND v_event.registration_deadline <= now() THEN
       RAISE EXCEPTION 'event registration deadline has passed' USING ERRCODE = '23514';
     END IF;
+  ELSE
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.event_id IS DISTINCT FROM OLD.event_id
+       OR NEW.member_id IS DISTINCT FROM OLD.member_id
+       OR NEW.submitted_by IS DISTINCT FROM OLD.submitted_by
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at
+       OR NEW.applicant_note IS DISTINCT FROM OLD.applicant_note THEN
+      RAISE EXCEPTION 'event registration identity and applicant data are immutable' USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+      IF OLD.status <> 'submitted' OR NEW.status NOT IN ('approved','rejected','withdrawn') THEN
+        RAISE EXCEPTION 'invalid event registration status transition' USING ERRCODE = '23514';
+      END IF;
+      IF NEW.status IN ('approved','rejected') AND NEW.reviewed_by IS DISTINCT FROM auth.uid() THEN
+        RAISE EXCEPTION 'reviewer must be the authenticated decision maker' USING ERRCODE = '23514';
+      END IF;
+      IF NEW.status = 'withdrawn' AND
+         (NEW.reviewed_by IS NOT NULL OR NEW.reviewed_at IS NOT NULL OR NEW.decision_note IS NOT NULL) THEN
+        RAISE EXCEPTION 'withdrawal cannot contain administrative review data' USING ERRCODE = '23514';
+      END IF;
+    ELSE
+      IF NEW.decision_note IS DISTINCT FROM OLD.decision_note
+         OR NEW.reviewed_by IS DISTINCT FROM OLD.reviewed_by
+         OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at THEN
+        RAISE EXCEPTION 'review metadata can only change with a status decision' USING ERRCODE = '23514';
+      END IF;
+    END IF;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
-    IF OLD.status <> 'submitted' OR NEW.status NOT IN ('approved','rejected','withdrawn') THEN
-      RAISE EXCEPTION 'invalid event registration status transition' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.status IN ('approved','rejected') AND NEW.reviewed_by IS NULL THEN
-      RAISE EXCEPTION 'reviewer is required for an administrative decision' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.status = 'withdrawn' AND NEW.reviewed_by IS NOT NULL THEN
-      RAISE EXCEPTION 'withdrawal cannot set an administrative reviewer' USING ERRCODE = '23514';
-    END IF;
-  END IF;
-
-  IF NEW.status IN ('submitted','approved') THEN
+  IF NEW.status IN ('submitted','approved') AND
+     (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status) THEN
     SELECT count(*) INTO v_count
     FROM public.sports_event_registrations r
     WHERE r.event_id = NEW.event_id
@@ -108,8 +128,7 @@ BEGIN
   END IF;
 
   NEW.updated_at := now();
-  IF NEW.status IN ('approved','rejected') AND
-     (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status) THEN
+  IF TG_OP = 'UPDATE' AND NEW.status IN ('approved','rejected') AND OLD.status IS DISTINCT FROM NEW.status THEN
     NEW.reviewed_at := now();
   END IF;
   RETURN NEW;
@@ -119,7 +138,7 @@ $$;
 DROP TRIGGER IF EXISTS sports_event_registration_capacity_guard
   ON public.sports_event_registrations;
 CREATE TRIGGER sports_event_registration_capacity_guard
-BEFORE INSERT OR UPDATE OF status
+BEFORE INSERT OR UPDATE
 ON public.sports_event_registrations
 FOR EACH ROW EXECUTE FUNCTION public.enforce_sports_event_registration_capacity();
 
