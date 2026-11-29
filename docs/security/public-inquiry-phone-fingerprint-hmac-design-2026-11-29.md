@@ -307,3 +307,14 @@ The HMAC variable name above is a proposed name for the trusted server-side desi
 The target-branch source trace confirms the two application intake paths and their exact RPC chain as documented above. GitHub's code-search endpoint returned zero indexed matches for the target repository/query, so it cannot be used as proof of a complete repository-wide callsite inventory for this non-default branch. The previously fetched route, form, helper, and migration files are direct evidence for those paths only. No claim is made that external PostgREST consumers, separately deployed functions, local scripts, or integrations have been exhaustively identified.
 
 **Current disposition:** the architecture direction remains server-side HMAC + restricted server-to-database RPC, but implementation is blocked by (a) missing Primary-site service-role and HMAC secret variables, (b) incomplete external consumer inventory, and (c) the need to define and test the new restricted RPC contract. No environment values or secrets were exposed or changed.
+
+
+#### Cross-check against the tracked server-role contract
+
+The target-branch `.env.example` explicitly documents `SUPABASE_SERVICE_ROLE_KEY` as required for Hall of Fame manager/public APIs and athlete Auth provisioning, and limits it to server/Functions runtime scope. The tracked `docs/security/service-role-access-inventory.md` further documents existing server-role consumers, including member-account linking/provisioning and Hall of Fame management/upload routes.
+
+Consequently, the missing Primary-site variable is not only a future HMAC cutover blocker. It is a production configuration discrepancy against the repository's existing server-role contract and may prevent those existing elevated routes from operating when invoked. This is a source/configuration finding; no live request was sent to those routes, so current user-visible failure is not asserted.
+
+If the owner later provisions the existing service-role key, it must be a valid server-only secret in the Functions runtime scope and must not be exposed to builds or client bundles. The HMAC secret should be separately provisioned, also Functions-only and production-only. Do not combine them into one credential or place either in a public variable.
+
+This finding should be tracked as an independent production readiness item. It does not authorize an environment-variable write or deployment.
