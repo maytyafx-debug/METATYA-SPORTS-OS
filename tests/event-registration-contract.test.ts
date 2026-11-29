@@ -14,6 +14,8 @@ test("event registration schema enforces tenant-safe event and member relationsh
   assert.match(migration, /sports_event_registrations_active_member_unique/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migration, /identity and applicant data are immutable/);
+  assert.match(migration, /reviewer must be the authenticated decision maker/);
 });
 
 test("event registration requires a linked active member and published open event", () => {
