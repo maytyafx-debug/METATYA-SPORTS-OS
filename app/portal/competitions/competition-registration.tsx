@@ -38,6 +38,25 @@ export default function CompetitionRegistration() {
   useEffect(() => { void load(); }, []);
   const registeredIds = useMemo(() => new Set(registrations.filter((item) => item.status !== "withdrawn").map((item) => item.event_id)), [registrations]);
 
+  async function withdraw(id: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/event-registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "withdrawn" }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "پس‌گرفتن درخواست ناموفق بود.");
+      setMessage("درخواست شما پس گرفته شد.");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "پس‌گرفتن درخواست ناموفق بود.");
+    } finally { setBusy(false); }
+  }
+
   async function submit() {
     if (!selected || busy) return;
     setBusy(true);
@@ -82,7 +101,7 @@ export default function CompetitionRegistration() {
         <button type="button" className="public-primary-action" disabled={!selected || busy} onClick={() => void submit()}>{busy ? "در حال ثبت…" : "ثبت درخواست شرکت"}</button>
         <small>ثبت درخواست به معنی تأیید قطعی شرکت نیست. نتیجه بررسی در همین پنل نمایش داده می‌شود.</small>
       </section>
-      {registrations.length > 0 && <section className="public-feed-card"><h2>سوابق درخواست‌های من</h2><ul>{registrations.map((item) => <li key={item.id}>{events.find((event) => event.event_id === item.event_id)?.title || "رویداد"}{" — "}{labels[item.status]}{item.decision_note ? " — " + item.decision_note : ""}</li>)}</ul></section>}
+      {registrations.length > 0 && <section className="public-feed-card"><h2>سوابق درخواست‌های من</h2><ul>{registrations.map((item) => <li key={item.id}>{events.find((event) => event.event_id === item.event_id)?.title || "رویداد"}{" — "}{labels[item.status]}{item.decision_note ? " — " + item.decision_note : ""}{item.status === "submitted" && <button type="button" disabled={busy} onClick={() => void withdraw(item.id)}>پس‌گرفتن درخواست</button>}</li>)}</ul></section>}
     </div>
   );
 }
