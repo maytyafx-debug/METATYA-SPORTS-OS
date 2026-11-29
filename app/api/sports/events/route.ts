@@ -94,7 +94,7 @@ export async function PATCH(req: NextRequest) {
   if (!Object.keys(update).length) return NextResponse.json({ error: "هیچ تنظیم قابل تغییری ارسال نشده است." }, { status: 400, headers: noStore });
   const { data: currentEvent, error: currentEventError } = await context.supabase
     .from("sports_events")
-    .select("id,is_public,status,event_date")
+    .select("id,is_public,status,event_date,registration_deadline")
     .eq("tenant_id", context.tenantId)
     .eq("id", id)
     .maybeSingle();
@@ -105,6 +105,12 @@ export async function PATCH(req: NextRequest) {
   const resultingStatus = typeof update.status === "string" ? update.status : currentEvent.status;
   if (update.registration_open === true && (!resultingPublic || resultingStatus !== "scheduled" || Date.parse(currentEvent.event_date) <= Date.now())) {
     return NextResponse.json({ error: "ثبت‌نام فقط برای رویداد منتشرشده، زمان‌بندی‌شده و آینده قابل فعال‌سازی است." }, { status: 400, headers: noStore });
+  }
+  const resultingDeadline = typeof update.registration_deadline === "string"
+    ? Date.parse(update.registration_deadline)
+    : currentEvent.registration_deadline ? Date.parse(currentEvent.registration_deadline) : null;
+  if (resultingDeadline !== null && resultingDeadline >= Date.parse(currentEvent.event_date)) {
+    return NextResponse.json({ error: "مهلت ثبت‌نام باید پیش از زمان برگزاری رویداد باشد." }, { status: 400, headers: noStore });
   }
 
   const { data, error } = await context.supabase.from("sports_events")
