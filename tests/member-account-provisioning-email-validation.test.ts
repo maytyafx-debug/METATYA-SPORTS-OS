@@ -20,3 +20,10 @@ test("email validation accepts common valid addresses and rejects malformed ones
     assert.equal(email.test(value), false, value);
   }
 });
+test("existing member-account links are checked before sending an invitation", () => {
+  const preflight = route.indexOf("Check the member-to-account uniqueness boundary");
+  const invitation = route.indexOf("inviteUserByEmail");
+  assert.notEqual(preflight, -1);
+  assert.notEqual(invitation, -1);
+  assert.ok(preflight < invitation);
+});
