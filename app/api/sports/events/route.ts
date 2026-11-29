@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_events")
-    .select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at")
+    .select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_open,registration_deadline,max_participants")
     .eq("tenant_id", context.tenantId)
     .order("event_date");
 
