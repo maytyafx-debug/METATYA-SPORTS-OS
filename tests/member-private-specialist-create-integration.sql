@@ -245,7 +245,7 @@ BEGIN
     '31000000-0000-4000-8000-000000000001',
     'referee','Atomic Referee After Update','volleyball',
     '{"code":"REF-002","grade":"1","permitted_sports":["volleyball","basketball"],"valid_until":"2028-12-31","status":"active"}'::jsonb,
-    decode('bbccddee','hex'),decode(repeat('52',12),'hex'),
+    decode('ccddeeff','hex'),decode(repeat('52',12),'hex'),
     decode(repeat('62',16),'hex'),1,'AES-256-GCM'
   );
 
@@ -280,9 +280,80 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'referee profile fields were not updated';
   END IF;
+
+  IF (SELECT count(*) FROM public.sports_coach_profiles
+      WHERE member_id='41000000-0000-4000-8000-000000000011'
+        AND tenant_id='31000000-0000-4000-8000-000000000001') <> 1
+     OR (SELECT count(*) FROM public.sports_referee_profiles
+      WHERE member_id='41000000-0000-4000-8000-000000000012'
+        AND tenant_id='31000000-0000-4000-8000-000000000001') <> 1 THEN
+    RAISE EXCEPTION 'specialist update created a duplicate profile row';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.sports_member_private
+    WHERE member_id='41000000-0000-4000-8000-000000000011'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND encrypted_payload=decode('bbccddee','hex')
+      AND nonce=decode(repeat('51',12),'hex')
+      AND auth_tag=decode(repeat('61',16),'hex')
+  ) THEN
+    RAISE EXCEPTION 'coach encrypted envelope was not replaced';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.sports_member_private
+    WHERE member_id='41000000-0000-4000-8000-000000000012'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND encrypted_payload=decode('ccddeeff','hex')
+      AND nonce=decode(repeat('52',12),'hex')
+      AND auth_tag=decode(repeat('62',16),'hex')
+  ) THEN
+    RAISE EXCEPTION 'referee encrypted envelope was not replaced';
+  END IF;
 END;
 $specialist_updates$;
 RESET ROLE;
+
+-- A member's specialist type cannot be changed by calling a different profile branch.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $specialist_type_mismatch$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.update_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000011',
+      '31000000-0000-4000-8000-000000000001',
+      'referee','Type Mismatch Must Roll Back','volleyball',
+      '{"code":"TYPE-X","grade":"1","permitted_sports":["volleyball"],"status":"active"}'::jsonb,
+      decode('dd001122','hex'),decode(repeat('71',12),'hex'),
+      decode(repeat('72',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'specialist type mismatch unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN
+    NULL;
+  END;
+END;
+$specialist_type_mismatch$;
+RESET ROLE;
+
+DO $type_mismatch_rollback$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_members
+    WHERE id='41000000-0000-4000-8000-000000000011'
+      AND full_name='Atomic Coach After Update'
+  ) THEN
+    RAISE EXCEPTION 'type mismatch did not roll back member directory changes';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.sports_referee_profiles
+    WHERE member_id='41000000-0000-4000-8000-000000000011'
+  ) THEN
+    RAISE EXCEPTION 'type mismatch created a referee profile';
+  END IF;
+END;
+$type_mismatch_rollback$;
 
 -- Direct authenticated RPC calls must not bypass API-layer profile validation.
 -- These checks deliberately call the SECURITY DEFINER boundary as authenticated.
