@@ -199,6 +199,91 @@ END;
 $$;
 
 
+-- Coach and referee updates must modify their existing profile rows, not INSERT duplicates.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $specialist_updates$
+DECLARE
+  v_coach_created record;
+  v_coach_updated record;
+  v_referee_created record;
+  v_referee_updated record;
+BEGIN
+  SELECT * INTO v_coach_created
+  FROM public.create_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000011',
+    '31000000-0000-4000-8000-000000000001',
+    'coach','Atomic Coach Before Update','volleyball',
+    '{"code":"COACH-001","specialty":"youth","grade":"2","valid_until":"2027-12-31","status":"active"}'::jsonb,
+    decode('aabbccdd','hex'),decode(repeat('31',12),'hex'),
+    decode(repeat('41',16),'hex'),1,'AES-256-GCM'
+  );
+
+  SELECT * INTO v_referee_created
+  FROM public.create_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000012',
+    '31000000-0000-4000-8000-000000000001',
+    'referee','Atomic Referee Before Update','volleyball',
+    '{"code":"REF-001","grade":"2","permitted_sports":["volleyball"],"valid_until":"2027-12-31","status":"active"}'::jsonb,
+    decode('aabbccdd','hex'),decode(repeat('32',12),'hex'),
+    decode(repeat('42',16),'hex'),1,'AES-256-GCM'
+  );
+
+  SELECT * INTO v_coach_updated
+  FROM public.update_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000011',
+    '31000000-0000-4000-8000-000000000001',
+    'coach','Atomic Coach After Update','volleyball',
+    '{"code":"COACH-002","specialty":"senior","grade":"1","valid_until":"2028-12-31","status":"active"}'::jsonb,
+    decode('bbccddee','hex'),decode(repeat('51',12),'hex'),
+    decode(repeat('61',16),'hex'),1,'AES-256-GCM'
+  );
+
+  SELECT * INTO v_referee_updated
+  FROM public.update_sports_specialist_encrypted(
+    '41000000-0000-4000-8000-000000000012',
+    '31000000-0000-4000-8000-000000000001',
+    'referee','Atomic Referee After Update','volleyball',
+    '{"code":"REF-002","grade":"1","permitted_sports":["volleyball","basketball"],"valid_until":"2028-12-31","status":"active"}'::jsonb,
+    decode('bbccddee','hex'),decode(repeat('52',12),'hex'),
+    decode(repeat('62',16),'hex'),1,'AES-256-GCM'
+  );
+
+  IF v_coach_updated.member_id <> v_coach_created.member_id
+     OR v_coach_updated.profile_id <> v_coach_created.profile_id
+     OR v_coach_updated.profile_type <> 'coach' THEN
+    RAISE EXCEPTION 'coach update did not preserve the existing profile row';
+  END IF;
+  IF v_referee_updated.member_id <> v_referee_created.member_id
+     OR v_referee_updated.profile_id <> v_referee_created.profile_id
+     OR v_referee_updated.profile_type <> 'referee' THEN
+    RAISE EXCEPTION 'referee update did not preserve the existing profile row';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_coach_profiles
+    WHERE member_id='41000000-0000-4000-8000-000000000011'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND coach_code='COACH-002' AND specialty='senior'
+      AND coaching_grade='1' AND certificate_valid_until='2028-12-31'
+  ) THEN
+    RAISE EXCEPTION 'coach profile fields were not updated';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_referee_profiles
+    WHERE member_id='41000000-0000-4000-8000-000000000012'
+      AND tenant_id='31000000-0000-4000-8000-000000000001'
+      AND referee_code='REF-002' AND referee_grade='1'
+      AND permitted_sports=ARRAY['volleyball','basketball']::text[]
+      AND card_valid_until='2028-12-31'
+  ) THEN
+    RAISE EXCEPTION 'referee profile fields were not updated';
+  END IF;
+END;
+$specialist_updates$;
+RESET ROLE;
+
 -- Direct authenticated RPC calls must not bypass API-layer profile validation.
 -- These checks deliberately call the SECURITY DEFINER boundary as authenticated.
 SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);

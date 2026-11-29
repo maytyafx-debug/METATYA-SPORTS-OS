@@ -104,12 +104,14 @@ begin
     end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
-    insert into public.sports_coach_profiles
-      (tenant_id, member_id, coach_code, specialty, coaching_grade, certificate_valid_until, professional_status)
-    values
-      (p_tenant_id, p_member_id, v_code, nullif(trim(p_profile->>'specialty'), ''),
-       nullif(trim(p_profile->>'grade'), ''), nullif(p_profile->>'valid_until','')::date, v_status)
-    returning id into v_profile_id;
+    update public.sports_coach_profiles
+       set coach_code = v_code,
+           specialty = nullif(trim(p_profile->>'specialty'), ''),
+           coaching_grade = nullif(trim(p_profile->>'grade'), ''),
+           certificate_valid_until = nullif(p_profile->>'valid_until','')::date,
+           professional_status = v_status
+     where member_id = p_member_id and tenant_id = p_tenant_id
+     returning id into v_profile_id;
   else
     if p_profile - array['code','grade','permitted_sports','valid_until','status']::text[] <> '{}'::jsonb then
       raise exception 'Unsupported referee profile field' using errcode = '22023';
@@ -143,13 +145,17 @@ begin
     end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
-    insert into public.sports_referee_profiles
-      (tenant_id, member_id, referee_code, referee_grade, permitted_sports, card_valid_until, activity_status)
-    values
-      (p_tenant_id, p_member_id, v_code, nullif(trim(p_profile->>'grade'), ''),
-       coalesce(array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))), '{}'),
-       nullif(p_profile->>'valid_until','')::date, v_status)
-    returning id into v_profile_id;
+    update public.sports_referee_profiles
+       set referee_code = v_code,
+           referee_grade = nullif(p_profile->>'grade',''),
+           permitted_sports = coalesce(
+             array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))),
+             '{}'
+           ),
+           card_valid_until = nullif(p_profile->>'valid_until','')::date,
+           activity_status = v_status
+     where member_id = p_member_id and tenant_id = p_tenant_id
+     returning id into v_profile_id;
   end if;
 
   if v_profile_id is null then
