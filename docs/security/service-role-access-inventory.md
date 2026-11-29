@@ -61,3 +61,45 @@ Reviewed the complete tracked Git tree at commit `42abe45bb3992b50eedd7ecac68eb4
 ### Scope limitation
 
 This is a complete inventory of the tracked repository tree at the cited commit, not a complete inventory of the deployed Supabase project. It cannot rule out dashboard-created Edge Functions, external schedulers, integrations, manual SQL run outside this repository, or secrets and consumers configured in Netlify/Supabase dashboards. Those external consumers remain unverified. No live database, deployment, or secret settings were changed.
+
+
+## Production dependency and deployment-alignment check — 2026-11-29
+
+Review target: `security/parallel-hardening-prep-20261126`. This is a read-only follow-up to the route and environment inventory above.
+
+### Current branch call-site confirmation
+
+The five API route files listed in the inventory were re-fetched from the review branch and each directly imports or invokes `createSupabaseAdminClient()`:
+
+- `app/api/sports/member-accounts/route.ts`: both collection GET and link-creation POST depend on the admin client. Missing server configuration is mapped to HTTP 503 with a configuration-unavailable response.
+- `app/api/sports/member-accounts/provision/route.ts`: account provisioning creates the admin client before its elevated Auth/database operations; missing configuration is mapped to HTTP 503.
+- `app/api/sports/hall-of-fame/[id]/route.ts`: status update depends on the admin client and maps unavailable service/configuration to HTTP 503.
+- `app/api/sports/hall-of-fame/manage/route.ts`: management list depends on the admin client and maps failures to HTTP 503.
+- `app/api/sports/hall-of-fame/route.ts`: public GET and manager POST both instantiate the admin client; failures are mapped to HTTP 503.
+
+The shared factory in `lib/supabase/admin.ts` throws when either `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is absent. The route handlers above do not all expose the same error text, but the missing-key dependency is real and server-side.
+
+### Netlify deployment provenance
+
+Read-only inspection of the Primary Netlify site found:
+
+- The currently published deploy is `6afd72a372f85b3032ff01f4`, state `ready`, created 2026-11-18.
+- Its recorded branch is `feat/sports-os-integrated-management-v1` and its commit URL points to `maytyafx-debug/ilam-shooting`, commit `d14108c39058863c840a857c55df10c966131ae5`. It is not evidence that the current `METATYA-SPORTS-OS` review branch is deployed.
+- The two latest listed Production deploy attempts, both from `main` on 2026-11-28, were `skipped` because account credit usage was exceeded. A skipped deploy is not a failed build and does not establish that the current review branch was deployed.
+- The site-level observability queries for the preceding 24-hour window returned empty URL/function/status-code aggregates and no matching request-log rows for the five route paths. Empty observability results are not proof that no requests occurred or that an endpoint is healthy.
+- Supabase unified logs exposed 22 `edge_logs` entries in the inspected window, but this aggregate count alone does not identify calls to these application routes.
+
+### Operational conclusion
+
+1. The repository has a confirmed server-side Service Role dependency in five API route files.
+2. The live Netlify Primary environment inventory previously found `SUPABASE_SERVICE_ROLE_KEY` absent. Therefore, if the currently inspected code is deployed to that environment without the variable, these route paths will return their configuration/unavailable responses rather than complete the elevated operations.
+3. The currently published Netlify deploy is from a different repository and older branch. Consequently, the current live site's behavior cannot be inferred from the present review-branch source.
+4. The two recent Production deploys were skipped for account-credit reasons. No deploy was started or retried in this review.
+5. No secret values were read, created, or changed. No Netlify environment settings, Supabase data/ACLs, migrations, GitHub merge state, or deployment state were modified.
+
+### Remaining evidence needed
+
+- Establish which repository/branch is intended to own the Primary Netlify site's production deployment before treating this site as the deployment target for `METATYA-SPORTS-OS`.
+- Obtain a successful deploy of the intended reviewed commit only after the owner authorizes deployment and the account-credit blocker is resolved without purchasing or upgrading anything unless separately approved.
+- After that deploy, verify server-only runtime configuration through an authorized secret-presence check and exercise the five routes with safe test identities. Do not log or expose secret values.
+- Until then, classify the Service Role production dependency as **confirmed in source, configuration absent in the inspected Netlify environment, deployed-code applicability unproven**.
