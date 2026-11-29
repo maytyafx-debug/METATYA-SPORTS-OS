@@ -86,7 +86,7 @@ export default function RegistrationForm() {
       </div>
       {catalogueMessage && <small className="public-form-privacy">{catalogueMessage}</small>}
       <label>شماره تماس برای پیگیری *<input required type="tel" inputMode="tel" maxLength={20} value={form.phone} onChange={(e) => update("phone", e.target.value)} autoComplete="tel" /></label>
-      <label className="public-check"><input type="checkbox" checked={form.isMinor} onChange={(e) => update("isMinor", e.target.checked)} /><span>متقاضی زیر ۱۸ سال است</span></label>
+      <label className="public-check"><input type="checkbox" checked={form.isMinor} onChange={(e) => setForm((current) => ({ ...current, isMinor: e.target.checked, ...(!e.target.checked ? { guardianName: "", guardianPhone: "", guardianConsent: false } : {}) }))} /><span>متقاضی زیر ۱۸ سال است</span></label>
       {form.isMinor && <>
         <div className="public-guardian-note">برای متقاضی زیر ۱۸ سال، ثبت درخواست باید توسط ولی یا سرپرست قانونی انجام شود.</div>
         <label>نام و نام خانوادگی ولی یا سرپرست *<input required minLength={2} maxLength={120} value={form.guardianName} onChange={(e) => update("guardianName", e.target.value)} /></label>
