@@ -53,9 +53,14 @@
 
 تاریخچه Migrationهای تاریخی در PR #10 بازیابی و در شاخه اصلی ادغام شده است؛ اما این سابقه به‌تنهایی اثبات نمی‌کند که تمام Migrationهای جدید شاخه فعلی روی یک PostgreSQL 17 پاک و مستقل با موفقیت replay شده‌اند. آخرین اجرای CI و Migration Replay در ۲۹ نوامبر ۲۰۲۶ پیش از اجرای هر Step شکست خوردند؛ بنابراین نتیجه تست آن اجراها «نامشخص/اجرا‌نشده» است، نه شکست تست‌های برنامه یا SQL.
 
-**وضعیت دیتابیس زنده (تطبیق read-only در ۲۹ نوامبر ۲۰۲۶):** ledger پروژه فعال Supabase با شناسه `pphizckfdlqeveigkkqp` شامل ۱۱ نسخه تا `20261119142859` است؛ نسخه `20261128051545` در ledger فعلی مشاهده نشد. جدول `public.sports_member_private` وجود دارد و ستون‌های خصوصی آن در ساختار زنده شامل `phone` و `birth_date` به‌صورت plaintext است. جدول `private.sports_member_private` و جدول `public.sports_member_accounts` در فهرست زنده مشاهده نشدند. این وضعیت با برخی مستندات/مهاجرت‌های شاخه توسعه اختلاف دارد و مانع rollout است. این بررسی فقط metadata ساختار و ledger را خوانده و هیچ ردیف خصوصی را استخراج نکرده است. هیچ Migration، DDL، DML، ACL یا تغییر RLS روی Production اجرا نشده است.
+**تفکیک پروژه‌های Supabase (تطبیق read-only در ۲۹ نوامبر ۲۰۲۶):**
 
-**قاعده انتشار:** زنجیره کامل Migrationها ابتدا باید روی PostgreSQL 17 مستقل و دورریختنی replay شود؛ سپس ساختار، grants، RLS، توابع امنیتی و tenant isolation با assertionهای اجرایی تأیید شوند. تا آن زمان، هیچ Migration جدیدی روی دیتابیس زنده اجرا نمی‌شود و وضعیت رمزنگاری/حساب اعضا نباید عملیاتی یا تکمیل‌شده اعلام شود.
+- **پروژه متصل به Netlify runtime:** متغیر `NEXT_PUBLIC_SUPABASE_URL` سایت `mtx-sportsos-7q4m9v` به پروژه `megbqtoihsuouiaxpifl` اشاره می‌کند. ledger این پروژه ۴۵ نسخه تا `20261128051545` دارد و جدول `public.sports_member_accounts` در آن موجود است. جدول `public.sports_member_private` نیز موجود است؛ ستون‌های آن شامل `phone_encrypted` و `national_id_encrypted` در کنار `birth_date` است. این نسخه فعلی، جدول envelope در schema خصوصی را ندارد؛ `birth_date` همچنان plaintext است. Migrationهای شاخه PR #37 از جمله `20261128110000`، RPCهای بعدی و محدودسازی ACL هنوز در ledger این پروژه ثبت نشده‌اند.
+- **پروژه جداگانه بررسی‌شده در Issues #41–#44:** شناسه `pphizckfdlqeveigkkqp`، ledger آن ۱۱ نسخه تا `20261119142859` دارد. در این پروژه `public.sports_member_private` با ستون‌های plaintext `phone` و `birth_date` وجود دارد و `public.sports_member_accounts` در فهرست جدول‌ها مشاهده نشد. شواهد فعلی Netlify نشان نمی‌دهد که این پروژه، مقصد runtime فعلی سایت باشد.
+
+این دو پروژه نباید با هم یکی فرض شوند یا URL/کلیدهایشان جابه‌جا شود. بررسی فقط metadata ساختار و ledger را خوانده و هیچ ردیف خصوصی را استخراج نکرده است. هیچ Migration، DDL، DML، ACL یا تغییر RLS روی هیچ‌یک از پروژه‌ها اجرا نشده است.
+
+**قاعده انتشار:** ابتدا مقصد نهایی داده و محیط runtime تثبیت شود؛ سپس زنجیره کامل Migrationهای موردنظر روی PostgreSQL 17 مستقل و دورریختنی replay و ساختار، grants، RLS، توابع امنیتی و tenant isolation با assertionهای اجرایی تأیید شوند. تا آن زمان، Migrationهای PR #37 روی دیتابیس زنده اجرا نمی‌شوند و رمزنگاری کامل داده خصوصی یا Saga حساب اعضا نباید تکمیل‌شده اعلام شود.
 
 Migrationهای تخصصی رشته‌ها فقط در چارچوب همین محصول و پس از بازبینی زنجیره migration قابل استفاده‌اند. اجرای آن‌ها روی Supabase زنده، Seed یا هر تغییر schema/data زنده در این مرحله انجام نمی‌شود.
 
