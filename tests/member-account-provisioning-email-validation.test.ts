@@ -8,7 +8,7 @@ const route = readFileSync(
 );
 
 test("member invitation route keeps the standard email validation expression", () => {
-  assert.match(route, /const EMAIL = \/\^\[\^\\s@\]\+@\[\^\\s@\]\+\\\\\.\[\^\\s@\]\+\$\//);
+  assert.ok(route.includes(String.raw`const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;`));
 });
 
 test("email validation accepts common valid addresses and rejects malformed ones", () => {
