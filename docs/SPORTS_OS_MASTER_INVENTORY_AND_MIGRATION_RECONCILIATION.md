@@ -985,3 +985,59 @@ Both runs were created at `2026-11-29T04:12:19Z` and updated at `2026-11-29T04:1
 
 The CI workflow definitions were inspected read-only. No workflow rerun, workflow-dispatch, permission change, repository setting change, or paid runner/service action was initiated. The next diagnostic must obtain a run that exposes job steps/logs (or an explicit GitHub Actions runner/policy error) before any code-level remediation is justified.
 
+## 15.11 P0 live security-policy, private-history and function-boundary audit — 2026-11-29
+
+This section records read-only catalog, ACL, policy and Supabase Security Advisor evidence for the same live project. No personal values, phone numbers, birth dates, or identifiers were selected.
+
+### RLS and policy inventory
+
+- Public `sports_%` base tables: **30**.
+- RLS enabled: **30/30**.
+- At least one policy present: **30/30**.
+- FORCE RLS enabled: **20/30**; the other **10/30** have RLS enabled but not FORCE RLS.
+- Therefore the earlier RLS-enabled count must not be interpreted as complete policy or bypass-resistance proof. Non-FORCE tables require explicit owner/service-role path review.
+- The three Supabase Advisor `rls_enabled_no_policy` findings are outside the `sports_%` table set: `public.data_bank`, `public.finance_ledger`, and `public.monetization_opportunities`. They are project-wide findings, not Sports OS tables.
+
+### Confirmed P0: specialist history contains private keys while direct authenticated read remains granted
+
+Read-only aggregate query on `public.sports_specialist_profile_history` returned:
+- 6 history rows total.
+- 2 rows contain JSON keys `phone` and `birth_date` in old/new snapshots.
+- No values were selected or exposed during this audit.
+- Authenticated has direct `SELECT` and `INSERT` column/table privileges on this relation.
+- The current RLS SELECT policy scopes access to active owner/admin membership for the row's tenant; this is tenant-restricted, but it does **not** remove private fields from the two existing snapshots.
+- The table does not currently have FORCE RLS.
+- Repository-only migration `20261128195000_specialist_private_column_acl_hardening.sql` explicitly revokes all direct privileges on this history table from public, anon, authenticated and service_role until legacy snapshots have been reviewed/redacted and a safe read path exists. That migration is not in the live ledger.
+
+**Decision:** classify this as a P0 privacy boundary gap. Do not expose this history table through client routes or UI. Preserve the two legacy snapshots for evidence; do not delete or rewrite them in place. The planned ACL migration and any historical redaction must be tested in isolated PostgreSQL 17 first, with a documented and approved retention/correction plan.
+
+### Other live private-data ACL observations
+
+- `public.sports_member_private` currently contains plaintext `birth_date` plus encrypted `phone_encrypted` and `national_id_encrypted` columns. Authenticated has SELECT privilege on these columns, gated by the current tenant owner/admin RLS policy. The table is still in the exposed `public` schema; the newer encrypted-envelope/private-schema chain is not in the live ledger.
+- `public.sports_athlete_profiles` still contains legacy `phone`, `birth_date`, and `membership_number` columns. Authenticated cannot SELECT/INSERT/UPDATE the `phone` or `birth_date` columns in the current ACL read-back, but can SELECT/INSERT/UPDATE `membership_number`. service_role has SELECT on these private/legacy columns.
+- `public.sports_members`, `public.sports_member_history`, `public.sports_member_private`, `public.sports_athlete_profiles`, and `public.sports_specialist_profile_history` currently show broad explicit service_role table privileges in the live ACL read-back. This is a divergence from the repository-only least-privilege proposal `20261128150000_member_private_service_role_minimal_acl.sql`; service_role is a privileged server role and must remain server-only, but the proposed narrow direct-access contract is not yet live.
+- `public.sports_member_history` currently has zero rows in the live database; no private-key snapshots were found there in the aggregate check.
+
+### SECURITY DEFINER Advisor findings and source inspection
+
+Supabase Security Advisor reports:
+- 10 public-schema SECURITY DEFINER functions executable by `anon`.
+- 11 executable by `authenticated`.
+- One additional Auth warning: leaked-password protection is disabled.
+- The ten anon-callable functions comprise seven public read endpoints (announcements, directory, facility availability, feed, honors, catalogue, facilities) and three public inquiry intake endpoints (facility inquiry, sports inquiry, catalogue-backed sports inquiry). Source inspection shows explicit tenant/publication filters, a fixed `pg_catalog, public` search path, and input/consent checks on intake functions. These grants appear intentional by function purpose, but remain subject to negative integration tests and API exposure review.
+- `set_sports_facility_weekly_hours(uuid,jsonb)` is the additional authenticated-callable SECURITY DEFINER function. It is not anon-callable, uses an explicit active tenant membership check with owner/admin/staff roles, validates seven unique weekday entries and writes only within the authorized facility tenant.
+- `get_public_sports_facility_availability` does not currently reject null, reversed, or excessively broad requested time windows at the function boundary. Add bounded-input negative tests and review before changing the function; it is a P1 abuse/performance-hardening item, not a proven data leak from this read.
+- The Advisor's generic SECURITY DEFINER warnings are not, by themselves, proof of an exploit. Preserve intentional public endpoints while testing tenant scoping, unpublished-row denial, private-column exclusion, malformed input, and rate limiting.
+- Leaked-password protection is an Auth configuration finding. No Auth setting was changed; any change requires separate owner approval and compatibility review.
+
+### P0 remediation order (no live writes)
+
+1. Treat specialist history direct read as blocked for product exposure. Prepare the already-authored `20261128195000` ACL boundary for isolated replay; do not apply it live ahead of source/ledger and backup reconciliation.
+2. Inspect the actual server routes and browser data paths for direct reads of `sports_specialist_profile_history`, `sports_member_private`, or private athlete columns. Any existing route must be considered a blocker until it is proven not to expose those fields.
+3. Replay the encrypted private-data chain and least-privilege service-role migration in order on a disposable PostgreSQL 17 database; verify ACLs, triggers, tenant isolation, rollback and data preservation.
+4. Keep service-role credentials server-only and audit route usage before narrowing its privileges.
+5. Review the three non-Sports Advisor RLS/no-policy findings separately; do not broaden this Sports OS change into unrelated table policy writes.
+6. Add negative tests for SECURITY DEFINER RPCs and bounded facility-availability parameters.
+7. Auth leaked-password protection remains a separately approved dashboard configuration task.
+
+No live DDL, DML, ACL, policy, Auth, Storage, migration or application change was performed for this audit.
