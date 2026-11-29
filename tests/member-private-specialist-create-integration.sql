@@ -253,7 +253,7 @@ RESET ROLE;
 -- A coach cannot update an existing specialist even with a valid encrypted envelope.
 SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000003',true);
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM * FROM public.update_sports_specialist_encrypted(
@@ -268,13 +268,13 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$$;
 RESET ROLE;
 
 -- Tenant-A admin cannot update a member belonging to tenant B.
 SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
 SET LOCAL ROLE authenticated;
-DO $
+DO $$
 BEGIN
   BEGIN
     PERFORM * FROM public.update_sports_specialist_encrypted(
@@ -289,7 +289,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$$;
 RESET ROLE;
 
 ROLLBACK;
