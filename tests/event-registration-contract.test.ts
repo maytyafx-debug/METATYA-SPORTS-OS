@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const migration = readFileSync(new URL("../supabase/migrations/20261130120000_sports_event_registrations.sql", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/sports/event-registrations/route.ts", import.meta.url), "utf8");
 const page = readFileSync(new URL("../app/portal/competitions/competition-registration.tsx", import.meta.url), "utf8");
+const publicEventsApi = readFileSync(new URL("../app/api/public/sports-registration-events/route.ts", import.meta.url), "utf8");
 
 test("event registration schema enforces tenant-safe event and member relationships", () => {
   assert.match(migration, /FOREIGN KEY \(event_id, tenant_id\)/);
@@ -53,4 +54,12 @@ test("authorized event manager UI exposes publication, capacity, deadline and cl
   assert.match(manager, /max_participants/);
   assert.match(manager, /registration_deadline/);
   assert.match(manager, /\/api\/sports\/events/);
+});
+
+test("public registration listing only uses the dedicated open-event RPC", () => {
+  assert.match(migration, /get_public_sports_registration_events/);
+  assert.match(migration, /e\.registration_open = true/);
+  assert.match(publicEventsApi, /get_public_sports_registration_events/);
+  assert.match(page, /sports-registration-events/);
+  assert.match(page, /event\.capacity_available/);
 });
