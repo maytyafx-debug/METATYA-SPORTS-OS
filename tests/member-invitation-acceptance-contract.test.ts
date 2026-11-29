@@ -10,6 +10,8 @@ const selfService = readFileSync("app/api/sports/member-self-service/route.ts", 
 test("new invitations return to the tenant-scoped acceptance page", () => {
   assert.match(provision, /SPORTS_PORTAL_BASE_URL/);
   assert.match(provision, /redirectTo:\s*invitationRedirect\.toString\(\)/);
+  assert.match(provision, /\.select\("id,full_name,status"\)/);
+  assert.match(provision, /member\.status !== "active"/);
   assert.match(provision, /status:\s*"invited"/);
 });
 
