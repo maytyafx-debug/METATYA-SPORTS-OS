@@ -9,7 +9,7 @@ Counts below are aggregate-only. They identify records with private fields but d
 
 | Relation | Observed state |
 |---|---:|
-| `public.sports_specialist_profile_history` | 6 rows total; 2 rows contain one or more of `phone`, `birth_date`, or `membership_number` JSON keys in old/new snapshots |
+| `public.sports_specialist_profile_history` | 6 rows total; 2 rows contain all three keys (`phone`, `birth_date`, `membership_number`) in both `old_data` and `new_data` snapshots |
 | `public.sports_athlete_profiles` | 3 rows total; 2 rows have a non-NULL `phone` |
 | `public.sports_member_history` | 0 rows total |
 | `public.sports_member_private` (legacy relation) | 0 rows total; legacy columns include plaintext `birth_date` and encrypted phone/national-ID bytea fields |
