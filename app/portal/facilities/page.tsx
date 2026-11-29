@@ -32,7 +32,14 @@ export default function PublicFacilitiesPage() {
   }, [facilityId, form.starts_at, form.ends_at]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault();
+    const startsAt = Date.parse(form.starts_at);
+    const endsAt = Date.parse(form.ends_at);
+    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || startsAt < Date.now() || endsAt - startsAt > 8 * 60 * 60 * 1000) {
+      setMessage("بازه زمانی باید معتبر، در آینده و حداکثر ۸ ساعت باشد.");
+      return;
+    }
+    setBusy(true); setMessage("");
     try {
       const response = await fetch("/api/public/sports-facilities", {
         method: "POST", headers: { "Content-Type": "application/json" },
