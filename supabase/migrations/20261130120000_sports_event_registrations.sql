@@ -225,7 +225,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $public_registration_events$
   SELECT
     e.id,
     e.title,
@@ -249,7 +249,7 @@ AS $
     AND (e.registration_deadline IS NULL OR e.registration_deadline > now())
   GROUP BY e.id
   ORDER BY e.event_date ASC;
-$;
+$public_registration_events$;
 
 REVOKE ALL ON FUNCTION public.get_public_sports_registration_events(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_registration_events(text) TO anon, authenticated;
