@@ -33,6 +33,9 @@ test("API separates athlete submission from owner/admin decision and limits tena
   assert.match(route, /\["owner", "admin"\]/);
   assert.match(route, /\.eq\("tenant_id", context\.tenantId\)/);
   assert.match(route, /\.eq\("status", "submitted"\)/);
+  assert.match(route, /registration_deadline/);
+  assert.match(route, /max_participants/);
+  assert.match(route, /ثبت‌نام فقط برای رویداد منتشرشده/);
 });
 
 test("athlete portal displays registration status and submits against published event IDs", () => {
