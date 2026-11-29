@@ -199,6 +199,57 @@ END;
 $$;
 
 
+-- Direct authenticated RPC calls must not bypass API-layer profile validation.
+-- These checks deliberately call the SECURITY DEFINER boundary as authenticated.
+SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $assert$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000004',
+      '31000000-0000-4000-8000-000000000001',
+      'athlete','Invalid Gender Athlete','volleyball',
+      '{"gender":"other","status":"active"}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
+      decode(repeat('22',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid athlete gender unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.create_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000005',
+      '31000000-0000-4000-8000-000000000001',
+      'referee','Invalid Referee Sports','volleyball',
+      '{"permitted_sports":[""],"status":"active"}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
+      decode(repeat('22',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid referee permitted_sports unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM * FROM public.update_sports_specialist_encrypted(
+      '41000000-0000-4000-8000-000000000001',
+      '31000000-0000-4000-8000-000000000001',
+      'athlete','Invalid Status Update','volleyball',
+      '{"code":"ATH-X","status":"unknown"}'::jsonb,
+      decode('aabbccdd','hex'),decode(repeat('11',12),'hex'),
+      decode(repeat('22',16),'hex'),1,'AES-256-GCM'
+    );
+    RAISE EXCEPTION 'invalid specialist status unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+END;
+$assert$;
+RESET ROLE;
+
 -- A coach cannot update an existing specialist even with a valid encrypted envelope.
 SELECT set_config('request.jwt.claim.sub','21000000-0000-4000-8000-000000000003',true);
 SET LOCAL ROLE authenticated;
