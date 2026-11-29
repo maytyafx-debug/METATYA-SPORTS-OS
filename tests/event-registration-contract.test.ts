@@ -44,3 +44,13 @@ test("athlete portal displays registration status and submits against published 
   assert.match(page, /در انتظار بررسی/);
   assert.match(page, /ثبت درخواست شرکت/);
 });
+
+const manager = readFileSync(new URL("../app/portal/manage-events/event-registration-manager.tsx", import.meta.url), "utf8");
+
+test("authorized event manager UI exposes publication, capacity, deadline and closure controls", () => {
+  assert.match(manager, /انتشار و بازکردن ثبت‌نام/);
+  assert.match(manager, /بستن ثبت‌نام/);
+  assert.match(manager, /max_participants/);
+  assert.match(manager, /registration_deadline/);
+  assert.match(manager, /\/api\/sports\/events/);
+});
