@@ -912,3 +912,61 @@ This addendum consolidates existing evidence and contracts. It does not:
 - merge PR #37, close other PRs, or deploy any environment.
 
 The next engineering action after this baseline is **P0 evidence closure**, starting with exact candidate/branch read-back and the isolated PostgreSQL 17 restore/reconciliation gate. Do not create another general inventory or another duplicate domain contract.
+
+## 15.10 P0 read-only migration and live-catalog reconciliation — 2026-11-29
+
+This is a fresh read-only connector read-back performed after the unified baseline was committed. It supersedes earlier approximate migration counts in this document where they differ.
+
+### Exact migration-version comparison
+
+- Repository path inspected: `supabase/migrations/` on `security/parallel-hardening-prep-20261126`.
+- SQL migration files found: **60**.
+- Live Supabase migration ledger entries: **49**.
+- Exact 14-digit version matches: **49**.
+- Live-ledger versions with no same-version repository filename: **0**.
+- Repository migration files whose version is not in the live ledger: **11**.
+
+The eleven repository-only candidates are:
+
+| Version | Candidate file | Initial classification |
+|---|---|---|
+| 20261119120000 | `sports_tenant_security_alignment.sql` | Historical security/role alignment; introduces the tenant-role helper used by dependent policies |
+| 20261119150000 | `sports_member_history_hardening.sql` | Depends on the preceding helper and the reconciled member-history table |
+| 20261119180000 | `010_volleyball_operational_module.sql` | Sport-specific operational module; broad schema/API/RLS surface; requires separate adapter and security review |
+| 20261119200000 | `016_member_history_audit_and_private_grant_revoke.sql` | Depends on earlier member-history and volleyball-era chain; contains broad ACL and trigger changes |
+| 20261128110000 | `member_history_acl_and_encrypted_private_sidecar.sql` | Newer encrypted private-data foundation and ACL changes |
+| 20261128133000 | `member_private_authenticated_write_rpc.sql` | Depends on private sidecar and tenant authorization helper |
+| 20261128150000 | `member_private_service_role_minimal_acl.sql` | Least-privilege service-role changes |
+| 20261128170000 | `specialist_profile_audit_private_redaction.sql` | Specialist history redaction behavior |
+| 20261128183000 | `create_specialist_encrypted_atomic_rpc.sql` | Atomic specialist create RPC; depends on encrypted envelope and specialist schema |
+| 20261128190000 | `update_specialist_encrypted_atomic_rpc.sql` | Atomic specialist update RPC; depends on encrypted envelope and specialist schema |
+| 20261128195000 | `specialist_private_column_acl_hardening.sql` | Final specialist column ACL boundary in this candidate chain |
+
+**Interpretation:** the ledger is not missing a versioned source file by filename. However, version/name parity does not prove byte-for-byte provenance against the original SQL that was historically applied. The four 2026-11-19 candidates form an older security/volleyball dependency chain; the seven 2026-11-28 candidates form a later encrypted-private-data hardening chain. They are not approved for live application merely because their filenames are newer or their SQL is present.
+
+### Fresh live public-catalog read-back
+
+- All **30** public tables whose names begin with `sports_` were returned with RLS enabled.
+- This is only an RLS-enabled flag inventory. It does **not** prove that each table has correct policies, grants, column privileges, function boundaries, or API-level authorization.
+- The live catalog continues to show the core tenant/member/event/result and public/facility/specialist foundations.
+- The proposed shared team/competition/assignment/attendance objects remain outside the verified live catalog; no evidence from this read-back authorizes creating them.
+- The live migration ledger's latest version remains `20261128051545`.
+
+### CI read-back for the consolidated-baseline commit
+
+For commit `95e3c5886880b2998c56cb8fce00f860ddbb4569`, both PR-triggered workflows completed with failure:
+- Quality workflow run `46192571602`: job `quality`, conclusion `failure`, with `steps: null`.
+- Migration replay workflow run `46192571579`: job `migration-replay`, conclusion `failure`, with `steps: null`.
+
+No job steps or logs were exposed by the connector read-back. Therefore the result is **runner/job execution unavailable or unobserved**, not a demonstrated source-code test failure and not a successful verification. Do not label this commit CI-green.
+
+### P0 decision
+
+1. Keep all eleven repository-only migrations unapplied.
+2. Do not reconstruct or rewrite historical migration files under existing version identifiers.
+3. Recover and verify original migration provenance/checksums from a trusted archive where required; filename/version parity alone is insufficient.
+4. Review each of the four 2026-11-19 candidates as a dependency chain, with special attention to broad grants, destructive privilege changes, legacy volleyball semantics and prerequisites.
+5. Review the seven 2026-11-28 encrypted-private-data candidates as a separate ordered chain; validate every prerequisite, function signature, role grant, trigger and rollback/replay behavior in an isolated PostgreSQL 17 environment.
+6. Keep live Supabase access read-only. No DDL, DML, ACL, migration, secret, Auth, or Storage changes were performed during this audit.
+7. The next P0 gate remains the isolated PostgreSQL 17 restore/replay and backup/Storage reconciliation. The current connected runtime has not established access to the user's Termux dump bytes or a local PostgreSQL 17 restore toolchain; the existing backup must not be requested again or represented as restored.
+
