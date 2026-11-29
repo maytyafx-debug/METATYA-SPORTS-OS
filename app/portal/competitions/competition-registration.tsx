@@ -66,7 +66,7 @@ export default function CompetitionRegistration() {
           <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>محل</th><th>وضعیت درخواست</th></tr></thead>
           <tbody>{events.map((event) => {
             const registration = registrations.find((item) => item.event_id === event.event_id && item.status !== "withdrawn");
-            return <tr key={event.item_id}><td>{event.title}</td><td>{event.sport_type || "—"}</td><td>{new Date(event.event_date).toLocaleDateString("fa-IR")}</td><td>{event.location || "اعلام نشده"}</td><td>{registration ? labels[registration.status] : event.capacity_available ? "ظرفیت باز" : "ظرفیت تکمیل"}</td></tr>;
+            return <tr key={event.event_id}><td>{event.title}</td><td>{event.sport_type || "—"}</td><td>{new Date(event.event_date).toLocaleDateString("fa-IR")}</td><td>{event.location || "اعلام نشده"}</td><td>{registration ? labels[registration.status] : event.capacity_available ? "ظرفیت باز" : "ظرفیت تکمیل"}</td></tr>;
           })}</tbody>
         </table></div>
       )}
@@ -75,14 +75,14 @@ export default function CompetitionRegistration() {
         <label htmlFor="competition-event">انتخاب رویداد</label>
         <select id="competition-event" value={selected} onChange={(event) => setSelected(event.target.value)}>
           <option value="">یک رویداد را انتخاب کنید</option>
-          {events.filter((event) => !registeredIds.has(event.item_id)).map((event) => <option key={event.item_id} value={event.item_id}>{event.title} — {new Date(event.event_date).toLocaleDateString("fa-IR")}</option>)}
+          {events.filter((event) => !registeredIds.has(event.event_id)).map((event) => <option key={event.event_id} value={event.event_id}>{event.title} — {new Date(event.event_date).toLocaleDateString("fa-IR")}</option>)}
         </select>
         <label htmlFor="competition-note">توضیحات (اختیاری)</label>
         <textarea id="competition-note" maxLength={1000} rows={3} value={applicantNote} onChange={(event) => setApplicantNote(event.target.value)} />
         <button type="button" className="public-primary-action" disabled={!selected || busy} onClick={() => void submit()}>{busy ? "در حال ثبت…" : "ثبت درخواست شرکت"}</button>
         <small>ثبت درخواست به معنی تأیید قطعی شرکت نیست. نتیجه بررسی در همین پنل نمایش داده می‌شود.</small>
       </section>
-      {registrations.length > 0 && <section className="public-feed-card"><h2>سوابق درخواست‌های من</h2><ul>{registrations.map((item) => <li key={item.id}>{events.find((event) => event.item_id === item.event_id)?.title || "رویداد"}{" — "}{labels[item.status]}{item.decision_note ? " — " + item.decision_note : ""}</li>)}</ul></section>}
+      {registrations.length > 0 && <section className="public-feed-card"><h2>سوابق درخواست‌های من</h2><ul>{registrations.map((item) => <li key={item.id}>{events.find((event) => event.event_id === item.event_id)?.title || "رویداد"}{" — "}{labels[item.status]}{item.decision_note ? " — " + item.decision_note : ""}</li>)}</ul></section>}
     </div>
   );
 }
