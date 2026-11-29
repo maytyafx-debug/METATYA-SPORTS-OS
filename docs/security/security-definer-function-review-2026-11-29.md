@@ -86,3 +86,17 @@ The live schema grants USAGE on `private` to anon and authenticated. The checked
 6. Replay on isolated PostgreSQL 17 and run all security tests before any production write.
 
 **Status:** findings documented; no production function/grant/schema/data change has been made.
+
+
+## F-3 operational log spot-check — 2026-11-29
+
+A read-only review of the Supabase unified logs was performed using the default recent 24-hour window.
+
+- The log stream contained 22 Edge log entries in total for that window.
+- Filtering those entries for Data API RPC paths under `/rest/v1/rpc/` returned **zero matching rows**.
+- The visible Edge traffic included successful Storage operations and a `POST /rest/v1/data_bank` request authenticated as `service_role`. These are not calls to any of the F-3 functions.
+- PostgreSQL log rows available in the same window were dominated by management/API-originated SQL; they did not provide a reliable inventory of direct PostgREST function callers.
+
+**Interpretation:** this bounded log sample did not reveal a service-role caller for the F-3 functions, but it does not prove that no such caller exists. The log window is short, the Edge sample is small, and external scheduled jobs or low-frequency integrations may not have run during it. Service-role use elsewhere in the project is confirmed, so the role must not be treated as unused globally.
+
+**Disposition:** keep F-3 remediation blocked pending a complete external-consumer inventory or an agreed deprecation window with monitoring. Do not revoke service_role EXECUTE grants based on this spot-check. No SQL, ACL, schema, or data changes were made.
