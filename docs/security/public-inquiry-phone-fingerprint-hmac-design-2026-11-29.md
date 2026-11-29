@@ -95,3 +95,50 @@ Run the full historical migration replay on PostgreSQL 17 and all existing publi
 This change does not encrypt the contact_phone columns, remove existing inquiry access, alter consent/guardian validation, change the rate limit, change phone-number normalization, or make old fingerprints anonymous. HMAC reduces offline guessing of the fingerprint but does not replace access controls, retention limits, or encryption of contact data.
 
 **Safety boundary:** this is a proposal only. No live SQL, secret-store write, application change, deploy, merge, or branch rewrite was performed.
+
+
+## Live source and secret-access verification — 2026-11-29
+
+Read-only checks were performed against the active Supabase project. No secret values, phone values, or inquiry payloads were selected.
+
+### Exact live RPC chain
+
+The deployed definitions match the source migration's two MD5 constructions and retain their distinct behavior:
+
+- `public.submit_sports_public_inquiry(...)` is the general intake implementation. Its deployed normalization converts Persian/Arabic digits to ASCII and strips non-digits except `+`; it computes `md5(tenant_uuid || ':' || normalized_phone)`. The advisory lock is derived from the fingerprint. The 24-hour threshold returns `NULL`.
+- `public.submit_sports_public_inquiry_with_catalogue(...)` is the application route's actual RPC. It validates/canonicalizes the sport catalogue selection, then delegates to `submit_sports_public_inquiry(...)`; it does not calculate a separate fingerprint.
+- `public.submit_public_sports_facility_inquiry(...)` is the facility intake implementation. It removes whitespace only before MD5, preserves its separate advisory-lock construction, and raises SQLSTATE `54000` at the 24-hour threshold.
+
+All three deployed functions are owned by `postgres`. Live privilege checks confirm `anon`, `authenticated`, and `service_role` currently have EXECUTE on all three. Thus the catalogue wrapper is also a direct public RPC surface; protecting only the Next.js route would not protect the underlying general intake.
+
+### Crypto and Vault prerequisites
+
+Read-only catalog checks confirm:
+
+- `pgcrypto` 1.3 is installed in schema `extensions`; `extensions.hmac(bytea,bytea,text)` and its text overload resolve.
+- `supabase_vault` 0.3.1 is installed; `vault.secrets` and `vault.decrypted_secrets` exist.
+- `postgres` can read `vault.decrypted_secrets`, while `anon` and `authenticated` cannot.
+- **Important least-privilege gap:** `service_role` currently also has SELECT on `vault.decrypted_secrets`. Any service-role credential therefore has database permission to read decrypted Vault secrets. Do not place the HMAC key in Vault until this existing grant and any service-role Vault consumers are reviewed and a least-privilege access design is approved. Do not revoke the grant as part of this read-only review.
+
+Supabase's current Vault documentation warns that access to `vault.decrypted_secrets` exposes decrypted secret values and requires careful privilege protection: https://supabase.com/docs/guides/database/vault
+
+### Aggregate-only fingerprint inventory
+
+A count-only query returned:
+
+| Table | Total rows | Rows in last 24h | Rows matching 32-hex legacy MD5 shape |
+|---|---:|---:|---:|
+| `sports_public_inquiries` | 3 | 0 | 3 |
+| `sports_public_facility_inquiries` | 0 | 0 | 0 |
+
+No fingerprint values or contact fields were read. These counts are a point-in-time snapshot only; they do not establish that no old writer can submit another legacy row before cutover. The transition clock must still start only after the database function replacement is deployed and old writers are proven retired.
+
+### Updated implementation blockers
+
+1. Resolve the broad `service_role` Vault SELECT grant and confirm whether any existing integration depends on it. No privilege changes are authorized by this review.
+2. Select a secret access pattern for a `postgres`-owned SECURITY DEFINER helper that does not grant Vault read access to API roles. If that cannot be achieved safely, evaluate moving public intake behind a trusted server endpoint and revoking direct anon execution in a separately reviewed contract change.
+3. Preserve the actual call chain: update the base `submit_sports_public_inquiry` implementation and test both direct anon invocation of the catalogue wrapper and the facility RPC.
+4. Preserve the distinct canonicalization, advisory-lock behavior, and rate-limit response semantics exactly.
+5. No HMAC key exists or was created in this review. No secret name, secret value, phone, or fingerprint value was queried or exposed.
+
+**Status:** live RPC definitions, execution grants, extension availability, Vault view privileges, and aggregate legacy-row counts verified read-only. No migration, secret-store write, privilege change, application change, merge, or deployment occurred.
