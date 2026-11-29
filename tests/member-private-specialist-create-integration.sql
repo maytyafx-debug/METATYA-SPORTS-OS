@@ -405,7 +405,7 @@ BEGIN
 
   BEGIN
     PERFORM * FROM public.update_sports_specialist_encrypted(
-      '41000000-0000-4000-8000-000000000001',
+      '41000000-0000-4000-8000-000000000012',
       '31000000-0000-4000-8000-000000000001',
       'referee','Invalid Referee Date Update','volleyball',
       '{"valid_until":"2026-02-30","status":"active"}'::jsonb,

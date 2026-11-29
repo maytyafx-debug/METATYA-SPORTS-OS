@@ -147,7 +147,7 @@ begin
     v_code := nullif(trim(p_profile->>'code'), '');
     update public.sports_referee_profiles
        set referee_code = v_code,
-           referee_grade = nullif(p_profile->>'grade',''),
+           referee_grade = nullif(trim(p_profile->>'grade'), ''),
            permitted_sports = coalesce(
              array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))),
              '{}'
