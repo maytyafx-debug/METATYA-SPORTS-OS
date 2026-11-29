@@ -92,8 +92,19 @@ export async function PATCH(req: NextRequest) {
     update.status = input.status;
   }
   if (!Object.keys(update).length) return NextResponse.json({ error: "هیچ تنظیم قابل تغییری ارسال نشده است." }, { status: 400, headers: noStore });
-  if (update.registration_open === true && update.is_public === false) {
-    return NextResponse.json({ error: "برای بازکردن ثبت‌نام، ابتدا رویداد را منتشر کنید." }, { status: 400, headers: noStore });
+  const { data: currentEvent, error: currentEventError } = await context.supabase
+    .from("sports_events")
+    .select("id,is_public,status,event_date")
+    .eq("tenant_id", context.tenantId)
+    .eq("id", id)
+    .maybeSingle();
+  if (currentEventError) return NextResponse.json({ error: "بررسی وضعیت فعلی رویداد ناموفق بود." }, { status: 500, headers: noStore });
+  if (!currentEvent) return NextResponse.json({ error: "رویداد یافت نشد." }, { status: 404, headers: noStore });
+
+  const resultingPublic = typeof update.is_public === "boolean" ? update.is_public : currentEvent.is_public;
+  const resultingStatus = typeof update.status === "string" ? update.status : currentEvent.status;
+  if (update.registration_open === true && (!resultingPublic || resultingStatus !== "scheduled" || Date.parse(currentEvent.event_date) <= Date.now())) {
+    return NextResponse.json({ error: "ثبت‌نام فقط برای رویداد منتشرشده، زمان‌بندی‌شده و آینده قابل فعال‌سازی است." }, { status: 400, headers: noStore });
   }
 
   const { data, error } = await context.supabase.from("sports_events")
