@@ -1041,3 +1041,15 @@ Supabase Security Advisor reports:
 7. Auth leaked-password protection remains a separately approved dashboard configuration task.
 
 No live DDL, DML, ACL, policy, Auth, Storage, migration or application change was performed for this audit.
+
+### Application-route and encrypted-RPC parity check
+
+Read-only inspection of the current branch's member/specialist routes found:
+- `app/api/sports/members/[memberId]/private/route.ts` calls `get_sports_member_private_envelope` and `upsert_sports_member_private_envelope`; it requires owner/admin membership, uses `Cache-Control: private, no-store`, validates member UUID and payload, and performs Node.js AES-256-GCM encryption/decryption.
+- `app/api/sports/specialists/route.ts` and `app/api/sports/specialists/[memberId]/route.ts` call `create_sports_specialist_encrypted` and `update_sports_specialist_encrypted`; they validate role, payload shape, and specialist type before submitting encrypted envelopes.
+- `app/api/sports/members/route.ts` explicitly rejects plaintext `phone` and `birth_date` in the general member-creation payload. It reads/writes `membership_number` in the general member directory for roles with `members:read/create`; keep that field's role exposure under the privacy/capability review.
+- The four route RPC names above were checked against the live `public.pg_proc` catalog: **none of the four functions currently exists in the live database**. Their defining migrations are among the eleven repository-only candidates. Consequently, the encrypted member-private and specialist create/update routes are not proven runtime-operational against the current live database; expected behavior is an RPC-not-found failure until the ordered migration chain is safely reconciled and applied through a separately approved release.
+- No direct application route reading `sports_specialist_profile_history` was found in the four inspected member/specialist route files. This limited inspection is not a repository-wide proof that no consumer exists; complete code-search and route-consumer inventory remains required.
+
+This route inspection does not reduce the confirmed historical-snapshot privacy gap: the direct table grants and two legacy snapshots remain present in live catalog evidence.
+
