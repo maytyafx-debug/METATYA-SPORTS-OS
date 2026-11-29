@@ -1,0 +1,199 @@
+-- Event registration workflow: tenant-scoped, member-linked, capacity-safe.
+-- Additive only. Never run against live until isolated replay and owner approval pass.
+BEGIN;
+
+ALTER TABLE public.sports_events
+  ADD COLUMN IF NOT EXISTS registration_open boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS registration_deadline timestamptz,
+  ADD COLUMN IF NOT EXISTS max_participants integer;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'sports_events_max_participants_check'
+      AND conrelid = 'public.sports_events'::regclass
+  ) THEN
+    ALTER TABLE public.sports_events
+      ADD CONSTRAINT sports_events_max_participants_check
+      CHECK (max_participants IS NULL OR max_participants > 0);
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.sports_event_registrations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.sports_tenants(id) ON DELETE CASCADE,
+  event_id uuid NOT NULL,
+  member_id uuid NOT NULL,
+  submitted_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  status text NOT NULL DEFAULT 'submitted'
+    CHECK (status IN ('submitted','approved','rejected','withdrawn')),
+  applicant_note text CHECK (applicant_note IS NULL OR length(applicant_note) <= 1000),
+  decision_note text CHECK (decision_note IS NULL OR length(decision_note) <= 1000),
+  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT sports_event_registrations_event_fk
+    FOREIGN KEY (event_id, tenant_id)
+    REFERENCES public.sports_events(id, tenant_id) ON DELETE CASCADE,
+  CONSTRAINT sports_event_registrations_member_fk
+    FOREIGN KEY (member_id, tenant_id)
+    REFERENCES public.sports_members(id, tenant_id) ON DELETE CASCADE,
+  UNIQUE (id, tenant_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS sports_event_registrations_active_member_unique
+  ON public.sports_event_registrations(event_id, member_id)
+  WHERE status <> 'withdrawn';
+CREATE INDEX IF NOT EXISTS sports_event_registrations_tenant_event_status_idx
+  ON public.sports_event_registrations(tenant_id, event_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS sports_event_registrations_member_history_idx
+  ON public.sports_event_registrations(tenant_id, member_id, created_at DESC);
+
+CREATE OR REPLACE FUNCTION public.enforce_sports_event_registration_capacity()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_event public.sports_events%ROWTYPE;
+  v_count integer;
+BEGIN
+  SELECT * INTO v_event
+  FROM public.sports_events
+  WHERE id = NEW.event_id AND tenant_id = NEW.tenant_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'event not found for tenant' USING ERRCODE = '23503';
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NOT v_event.is_public OR v_event.status <> 'scheduled' OR NOT v_event.registration_open THEN
+      RAISE EXCEPTION 'event registration is not open' USING ERRCODE = '23514';
+    END IF;
+    IF v_event.event_date <= now() THEN
+      RAISE EXCEPTION 'event registration has closed' USING ERRCODE = '23514';
+    END IF;
+    IF v_event.registration_deadline IS NOT NULL AND v_event.registration_deadline <= now() THEN
+      RAISE EXCEPTION 'event registration deadline has passed' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  IF NEW.status IN ('submitted','approved') AND
+     (TG_OP = 'INSERT' OR OLD.status NOT IN ('submitted','approved')) THEN
+    SELECT count(*) INTO v_count
+    FROM public.sports_event_registrations r
+    WHERE r.event_id = NEW.event_id
+      AND r.tenant_id = NEW.tenant_id
+      AND r.status IN ('submitted','approved')
+      AND (TG_OP = 'INSERT' OR r.id <> NEW.id);
+
+    IF v_event.max_participants IS NOT NULL AND v_count >= v_event.max_participants THEN
+      RAISE EXCEPTION 'event capacity has been reached' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  NEW.updated_at := now();
+  IF NEW.status IN ('approved','rejected') AND
+     (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status) THEN
+    NEW.reviewed_at := now();
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sports_event_registration_capacity_guard
+  ON public.sports_event_registrations;
+CREATE TRIGGER sports_event_registration_capacity_guard
+BEFORE INSERT OR UPDATE OF status
+ON public.sports_event_registrations
+FOR EACH ROW EXECUTE FUNCTION public.enforce_sports_event_registration_capacity();
+
+ALTER TABLE public.sports_event_registrations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sports_event_registrations FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS sports_event_registrations_select_self_or_official
+  ON public.sports_event_registrations;
+CREATE POLICY sports_event_registrations_select_self_or_official
+ON public.sports_event_registrations
+FOR SELECT TO authenticated
+USING (
+  submitted_by = (SELECT auth.uid())
+  OR EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships m
+    WHERE m.tenant_id = sports_event_registrations.tenant_id
+      AND m.user_id = (SELECT auth.uid())
+      AND m.status = 'active'
+      AND m.role IN ('owner','admin','referee')
+  )
+);
+
+DROP POLICY IF EXISTS sports_event_registrations_insert_linked_member
+  ON public.sports_event_registrations;
+CREATE POLICY sports_event_registrations_insert_linked_member
+ON public.sports_event_registrations
+FOR INSERT TO authenticated
+WITH CHECK (
+  submitted_by = (SELECT auth.uid())
+  AND status = 'submitted'
+  AND reviewed_by IS NULL
+  AND reviewed_at IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM public.sports_member_accounts a
+    JOIN public.sports_members m
+      ON m.id = a.member_id AND m.tenant_id = a.tenant_id
+    JOIN public.sports_tenant_memberships tm
+      ON tm.tenant_id = a.tenant_id AND tm.user_id = a.user_id
+    WHERE a.tenant_id = sports_event_registrations.tenant_id
+      AND a.member_id = sports_event_registrations.member_id
+      AND a.user_id = (SELECT auth.uid())
+      AND m.status = 'active'
+      AND tm.status = 'active'
+      AND tm.role = 'member'
+  )
+);
+
+DROP POLICY IF EXISTS sports_event_registrations_review_admin
+  ON public.sports_event_registrations;
+CREATE POLICY sports_event_registrations_review_admin
+ON public.sports_event_registrations
+FOR UPDATE TO authenticated
+USING (EXISTS (
+  SELECT 1 FROM public.sports_tenant_memberships m
+  WHERE m.tenant_id = sports_event_registrations.tenant_id
+    AND m.user_id = (SELECT auth.uid())
+    AND m.status = 'active'
+    AND m.role IN ('owner','admin')
+))
+WITH CHECK (EXISTS (
+  SELECT 1 FROM public.sports_tenant_memberships m
+  WHERE m.tenant_id = sports_event_registrations.tenant_id
+    AND m.user_id = (SELECT auth.uid())
+    AND m.status = 'active'
+    AND m.role IN ('owner','admin')
+));
+
+DROP POLICY IF EXISTS sports_event_registrations_withdraw_self
+  ON public.sports_event_registrations;
+CREATE POLICY sports_event_registrations_withdraw_self
+ON public.sports_event_registrations
+FOR UPDATE TO authenticated
+USING (
+  submitted_by = (SELECT auth.uid())
+  AND status = 'submitted'
+)
+WITH CHECK (
+  submitted_by = (SELECT auth.uid())
+  AND status = 'withdrawn'
+  AND reviewed_by IS NULL
+  AND reviewed_at IS NULL
+);
+
+REVOKE ALL ON public.sports_event_registrations FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.sports_event_registrations TO authenticated;
+
+COMMIT;
