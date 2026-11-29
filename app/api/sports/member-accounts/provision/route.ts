@@ -90,6 +90,29 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Reconcile the identity-to-member link after membership is safely present.
+  // A conflicting pre-existing user link is never overwritten.
+  const { data: existingUserLink, error: userLinkReadError } = await admin.from("sports_member_accounts")
+    .select("id,member_id,user_id").eq("tenant_id", context.tenantId).eq("user_id", userId).maybeSingle();
+  if (userLinkReadError) {
+    return NextResponse.json({ user_id: userId, state: "needs_review", error: "دعوت و عضویت ثبت شد اما بررسی اتصال حساب ناموفق بود؛ وضعیت نیازمند بررسی است." }, { status: 202, headers: noStore });
+  }
+  if (existingUserLink && existingUserLink.member_id !== memberId) {
+    return NextResponse.json({ user_id: userId, state: "needs_review", error: "این حساب قبلاً به پرونده دیگری در همین سازمان متصل شده است؛ اتصال تغییر نکرد." }, { status: 409, headers: noStore });
+  }
+
+  if (!existingUserLink) {
+    const { error: linkInsertError } = await admin.from("sports_member_accounts").insert({
+      tenant_id: context.tenantId,
+      member_id: memberId,
+      user_id: userId,
+      linked_by: context.user.id,
+    });
+    if (linkInsertError) {
+      return NextResponse.json({ user_id: userId, state: "needs_review", error: "دعوت و عضویت ثبت شد اما اتصال پرونده کامل نشد؛ از ارسال دعوت تکراری خودداری و وضعیت را بررسی کنید." }, { status: 202, headers: noStore });
+    }
+  }
+
   return NextResponse.json({
     user_id: userId,
     state: "invited",
