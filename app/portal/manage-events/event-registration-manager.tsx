@@ -14,6 +14,7 @@ export default function EventRegistrationManager() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [canManage, setCanManage] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -22,6 +23,7 @@ export default function EventRegistrationManager() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "دریافت رویدادها ناموفق بود.");
       const rows: EventRow[] = payload.events ?? [];
+      setCanManage(payload.can_manage === true);
       setEvents(rows);
       setCapacity(Object.fromEntries(rows.map((event) => [event.id, event.max_participants == null ? "" : String(event.max_participants)])));
       setDeadlines(Object.fromEntries(rows.map((event) => [event.id, event.registration_deadline ? new Date(event.registration_deadline).toISOString().slice(0, 16) : ""])));
@@ -50,6 +52,7 @@ export default function EventRegistrationManager() {
   }
 
   if (loading) return <p className="public-empty-state">در حال دریافت رویدادها…</p>;
+  if (!canManage) return <p className="public-empty-state">این بخش فقط برای مدیران دارای مجوز مدیریت رویداد فعال است.</p>;
   return (
     <div className="public-feed-list">
       {message && <p className="public-feed-card" role="status">{message}</p>}
