@@ -62,6 +62,18 @@ begin
     if p_profile - array['code','gender','county','status']::text[] <> '{}'::jsonb then
       raise exception 'Unsupported athlete profile field' using errcode = '22023';
     end if;
+    if coalesce(jsonb_typeof(p_profile->'code'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'gender'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'county'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'status'),'null') not in ('string','null')
+       or length(coalesce(p_profile->>'code','')) > 150
+       or length(coalesce(p_profile->>'county','')) > 150
+       or (nullif(p_profile->>'gender','') is not null
+           and p_profile->>'gender' not in ('female','male','unspecified'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid athlete profile values' using errcode = '22023';
+    end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
     update public.sports_athlete_profiles
@@ -73,6 +85,226 @@ begin
   elsif p_kind = 'coach' then
     if p_profile - array['code','specialty','grade','valid_until','status']::text[] <> '{}'::jsonb then
       raise exception 'Unsupported coach profile field' using errcode = '22023';
+    end if;
+    if coalesce(jsonb_typeof(p_profile->'code'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'specialty'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'grade'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'status'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'valid_until'),'null') not in ('string','null')
+       or length(coalesce(p_profile->>'code','')) > 150
+       or length(coalesce(p_profile->>'specialty','')) > 150
+       or length(coalesce(p_profile->>'grade','')) > 150
+       or (nullif(p_profile->>'valid_until','') is not null
+           and (p_profile->>'valid_until' !~ '^\\d{4}-\\d{2}-\\d{2}
+    v_status := coalesce(nullif(p_profile->>'status',''), 'active');
+    v_code := nullif(trim(p_profile->>'code'), '');
+    update public.sports_coach_profiles
+       set coach_code=v_code, specialty=nullif(trim(p_profile->>'specialty'),''),
+           coaching_grade=nullif(trim(p_profile->>'grade'),''),
+           certificate_valid_until=nullif(p_profile->>'valid_until','')::date,
+           professional_status=v_status
+     where member_id=p_member_id and tenant_id=p_tenant_id
+     returning id into v_profile_id;
+  else
+    if p_profile - array['code','grade','permitted_sports','valid_until','status']::text[] <> '{}'::jsonb then
+      raise exception 'Unsupported referee profile field' using errcode = '22023';
+    end if;
+    if coalesce(jsonb_typeof(p_profile->'code'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'grade'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'status'),'null') not in ('string','null')
+       or coalesce(jsonb_typeof(p_profile->'valid_until'),'null') not in ('string','null')
+       or length(coalesce(p_profile->>'code','')) > 150
+       or length(coalesce(p_profile->>'grade','')) > 150
+       or (nullif(p_profile->>'valid_until','') is not null
+           and (p_profile->>'valid_until' !~ '^\\d{4}-\\d{2}-\\d{2}
+    if p_profile ? 'permitted_sports' and (
+      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
+      or exists (
+        select 1 from jsonb_array_elements(p_profile->'permitted_sports') item
+        where jsonb_typeof(item) <> 'string'
+      )
+    ) then
+      raise exception 'permitted_sports must be an array of strings' using errcode = '22023';
+    end if;
+    v_status := coalesce(nullif(p_profile->>'status',''), 'active');
+    v_code := nullif(trim(p_profile->>'code'), '');
+    update public.sports_referee_profiles
+       set referee_code=v_code, referee_grade=nullif(trim(p_profile->>'grade'),''),
+           permitted_sports=coalesce(array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))), '{}'),
+           card_valid_until=nullif(p_profile->>'valid_until','')::date,
+           activity_status=v_status
+     where member_id=p_member_id and tenant_id=p_tenant_id
+     returning id into v_profile_id;
+  end if;
+
+  if v_profile_id is null then
+    raise exception 'Specialist profile not found for member and tenant' using errcode = 'P0002';
+  end if;
+
+  insert into private.sports_member_private
+    (member_id, tenant_id, encrypted_payload, nonce, auth_tag, key_version, encryption_algorithm)
+  values
+    (p_member_id, p_tenant_id, p_encrypted_payload, p_nonce, p_auth_tag, p_key_version, p_encryption_algorithm)
+  on conflict (member_id, tenant_id) do update
+    set encrypted_payload=excluded.encrypted_payload,
+        nonce=excluded.nonce,
+        auth_tag=excluded.auth_tag,
+        key_version=excluded.key_version,
+        encryption_algorithm=excluded.encryption_algorithm,
+        updated_at=now();
+
+  return query select p_member_id, v_profile_id, p_kind;
+end;
+$$;
+
+alter function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text) owner to postgres;
+revoke all on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  to authenticated;
+comment on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  is 'Atomically updates a tenant specialist and replaces only its AES-256-GCM encrypted private envelope; accepts no plaintext private fields.';
+
+commit;
+
+                or to_char((p_profile->>'valid_until')::date,'YYYY-MM-DD') <> p_profile->>'valid_until'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid coach profile values' using errcode = '22023';
+    end if;
+    v_status := coalesce(nullif(p_profile->>'status',''), 'active');
+    v_code := nullif(trim(p_profile->>'code'), '');
+    update public.sports_coach_profiles
+       set coach_code=v_code, specialty=nullif(trim(p_profile->>'specialty'),''),
+           coaching_grade=nullif(trim(p_profile->>'grade'),''),
+           certificate_valid_until=nullif(p_profile->>'valid_until','')::date,
+           professional_status=v_status
+     where member_id=p_member_id and tenant_id=p_tenant_id
+     returning id into v_profile_id;
+  else
+    if p_profile - array['code','grade','permitted_sports','valid_until','status']::text[] <> '{}'::jsonb then
+      raise exception 'Unsupported referee profile field' using errcode = '22023';
+    end if;
+    if p_profile ? 'permitted_sports' and (
+      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
+      or exists (
+        select 1 from jsonb_array_elements(p_profile->'permitted_sports') item
+        where jsonb_typeof(item) <> 'string'
+      )
+    ) then
+      raise exception 'permitted_sports must be an array of strings' using errcode = '22023';
+    end if;
+    v_status := coalesce(nullif(p_profile->>'status',''), 'active');
+    v_code := nullif(trim(p_profile->>'code'), '');
+    update public.sports_referee_profiles
+       set referee_code=v_code, referee_grade=nullif(trim(p_profile->>'grade'),''),
+           permitted_sports=coalesce(array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))), '{}'),
+           card_valid_until=nullif(p_profile->>'valid_until','')::date,
+           activity_status=v_status
+     where member_id=p_member_id and tenant_id=p_tenant_id
+     returning id into v_profile_id;
+  end if;
+
+  if v_profile_id is null then
+    raise exception 'Specialist profile not found for member and tenant' using errcode = 'P0002';
+  end if;
+
+  insert into private.sports_member_private
+    (member_id, tenant_id, encrypted_payload, nonce, auth_tag, key_version, encryption_algorithm)
+  values
+    (p_member_id, p_tenant_id, p_encrypted_payload, p_nonce, p_auth_tag, p_key_version, p_encryption_algorithm)
+  on conflict (member_id, tenant_id) do update
+    set encrypted_payload=excluded.encrypted_payload,
+        nonce=excluded.nonce,
+        auth_tag=excluded.auth_tag,
+        key_version=excluded.key_version,
+        encryption_algorithm=excluded.encryption_algorithm,
+        updated_at=now();
+
+  return query select p_member_id, v_profile_id, p_kind;
+end;
+$$;
+
+alter function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text) owner to postgres;
+revoke all on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  to authenticated;
+comment on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  is 'Atomically updates a tenant specialist and replaces only its AES-256-GCM encrypted private envelope; accepts no plaintext private fields.';
+
+commit;
+
+                or to_char((p_profile->>'valid_until')::date,'YYYY-MM-DD') <> p_profile->>'valid_until'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid referee profile values' using errcode = '22023';
+    end if;
+    if p_profile ? 'permitted_sports' and (
+      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
+      or jsonb_array_length(p_profile->'permitted_sports') > 30
+      or exists (
+        select 1 from jsonb_array_elements(p_profile->'permitted_sports') as e(item)
+        where jsonb_typeof(e.item) <> 'string'
+           or length(e.item #>> '{}') not between 1 and 100
+      )
+    ) then
+      raise exception 'permitted_sports must contain at most 30 strings of 1-100 characters' using errcode = '22023';
+    end if;
+    if p_profile ? 'permitted_sports' and (
+      jsonb_typeof(p_profile->'permitted_sports') <> 'array'
+      or exists (
+        select 1 from jsonb_array_elements(p_profile->'permitted_sports') item
+        where jsonb_typeof(item) <> 'string'
+      )
+    ) then
+      raise exception 'permitted_sports must be an array of strings' using errcode = '22023';
+    end if;
+    v_status := coalesce(nullif(p_profile->>'status',''), 'active');
+    v_code := nullif(trim(p_profile->>'code'), '');
+    update public.sports_referee_profiles
+       set referee_code=v_code, referee_grade=nullif(trim(p_profile->>'grade'),''),
+           permitted_sports=coalesce(array(select jsonb_array_elements_text(coalesce(p_profile->'permitted_sports','[]'::jsonb))), '{}'),
+           card_valid_until=nullif(p_profile->>'valid_until','')::date,
+           activity_status=v_status
+     where member_id=p_member_id and tenant_id=p_tenant_id
+     returning id into v_profile_id;
+  end if;
+
+  if v_profile_id is null then
+    raise exception 'Specialist profile not found for member and tenant' using errcode = 'P0002';
+  end if;
+
+  insert into private.sports_member_private
+    (member_id, tenant_id, encrypted_payload, nonce, auth_tag, key_version, encryption_algorithm)
+  values
+    (p_member_id, p_tenant_id, p_encrypted_payload, p_nonce, p_auth_tag, p_key_version, p_encryption_algorithm)
+  on conflict (member_id, tenant_id) do update
+    set encrypted_payload=excluded.encrypted_payload,
+        nonce=excluded.nonce,
+        auth_tag=excluded.auth_tag,
+        key_version=excluded.key_version,
+        encryption_algorithm=excluded.encryption_algorithm,
+        updated_at=now();
+
+  return query select p_member_id, v_profile_id, p_kind;
+end;
+$$;
+
+alter function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text) owner to postgres;
+revoke all on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  to authenticated;
+comment on function public.update_sports_specialist_encrypted(uuid,uuid,text,text,text,jsonb,bytea,bytea,bytea,smallint,text)
+  is 'Atomically updates a tenant specialist and replaces only its AES-256-GCM encrypted private envelope; accepts no plaintext private fields.';
+
+commit;
+
+                or to_char((p_profile->>'valid_until')::date,'YYYY-MM-DD') <> p_profile->>'valid_until'))
+       or coalesce(nullif(p_profile->>'status',''),'active')
+           not in ('pending','active','inactive','suspended','expired') then
+      raise exception 'Invalid coach profile values' using errcode = '22023';
     end if;
     v_status := coalesce(nullif(p_profile->>'status',''), 'active');
     v_code := nullif(trim(p_profile->>'code'), '');
