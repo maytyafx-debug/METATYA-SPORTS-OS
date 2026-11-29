@@ -27,3 +27,7 @@ export const canCreateEvent = (role: string) => hasTenantCapability(role, "event
 export const canReadResults = (role: string) => hasTenantCapability(role, "results:read");
 export const canCreateResult = (role: string) => hasTenantCapability(role, "results:create");
 export const canManageMemberships = (role: string) => hasTenantCapability(role, "memberships:manage");
+
+// Roster and team-directory reads are limited to operational tenant roles.
+export const canReadVolleyballOperations = (role: string) =>
+  ["owner", "admin", "referee", "coach", "staff"].includes(role);

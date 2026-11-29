@@ -2,9 +2,10 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, security/parallel-hardening-prep-20261126]
   pull_request:
     branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +13,7 @@ permissions:
 jobs:
   migration-replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
@@ -32,39 +33,106 @@ jobs:
       PGDATABASE: sports_replay
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare diagnostic log directory
+        run: mkdir -p .ci-diagnostics
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Bootstrap Supabase-compatible test roles and schemas
-        run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-bootstrap.sql
-      - name: Replay historical chain and proposed migrations
         shell: bash
         run: |
-          set -euo pipefail
-          for file in supabase/migrations/*.sql; do
-            if [[ "$(basename "$file")" == 20261119105357_* ]]; then
-              psql -v ON_ERROR_STOP=1 -f tests/migration-replay-history-bridge.sql
-            fi
-            if [[ "$(basename "$file")" == 20261119120000_* ]]; then
-              psql -v ON_ERROR_STOP=1 -f tests/migration-replay-pre-security-seed.sql
-            fi
-            echo "Applying $file"
-            psql -v ON_ERROR_STOP=1 -f "$file"
-          done
+          set -o pipefail
+          { sudo apt-get update && sudo apt-get install -y postgresql-client; } 2>&1 | tee .ci-diagnostics/postgres-client-install.log
+      - name: Bootstrap Supabase-compatible test roles and schemas
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/migration-replay-bootstrap.sql 2>&1 | tee .ci-diagnostics/bootstrap.log
+      - name: Replay historical chain and forward migrations
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          {
+            for file in supabase/migrations/*.sql; do
+              if [[ "$(basename "$file")" == 20261119105357_* ]]; then
+                echo "Applying replay bridge before $file"
+                psql -v ON_ERROR_STOP=1 -f tests/migration-replay-history-bridge.sql
+              fi
+              if [[ "$(basename "$file")" == 20261119120000_* ]]; then
+                echo "Applying pre-security fixture before $file"
+                psql -v ON_ERROR_STOP=1 -f tests/migration-replay-pre-security-seed.sql
+              fi
+              echo "Applying $file"
+              psql -v ON_ERROR_STOP=1 -f "$file"
+            done
+          } 2>&1 | tee .ci-diagnostics/migration-replay.log
       - name: Create synthetic specialist ACL fixture for source-recovery gap
-        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-fixture.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-fixture.sql 2>&1 | tee .ci-diagnostics/specialist-fixture.log
       - name: Apply isolated specialist privilege hardening proposal
-        run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/security_privilege_hardening_v1.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/proposals/security_privilege_hardening_v1.sql 2>&1 | tee .ci-diagnostics/specialist-hardening.log
       - name: Verify specialist privilege boundaries
-        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-assertions.sql 2>&1 | tee .ci-diagnostics/specialist-assertions.log
+      - name: Verify member history and encrypted private sidecar
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/member-private-history-hardening-assertions.sql 2>&1 | tee .ci-diagnostics/member-private-history-assertions.log
+      - name: Verify authenticated encrypted member-private RPC integration
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/member-private-rpc-integration.sql 2>&1 | tee .ci-diagnostics/member-private-rpc-integration.log
+      - name: Verify atomic encrypted specialist creation
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/member-private-specialist-create-integration.sql 2>&1 | tee .ci-diagnostics/member-private-specialist-create.log
+      - name: Verify specialist private-column and history ACLs
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/member-private-specialist-column-acl-assertions.sql 2>&1 | tee .ci-diagnostics/member-private-specialist-column-acl.log
       - name: Verify privacy, tenant isolation and member history
-        run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql 2>&1 | tee .ci-diagnostics/security-assertions.log
       - name: Verify public facility publication, inquiry privacy and RPC gates
-        run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql 2>&1 | tee .ci-diagnostics/public-facility-assertions.log
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
-        run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql 2>&1 | tee .ci-diagnostics/volleyball-assertions.log
       - name: Verify Hall of Fame schema access controls
-        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql 2>&1 | tee .ci-diagnostics/hall-of-fame-assertions.log
       - name: Verify tenant hierarchy and cycle prevention
-        run: psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql 2>&1 | tee .ci-diagnostics/tenant-hierarchy-assertions.log
       - name: Verify foreign-key covering indexes
-        run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql 2>&1 | tee .ci-diagnostics/foreign-key-index-assertions.log
+      - name: Upload migration replay diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-replay-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .ci-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { hasTenantCapability } from "@/lib/tenancy/permissions";
+import { hasTenantCapability, canReadVolleyballOperations } from "@/lib/tenancy/permissions";
 
 export async function GET(req: NextRequest) {
   const c = await resolveTenant(req);
   if (!c.ok) return NextResponse.json({ error: c.error }, { status: c.status });
+  if (!canReadVolleyballOperations(c.role)) return NextResponse.json({ error: "اجازه مشاهده فهرست عملیاتی والیبال را ندارید." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   const { data, error } = await c.supabase.from("sports_volleyball_teams")
     .select("id,name,gender,age_group,category,season,home_venue,status,created_at")
     .eq("tenant_id", c.tenantId).order("created_at", { ascending: false });

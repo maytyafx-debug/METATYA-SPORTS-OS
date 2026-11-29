@@ -38,13 +38,13 @@ The nine tables below are the agreed core design direction. They are not yet pre
 
 ### 3.1 `sports_competitions`
 
-**Purpose:** Competition-specific configuration attached to an existing event.
+**Purpose:** Competition-specific configuration that may optionally be attached to an existing event. Standalone competitions are valid.
 
 | Column | Proposed type | Nullability | Notes |
 |---|---|---|---|
 | id | uuid | NOT NULL | Primary key |
 | tenant_id | uuid | NOT NULL | Tenant ownership |
-| event_id | uuid | NOT NULL | References existing event in same tenant |
+| event_id | uuid | NULL | Optional reference to an existing event in the same tenant |
 | competition_code | varchar(50) | NOT NULL | Tenant-scoped unique code |
 | format_code | varchar(40) | NOT NULL | Validated competition format |
 | ruleset_code | varchar(80) | NOT NULL | Ruleset identifier |
@@ -59,7 +59,8 @@ The nine tables below are the agreed core design direction. They are not yet pre
 
 **Constraints and indexes**
 - PK `(id)`;
-- FK `(event_id, tenant_id)` → `sports_events(id, tenant_id)`;
+- Optional FK `(event_id, tenant_id)` → `sports_events(id, tenant_id)`; when `event_id` is null the competition is standalone.
+- One event may have zero or many competitions; each competition may reference at most one event.
 - UNIQUE `(id, tenant_id)` to support tenant-aware references;
 - UNIQUE `(tenant_id, competition_code)`;
 - CHECK ruleset version is positive;
@@ -435,7 +436,7 @@ The role matrix must be mapped to the current DB roles and permission helpers be
 ## 10. Open decisions required before executable DDL
 
 1. Include or defer the three optional supporting tables.
-2. Confirm whether a competition maps to exactly one existing event or may group multiple events.
+2. Competition-to-event cardinality is one optional parent event per competition; one event may have multiple competitions. Confirm standalone competition public presentation and calendar/reporting policy.
 3. Choose canonical official identity model.
 4. Decide exact compatibility mapping to `sports_results`.
 5. Confirm facility table/key and scheduling resource model.

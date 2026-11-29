@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
@@ -11,6 +11,8 @@ type EventRow = { id: string; title: string; event_date: string };
 const statusLabel: Record<string, string> = { active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده", pending: "در انتظار بررسی" };
 
 export default function TalentDevelopmentPage() {
+  const tenantRequestId = useRef(0);
+  const activeTenantId = useRef("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
@@ -21,6 +23,7 @@ export default function TalentDevelopmentPage() {
 
   const load = useCallback(async (id: string) => {
     if (!id) return;
+    const requestId = ++tenantRequestId.current;
     setLoading(true);
     setMessage("");
     try {
@@ -35,13 +38,16 @@ export default function TalentDevelopmentPage() {
         if (!response.ok) throw new Error(data.error || "دریافت داده‌های استعدادیابی ناموفق بود.");
         return data;
       }));
+      if (requestId !== tenantRequestId.current || id !== activeTenantId.current) return;
       setMembers(payloads[0].members ?? []);
       setResults(payloads[1].results ?? []);
       setEvents(payloads[2].events ?? []);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+      if (requestId === tenantRequestId.current && id === activeTenantId.current) {
+        setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === tenantRequestId.current && id === activeTenantId.current) setLoading(false);
     }
   }, []);
 
@@ -60,7 +66,7 @@ export default function TalentDevelopmentPage() {
         if (!rows.length) throw new Error("حساب شما به سازمان فعالی متصل نیست.");
         if (active) {
           setMemberships(rows);
-          if (rows.length === 1) setTenantId(rows[0].tenant_id);
+          if (rows.length === 1) { activeTenantId.current = rows[0].tenant_id; setTenantId(rows[0].tenant_id); }
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "بررسی دسترسی ناموفق بود.");
@@ -72,7 +78,19 @@ export default function TalentDevelopmentPage() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { if (tenantId) void load(tenantId); }, [tenantId, load]);
+  useEffect(() => {
+    activeTenantId.current = tenantId;
+    if (!tenantId) {
+      tenantRequestId.current += 1;
+      setMembers([]);
+      setResults([]);
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
+    void load(tenantId);
+    return () => { tenantRequestId.current += 1; };
+  }, [tenantId, load]);
 
   const eventNames = useMemo(() => new Map(events.map((event) => [event.id, event.title])), [events]);
   const summaries = useMemo(() => {
@@ -97,7 +115,7 @@ export default function TalentDevelopmentPage() {
         <div><span className="eyebrow">ATHLETE DEVELOPMENT INTELLIGENCE</span><h1>داشبورد استعدادیابی و مسیر رشد</h1><p>نمایش داده‌های واقعی پرونده ورزشکاران و سوابق مسابقات سازمان فعال.</p></div>
         <Link href="/" className="button button-quiet">بازگشت به مدیریت</Link>
       </header>
-      {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id} — {item.role}</option>)}</select></label>}
+      {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { tenantRequestId.current += 1; activeTenantId.current = event.target.value; setMembers([]); setResults([]); setEvents([]); setLoading(Boolean(event.target.value)); setMessage(""); setTenantId(event.target.value); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id} — {item.role}</option>)}</select></label>}
       {message && <div className="notice" role="status">{message}</div>}
       {tenantId && <>
         <section className="stats-grid">

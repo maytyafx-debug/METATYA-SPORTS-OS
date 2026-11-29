@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { hasExpectedHallOfFameFileSignature } from "@/lib/sports/hall-of-fame-upload";
 
 
 export const runtime = "nodejs";
@@ -35,9 +36,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!hasExpectedHallOfFameFileSignature(bytes, file.type)) {
+      return NextResponse.json({ error: "محتوای فایل با قالب اعلام‌شده مطابقت ندارد." }, { status: 415 });
+    }
     const admin = context.supabase;
     const path = context.tenantId + "/hall-of-fame/" + crypto.randomUUID() + "." + extension;
-    const { error } = await admin.storage.from("sports-honors").upload(path, await file.arrayBuffer(), {
+    const { error } = await admin.storage.from("sports-honors").upload(path, bytes, {
       contentType: file.type,
       cacheControl: "3600",
       upsert: false,

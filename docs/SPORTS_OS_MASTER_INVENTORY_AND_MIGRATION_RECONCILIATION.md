@@ -717,3 +717,339 @@ For the current unified branch head `68efb18ef4dac67d9bc0aa9aceeb1a12a588fcb1`:
 - Netlify reports no deployment error; one Next.js server handler and one edge function are present.
 - Browser inspection remains unverified because the web inspection service cannot access this Netlify host. The preview owner can open the link for manual smoke testing.
 - No merge or Production deployment has occurred.
+
+---
+
+# 15. Unified execution baseline and gap register — 2026-11-29
+
+**Authority:** This addendum is the current consolidated execution baseline for the product. It supersedes older point-in-time status statements in this file wherever dates, branch state, migration counts, or implementation evidence differ. Earlier snapshots remain historical evidence and must not be read as current runtime proof.
+
+**Repository:** `maytyafx-debug/METATYA-SPORTS-OS`  
+**Working branch:** `security/parallel-hardening-prep-20261126`  
+**Canonical review:** PR #37 — open, Draft, unmerged  
+**Latest recorded branch commit before this addendum:** `ee5cd8e8fdf6a7f4de025a75de251c6bcf385c47`  
+**Execution mode:** documentation consolidation only; no production mutation, merge, or deployment.
+
+## 15.1 Consolidation rule — one source of truth per domain
+
+This update consolidates the existing master inventory, end-to-end audit, dependency graph, migration sequence, live schema observations, and the newer shared operational contracts. It does not create another product inventory or duplicate domain specifications.
+
+Use this file for:
+- current product-level status and cross-domain gaps;
+- implementation order and release gates;
+- the distinction between live, repository, proposed, and unverified facts;
+- ownership of follow-up work and the evidence required to close it.
+
+Use the domain contracts listed below for detailed invariants. If a domain contract conflicts with an older proposal, the newer explicit reconciliation in §15.3 governs. No document alone authorizes executable changes.
+
+## 15.2 Evidence vocabulary
+
+Every capability must be tracked in separate dimensions; one dimension must never imply another:
+
+1. **Requirement accepted** — product scope or policy has been approved.
+2. **Designed** — a written contract or data model exists.
+3. **Repository implemented** — code/migration/test source exists on a named branch.
+4. **Database present** — exact object is verified in the live catalog or a disposable test database; identify which.
+5. **Security enforced** — API authorization, RLS/grants, tenant isolation and privacy controls are verified together.
+6. **Test executed** — named test ran against a stated commit and environment with recorded result.
+7. **Runtime accepted** — browser/API workflows passed in a controlled staging environment.
+8. **Operationally released** — separately authorized deployment and operational acceptance are evidenced.
+
+Terms such as “complete”, “working”, “secure”, “tested”, and “ready” must identify the dimension and evidence. A source file, migration, mock screen, test file, successful deploy, or green unrelated workflow is not proof of end-to-end operation.
+
+## 15.3 Canonical domain decisions now governing implementation
+
+The following branch documents have been reviewed as one dependency set. Their detailed rules remain in their respective contracts; this section records their cross-domain consequences and resolves older conflicts.
+
+| Domain | Current canonical rule | Implementation status |
+|---|---|---|
+| Tenant and member identity | Existing tenant core and `sports_members` remain the shared identity foundation | Live foundation; full security/runtime acceptance remains open |
+| Event | Existing `sports_events` remains the canonical event record | Live; preserve existing API/publication behavior |
+| Legacy member-event result | Existing `sports_results` remains an individual member-event result | Live; do not repurpose for team/match/multi-round results |
+| Competition request | `sports_competition_registrations` is a request/review record, never a participant identity | Proposed; not in live catalog |
+| Approved competition entry | `sports_competition_participants` is the sole canonical approved participant identity | Proposed; not in live catalog |
+| Team competition detail | `sports_competition_teams`, if retained, is only a one-to-one team-detail adapter to a canonical participant | Design reconciliation; not an independent entrant |
+| Team and membership | Shared team and temporal membership are common-core concepts; sport-specific data remains an extension | Proposed; not in live catalog |
+| Schedule | One shared schedule/occurrence model must own schedule time; facility booking is a linked resource reservation, not a competing schedule | Contracted; runtime model not verified |
+| Assignments | Team/competition/match assignments are scoped, temporal authorization grants; authority does not inherit automatically across resources | Contracted; generic tables not in live catalog |
+| Attendance | Attendance is session- and typed-participant-scoped history; registration is not attendance | Contracted; no implementation or live attendance schema established |
+| Notifications | Emit only from committed state through transactional outbox; delivery is at-least-once unless provider idempotency is proven | Contracted; no provider/runtime enablement established |
+| Sport modules | Sport-specific details adapt shared IDs and preserve sport rules; they do not create competing master identities | Adapter/cutover design required |
+
+### Supersession and compatibility
+
+- Canonical competition participant identity is `sports_competition_participants`; do not create `sports_competition_entrants` as a second master.
+- A team-detail row cannot own independent approval, participant identity, or lifecycle.
+- Match, schedule, result and standings consumers must converge on the same canonical participant ID for competition entries.
+- Legacy direct team-entry data must retain its true provenance. Never fabricate a registration, reviewer, approval timestamp, or audit event to satisfy a new schema.
+- Existing `sports_events` and `sports_results` semantics are preserved. Competition matches/results are separate models.
+- `sports_volleyball_match_officials` remains a compatibility source until an explicit lossless adapter contract is approved; do not silently merge its duty/status semantics into generic assignments.
+- The prior migration sequence's generic competition-team proposal is subordinate to the participant source-reconciliation rule above.
+
+### Domain contracts included in this consolidated baseline
+
+- `COMPETITION_PARTICIPANT_IDENTITY_SOURCE_RECONCILIATION_2026-11-28.md`
+- `COMPETITION_ENTRY_CARDINALITY_UNIQUENESS_AND_REENTRY_POLICY_2026-11-29.md`
+- `COMPETITION_PARTICIPANT_LIFECYCLE_AND_IMMUTABLE_HISTORY_CONTRACT_2026-11-29.md`
+- `COMPETITION_REGISTRATION_REVIEW_AND_DISCIPLINARY_AUTHORIZATION_CONTRACT_2026-11-29.md`
+- `TEAM_ASSIGNMENT_AUTHORIZATION_CONTRACT.md`
+- `SHARED_SPORTS_ASSIGNMENT_TEMPORAL_INTEGRITY_DELEGATION_AND_CONFLICT_CONTRACT_2026-11-29.md`
+- `SHARED_SPORTS_SCHEDULING_CAPACITY_AND_RESOURCE_ALLOCATION_CONTRACT_2026-11-29.md`
+- `SHARED_SPORTS_SCHEDULE_CHANGE_CANCELLATION_AND_NOTIFICATION_LIFECYCLE_CONTRACT_2026-11-29.md`
+- `SHARED_SPORTS_PARTICIPANT_REGISTRATION_ATTENDANCE_AND_SESSION_CAPACITY_CONTRACT_2026-11-29.md`
+
+These are design contracts, not claims that the proposed tables, APIs, policies, jobs, or providers exist in the live system.
+
+## 15.4 Current verified baseline and unresolved evidence
+
+### Repository and review state
+
+- PR #37 is the active review surface for this hardening/documentation branch; it is open, Draft and unmerged.
+- The PR file inventory last read back contained 88 changed paths.
+- The attendance contract was committed as `ee5cd8e8fdf6a7f4de025a75de251c6bcf385c47`; its source was fetched back from the working branch.
+- No merge or deployment is authorized by this consolidation.
+- Historical PRs and preview-only branches must not be treated as the current release candidate without a fresh branch/commit comparison.
+
+### Live database — read-only facts available for this baseline
+
+- Supabase project `megbqtoihsuouiaxpifl`, PostgreSQL 17.11, region eu-west-1.
+- The last verified migration ledger contained 49 entries; latest version `20261128051545`.
+- The 2026-11-28 source audit counted 60 repository migration files against 49 live ledger entries. This count is a reconciliation starting point, not permission to apply the 11 unledgered files.
+- The following generic competition/team/match/assignment tables are absent from the live public catalog: `sports_team_assignments`, `sports_competition_assignments`, `sports_teams`, `sports_team_members`, `sports_competitions`, and `sports_matches`.
+- No `sports_volleyball_*` tables were present in the live catalog at the last check.
+- Existing `sports_members`, `sports_events`, and `sports_results` are live. Their current schema and composite tenant references remain governed by the earlier live-schema reconciliation.
+- The helper `private.has_active_tenant_role(uuid,text[])` was not present in the live catalog at the last check. Never assume an unledgered migration creates it.
+- No live DDL, DML, ACL, policy, or migration write has been performed under this work sequence.
+
+### CI, restore and hosting evidence
+
+- The most recent reported GitHub Actions failures stopped before the first workflow step (`steps: null`, no execution logs). They do not prove a source-code test failure, but they also provide no successful test/build/replay evidence.
+- The repository contains test sources, including assignment authorization and privacy contracts; recent execution of those tests is not verified.
+- PostgreSQL 17 restore from the available backup has not been proven. A dump listing is not a restore drill; Storage object completeness also remains unresolved.
+- Required private-data encryption environment variables were not confirmed in the Netlify runtime; a previous environment write attempt returned HTTP 403 and made no change.
+- No current browser E2E acceptance of the unified candidate is recorded.
+- Therefore no claim of production readiness, full security acceptance, successful restore, or complete runtime behavior is permitted.
+
+## 15.5 Integrated gap register — ordered by release risk
+
+| Priority | Workstream | Current state | Required exit evidence | Gate |
+|---|---|---|---|---|
+| P0 | Migration source/ledger reconciliation | Repository and live ledger differ; historical dependencies remain sensitive | Exact source recovery/checksums, per-version catalog diff, dependency map, no fabricated historical SQL | Before any migration plan |
+| P0 | Backup and recovery | Dump exists; PostgreSQL 17 restore and Storage reconciliation unproven | Isolated restore, schema/ledger/row-count checks, Storage object verification, documented recovery result | Before release |
+| P0 | CI and reproducible verification | Recent runner allocation failed before steps; current source tests not proven | Successful quality workflow and full PostgreSQL 17 migration/security replay on exact candidate SHA | Before implementation acceptance |
+| P0 | Private member data | Encryption code/RPC sources exist on branch; key configuration and live migration state are not confirmed | Key-management evidence, source/live schema parity, least-privilege ACL/RLS, authenticated positive/negative integration tests | Before private-data runtime |
+| P0 | Tenant/RBAC enforcement | Tenant core exists; role matrix and route/policy parity are incomplete | Capability matrix covering every route, page, RPC and table; cross-tenant denial tests; stale tenant response tests | Before broad user rollout |
+| P1 | Shared identity and operational schema | Team, competition, assignment and attendance contracts are designed but not live | Complete consumer inventory, approved policy decisions, additive schema design and disposable PG17 replay | After P0 foundations |
+| P1 | Competition lifecycle | Request/participant/entry policy and history contracts are designed | Owner-approved cardinality, re-entry, legacy provenance, review/appeal and publication rules; transactional API tests | Before competition implementation |
+| P1 | Schedule, capacity and attendance | Shared contracts define concurrency and audit invariants; no runtime proof | Canonical session identity, counting unit/reservation point, conflict/locking strategy, idempotency and correction tests | Before sessions go live |
+| P1 | Assignment authorization | Temporal/delegation model is designed; generic live tables absent | Exact resource capabilities, role/capability mapping, conflict policy, assignment-scoped API/RLS parity tests | Before staff actions |
+| P1 | Existing public/facility modules | Some code and database objects exist; E2E and current tenant/consent checks remain incomplete | Public/private field allowlists, publish/unpublish, booking conflict, role/tenant and browser acceptance | Before public launch |
+| P2 | Athlete, coach and referee lifecycle | Member and specialist foundations exist; workflows remain partial | Deduplication, credential validity, profile correction, history, consent and manager workflow | Product completion |
+| P2 | Teams and training programs | Shared model is designed; general operational implementation unverified | Team/group, temporal membership, assignments, session calendar and attendance built on shared core | Product completion |
+| P2 | Finance, dues and receipts | Full tenant-scoped financial workflow not established | Ledger/accounting rules, approvals, reversals, reconciliation, receipt and audit tests | Separate financial acceptance |
+| P2 | Insurance and restricted records | Full workflow not established | Minimal-data model, purpose/consent, strict role access, retention and access audit | Separate privacy acceptance |
+| P2 | Courses, documents, correspondence, assets | Product scope exists; operational workflows unverified | Approved domain models and complete lifecycle/authorization tests | Product completion |
+| P2 | Talent development and public honors | Some pages/APIs exist; lifecycle, evidence and publication acceptance incomplete | Verified-source scoring, consent/guardian controls, moderation and public projection tests | Product completion |
+| P2 | Platform control plane and SaaS subscription | Introductory/partial surfaces only | Tenant lifecycle, plan/entitlement, billing, support delegation and audit contracts | Commercial release |
+| P2 | Notifications and integrations | Outbox/consent contract exists; provider delivery not established | Provider-neutral outbox, delivery log, opt-out, retries, dead-letter and webhook/API controls | Before external messaging |
+| P2 | UX, accessibility and mobile | RTL/responsive source exists; device/browser acceptance unverified | Real-device RTL, keyboard, screen-reader, form and browser tests | Before public acceptance |
+
+## 15.6 One integrated implementation order
+
+Do not implement the product in parallel feature silos. Follow this dependency order and require the exit evidence before advancing:
+
+1. **Evidence freeze:** capture exact candidate SHA, full repository inventory, live migration ledger/catalog, API/RPC/trigger/view/job/policy consumers, hosting settings and existing test results. Keep live access read-only.
+2. **Recoverability:** restore the trusted backup into disposable PostgreSQL 17, reconcile schema and ledger, and account for Storage objects. If restore cannot be proven, stop release work that depends on migration/backfill.
+3. **Security foundation:** reconcile principal, tenant membership, role/capability matrix, helper functions, RLS, grants, server-side authorization, private-data key management and stale-tenant state handling.
+4. **Shared identity:** implement only after source/consumer closure: shared teams and temporal memberships, competition identity, categories/rules, registration and canonical participant, with legacy provenance handled explicitly.
+5. **Operational authorization:** temporal team/competition/match assignments, delegation ceiling, separation of duties and assignment-scoped API/RLS parity.
+6. **Schedule and sessions:** one canonical occurrence model; resource reservations, capacity policy, participant allocations, attendance and append-only correction history.
+7. **Competition operations:** matches, participant references, lineups, officials adapter, results, approvals, standings and immutable audit.
+8. **Sport adapters:** adapt volleyball and any other sport to shared identities without duplicate masters or destructive legacy rewrites.
+9. **Business operations:** athlete/specialist lifecycle, clubs, courses, finance/dues, insurance, documents, assets, notifications and talent development.
+10. **Public and personal portals:** role-aware internal navigation, athlete self-service, family/guardian access, public publication allowlists, reports and exports.
+11. **Acceptance and release:** full isolated migration replay, security/concurrency/privacy tests, browser E2E, recovery drill, staging acceptance, then separate explicit approvals for merge and deployment.
+
+A dependency failure blocks downstream implementation; it must not be bypassed by creating a parallel table, duplicate workflow, temporary broad permission, or fabricated legacy record.
+
+## 15.7 Required product-owner decisions — only those not already settled
+
+Do not reopen decisions already fixed in the domain contracts. The remaining policy choices that block executable behavior must be collected once in a single decision log before DDL/API/UI work:
+
+- Confirm the proposed competition-entry MVP defaults: duplicate active entry scope, category behavior, multiple squads and re-entry.
+- Resolve legacy direct team-entry provenance without synthetic registration or approval history.
+- For each session type, select the canonical session parent/occurrence, typed enrolment identity, capacity unit, reservation point, waitlist rules, attendance windows and correction/review thresholds.
+- Approve the exact capability matrix for owner/admin/referee/coach/staff/member and any resource-scoped assignments; role labels alone are not grants.
+- Confirm retention, guardian verification and consent scope for minors and sensitive attendance/private records.
+- Confirm which product domains are required for the first operational release versus later commercial phases.
+
+All other technical design choices should be made from evidence and the contracts, not repeatedly sent back as broad preference questions.
+
+## 15.8 Definition of operational completion
+
+The Sports OS is not operationally complete until all of the following are evidenced on one identified release candidate:
+
+- canonical data model and migration ledger are reconciled;
+- no unresolved source-history dependency is silently bypassed;
+- tenant isolation is verified across database, APIs, files, reports, search and exports;
+- every action has an explicit server-side capability and resource scope;
+- core member, team, competition, schedule, attendance and result workflows pass positive and negative tests;
+- public and private projections enforce publication, consent and data-minimization rules;
+- full migration replay and automated quality checks pass on the exact candidate SHA;
+- backup restore and Storage recovery are demonstrated;
+- real browser workflows pass on staging for internal users, athletes, guardians and public visitors;
+- operational monitoring, audit, recovery ownership and support procedures are ready;
+- merge and deployment are separately authorized and read-back verified.
+
+Until then, report the product as an evolving implementation candidate, not as a production-ready sports management system.
+
+## 15.9 Execution boundary for this consolidation
+
+This addendum consolidates existing evidence and contracts. It does not:
+- create or apply any migration, table, index, trigger, RPC, RLS policy or grant;
+- change live data, Auth, Storage, secrets or hosting configuration;
+- claim tests, build, migration replay, restore or browser acceptance;
+- merge PR #37, close other PRs, or deploy any environment.
+
+The next engineering action after this baseline is **P0 evidence closure**, starting with exact candidate/branch read-back and the isolated PostgreSQL 17 restore/reconciliation gate. Do not create another general inventory or another duplicate domain contract.
+
+## 15.10 P0 read-only migration and live-catalog reconciliation — 2026-11-29
+
+This is a fresh read-only connector read-back performed after the unified baseline was committed. It supersedes earlier approximate migration counts in this document where they differ.
+
+### Exact migration-version comparison
+
+- Repository path inspected: `supabase/migrations/` on `security/parallel-hardening-prep-20261126`.
+- SQL migration files found: **60**.
+- Live Supabase migration ledger entries: **49**.
+- Exact 14-digit version matches: **49**.
+- Live-ledger versions with no same-version repository filename: **0**.
+- Repository migration files whose version is not in the live ledger: **11**.
+
+The eleven repository-only candidates are:
+
+| Version | Candidate file | Initial classification |
+|---|---|---|
+| 20261119120000 | `sports_tenant_security_alignment.sql` | Historical security/role alignment; introduces the tenant-role helper used by dependent policies |
+| 20261119150000 | `sports_member_history_hardening.sql` | Depends on the preceding helper and the reconciled member-history table |
+| 20261119180000 | `010_volleyball_operational_module.sql` | Sport-specific operational module; broad schema/API/RLS surface; requires separate adapter and security review |
+| 20261119200000 | `016_member_history_audit_and_private_grant_revoke.sql` | Depends on earlier member-history and volleyball-era chain; contains broad ACL and trigger changes |
+| 20261128110000 | `member_history_acl_and_encrypted_private_sidecar.sql` | Newer encrypted private-data foundation and ACL changes |
+| 20261128133000 | `member_private_authenticated_write_rpc.sql` | Depends on private sidecar and tenant authorization helper |
+| 20261128150000 | `member_private_service_role_minimal_acl.sql` | Least-privilege service-role changes |
+| 20261128170000 | `specialist_profile_audit_private_redaction.sql` | Specialist history redaction behavior |
+| 20261128183000 | `create_specialist_encrypted_atomic_rpc.sql` | Atomic specialist create RPC; depends on encrypted envelope and specialist schema |
+| 20261128190000 | `update_specialist_encrypted_atomic_rpc.sql` | Atomic specialist update RPC; depends on encrypted envelope and specialist schema |
+| 20261128195000 | `specialist_private_column_acl_hardening.sql` | Final specialist column ACL boundary in this candidate chain |
+
+**Interpretation:** the ledger is not missing a versioned source file by filename. However, version/name parity does not prove byte-for-byte provenance against the original SQL that was historically applied. The four 2026-11-19 candidates form an older security/volleyball dependency chain; the seven 2026-11-28 candidates form a later encrypted-private-data hardening chain. They are not approved for live application merely because their filenames are newer or their SQL is present.
+
+### Fresh live public-catalog read-back
+
+- All **30** public tables whose names begin with `sports_` were returned with RLS enabled.
+- This is only an RLS-enabled flag inventory. It does **not** prove that each table has correct policies, grants, column privileges, function boundaries, or API-level authorization.
+- The live catalog continues to show the core tenant/member/event/result and public/facility/specialist foundations.
+- The proposed shared team/competition/assignment/attendance objects remain outside the verified live catalog; no evidence from this read-back authorizes creating them.
+- The live migration ledger's latest version remains `20261128051545`.
+
+### CI read-back for the consolidated-baseline commit
+
+For commit `95e3c5886880b2998c56cb8fce00f860ddbb4569`, both PR-triggered workflows completed with failure:
+- Quality workflow run `46192571602`: job `quality`, conclusion `failure`, with `steps: null`.
+- Migration replay workflow run `46192571579`: job `migration-replay`, conclusion `failure`, with `steps: null`.
+
+No job steps or logs were exposed by the connector read-back. Therefore the result is **runner/job execution unavailable or unobserved**, not a demonstrated source-code test failure and not a successful verification. Do not label this commit CI-green.
+
+### P0 decision
+
+1. Keep all eleven repository-only migrations unapplied.
+2. Do not reconstruct or rewrite historical migration files under existing version identifiers.
+3. Recover and verify original migration provenance/checksums from a trusted archive where required; filename/version parity alone is insufficient.
+4. Review each of the four 2026-11-19 candidates as a dependency chain, with special attention to broad grants, destructive privilege changes, legacy volleyball semantics and prerequisites.
+5. Review the seven 2026-11-28 encrypted-private-data candidates as a separate ordered chain; validate every prerequisite, function signature, role grant, trigger and rollback/replay behavior in an isolated PostgreSQL 17 environment.
+6. Keep live Supabase access read-only. No DDL, DML, ACL, migration, secret, Auth, or Storage changes were performed during this audit.
+7. The next P0 gate remains the isolated PostgreSQL 17 restore/replay and backup/Storage reconciliation. The current connected runtime has not established access to the user's Termux dump bytes or a local PostgreSQL 17 restore toolchain; the existing backup must not be requested again or represented as restored.
+
+### Follow-up CI execution-boundary diagnosis — 2026-11-29
+
+The two workflow runs triggered for this exact documentation commit were inspected again through the GitHub Actions run, job, logs and artifact endpoints:
+
+| Workflow | Run | Job | Final state | Job steps | Logs | Artifacts |
+|---|---:|---:|---|---|---|---|
+| CI | 46223759013 | 141224052206 (`quality`) | completed / failure | `null` | download endpoint returned HTTP 404 BlobNotFound | none |
+| Migration replay and security integration | 46223759018 | 141224052209 (`migration-replay`) | completed / failure | `null` | download endpoint returned HTTP 404 BlobNotFound | none |
+
+Both runs were created at `2026-11-29T04:12:19Z` and updated at `2026-11-29T04:12:22Z`; each therefore reached a terminal failure within approximately three seconds. The workflow definitions contain ordinary first steps (checkout, then setup/bootstrap), but the GitHub job API exposes no executed steps. No artifact exists from which to recover the tee diagnostic files.
+
+**Conclusion:** these runs provide no evidence that checkout, dependency installation, TypeScript, lint, tests, build, PostgreSQL service startup, bootstrap, or migration replay began. They also do not prove a source-code defect. The available evidence points to a workflow/job execution boundary before observable step execution, but does not identify the platform-side cause. Do not edit application code or migration SQL to "fix" these failures without a reproducible failing step.
+
+The CI workflow definitions were inspected read-only. No workflow rerun, workflow-dispatch, permission change, repository setting change, or paid runner/service action was initiated. The next diagnostic must obtain a run that exposes job steps/logs (or an explicit GitHub Actions runner/policy error) before any code-level remediation is justified.
+
+## 15.11 P0 live security-policy, private-history and function-boundary audit — 2026-11-29
+
+This section records read-only catalog, ACL, policy and Supabase Security Advisor evidence for the same live project. No personal values, phone numbers, birth dates, or identifiers were selected.
+
+### RLS and policy inventory
+
+- Public `sports_%` base tables: **30**.
+- RLS enabled: **30/30**.
+- At least one policy present: **30/30**.
+- FORCE RLS enabled: **20/30**; the other **10/30** have RLS enabled but not FORCE RLS.
+- Therefore the earlier RLS-enabled count must not be interpreted as complete policy or bypass-resistance proof. Non-FORCE tables require explicit owner/service-role path review.
+- The three Supabase Advisor `rls_enabled_no_policy` findings are outside the `sports_%` table set: `public.data_bank`, `public.finance_ledger`, and `public.monetization_opportunities`. They are project-wide findings, not Sports OS tables.
+
+### Confirmed P0: specialist history contains private keys while direct authenticated read remains granted
+
+Read-only aggregate query on `public.sports_specialist_profile_history` returned:
+- 6 history rows total.
+- 2 rows contain JSON keys `phone` and `birth_date` in old/new snapshots.
+- No values were selected or exposed during this audit.
+- Authenticated has direct `SELECT` and `INSERT` column/table privileges on this relation.
+- The current RLS SELECT policy scopes access to active owner/admin membership for the row's tenant; this is tenant-restricted, but it does **not** remove private fields from the two existing snapshots.
+- The table does not currently have FORCE RLS.
+- Repository-only migration `20261128195000_specialist_private_column_acl_hardening.sql` explicitly revokes all direct privileges on this history table from public, anon, authenticated and service_role until legacy snapshots have been reviewed/redacted and a safe read path exists. That migration is not in the live ledger.
+
+**Decision:** classify this as a P0 privacy boundary gap. Do not expose this history table through client routes or UI. Preserve the two legacy snapshots for evidence; do not delete or rewrite them in place. The planned ACL migration and any historical redaction must be tested in isolated PostgreSQL 17 first, with a documented and approved retention/correction plan.
+
+### Other live private-data ACL observations
+
+- `public.sports_member_private` currently contains plaintext `birth_date` plus encrypted `phone_encrypted` and `national_id_encrypted` columns. Authenticated has SELECT privilege on these columns, gated by the current tenant owner/admin RLS policy. The table is still in the exposed `public` schema; the newer encrypted-envelope/private-schema chain is not in the live ledger.
+- `public.sports_athlete_profiles` still contains legacy `phone`, `birth_date`, and `membership_number` columns. Authenticated cannot SELECT/INSERT/UPDATE the `phone` or `birth_date` columns in the current ACL read-back, but can SELECT/INSERT/UPDATE `membership_number`. service_role has SELECT on these private/legacy columns.
+- `public.sports_members`, `public.sports_member_history`, `public.sports_member_private`, `public.sports_athlete_profiles`, and `public.sports_specialist_profile_history` currently show broad explicit service_role table privileges in the live ACL read-back. This is a divergence from the repository-only least-privilege proposal `20261128150000_member_private_service_role_minimal_acl.sql`; service_role is a privileged server role and must remain server-only, but the proposed narrow direct-access contract is not yet live.
+- `public.sports_member_history` currently has zero rows in the live database; no private-key snapshots were found there in the aggregate check.
+
+### SECURITY DEFINER Advisor findings and source inspection
+
+Supabase Security Advisor reports:
+- 10 public-schema SECURITY DEFINER functions executable by `anon`.
+- 11 executable by `authenticated`.
+- One additional Auth warning: leaked-password protection is disabled.
+- The ten anon-callable functions comprise seven public read endpoints (announcements, directory, facility availability, feed, honors, catalogue, facilities) and three public inquiry intake endpoints (facility inquiry, sports inquiry, catalogue-backed sports inquiry). Source inspection shows explicit tenant/publication filters, a fixed `pg_catalog, public` search path, and input/consent checks on intake functions. These grants appear intentional by function purpose, but remain subject to negative integration tests and API exposure review.
+- `set_sports_facility_weekly_hours(uuid,jsonb)` is the additional authenticated-callable SECURITY DEFINER function. It is not anon-callable, uses an explicit active tenant membership check with owner/admin/staff roles, validates seven unique weekday entries and writes only within the authorized facility tenant.
+- `get_public_sports_facility_availability` does not currently reject null, reversed, or excessively broad requested time windows at the function boundary. Add bounded-input negative tests and review before changing the function; it is a P1 abuse/performance-hardening item, not a proven data leak from this read.
+- The Advisor's generic SECURITY DEFINER warnings are not, by themselves, proof of an exploit. Preserve intentional public endpoints while testing tenant scoping, unpublished-row denial, private-column exclusion, malformed input, and rate limiting.
+- Leaked-password protection is an Auth configuration finding. No Auth setting was changed; any change requires separate owner approval and compatibility review.
+
+### P0 remediation order (no live writes)
+
+1. Treat specialist history direct read as blocked for product exposure. Prepare the already-authored `20261128195000` ACL boundary for isolated replay; do not apply it live ahead of source/ledger and backup reconciliation.
+2. Inspect the actual server routes and browser data paths for direct reads of `sports_specialist_profile_history`, `sports_member_private`, or private athlete columns. Any existing route must be considered a blocker until it is proven not to expose those fields.
+3. Replay the encrypted private-data chain and least-privilege service-role migration in order on a disposable PostgreSQL 17 database; verify ACLs, triggers, tenant isolation, rollback and data preservation.
+4. Keep service-role credentials server-only and audit route usage before narrowing its privileges.
+5. Review the three non-Sports Advisor RLS/no-policy findings separately; do not broaden this Sports OS change into unrelated table policy writes.
+6. Add negative tests for SECURITY DEFINER RPCs and bounded facility-availability parameters.
+7. Auth leaked-password protection remains a separately approved dashboard configuration task.
+
+No live DDL, DML, ACL, policy, Auth, Storage, migration or application change was performed for this audit.
+
+### Application-route and encrypted-RPC parity check
+
+Read-only inspection of the current branch's member/specialist routes found:
+- `app/api/sports/members/[memberId]/private/route.ts` calls `get_sports_member_private_envelope` and `upsert_sports_member_private_envelope`; it requires owner/admin membership, uses `Cache-Control: private, no-store`, validates member UUID and payload, and performs Node.js AES-256-GCM encryption/decryption.
+- `app/api/sports/specialists/route.ts` and `app/api/sports/specialists/[memberId]/route.ts` call `create_sports_specialist_encrypted` and `update_sports_specialist_encrypted`; they validate role, payload shape, and specialist type before submitting encrypted envelopes.
+- `app/api/sports/members/route.ts` explicitly rejects plaintext `phone` and `birth_date` in the general member-creation payload. It reads/writes `membership_number` in the general member directory for roles with `members:read/create`; keep that field's role exposure under the privacy/capability review.
+- The four route RPC names above were checked against the live `public.pg_proc` catalog: **none of the four functions currently exists in the live database**. Their defining migrations are among the eleven repository-only candidates. Consequently, the encrypted member-private and specialist create/update routes are not proven runtime-operational against the current live database; expected behavior is an RPC-not-found failure until the ordered migration chain is safely reconciled and applied through a separately approved release.
+- No direct application route reading `sports_specialist_profile_history` was found in the four inspected member/specialist route files. This limited inspection is not a repository-wide proof that no consumer exists; complete code-search and route-consumer inventory remains required.
+
+This route inspection does not reduce the confirmed historical-snapshot privacy gap: the direct table grants and two legacy snapshots remain present in live catalog evidence.
+

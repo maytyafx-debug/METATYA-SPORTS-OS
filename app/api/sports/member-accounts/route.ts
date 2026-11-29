@@ -89,6 +89,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پرونده یا حساب عضو فعال در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
   }
 
+  // Idempotent retry: an identical link is success; either-side conflicts
+  // remain explicit and are never overwritten.
+  const { data: existingLinks, error: existingError } = await admin.from("sports_member_accounts")
+    .select("id,member_id,user_id,created_at")
+    .eq("tenant_id", context.tenantId)
+    .or(`member_id.eq.${input.member_id},user_id.eq.${input.user_id}`)
+    .limit(2);
+  if (existingError) {
+    return NextResponse.json({ error: "بررسی اتصال قبلی ناموفق بود." }, { status: 503, headers: noStore });
+  }
+  if (existingLinks?.length) {
+    const exact = existingLinks.find((link) => link.member_id === input.member_id && link.user_id === input.user_id);
+    if (exact && existingLinks.length === 1) {
+      return NextResponse.json({ link: exact, already_linked: true }, { status: 200, headers: noStore });
+    }
+    return NextResponse.json({ error: "پرونده یا حساب مقصد قبلاً به مورد دیگری متصل شده است." }, { status: 409, headers: noStore });
+  }
+
   const { data, error } = await admin.from("sports_member_accounts")
     .insert({
       tenant_id: context.tenantId,
@@ -100,7 +118,16 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error?.code === "23505") {
-    return NextResponse.json({ error: "این پرونده یا حساب قبلاً به یکدیگر متصل شده‌اند." }, { status: 409, headers: noStore });
+    // A concurrent request may have created the exact same link.
+    const { data: raced } = await admin.from("sports_member_accounts")
+      .select("id,member_id,user_id,created_at")
+      .eq("tenant_id", context.tenantId)
+      .eq("member_id", input.member_id)
+      .maybeSingle();
+    if (raced?.user_id === input.user_id) {
+      return NextResponse.json({ link: raced, already_linked: true }, { status: 200, headers: noStore });
+    }
+    return NextResponse.json({ error: "پرونده یا حساب مقصد هم‌زمان به مورد دیگری متصل شده است." }, { status: 409, headers: noStore });
   }
   if (error || !data) {
     return NextResponse.json({ error: "اتصال پرونده به حساب انجام نشد." }, { status: 400, headers: noStore });
