@@ -142,3 +142,12 @@ No fingerprint values or contact fields were read. These counts are a point-in-t
 5. No HMAC key exists or was created in this review. No secret name, secret value, phone, or fingerprint value was queried or exposed.
 
 **Status:** live RPC definitions, execution grants, extension availability, Vault view privileges, and aggregate legacy-row counts verified read-only. No migration, secret-store write, privilege change, application change, merge, or deployment occurred.
+
+
+### Vault grant provenance follow-up
+
+A second read-only catalog check confirms that the SELECT privileges on both `vault.decrypted_secrets` and `vault.secrets` are explicit ACL entries granted to `service_role` by `supabase_admin`; the objects are owned by `supabase_admin`. This is not merely an inferred privilege inherited from the earlier boolean check.
+
+A scan of installed SQL function definitions found no non-Vault application function that references either Vault relation. The only matches were Vault's own `create_secret` and `update_secret` routines. This does not rule out external SQL clients or dynamic SQL, but it means no in-database application consumer was found in the catalog scan.
+
+**Disposition:** treat the `service_role` Vault grant as a platform-provisioned broad privilege requiring a separate access review, not as an application grant to revoke casually. The HMAC design remains blocked on an approved least-privilege secret access pattern. No ACL was changed.
