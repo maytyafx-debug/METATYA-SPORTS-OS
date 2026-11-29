@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261130120000_sports_event_registrations.sql", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/sports/event-registrations/route.ts", import.meta.url), "utf8");
+const eventAdminRoute = readFileSync(new URL("../app/api/sports/events/route.ts", import.meta.url), "utf8");
 const page = readFileSync(new URL("../app/portal/competitions/competition-registration.tsx", import.meta.url), "utf8");
 const publicEventsApi = readFileSync(new URL("../app/api/public/sports-registration-events/route.ts", import.meta.url), "utf8");
 
@@ -34,16 +35,12 @@ test("API separates athlete submission from owner/admin decision and limits tena
   assert.match(route, /\["owner", "admin"\]/);
   assert.match(route, /\.eq\("tenant_id", context\.tenantId\)/);
   assert.match(route, /\.eq\("status", "submitted"\)/);
-  assert.match(route, /registration_deadline/);
-  assert.match(route, /max_participants/);
-  assert.match(route, /مهلت ثبت‌نام باید پیش از زمان برگزاری رویداد/);
-  assert.match(route, /ثبت‌نام فقط برای رویداد منتشرشده/);
   assert.match(route, /status: "withdrawn"/);
   assert.match(route, /\.eq\("submitted_by", context\.user\.id\)/);
 });
 
 test("athlete portal displays registration status and submits against published event IDs", () => {
-  assert.match(page, /\/api\/public\/sports-feed/);
+  assert.match(page, /\/api\/public\/sports-registration-events/);
   assert.match(page, /\/api\/sports\/event-registrations/);
   assert.match(page, /در انتظار بررسی/);
   assert.match(page, /ثبت درخواست شرکت/);
@@ -66,4 +63,11 @@ test("public registration listing only uses the dedicated open-event RPC", () =>
   assert.match(publicEventsApi, /get_public_sports_registration_events/);
   assert.match(page, /sports-registration-events/);
   assert.match(page, /event\.capacity_available/);
+});
+
+test("event manager API enforces future published event and deadline ordering", () => {
+  assert.match(eventAdminRoute, /registration_deadline/);
+  assert.match(eventAdminRoute, /max_participants/);
+  assert.match(eventAdminRoute, /مهلت ثبت‌نام باید پیش از زمان برگزاری رویداد/);
+  assert.match(eventAdminRoute, /ثبت‌نام فقط برای رویداد منتشرشده/);
 });
