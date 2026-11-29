@@ -59,6 +59,7 @@ Do not apply the migration chain to production until all gates below are satisfi
 - Preserve a restricted, access-controlled pre-redaction snapshot under the approved retention policy.
 - Inventory affected rows by tenant and row identifier only; do not print or export private values into logs.
 - In a separately reviewed, idempotent data migration, remove only the private JSON keys from `old_data` and `new_data`; retain non-private audit fields and add boolean metadata flags indicating that private fields were redacted.
+- A gated, idempotent SQL proposal is now staged at `supabase/proposals/specialist_history_private_snapshot_redaction_v1.sql`. It refuses to run while authenticated or service_role still has direct SELECT, preserves non-private JSON keys, and verifies that no private keys remain. It is a proposal only and has not been executed.
 - Record the number of affected rows and the migration/audit identifier, not the removed values.
 - Re-run a zero-private-key assertion and verify the history read policy before considering any redacted history-read path.
 
