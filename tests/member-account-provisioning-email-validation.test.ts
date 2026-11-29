@@ -8,11 +8,11 @@ const route = readFileSync(
 );
 
 test("member invitation route keeps the standard email validation expression", () => {
-  assert.ok(route.includes(String.raw`const EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;`));
+  assert.ok(route.includes(String.raw`const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;`));
 });
 
 test("email validation accepts common valid addresses and rejects malformed ones", () => {
-  const email = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   for (const value of ["athlete@example.com", "first.last+club@example.org"]) {
     assert.equal(email.test(value), true, value);
   }
@@ -31,16 +31,16 @@ test("existing member-account links are checked before sending an invitation", (
 
 test("account provisioning uses an invitation rather than caller-asserted email verification", () => {
   assert.match(route, /inviteUserByEmail/);
-  assert.doesNotMatch(route, /email_confirm\\s*:\\s*true/);
+  assert.doesNotMatch(route, /email_confirm\s*:\s*true/);
   assert.doesNotMatch(route, /email_ownership_confirmed/);
-  assert.doesNotMatch(route, /password\\s*:/);
+  assert.doesNotMatch(route, /password\s*:/);
 });
 
 test("ordinary provisioning failures never hard-delete an Auth identity", () => {
-  assert.doesNotMatch(route, /auth\\.admin\\.deleteUser/);
+  assert.doesNotMatch(route, /auth\.admin\.deleteUser/);
 });
 
 test("new membership remains invited and is not activated by the request", () => {
-  assert.match(route, /role:\\s*"member",\\s*status:\\s*"invited"/);
-  assert.match(route, /state:\\s*"invited"/);
+  assert.match(route, /role:\s*"member",\s*status:\s*"invited"/);
+  assert.match(route, /state:\s*"invited"/);
 });
