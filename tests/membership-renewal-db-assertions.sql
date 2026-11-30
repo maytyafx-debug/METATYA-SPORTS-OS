@@ -48,6 +48,15 @@ BEGIN
  OR NOT has_table_privilege('service_role','public.sports_membership_renewal_audit','SELECT') THEN
    RAISE EXCEPTION 'renewal audit access controls are incorrect';
  END IF;
+ IF has_table_privilege('authenticated','public.sports_membership_renewal_requests','UPDATE')
+ OR EXISTS (
+   SELECT 1 FROM pg_policies
+   WHERE schemaname='public'
+     AND tablename='sports_membership_renewal_requests'
+     AND policyname='sports_renewals_update_admin'
+ ) THEN
+   RAISE EXCEPTION 'direct renewal UPDATE must be revoked; decisions must use the atomic review RPC';
+ END IF;
 END $renewal_approved_assertions$;
 
 -- A manager from another tenant must not decide this request.
