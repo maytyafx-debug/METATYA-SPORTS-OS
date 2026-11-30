@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }, { data: registrationRows, error: registrationsError }] = await Promise.all([
+  const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }, { data: registrationRows, error: registrationsError }, { data: bookingRows, error: bookingsError }] = await Promise.all([
     context.supabase.from("sports_members")
       .select("id,full_name,sport_type,membership_number,category,status,membership_expires_at")
       .eq("id", account.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
@@ -46,9 +46,13 @@ export async function GET(request: NextRequest) {
       .select("id,event_id,status,decision_note,created_at")
       .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
       .eq("submitted_by", context.user.id).order("created_at", { ascending: false }).limit(50),
+    context.supabase.from("sports_facility_bookings")
+      .select("id,facility_id,title,starts_at,ends_at,status,decision_note,created_at,sports_facilities!inner(name)")
+      .eq("tenant_id", context.tenantId).eq("requested_by", context.user.id)
+      .order("starts_at", { ascending: false }).limit(30),
   ]);
 
-  if (memberError || requestsError || resultsError || registrationsError || !member) {
+  if (memberError || requestsError || resultsError || registrationsError || bookingsError || !member) {
     return NextResponse.json({ error: "دریافت اطلاعات پرونده ناموفق بود." }, { status: 500, headers: noStore });
   }
 
@@ -71,7 +75,18 @@ export async function GET(request: NextRequest) {
     rank: row.rank,
   }));
 
-  const eventRegistrations = (registrationRows ?? []).map((row) => ({\n    id: row.id,\n    eventName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",\n    eventDate: eventById.get(row.event_id)?.event_date ?? row.created_at,\n    status: row.status,\n    decisionNote: row.decision_note,\n    createdAt: row.created_at,\n  }));\n\n  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [], competitionResults, eventRegistrations }, { headers: noStore });
+  const eventRegistrations = (registrationRows ?? []).map((row) => ({\n    id: row.id,\n    eventName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",\n    eventDate: eventById.get(row.event_id)?.event_date ?? row.created_at,\n    status: row.status,\n    decisionNote: row.decision_note,\n    createdAt: row.created_at,\n  }));\n\n  const facilityBookings = (bookingRows ?? []).map((row) => ({
+    id: row.id,
+    facilityName: (row.sports_facilities as unknown as { name: string } | null)?.name ?? "مکان ورزشی",
+    title: row.title,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    status: row.status,
+    decisionNote: row.decision_note,
+    createdAt: row.created_at,
+  }));
+
+  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [], competitionResults, eventRegistrations, facilityBookings }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
