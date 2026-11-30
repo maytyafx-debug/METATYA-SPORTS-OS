@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, security/parallel-hardening-prep-20261126, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, security/parallel-hardening-prep-20261126, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1, feat/event-registration-operational-v1]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1, feat/event-registration-operational-v1]
   workflow_dispatch:
 
 permissions:
@@ -103,6 +103,11 @@ jobs:
         run: |
           set -o pipefail
           psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql 2>&1 | tee .ci-diagnostics/security-assertions.log
+      - name: Verify event registration tenant isolation, capacity and review workflow
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/event-registration-db-assertions.sql 2>&1 | tee .ci-diagnostics/event-registration-assertions.log
       - name: Verify public facility publication, inquiry privacy and RPC gates
         shell: bash
         run: |
