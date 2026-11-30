@@ -5,15 +5,18 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string } | null };
-type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
-type Renewal = { id: string; status: string; note: string | null; created_at: string; reviewed_at: string | null };
+type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string; membership_expires_at: string | null };
+type Renewal = { id: string; status: string; note: string | null; review_note: string | null; created_at: string; reviewed_at: string | null };
+type EventRegistration = { id: string; eventName: string; eventDate: string; status: string; decisionNote: string | null; createdAt: string };
+type FacilityBooking = { id: string; facilityName: string; title: string; startsAt: string; endsAt: string; status: string; decisionNote: string | null; createdAt: string };
 type CompetitionResult = { id: string; competitionName: string; competitionDate: string; score: number | null; rank: number | null };
-type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; request?: Renewal };
+type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; eventRegistrations?: EventRegistration[]; facilityBookings?: FacilityBooking[]; request?: Renewal };
 
 const statusLabel: Record<string, string> = {
   active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده",
   pending: "در انتظار بررسی", under_review: "در حال بررسی",
   approved: "تأییدشده", rejected: "ردشده", closed: "بسته‌شده",
+  submitted: "در انتظار بررسی", withdrawn: "انصراف داده‌شده",
 };
 
 export default function AthleteAccountPage() {
@@ -24,6 +27,8 @@ export default function AthleteAccountPage() {
   const [member, setMember] = useState<Member | null>(null);
   const [requests, setRequests] = useState<Renewal[]>([]);
   const [competitionResults, setCompetitionResults] = useState<CompetitionResult[]>([]);
+  const [eventRegistrations, setEventRegistrations] = useState<EventRegistration[]>([]);
+  const [facilityBookings, setFacilityBookings] = useState<FacilityBooking[]>([]);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,6 +59,8 @@ export default function AthleteAccountPage() {
     setMember(payload.member ?? null);
     setRequests(payload.renewalRequests ?? []);
     setCompetitionResults(payload.competitionResults ?? []);
+    setEventRegistrations(payload.eventRegistrations ?? []);
+    setFacilityBookings(payload.facilityBookings ?? []);
     if (!payload.linked && payload.message) setMessage(payload.message);
   }, [apiFetch]);
 
@@ -100,6 +107,8 @@ export default function AthleteAccountPage() {
     setMember(null);
     setRequests([]);
     setCompetitionResults([]);
+    setEventRegistrations([]);
+    setFacilityBookings([]);
     setMessage("");
     if (!tenantId) return;
     void load(tenantId, requestId).catch((error) => {
@@ -147,7 +156,7 @@ export default function AthleteAccountPage() {
             <div className="form-actions"><Link className="button button-primary" href="/">ورود به سامانه مدیریت</Link></div>
           </div>
         ) : <>
-        {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { tenantRequestId.current += 1; activeTenantId.current = event.target.value; setLinked(false); setMember(null); setRequests([]); setCompetitionResults([]); setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
+        {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { tenantRequestId.current += 1; activeTenantId.current = event.target.value; setLinked(false); setMember(null); setRequests([]); setCompetitionResults([]); setEventRegistrations([]); setFacilityBookings([]); setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
         {tenantId && linked && member && <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBER PROFILE</span><h2>خلاصه پرونده</h2></div><span className="status-chip">{statusLabel[member.status] ?? member.status}</span></div>
@@ -164,7 +173,7 @@ export default function AthleteAccountPage() {
               <div className="athlete-id-card-bottom">
                 <div><small>رشته ورزشی</small><strong>{member.sport_type || "ثبت نشده"}</strong></div>
                 <div><small>رده ورزشی</small><strong>{member.category || "ثبت نشده"}</strong></div>
-                <div><small>شناسه پرونده</small><strong>{member.id.slice(0, 8).toUpperCase()}</strong></div>
+                <div><small>اعتبار عضویت</small><strong>{member.membership_expires_at ? new Date(member.membership_expires_at).toLocaleDateString("fa-IR") : "ثبت نشده"}</strong></div>
               </div>
               <div className="athlete-id-watermark" aria-hidden="true">M</div>
             </article>
@@ -173,6 +182,16 @@ export default function AthleteAccountPage() {
             <div className="section-heading"><div><span className="eyebrow">COMPETITION HISTORY</span><h2>سوابق مسابقات و نتایج</h2></div><span className="status-chip">{competitionResults.length} نتیجه</span></div>
             {competitionResults.length ? <div className="table-wrap"><table><thead><tr><th>نام مسابقه</th><th>امتیاز</th><th>رتبه</th><th>تاریخ</th></tr></thead><tbody>{competitionResults.map((item) => <tr key={item.id}><td>{item.competitionName}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td><td>{new Date(item.competitionDate).toLocaleDateString("fa-IR")}</td></tr>)}</tbody></table></div> : <p className="empty-cell">هنوز نتیجه‌ای برای پرونده شما ثبت نشده است.</p>}
             <p className="module-note">این فهرست فقط از نتایجی ساخته می‌شود که به پرونده متصل به حساب شما تعلق دارند.</p>
+          </section>
+          <section className="content-panel">
+            <div className="section-heading"><div><span className="eyebrow">COMPETITION REGISTRATION</span><h2>درخواست‌های مسابقات</h2></div><span className="status-chip">{eventRegistrations.length} درخواست</span></div>
+            {eventRegistrations.length ? <div className="record-list">{eventRegistrations.map((item) => <article className="record-row" key={item.id}><div><strong>{item.eventName} — {statusLabel[item.status] ?? item.status}</strong><small>{item.decisionNote || "بدون توضیح بررسی"}</small></div><time>{new Date(item.eventDate).toLocaleDateString("fa-IR")}</time></article>)}</div> : <p className="empty-cell">درخواستی برای شرکت در مسابقات ثبت نشده است.</p>}
+            <div className="form-actions"><Link className="button button-quiet" href="/portal/competitions">ثبت‌نام در مسابقات</Link></div>
+          </section>
+          <section className="content-panel">
+            <div className="section-heading"><div><span className="eyebrow">FACILITY REQUESTS</span><h2>درخواست‌های رزرو اماکن</h2></div><span className="status-chip">{facilityBookings.length} درخواست</span></div>
+            {facilityBookings.length ? <div className="record-list">{facilityBookings.map((item) => <article className="record-row" key={item.id}><div><strong>{item.facilityName} — {item.title}</strong><small>{statusLabel[item.status] ?? item.status}{item.decisionNote ? " · " + item.decisionNote : ""}</small></div><time>{new Date(item.startsAt).toLocaleString("fa-IR")} تا {new Date(item.endsAt).toLocaleTimeString("fa-IR")}</time></article>)}</div> : <p className="empty-cell">درخواست رزروی ثبت نشده است.</p>}
+            <div className="form-actions"><Link className="button button-quiet" href="/facilities">مشاهده اماکن و رزرو</Link></div>
           </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBERSHIP RENEWAL</span><h2>درخواست تمدید عضویت</h2></div></div>
@@ -184,7 +203,7 @@ export default function AthleteAccountPage() {
           </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">REQUEST HISTORY</span><h2>سوابق درخواست‌ها</h2></div></div>
-            <div className="record-list">{requests.length ? requests.map((item) => <article className="record-row" key={item.id}><div><strong>{statusLabel[item.status] ?? item.status}</strong><small>{item.note || "بدون توضیحات"}</small></div><time>{new Date(item.created_at).toLocaleDateString("fa-IR")}</time></article>) : <p className="empty-cell">درخواستی ثبت نشده است.</p>}</div>
+            <div className="record-list">{requests.length ? requests.map((item) => <article className="record-row" key={item.id}><div><strong>{statusLabel[item.status] ?? item.status}</strong><small>{item.note || "بدون توضیحات"}</small>{item.review_note && <small>نتیجه بررسی: {item.review_note}</small>}</div><time>{new Date(item.created_at).toLocaleDateString("fa-IR")}</time></article>) : <p className="empty-cell">درخواستی ثبت نشده است.</p>}</div>
           </section>
         </>}
         {tenantId && !linked && <div className="notice">پرونده ورزشکاری هنوز به حساب شما متصل نشده است. برای اتصال، با مدیر سازمان تماس بگیرید.</div>}
