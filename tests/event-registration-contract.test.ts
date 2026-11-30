@@ -41,6 +41,8 @@ test("API separates athlete submission from owner/admin decision and limits tena
   assert.match(route, /\.eq\("status", "submitted"\)/);
   assert.match(route, /status: "withdrawn"/);
   assert.match(route, /\.eq\("submitted_by", context\.user\.id\)/);
+  assert.match(route, /sports_members/);
+  assert.match(route, /full_name/);
 });
 
 test("athlete portal displays registration status and submits against published event IDs", () => {
@@ -61,6 +63,7 @@ test("authorized event manager UI exposes publication, capacity, deadline and cl
   assert.match(manager, /\/api\/sports\/events/);
   assert.match(manager, /can_manage/);
   assert.match(manager, /صف بررسی درخواست‌های مسابقات/);
+  assert.match(manager, /item\.member\?\.full_name/);
   assert.match(manager, /تأیید درخواست/);
   assert.match(manager, /رد درخواست/);
   assert.match(manager, /\/api\/sports\/event-registrations/);
