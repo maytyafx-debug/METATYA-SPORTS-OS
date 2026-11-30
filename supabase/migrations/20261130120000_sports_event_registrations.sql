@@ -256,7 +256,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $audit_registration_status$
 DECLARE
   v_actor uuid := auth.uid();
 BEGIN
@@ -270,7 +270,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$;
+$audit_registration_status$;
 
 DROP TRIGGER IF EXISTS sports_event_registration_status_audit
   ON public.sports_event_registrations;
