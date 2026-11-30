@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, security/parallel-hardening-prep-20261126, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1, feat/event-registration-operational-v1, feat/membership-renewal-operations-v1]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1, feat/event-registration-operational-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1, feat/public-portal-operationalization-v1, feat/public-portal-unified-hardening-v1, fix/public-facility-availability-race-v1, feat/event-registration-operational-v1, feat/membership-renewal-operations-v1]
   workflow_dispatch:
 
 permissions:
