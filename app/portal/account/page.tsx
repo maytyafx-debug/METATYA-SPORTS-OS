@@ -15,6 +15,7 @@ const statusLabel: Record<string, string> = {
   active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده",
   pending: "در انتظار بررسی", under_review: "در حال بررسی",
   approved: "تأییدشده", rejected: "ردشده", closed: "بسته‌شده",
+  submitted: "در انتظار بررسی", withdrawn: "انصراف داده‌شده",
 };
 
 export default function AthleteAccountPage() {
@@ -103,6 +104,7 @@ export default function AthleteAccountPage() {
     setMember(null);
     setRequests([]);
     setCompetitionResults([]);
+    setEventRegistrations([]);
     setMessage("");
     if (!tenantId) return;
     void load(tenantId, requestId).catch((error) => {
