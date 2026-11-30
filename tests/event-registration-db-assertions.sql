@@ -98,7 +98,7 @@ BEGIN
 END $$;
 RESET ROLE;
 
-DO $
+DO $audit_assertions$
 DECLARE v_withdrawals integer; v_approvals integer; v_force boolean;
 BEGIN
  SELECT count(*) INTO v_withdrawals FROM public.sports_event_registration_audit
@@ -129,9 +129,9 @@ BEGIN
  OR NOT has_table_privilege('service_role','public.sports_event_registration_audit','SELECT') THEN
    RAISE EXCEPTION 'registration audit access controls are incorrect';
  END IF;
-END $;
+END $audit_assertions$;
 
-DO $
+DO $grant_assertions$
 BEGIN
  IF NOT has_function_privilege('anon','public.get_public_sports_registration_events(text)','EXECUTE')
  OR has_table_privilege('anon','public.sports_event_registrations','SELECT')
@@ -140,6 +140,6 @@ BEGIN
  IF NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid='public.sports_event_registrations'::regclass) THEN
    RAISE EXCEPTION 'event registrations FORCE RLS is missing';
  END IF;
-END $$;
+END $grant_assertions$;
 
 \echo 'Event registration tenant, capacity, withdrawal, approval, immutable audit and public RPC assertions passed.'
