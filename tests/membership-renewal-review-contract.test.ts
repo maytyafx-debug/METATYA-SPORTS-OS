@@ -38,7 +38,10 @@ test("athlete self-service unifies renewal expiry and competition registration h
   assert.match(selfService, /membership_expires_at/);
   assert.match(selfService, /sports_event_registrations/);
   assert.match(selfService, /eventRegistrations/);
+  assert.match(selfService, /sports_facility_bookings/);
+  assert.match(selfService, /facilityBookings/);
   assert.match(athleteAccount, /درخواست‌های مسابقات/);
+  assert.match(athleteAccount, /درخواست‌های رزرو اماکن/);
   assert.match(athleteAccount, /اعتبار عضویت/);
   assert.match(athleteAccount, /review_note/);
 });
