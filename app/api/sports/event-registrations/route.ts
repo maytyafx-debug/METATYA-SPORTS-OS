@@ -34,7 +34,17 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: "دریافت ثبت‌نام‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ registrations: data ?? [] }, { headers: noStore });
+  const memberIds = [...new Set((data ?? []).map((item) => item.member_id))];
+  const { data: members, error: membersError } = memberIds.length
+    ? await context.supabase.from("sports_members")
+        .select("id,full_name,membership_number")
+        .eq("tenant_id", context.tenantId).in("id", memberIds)
+    : { data: [], error: null };
+  if (membersError) return NextResponse.json({ error: "دریافت مشخصات پرونده‌های ثبت‌نام ناموفق بود." }, { status: 503, headers: noStore });
+  const memberById = new Map((members ?? []).map((member) => [member.id, member]));
+  return NextResponse.json({
+    registrations: (data ?? []).map((item) => ({ ...item, member: memberById.get(item.member_id) ?? null })),
+  }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
