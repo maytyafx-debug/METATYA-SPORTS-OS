@@ -196,4 +196,11 @@ $review_renewal$;
 REVOKE ALL ON FUNCTION public.review_sports_membership_renewal(uuid,uuid,text,text,date) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.review_sports_membership_renewal(uuid,uuid,text,text,date) TO authenticated;
 
+-- Final decisions must go through the atomic SECURITY DEFINER RPC.
+-- Direct table UPDATE would otherwise let managers mark a request approved
+-- without updating the member's expiry date through the same transaction.
+DROP POLICY IF EXISTS sports_renewals_update_admin
+  ON public.sports_membership_renewal_requests;
+REVOKE UPDATE ON TABLE public.sports_membership_renewal_requests FROM PUBLIC, anon, authenticated;
+
 COMMIT;
