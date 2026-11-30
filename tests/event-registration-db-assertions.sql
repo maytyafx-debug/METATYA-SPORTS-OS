@@ -98,7 +98,40 @@ BEGIN
 END $$;
 RESET ROLE;
 
-DO $$
+DO $
+DECLARE v_withdrawals integer; v_approvals integer; v_force boolean;
+BEGIN
+ SELECT count(*) INTO v_withdrawals FROM public.sports_event_registration_audit
+ WHERE registration_id IN (
+   SELECT id FROM public.sports_event_registrations
+   WHERE event_id='40000000-0000-4000-8000-000000000001'
+     AND submitted_by='10000000-0000-4000-8000-000000000013'
+ )
+ AND actor_id='10000000-0000-4000-8000-000000000013'
+ AND from_status='submitted' AND to_status='withdrawn';
+
+ SELECT count(*) INTO v_approvals FROM public.sports_event_registration_audit
+ WHERE registration_id IN (
+   SELECT id FROM public.sports_event_registrations
+   WHERE event_id='40000000-0000-4000-8000-000000000001'
+     AND submitted_by='10000000-0000-4000-8000-000000000014'
+ )
+ AND actor_id='10000000-0000-4000-8000-000000000010'
+ AND from_status='submitted' AND to_status='approved';
+ IF v_withdrawals <> 1 OR v_approvals <> 1 THEN
+   RAISE EXCEPTION 'append-only actor-attributed registration audit rows missing';
+ END IF;
+ SELECT relforcerowsecurity INTO v_force FROM pg_class
+ WHERE oid='public.sports_event_registration_audit'::regclass;
+ IF NOT coalesce(v_force,false)
+ OR has_table_privilege('authenticated','public.sports_event_registration_audit','SELECT')
+ OR has_table_privilege('anon','public.sports_event_registration_audit','SELECT')
+ OR NOT has_table_privilege('service_role','public.sports_event_registration_audit','SELECT') THEN
+   RAISE EXCEPTION 'registration audit access controls are incorrect';
+ END IF;
+END $;
+
+DO $
 BEGIN
  IF NOT has_function_privilege('anon','public.get_public_sports_registration_events(text)','EXECUTE')
  OR has_table_privilege('anon','public.sports_event_registrations','SELECT')
@@ -109,4 +142,4 @@ BEGIN
  END IF;
 END $$;
 
-\echo 'Event registration tenant, capacity, withdrawal, approval and public RPC assertions passed.'
+\echo 'Event registration tenant, capacity, withdrawal, approval, immutable audit and public RPC assertions passed.'
