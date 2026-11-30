@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+type RegistrationRow = { id: string; event_id: string; member_id: string; status: "submitted" | "approved" | "rejected" | "withdrawn"; applicant_note: string | null; decision_note: string | null; created_at: string; };
+
 type EventRow = {
   id: string; title: string; event_date: string; status: string; is_public: boolean;
   registration_open: boolean; registration_deadline: string | null; max_participants: number | null;
@@ -9,6 +11,8 @@ type EventRow = {
 
 export default function EventRegistrationManager() {
   const [events, setEvents] = useState<EventRow[]>([]);
+  const [registrations, setRegistrations] = useState<RegistrationRow[]>([]);
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [capacity, setCapacity] = useState<Record<string, string>>({});
   const [deadlines, setDeadlines] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -25,6 +29,14 @@ export default function EventRegistrationManager() {
       const rows: EventRow[] = payload.events ?? [];
       setCanManage(payload.can_manage === true);
       setEvents(rows);
+      if (payload.can_manage === true) {
+        const registrationResponse = await fetch("/api/sports/event-registrations", { cache: "no-store" });
+        const registrationPayload = await registrationResponse.json();
+        if (!registrationResponse.ok) throw new Error(registrationPayload.error || "دریافت درخواست‌های ثبت‌نام ناموفق بود.");
+        setRegistrations(registrationPayload.registrations ?? []);
+      } else {
+        setRegistrations([]);
+      }
       setCapacity(Object.fromEntries(rows.map((event) => [event.id, event.max_participants == null ? "" : String(event.max_participants)])));
       setDeadlines(Object.fromEntries(rows.map((event) => [event.id, event.registration_deadline ? new Date(event.registration_deadline).toISOString().slice(0, 16) : ""])));
     } catch (error) {
@@ -51,11 +63,48 @@ export default function EventRegistrationManager() {
     } finally { setBusyId(""); }
   }
 
+  async function reviewRegistration(registrationId: string, status: "approved" | "rejected") {
+    setBusyId(registrationId);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/event-registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: registrationId, status, decision_note: decisionNotes[registrationId] ?? null }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "ثبت نتیجه بررسی ناموفق بود.");
+      setMessage(status === "approved" ? "درخواست تأیید شد." : "درخواست رد شد.");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ثبت نتیجه بررسی ناموفق بود.");
+    } finally { setBusyId(""); }
+  }
+
   if (loading) return <p className="public-empty-state">در حال دریافت رویدادها…</p>;
   if (!canManage) return <p className="public-empty-state">این بخش فقط برای مدیران دارای مجوز مدیریت رویداد فعال است.</p>;
   return (
     <div className="public-feed-list">
       {message && <p className="public-feed-card" role="status">{message}</p>}
+      <section className="public-feed-card">
+        <h2>صف بررسی درخواست‌های مسابقات</h2>
+        {registrations.filter((item) => item.status === "submitted").length === 0
+          ? <p className="public-empty-state">درخواست در انتظار بررسی وجود ندارد.</p>
+          : registrations.filter((item) => item.status === "submitted").map((item) => (
+            <article className="public-feed-card" key={item.id}>
+              <h3>{events.find((event) => event.id === item.event_id)?.title || "مسابقه"}</h3>
+              <p>شناسه پرونده ورزشکار: {item.member_id}</p>
+              <p>تاریخ درخواست: {new Date(item.created_at).toLocaleString("fa-IR")}</p>
+              {item.applicant_note && <p>توضیحات ورزشکار: {item.applicant_note}</p>}
+              <label htmlFor={"decision-" + item.id}>توضیح تصمیم (اختیاری)</label>
+              <textarea id={"decision-" + item.id} maxLength={1000} rows={2} value={decisionNotes[item.id] ?? ""} onChange={(e) => setDecisionNotes((current) => ({ ...current, [item.id]: e.target.value }))} />
+              <div className="public-hero-actions">
+                <button type="button" disabled={busyId === item.id} onClick={() => void reviewRegistration(item.id, "approved")}>تأیید درخواست</button>
+                <button type="button" disabled={busyId === item.id} onClick={() => void reviewRegistration(item.id, "rejected")}>رد درخواست</button>
+              </div>
+            </article>
+          ))}
+      </section>
       {events.length === 0 ? <p className="public-empty-state">رویدادی برای مدیریت ثبت نشده است.</p> : events.map((event) => (
         <article className="public-feed-card" key={event.id}>
           <h2>{event.title}</h2>
