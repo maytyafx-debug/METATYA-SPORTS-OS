@@ -43,6 +43,32 @@ CREATE TABLE IF NOT EXISTS public.sports_event_registrations (
   UNIQUE (id, tenant_id)
 );
 
+CREATE TABLE IF NOT EXISTS public.sports_event_registration_audit (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.sports_tenants(id) ON DELETE RESTRICT,
+  registration_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  from_status text NOT NULL CHECK (from_status IN ('submitted','approved','rejected','withdrawn')),
+  to_status text NOT NULL CHECK (to_status IN ('approved','rejected','withdrawn')),
+  decision_note text CHECK (decision_note IS NULL OR length(decision_note) <= 1000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT sports_event_registration_audit_registration_fk
+    FOREIGN KEY (registration_id, tenant_id)
+    REFERENCES public.sports_event_registrations(id, tenant_id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS sports_event_registration_audit_history_idx
+  ON public.sports_event_registration_audit(tenant_id, registration_id, created_at DESC);
+
+ALTER TABLE public.sports_event_registration_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sports_event_registration_audit FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS sports_event_registration_audit_service_read
+  ON public.sports_event_registration_audit;
+CREATE POLICY sports_event_registration_audit_service_read
+  ON public.sports_event_registration_audit
+  FOR SELECT TO service_role USING (true);
+REVOKE ALL ON public.sports_event_registration_audit FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.sports_event_registration_audit TO service_role;
+
 CREATE UNIQUE INDEX IF NOT EXISTS sports_event_registrations_active_member_unique
   ON public.sports_event_registrations(event_id, member_id)
   WHERE status <> 'withdrawn';
@@ -224,6 +250,37 @@ WITH CHECK (
   AND reviewed_by IS NULL
   AND reviewed_at IS NULL
 );
+
+CREATE OR REPLACE FUNCTION public.audit_sports_event_registration_status()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_actor uuid := auth.uid();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'authenticated actor required for registration status changes' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.sports_event_registration_audit(
+    tenant_id, registration_id, actor_id, from_status, to_status, decision_note
+  ) VALUES (
+    NEW.tenant_id, NEW.id, v_actor, OLD.status, NEW.status, NEW.decision_note
+  );
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS sports_event_registration_status_audit
+  ON public.sports_event_registrations;
+CREATE TRIGGER sports_event_registration_status_audit
+AFTER UPDATE OF status ON public.sports_event_registrations
+FOR EACH ROW
+WHEN (OLD.status IS DISTINCT FROM NEW.status)
+EXECUTE FUNCTION public.audit_sports_event_registration_status();
+
+REVOKE ALL ON FUNCTION public.audit_sports_event_registration_status() FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.enforce_sports_event_registration_capacity() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.sports_event_registrations FROM anon, authenticated;
