@@ -162,8 +162,10 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'member record not found' USING ERRCODE='P0002'; END IF;
 
   IF p_decision='approved' THEN
-    IF p_membership_expires_at IS NULL OR p_membership_expires_at < CURRENT_DATE THEN
-      RAISE EXCEPTION 'a valid future membership expiry date is required for approval' USING ERRCODE='22023';
+    IF p_membership_expires_at IS NULL
+       OR p_membership_expires_at < CURRENT_DATE
+       OR p_membership_expires_at <= coalesce(v_member.membership_expires_at,CURRENT_DATE) THEN
+      RAISE EXCEPTION 'new membership expiry must be later than the current expiry date' USING ERRCODE='22023';
     END IF;
     UPDATE public.sports_members
       SET status='active',membership_expires_at=p_membership_expires_at
