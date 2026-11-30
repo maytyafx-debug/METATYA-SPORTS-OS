@@ -93,7 +93,7 @@ export default function EventRegistrationManager() {
           : registrations.filter((item) => item.status === "submitted").map((item) => (
             <article className="public-feed-card" key={item.id}>
               <h3>{events.find((event) => event.id === item.event_id)?.title || "مسابقه"}</h3>
-              <p>شناسه پرونده ورزشکار: {item.member_id}</p>
+              <p>پرونده ورزشکار به این درخواست متصل است.</p>
               <p>تاریخ درخواست: {new Date(item.created_at).toLocaleString("fa-IR")}</p>
               {item.applicant_note && <p>توضیحات ورزشکار: {item.applicant_note}</p>}
               <label htmlFor={"decision-" + item.id}>توضیح تصمیم (اختیاری)</label>
