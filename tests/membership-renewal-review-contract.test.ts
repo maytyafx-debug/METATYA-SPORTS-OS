@@ -17,6 +17,8 @@ test("renewal approval records explicit expiry and is tenant-authorized in the d
   assert.match(migration, /SET status='active',membership_expires_at=p_membership_expires_at/);
   assert.match(migration, /sports_membership_renewal_audit/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migration, /DROP POLICY IF EXISTS sports_renewals_update_admin/);
+  assert.match(migration, /REVOKE UPDATE ON TABLE public\\.sports_membership_renewal_requests FROM PUBLIC, anon, authenticated/);
 });
 
 test("renewal API delegates final decisions to the protected database RPC", () => {
