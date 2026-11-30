@@ -75,7 +75,16 @@ export async function GET(request: NextRequest) {
     rank: row.rank,
   }));
 
-  const eventRegistrations = (registrationRows ?? []).map((row) => ({\n    id: row.id,\n    eventName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",\n    eventDate: eventById.get(row.event_id)?.event_date ?? row.created_at,\n    status: row.status,\n    decisionNote: row.decision_note,\n    createdAt: row.created_at,\n  }));\n\n  const facilityBookings = (bookingRows ?? []).map((row) => ({
+  const eventRegistrations = (registrationRows ?? []).map((row) => ({
+    id: row.id,
+    eventName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",
+    eventDate: eventById.get(row.event_id)?.event_date ?? row.created_at,
+    status: row.status,
+    decisionNote: row.decision_note,
+    createdAt: row.created_at,
+  }));
+
+  const facilityBookings = (bookingRows ?? []).map((row) => ({
     id: row.id,
     facilityName: (row.sports_facilities as unknown as { name: string } | null)?.name ?? "مکان ورزشی",
     title: row.title,
