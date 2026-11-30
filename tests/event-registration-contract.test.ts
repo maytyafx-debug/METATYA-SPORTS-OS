@@ -58,6 +58,10 @@ test("authorized event manager UI exposes publication, capacity, deadline and cl
   assert.match(manager, /registration_deadline/);
   assert.match(manager, /\/api\/sports\/events/);
   assert.match(manager, /can_manage/);
+  assert.match(manager, /صف بررسی درخواست‌های مسابقات/);
+  assert.match(manager, /تأیید درخواست/);
+  assert.match(manager, /رد درخواست/);
+  assert.match(manager, /\/api\/sports\/event-registrations/);
 });
 
 test("public registration listing only uses the dedicated open-event RPC", () => {
