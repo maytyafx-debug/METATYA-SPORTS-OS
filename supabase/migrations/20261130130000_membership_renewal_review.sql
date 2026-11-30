@@ -134,7 +134,7 @@ BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE='42501';
   END IF;
-  IF p_decision NOT IN ('approved','rejected')
+  IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected')
      OR (p_review_note IS NOT NULL AND length(btrim(p_review_note))>1000) THEN
     RAISE EXCEPTION 'invalid renewal decision input' USING ERRCODE='22023';
   END IF;
