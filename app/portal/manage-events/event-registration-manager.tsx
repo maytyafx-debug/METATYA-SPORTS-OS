@@ -4,6 +4,13 @@ import { useEffect, useState } from "react";
 
 type RegistrationRow = { id: string; event_id: string; member_id: string; status: "submitted" | "approved" | "rejected" | "withdrawn"; applicant_note: string | null; decision_note: string | null; created_at: string; };
 
+function toLocalDateTimeInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 type EventRow = {
   id: string; title: string; event_date: string; status: string; is_public: boolean;
   registration_open: boolean; registration_deadline: string | null; max_participants: number | null;
@@ -38,7 +45,7 @@ export default function EventRegistrationManager() {
         setRegistrations([]);
       }
       setCapacity(Object.fromEntries(rows.map((event) => [event.id, event.max_participants == null ? "" : String(event.max_participants)])));
-      setDeadlines(Object.fromEntries(rows.map((event) => [event.id, event.registration_deadline ? new Date(event.registration_deadline).toISOString().slice(0, 16) : ""])));
+      setDeadlines(Object.fromEntries(rows.map((event) => [event.id, toLocalDateTimeInput(event.registration_deadline)])));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "دریافت رویدادها ناموفق بود.");
     } finally { setLoading(false); }
