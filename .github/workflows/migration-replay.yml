@@ -103,6 +103,11 @@ jobs:
         run: |
           set -o pipefail
           psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql 2>&1 | tee .ci-diagnostics/security-assertions.log
+      - name: Verify event registration tenant isolation, capacity and review workflow
+        shell: bash
+        run: |
+          set -o pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/event-registration-db-assertions.sql 2>&1 | tee .ci-diagnostics/event-registration-assertions.log
       - name: Verify public facility publication, inquiry privacy and RPC gates
         shell: bash
         run: |
