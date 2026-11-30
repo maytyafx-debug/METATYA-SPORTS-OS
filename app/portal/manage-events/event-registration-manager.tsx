@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type RegistrationRow = { id: string; event_id: string; member_id: string; status: "submitted" | "approved" | "rejected" | "withdrawn"; applicant_note: string | null; decision_note: string | null; created_at: string; };
+type RegistrationRow = { id: string; event_id: string; member_id: string; member: { full_name: string; membership_number: string | null } | null; status: "submitted" | "approved" | "rejected" | "withdrawn"; applicant_note: string | null; decision_note: string | null; created_at: string; };
 
 function toLocalDateTimeInput(value: string | null) {
   if (!value) return "";
@@ -100,7 +100,7 @@ export default function EventRegistrationManager() {
           : registrations.filter((item) => item.status === "submitted").map((item) => (
             <article className="public-feed-card" key={item.id}>
               <h3>{events.find((event) => event.id === item.event_id)?.title || "مسابقه"}</h3>
-              <p>پرونده ورزشکار به این درخواست متصل است.</p>
+              <p>ورزشکار: {item.member?.full_name ?? "پرونده عضو"} · شماره عضویت: {item.member?.membership_number || "ثبت نشده"}</p>
               <p>تاریخ درخواست: {new Date(item.created_at).toLocaleString("fa-IR")}</p>
               {item.applicant_note && <p>توضیحات ورزشکار: {item.applicant_note}</p>}
               <label htmlFor={"decision-" + item.id}>توضیح تصمیم (اختیاری)</label>
