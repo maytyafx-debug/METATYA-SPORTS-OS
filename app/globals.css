@@ -309,3 +309,23 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .hall-admin-links{display:flex;gap:8px;flex-wrap:wrap}.hall-admin-thumb{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#153b29;color:#8de9b4}
 @media(max-width:800px){.hall-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hall-card>img,.hall-card-placeholder{height:210px}}
 @media(max-width:540px){.hall-header{align-items:flex-start;gap:12px}.hall-header nav{gap:12px}.hall-grid{grid-template-columns:1fr}.hall-card>img,.hall-card-placeholder{height:230px}.hall-stats{gap:7px}.hall-stats article{padding:13px 7px}.hall-stats article strong{font-size:24px}.hall-recent-list article{align-items:flex-start;flex-direction:column}.hall-footer{flex-direction:column}.hall-admin-links{margin-top:12px}}
+
+
+/* Mobile-first public website entry layout */
+@media (max-width: 640px) {
+  .hall-header { flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; }
+  .hall-header nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hall-header nav a { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px; border: 1px solid rgba(174,214,196,.14); border-radius: 9px; background: rgba(255,255,255,.025); text-align: center; }
+  .hall-hero { padding: 46px 17px 28px; }
+  .hall-hero h1 { font-size: clamp(28px, 8vw, 38px); line-height: 1.45; }
+  .hall-hero > p { font-size: 12px; }
+  .hall-stats { grid-template-columns: 1fr; max-width: 440px; margin-top: 22px; }
+  .hall-stats article { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: right; padding: 13px 15px; }
+  .hall-stats article span { font-size: 11px; }
+  .hall-stats article strong { margin-top: 0; font-size: 24px; }
+  .hall-section { padding: 30px 16px; }
+  .hall-section-heading h2 { font-size: 21px; }
+  .hall-admin-links { width: 100%; }
+  .hall-admin-links .button { flex: 1; text-align: center; }
+  .hall-footer { padding: 20px 16px 26px; }
+}

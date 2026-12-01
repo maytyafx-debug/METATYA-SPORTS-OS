@@ -128,7 +128,7 @@ export default function HallOfFameAdminPage() {
   return <main className="admin-inquiries" dir="rtl">
     <header className="admin-inquiries-header">
       <div><span className="public-eyebrow">HALL OF FAME MANAGEMENT</span><h1>مدیریت تالار افتخارات</h1><p>ثبت پرونده قهرمانان، بارگذاری تصویر و مدرک، و کنترل انتشار عمومی.</p></div>
-      <div className="hall-admin-links"><Link href="/hall-of-fame" className="button button-quiet">مشاهده سایت عمومی</Link><Link href="/" className="button button-quiet">بازگشت به داشبورد</Link></div>
+      <div className="hall-admin-links"><Link href="/hall-of-fame" className="button button-quiet">مشاهده سایت عمومی</Link><Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link></div>
     </header>
     {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
     {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
