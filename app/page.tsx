@@ -55,7 +55,9 @@ const navigation = [
 ] as const;
 
 const moduleRoutes = Object.fromEntries(
-  SPORTS_MODULES.flatMap((entry) => entry.routePath ? [[entry.key, entry.routePath]] : []),
+  SPORTS_MODULES.flatMap((entry) =>
+    "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+  ),
 ) as Record<string, string>;
 
 const plannedModules = Object.fromEntries(
