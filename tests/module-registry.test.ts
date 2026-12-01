@@ -3,23 +3,23 @@ import testCase from "node:test";
 import { getSportsModule, SPORTS_MODULES } from "../lib/platform/module-registry.ts";
 
 testCase("module registry has unique stable keys and feature flags", () => {
-  const keys = SPORTS_MODULES.map((module) => module.key);
-  const flags = SPORTS_MODULES.map((module) => module.featureFlag);
+  const keys = SPORTS_MODULES.map((entry) => entry.key);
+  const flags = SPORTS_MODULES.map((entry) => entry.featureFlag);
 
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(flags).size, flags.length);
   for (const module of SPORTS_MODULES) {
-    assert.match(module.key, /^[a-z][a-z0-9-]*$/);
-    assert.match(module.featureFlag, /^sports\.module\.[a-z][a-z0-9-]*$/);
-    assert.equal(module.coreContractVersion, 1);
-    assert.equal(module.scope, "organization");
+    assert.match(entry.key, /^[a-z][a-z0-9-]*$/);
+    assert.match(entry.featureFlag, /^sports\.module\.[a-z][a-z0-9-]*$/);
+    assert.equal(entry.coreContractVersion, 1);
+    assert.equal(entry.scope, "organization");
   }
 });
 
 testCase("all roadmap modules remain disabled until separately authorized", () => {
   for (const module of SPORTS_MODULES) {
-    assert.equal(module.enabledByDefault, false);
-    assert.equal(module.lifecycle, "planned");
+    assert.equal(entry.enabledByDefault, false);
+    assert.equal(entry.lifecycle, "planned");
   }
 });
 
