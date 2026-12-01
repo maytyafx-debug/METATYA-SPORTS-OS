@@ -317,3 +317,7 @@ export type SportsModuleKey = (typeof SPORTS_MODULES)[number]["key"];
 export function getSportsModule(key: string): (typeof SPORTS_MODULES)[number] | undefined {
   return SPORTS_MODULES.find((module) => module.key === key);
 }
+
+export function canActivateSportsModule(entry: SportsModuleManifest): boolean {
+  return entry.lifecycle === "available" || entry.lifecycle === "active";
+}
