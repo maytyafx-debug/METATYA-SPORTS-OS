@@ -5,8 +5,8 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
-  // Public portal and its narrowly scoped intake endpoint do not require a session.
-  if (path === "/portal" || path.startsWith("/portal/") || (path === "/api/public/sports-inquiries" || path === "/api/public/sports-feed")) {
+  // Public website, public honors, athlete portal, and public intake/feed endpoints do not require an admin session.
+  if (path === "/" || path === "/public" || path.startsWith("/hall-of-fame") || path === "/portal" || path.startsWith("/portal/") || path === "/api/public/sports-inquiries" || path === "/api/public/sports-feed") {
     return response;
   }
 
@@ -60,13 +60,13 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (path === "/" && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if ((path === "/admin" || path.startsWith("/admin/")) && !user) {
+    return NextResponse.redirect(new URL("/login?next=%2Fadmin", request.url));
   }
 
   if (path === "/login" && user) {
     const requestedNext = request.nextUrl.searchParams.get("next");
-    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/";
+    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : requestedNext === "/admin" ? "/admin" : "/admin";
     return NextResponse.redirect(new URL(destination, request.url));
   }
 
