@@ -26,6 +26,7 @@ const services = [
 export default function PublicSportsPortalPage() {
   return (
     <main className="public-portal" dir="rtl">
+      <a className="public-skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <header className="public-header">
         <Link href="/portal" className="public-brand" aria-label="درگاه عمومی ورزش استان ایلام">
           <span className="public-brand-mark">M</span>
@@ -58,10 +59,10 @@ export default function PublicSportsPortalPage() {
         </nav>
       </header>
 
-      <section className="public-hero" id="home">
+      <section className="public-hero" id="home" aria-labelledby="public-page-title">
         <div className="public-hero-copy">
           <span className="public-eyebrow">ILAM PROVINCIAL SPORTS BOARD</span>
-          <h1>همراه ورزش استان ایلام؛ از خبر و مسابقه تا خدمات ورزشکاران</h1>
+          <h1 id="public-page-title">همراه ورزش استان ایلام؛ از خبر و مسابقه تا خدمات ورزشکاران</h1>
           <p>درگاه رسمی دسترسی ورزشکاران، خانواده‌ها، مربیان و علاقه‌مندان به اخبار، برنامه مسابقات، نتایج تأییدشده و خدمات ورزشی استان.</p>
           <div className="public-hero-actions">
             <a className="public-primary-action" href="#registration">شروع ثبت درخواست</a>
@@ -76,6 +77,7 @@ export default function PublicSportsPortalPage() {
         </div>
       </section>
 
+      <div id="main-content" tabIndex={-1}>
       <section className="public-trust-row" aria-label="اصول درگاه عمومی">
         <div><strong>اطلاعات معتبر</strong><span>نمایش محتوای تأییدشده و منتشرشده</span></div>
         <div><strong>حریم خصوصی</strong><span>عدم انتشار اطلاعات پرونده‌های شخصی</span></div>
@@ -231,6 +233,7 @@ export default function PublicSportsPortalPage() {
       </section>
 
 
+      </div>
       <footer className="public-footer">
         <Link href="/portal" className="public-brand"><span className="public-brand-mark">M</span><span><strong>METATYA SPORT OS</strong><small>ILAM PROVINCIAL SPORTS BOARD</small></span></Link>
         <span>درگاه عمومی خدمات و اطلاع‌رسانی ورزشی استان ایلام</span>
