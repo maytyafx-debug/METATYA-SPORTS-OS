@@ -8,7 +8,9 @@ const page = readFileSync("app/portal/accept-invitation/page.tsx", "utf8");
 const selfService = readFileSync("app/api/sports/member-self-service/route.ts", "utf8");
 
 test("new invitations return to the tenant-scoped acceptance page", () => {
-  assert.match(provision, /process\.env\.URL/);\n  assert.match(provision, /process\.env\.SITE_NAME/);\n  assert.match(provision, /isNetlifyDeployHost/);
+  assert.match(provision, /process\.env\.URL/);
+  assert.match(provision, /process\.env\.SITE_NAME/);
+  assert.match(provision, /isNetlifyDeployHost/);
   assert.match(provision, /redirectTo:\s*invitationRedirect\.toString\(\)/);
   assert.match(provision, /\.select\("id,full_name,status"\)/);
   assert.match(provision, /member\.status !== "active"/);
