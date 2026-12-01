@@ -129,4 +129,11 @@ A successful build alone does not mean a module is operational or production-rea
 
 ## Implementation note
 
-This ADR records the target contract. It does not claim that a runtime module registry, feature-flag service, automated manifest validator, or every lifecycle control is already implemented. Those implementation items must be delivered incrementally, tested, and verified before being described as operational.
+The first implementation slice now includes:
+- A typed central registry for the 17 current dashboard areas.
+- Dashboard navigation and module roadmap views derived from that registry.
+- An organization-scoped `sports_tenant_modules` table with fail-closed defaults and RLS.
+- An authenticated `GET/PATCH /api/modules` control API. Server-side tenant membership is resolved from the authenticated session; only active owner/admin members may change settings.
+- Activation is rejected unless the module lifecycle is `available` or `active`. All current roadmap modules remain `planned`, so none can currently be activated.
+
+This is not yet a complete runtime module platform: the migration has only been added to the repository and must pass isolated replay before any separately approved live rollout; dashboard UI controls and route-level enforcement for individual modules remain follow-up implementation work. A stored setting alone must never be treated as authorization or proof that a module is operational.
