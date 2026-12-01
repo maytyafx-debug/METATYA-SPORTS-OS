@@ -36,7 +36,9 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/portal");
+      const requestedNext = new URLSearchParams(window.location.search).get("next");
+      const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/admin";
+      router.replace(destination);
       router.refresh();
     } catch {
       setMessage("ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.");
