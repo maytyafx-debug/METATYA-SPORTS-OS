@@ -8,7 +8,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
 
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(flags).size, flags.length);
-  for (const module of SPORTS_MODULES) {
+  for (const entry of SPORTS_MODULES) {
     assert.match(entry.key, /^[a-z][a-z0-9-]*$/);
     assert.match(entry.featureFlag, /^sports\.module\.[a-z][a-z0-9-]*$/);
     assert.equal(entry.coreContractVersion, 1);
@@ -17,7 +17,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
 });
 
 testCase("all roadmap modules remain disabled until separately authorized", () => {
-  for (const module of SPORTS_MODULES) {
+  for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
     assert.equal(entry.lifecycle, "planned");
   }
