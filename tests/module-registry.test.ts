@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
-import { getSportsModule, SPORTS_MODULES } from "../lib/platform/module-registry.ts";
+import { canActivateSportsModule, getSportsModule, SPORTS_MODULES } from "../lib/platform/module-registry.ts";
 
 testCase("module registry has unique stable keys and feature flags", () => {
   const keys = SPORTS_MODULES.map((entry) => entry.key);
@@ -20,7 +20,7 @@ testCase("planned modules remain unavailable for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
     assert.equal(entry.lifecycle, "planned");
-    assert.equal(entry.lifecycle === "available", false);
+    assert.equal(canActivateSportsModule(entry), false);
   }
 });
 
