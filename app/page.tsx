@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
+import { SPORTS_MODULES } from "@/lib/platform/module-registry";
 
 type Membership = {
   tenant_id: string;
@@ -47,47 +48,27 @@ type Payload = {
 
 const navigation = [
   { id: "overview", title: "داشبورد مرکزی", group: "مدیریت" },
-  { id: "organization", title: "ساختار سازمانی", group: "مدیریت" },
   { id: "athletes", title: "بانک اطلاعات ورزشکاران", group: "بانک اطلاعات" },
-  { id: "coaches", title: "بانک اطلاعات مربیان", group: "بانک اطلاعات" },
-  { id: "referees", title: "بانک اطلاعات داوران", group: "بانک اطلاعات" },
-  { id: "honors", title: "افتخارات و گواهی‌ها", group: "بانک اطلاعات" },
-  { id: "hall-of-fame", title: "مدیریت تالار افتخارات", group: "بانک اطلاعات" },
-  { id: "talent-development", title: "استعدادیابی و مسیر رشد", group: "مدیریت" },
-  { id: "competitions", title: "مدیریت مسابقات و ثبت‌نام", group: "عملیات" },
-  { id: "facilities", title: "مدیریت سالن‌ها و رزرو", group: "عملیات" },
-  { id: "fees", title: "شهریه و پرداخت‌ها", group: "عملیات" },
-  { id: "documents", title: "اسناد و مکاتبات", group: "پشتیبانی" },
-  { id: "finance", title: "امور مالی", group: "پشتیبانی" },
-  { id: "assets", title: "اموال و امکانات", group: "پشتیبانی" },
-  { id: "communications", title: "ارتباطات و اطلاع‌رسانی", group: "پشتیبانی" },
-  { id: "reports", title: "گزارش‌ها و تحلیل‌ها", group: "مدیریت" },
-  { id: "global-sites", title: "سایت‌ها و مراجع جهانی", group: "پشتیبانی" },
-  { id: "security", title: "کاربران و امنیت", group: "مدیریت" },
-  { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
+  ...[...SPORTS_MODULES]
+    .sort((left, right) => left.navigationOrder - right.navigationOrder)
+    .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
 ] as const;
 
-const moduleRoutes: Record<string, string> = { honors: "/honors", "hall-of-fame": "/admin/hall-of-fame", "talent-development": "/talent-development", facilities: "/facilities", reports: "/reports", "global-sites": "/global-sites" };
+const moduleRoutes = Object.fromEntries(
+  SPORTS_MODULES.flatMap((entry) =>
+    "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+  ),
+) as Record<string, string>;
 
-const plannedModules: Record<string, { description: string; status: string }> = {
-  organization: { description: "مدیریت سطوح استانی، شهرستانی، واحدها و محدوده فعالیت هر سازمان.", status: "نیازمند تکمیل" },
-  coaches: { description: "پرونده تخصصی مربیان، مدارک، سوابق فعالیت و وضعیت اعتبار.", status: "در نقشه اجرا" },
-  referees: { description: "بانک اطلاعات عوامل داوری، مدارک، درجات و سوابق ارزیابی.", status: "در نقشه اجرا" },
-  honors: { description: "ثبت و مدیریت افتخارات، مقام‌ها، مدال‌ها، مستندات و انتشار کنترل‌شده در ویترین عمومی.", status: "API و صفحه مدیریت موجود" },
-  "hall-of-fame": { description: "مدیریت پرونده قهرمانان، تصویر، مدال، مدرک و تأیید انتشار در تالار عمومی.", status: "ساختار اولیه؛ نیازمند فعال‌سازی SQL" },
-  "talent-development": { description: "پایش پرونده ورزشکاران و سوابق مسابقات؛ ارزیابی تخصصی و برنامه رشد پس از تکمیل داده و گردش‌کار مربوط.", status: "داشبورد پایش اولیه اضافه شد" },
-  competitions: { description: "تقویم رقابت‌ها، دریافت درخواست، بررسی مدارک و نهایی‌سازی ثبت‌نام.", status: "نیازمند API اختصاصی" },
-  fees: { description: "تعریف تعرفه، صدور صورتحساب، پیگیری وضعیت و رسید پرداخت.", status: "نیازمند اتصال مالی" },
-  documents: { description: "ثبت و پیگیری نامه‌ها، اسناد، ارجاع‌ها و گردش مکاتبات.", status: "در نقشه اجرا" },
-  finance: { description: "بودجه، دریافت‌ها، هزینه‌ها و گزارش‌های مالی با دسترسی تفکیک‌شده.", status: "در نقشه اجرا" },
-  assets: { description: "فهرست اموال، اماکن، تجهیزات، تحویل و سوابق نگهداری.", status: "در نقشه اجرا" },
-  communications: { description: "اطلاعیه‌ها، پیام‌ها، اعلان‌ها و یادآوری‌های زمان‌بندی‌شده.", status: "در نقشه اجرا" },
-  facilities: { description: "ثبت سالن‌ها و اماکن، درخواست رزرو، تأیید مسئول و جلوگیری از تداخل زمان‌بندی.", status: "API و صفحه رزرو اضافه شد" },
-  reports: { description: "گزارش‌های تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و رزروها با فیلتر تاریخ و خروجی CSV.", status: "API و صفحه گزارش‌گیری اضافه شد" },
-  "global-sites": { description: "فهرست مراجع و وب‌سایت‌های بین‌المللی ورزش؛ نشانی‌ها فعلاً عمداً خالی هستند و اتصال خارجی فعال نیست.", status: "ساختار اولیه؛ لینک‌ها ثبت نشده‌اند" },
-  security: { description: "مدیریت کاربران، نقش‌ها، مجوزها و سوابق رویدادهای حساس.", status: "نیازمند تکمیل کنترل دسترسی" },
-  settings: { description: "تنظیمات سازمان، تقویم، دسته‌بندی‌ها و پیکربندی ماژول‌ها.", status: "در نقشه اجرا" },
-};
+const plannedModules = Object.fromEntries(
+  SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
+) as Record<string, { description: string; status: string }>;
+
+const moduleRoadmap = Object.fromEntries(
+  SPORTS_MODULES.map((entry) => [entry.key, [...entry.roadmap]]),
+) as Record<string, string[]>;
+
+
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -118,23 +99,7 @@ export default function DashboardPage() {
   const [message, setMessage] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
 
-  const moduleRoadmap: Record<string, string[]> = {
-    coaches: ["پرونده تخصصی و مدارک", "تأیید صلاحیت و سوابق", "اتصال به تیم‌ها و برنامه‌ها"],
-    referees: ["پرونده و درجات حرفه‌ای", "تخصیص به رویدادها", "ثبت ارزیابی و سوابق"],
-    honors: ["ثبت افتخار و رویداد", "بارگذاری مستندات", "بررسی رضایت و انتشار عمومی"],
-    "hall-of-fame": ["ثبت مشخصات قهرمان و رشته", "بارگذاری تصویر و مدرک", "تأیید مدیر و نمایش عمومی"],
-    "talent-development": ["تجمیع پرونده و سوابق مسابقات", "پایش شاخص‌های ثبت‌شده", "تکمیل ارزیابی و مسیر رشد با داده معتبر"],
-    competitions: ["تعریف رویداد و شرایط", "دریافت و بررسی درخواست", "تأیید نهایی و اطلاع‌رسانی"],
-    fees: ["تعریف تعرفه و صورتحساب", "اتصال امن به درگاه", "رسید و تطبیق مالی"],
-    organization: ["تعریف سطوح و واحدها", "تعیین مدیر و محدوده", "کنترل ارتباطات سازمانی"],
-    documents: ["ثبت و شماره‌گذاری", "ارجاع و گردش کار", "بایگانی و جست‌وجو"],
-    finance: ["تعریف سرفصل‌ها", "ثبت و تأیید اسناد", "گزارش و تطبیق"],
-    assets: ["ثبت دارایی و مکان", "تحویل و نگهداری", "ممیزی و گزارش"],
-    communications: ["مدیریت اطلاعیه", "تنظیم مخاطب و رضایت", "پیگیری تحویل پیام"],
-    reports: ["تعریف شاخص و فیلتر", "کنترل سطح دسترسی", "خروجی و منشأ داده"],
-    security: ["مدیریت نقش و مجوز", "بازبینی دسترسی", "ثبت رخدادهای ممیزی"],
-    settings: ["پیکربندی سازمان", "نسخه‌بندی تنظیمات", "تاریخچه و بازگشت کنترل‌شده"],
-  };
+
 
   const filteredModules = useMemo(() => {
     const query = moduleSearch.trim().toLocaleLowerCase("fa");
