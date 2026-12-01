@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:security": "node --experimental-strip-types --test tests/tenant-permissions.test.ts tests/member-invitation-acceptance-contract.test.ts",
     "test:volleyball": "node --experimental-strip-types --test tests/volleyball-scoring.test.ts",
-    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:hall-of-fame",
+    "test:module-registry": "node --experimental-strip-types --test tests/module-registry.test.ts",
+    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:hall-of-fame && npm run test:module-registry",
     "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
     "test:hall-of-fame": "node --experimental-strip-types --test tests/hall-of-fame-contract.test.ts"
   },
