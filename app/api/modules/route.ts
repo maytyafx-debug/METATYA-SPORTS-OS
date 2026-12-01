@@ -30,8 +30,8 @@ export async function GET(request: NextRequest) {
       title: entry.title,
       lifecycle: entry.lifecycle,
       statusLabel: entry.statusLabel,
-      enabled: Boolean(override?.enabled) && entry.lifecycle === "active",
-      configurable: entry.lifecycle === "available",
+      enabled: Boolean(override?.enabled) && (entry.lifecycle === "available" || entry.lifecycle === "active"),
+      configurable: entry.lifecycle === "available" || entry.lifecycle === "active",
       updatedAt: override?.updated_at ?? null,
     };
   });
@@ -73,7 +73,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "ماژول شناخته‌شده نیست." }, { status: 404 });
   }
 
-  if (enabled && entry.lifecycle !== "available") {
+  if (enabled && entry.lifecycle !== "available" && entry.lifecycle !== "active") {
     return NextResponse.json(
       { error: "این ماژول هنوز از دروازه‌های پذیرش عبور نکرده و قابل فعال‌سازی نیست.", lifecycle: entry.lifecycle },
       { status: 409 },
