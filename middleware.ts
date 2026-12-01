@@ -60,8 +60,25 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if ((path === "/admin" || path.startsWith("/admin/")) && !user) {
+  const isAdminRoute = path === "/admin" || path.startsWith("/admin/");
+  if (isAdminRoute && !user) {
     return NextResponse.redirect(new URL("/login?next=%2Fadmin", request.url));
+  }
+
+  // Authentication alone is not sufficient for the management console.
+  // Only active owners and administrators of an active tenant may enter /admin.
+  if (isAdminRoute && user) {
+    const { data: adminMemberships, error: membershipError } = await supabase
+      .from("sports_tenant_memberships")
+      .select("tenant_id,role,sports_tenants!inner(status)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .eq("sports_tenants.status", "active")
+      .in("role", ["owner", "admin"]);
+
+    if (membershipError || !adminMemberships?.length) {
+      return NextResponse.redirect(new URL("/public?notice=admin-access-required", request.url));
+    }
   }
 
   if (path === "/login" && user) {
