@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import PwaInstallPrompt from "@/components/pwa-install-prompt";
 import "./globals.css";
+import "./portal/public-accessibility.css";
 
 export const metadata: Metadata = {
   title: "METATYA SPORT OS",
