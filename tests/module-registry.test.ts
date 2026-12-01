@@ -16,10 +16,11 @@ testCase("module registry has unique stable keys and feature flags", () => {
   }
 });
 
-testCase("all roadmap modules remain disabled until separately authorized", () => {
+testCase("planned modules remain unavailable for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
     assert.equal(entry.lifecycle, "planned");
+    assert.equal(entry.lifecycle === "available", false);
   }
 });
 
