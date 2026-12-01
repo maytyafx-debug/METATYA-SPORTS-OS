@@ -189,7 +189,8 @@ export default function DashboardPage() {
           .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
           .eq("user_id", user.id)
           .eq("status", "active")
-          .eq("sports_tenants.status", "active");
+          .eq("sports_tenants.status", "active")
+          .in("role", ["owner", "admin"]);
         if (error) throw error;
         if (!data?.length) {
           if (active) setMessage("حساب شما هنوز به هیچ سازمان فعالی متصل نشده است.");
