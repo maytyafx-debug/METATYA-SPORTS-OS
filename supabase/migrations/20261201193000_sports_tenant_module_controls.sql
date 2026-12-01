@@ -74,5 +74,5 @@ create policy sports_tenant_modules_update_admin
     )
   );
 
-revoke all on public.sports_tenant_modules from anon, authenticated;
+revoke all on public.sports_tenant_modules from public, anon, authenticated;
 grant select, insert, update on public.sports_tenant_modules to authenticated;
