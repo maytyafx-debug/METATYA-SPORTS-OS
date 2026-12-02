@@ -137,7 +137,7 @@ export default function AnnouncementManagementPage() {
     <main className="admin-inquiries" dir="rtl">
       <header className="admin-inquiries-header">
         <div><span className="public-eyebrow">OFFICIAL CONTENT DESK</span><h1>مدیریت اخبار و اطلاعیه‌ها</h1><p>ثبت، زمان‌بندی، انتشار و لغو انتشار محتوای رسمی سازمان.</p></div>
-        <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+        <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
       </header>
       {manageable.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{manageable.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
       {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
