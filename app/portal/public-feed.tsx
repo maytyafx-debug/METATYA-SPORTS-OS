@@ -30,6 +30,38 @@ const levelLabels: Record<string, string> = {
   local: "شهرستانی", provincial: "استانی", national: "کشوری", international: "بین‌المللی",
 };
 
+type PublicFeedPayload = {
+  items?: FeedItem[];
+  announcements?: Announcement[];
+  directory?: DirectoryEntry[];
+  honors?: Honor[];
+};
+
+// All public sections share one feed response; deduplicate requests across component instances.
+let cachedPublicFeed: { expiresAt: number; payload: PublicFeedPayload } | null = null;
+let publicFeedRequest: Promise<PublicFeedPayload> | null = null;
+
+function loadPublicSportsFeed(): Promise<PublicFeedPayload> {
+  if (cachedPublicFeed && cachedPublicFeed.expiresAt > Date.now()) {
+    return Promise.resolve(cachedPublicFeed.payload);
+  }
+  if (!publicFeedRequest) {
+    publicFeedRequest = fetch("/api/public/sports-feed", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("feed unavailable");
+        return await response.json() as PublicFeedPayload;
+      })
+      .then((payload) => {
+        cachedPublicFeed = { expiresAt: Date.now() + 30_000, payload };
+        return payload;
+      })
+      .finally(() => {
+        publicFeedRequest = null;
+      });
+  }
+  return publicFeedRequest;
+}
+
 export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -40,12 +72,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   useEffect(() => {
     let active = true;
-    fetch("/api/public/sports-feed", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed unavailable");
-        return response.json();
-      })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+    loadPublicSportsFeed()
+      .then((payload) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
