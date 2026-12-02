@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = {
@@ -33,6 +33,7 @@ export default function MemberAccessPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const dataRequestRef = useRef(0);
 
   const apiFetch = useCallback(async (method = "GET", body?: unknown): Promise<Payload> => {
     if (!tenantId) throw new Error("ابتدا سازمان فعال را انتخاب کنید.");
@@ -47,11 +48,15 @@ export default function MemberAccessPage() {
   }, [tenantId]);
 
   const load = useCallback(async () => {
+    if (!tenantId) return;
+    const selectedTenantId = tenantId;
+    const requestId = ++dataRequestRef.current;
     const payload = await apiFetch();
+    if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
     setMembers(payload.members ?? []);
     setCandidates(payload.candidates ?? []);
     setLinks(payload.links ?? []);
-  }, [apiFetch]);
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -87,12 +92,18 @@ export default function MemberAccessPage() {
 
   useEffect(() => {
     setMembers([]); setCandidates([]); setLinks([]); setMemberId(""); setInvitationMemberId(""); setUserId("");
-    if (!tenantId) return;
+    if (!tenantId) {
+      dataRequestRef.current += 1;
+      return;
+    }
     let active = true;
     void load().catch((error) => {
       if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      dataRequestRef.current += 1;
+    };
   }, [tenantId, load]);
 
   async function provisionAccount(event: React.FormEvent<HTMLFormElement>) {
@@ -113,8 +124,13 @@ export default function MemberAccessPage() {
       if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
       setNewEmail("");
       setInvitationMemberId("");
-      await load();
-      setMessage(payload.error || payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.");
+      const resultMessage = payload.error || payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.";
+      setMessage(resultMessage);
+      try {
+        await load();
+      } catch {
+        setMessage(resultMessage + " فهرست اتصال‌ها تازه نشد؛ برای مشاهده وضعیت، صفحه را دوباره بارگذاری کنید و دعوت دیگری ارسال نکنید.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ساخت حساب ورزشکار ناموفق بود.");
     } finally {
