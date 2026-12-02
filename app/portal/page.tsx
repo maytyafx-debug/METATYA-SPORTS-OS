@@ -53,7 +53,7 @@ export default function PublicSportsPortalPage() {
             <summary className="public-admin-link">پنل کاربری</summary>
             <div className="public-nav-dropdown-menu">
               <Link href="/portal/login">ورود ورزشکاران</Link>
-              <Link href="/">ورود مدیران و مسئولان</Link>
+              <Link href="/login">ورود مدیران و مسئولان</Link>
             </div>
           </details>
         </nav>
