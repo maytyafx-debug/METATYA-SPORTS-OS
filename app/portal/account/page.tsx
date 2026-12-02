@@ -128,7 +128,7 @@ export default function AthleteAccountPage() {
         {managementAccess && memberships.length === 0 ? (
           <div className="notice" role="status">
             این حساب با نقش مدیریتی به سازمان متصل است و پنل خدمات ورزشکار برای حساب‌های دارای نقش «عضو ورزشکار» طراحی شده است.
-            <div className="form-actions"><Link className="button button-primary" href="/">ورود به سامانه مدیریت</Link></div>
+            <div className="form-actions"><Link className="button button-primary" href="/login">ورود به سامانه مدیریت</Link></div>
           </div>
         ) : <>
         {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
