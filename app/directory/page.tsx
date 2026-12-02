@@ -61,6 +61,8 @@ export default function SportsDirectoryManagementPage() {
   }, [router]);
 
   useEffect(() => {
+    setEntries([]);
+    resetEntryForm();
     if (!tenantId) return;
     let active = true;
     setLoading(true);
