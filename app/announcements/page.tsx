@@ -144,7 +144,7 @@ export default function AnnouncementManagementPage() {
         <label>متن کامل<textarea required minLength={3} maxLength={12000} rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
         <label>دسته‌بندی<select value={category} onChange={(event) => setCategory(event.target.value as Announcement["category"])}><option value="notice">اطلاعیه</option><option value="news">خبر</option><option value="general">عمومی</option></select></label>
         <div className="announcement-dates"><label>شروع نمایش (اختیاری)<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label>پایان نمایش (اختیاری)<input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></div>
-        <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetAnnouncementForm}>انصراف</button>
+        <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetAnnouncementForm}>انصراف</button>}
       </form>}
       <section className="admin-inquiry-section">
         <h2>محتوای ثبت‌شده</h2>
