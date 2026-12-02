@@ -49,7 +49,7 @@ export default function HallOfFameAdminPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name)").eq("user_id", user.id).eq("status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,status)").eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const managers = ((data ?? []) as unknown as Membership[]).filter((item) => item.role === "owner" || item.role === "admin");
         if (!active) return;
@@ -131,7 +131,7 @@ export default function HallOfFameAdminPage() {
       <div><span className="public-eyebrow">HALL OF FAME MANAGEMENT</span><h1>مدیریت تالار افتخارات</h1><p>ثبت پرونده قهرمانان، بارگذاری تصویر و مدرک، و کنترل انتشار عمومی.</p></div>
       <div className="hall-admin-links"><Link href="/hall-of-fame" className="button button-quiet">مشاهده سایت عمومی</Link><Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link></div>
     </header>
-    {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
+    {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setRows([]); setAthleteName(""); setDisplayTitle(""); setDisciplineName(""); setAchievementDate(""); setMedalType(""); setBiography(""); setImagePath(""); setDocumentPath(""); setConsentConfirmed(false); setMinorSubject(false); setGuardianConsentConfirmed(false); setMessage(""); }}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
     {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
     {tenantId && <form className="admin-inquiry-section announcement-editor" onSubmit={submit}>
       <h2>ثبت افتخار جدید</h2>
