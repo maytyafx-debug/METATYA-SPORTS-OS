@@ -68,7 +68,8 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isManagementPage && user) {
-    const staffAccessiblePage = path === "/facilities" || path.startsWith("/facilities/") ||
+    const staffAccessiblePage = path === "/staff" || path.startsWith("/staff/") ||
+      path === "/facilities" || path.startsWith("/facilities/") ||
       path === "/reports" || path.startsWith("/reports/");
     const allowedPageRoles = staffAccessiblePage ? ["owner", "admin", "staff"] : ["owner", "admin"];
     const { data: memberships, error } = await supabase
