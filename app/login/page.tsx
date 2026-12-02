@@ -51,7 +51,7 @@ export default function LoginPage() {
     <main className="login-page">
       <div className="login-shell">
         <section className="login-visual" aria-label="معرفی سامانه">
-          <Link className="login-brand" href="/public" aria-label="صفحه اصلی سامانه">
+          <Link className="login-brand" href="/portal" aria-label="صفحه اصلی سامانه">
             <span className="login-brand-mark">M</span>
             <span>
               <strong>METATYA</strong>
@@ -73,7 +73,7 @@ export default function LoginPage() {
         <section className="login-form-side">
           <div className="login-form-top">
             <span className="login-mobile-brand"><b>M</b> METATYA SPORT OS</span>
-            <Link href="/public" className="login-public-link">بازگشت به وب‌سایت عمومی <span aria-hidden="true">←</span></Link>
+            <Link href="/portal" className="login-public-link">بازگشت به وب‌سایت عمومی <span aria-hidden="true">←</span></Link>
           </div>
 
           <div className="login-form-card">
