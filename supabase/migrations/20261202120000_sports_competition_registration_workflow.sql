@@ -306,18 +306,6 @@ for delete to authenticated using (
     where cr.document_path=name
   )
 );
-) then
-    raise exception 'competition document path is outside registration scope';
-  end if;
-  new.updated_at := now();
-  return new;
-end;
-$$;
-
-drop trigger if exists sports_competition_registration_scope on public.sports_competition_registrations;
-create trigger sports_competition_registration_scope
-before insert or update of tenant_id,event_id,member_id on public.sports_competition_registrations
-for each row execute function public.enforce_sports_competition_registration_scope();
 
 alter table public.sports_competition_registrations enable row level security;
 
