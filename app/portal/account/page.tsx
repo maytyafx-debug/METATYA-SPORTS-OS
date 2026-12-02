@@ -38,7 +38,7 @@ export default function AthleteAccountPage() {
     });
     const payload = await response.json() as Payload;
     if (response.status === 401) {
-      window.location.assign("/portal/login?next=/portal/account");
+      window.location.assign("/login?next=%2Fportal%2Faccount");
       throw new Error("برای ورود به پنل ورزشکاران وارد حساب شوید.");
     }
     if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
@@ -61,7 +61,7 @@ export default function AthleteAccountPage() {
         const supabase = createSupabaseBrowserClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
-          window.location.assign("/portal/login?next=/portal/account");
+          window.location.assign("/login?next=%2Fportal%2Faccount");
           return;
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
