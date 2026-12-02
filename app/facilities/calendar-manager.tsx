@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Facility = { id: string; name: string };
 type DayHours = { day_of_week: number; opens_at: string; closes_at: string; is_closed: boolean };
@@ -28,7 +28,7 @@ export default function FacilityCalendarManager({ tenantId, facilities }: { tena
     if (!facilityId && facilities.length) setFacilityId(facilities[0].id);
   }, [facilities, facilityId]);
 
-  async function request(method: string, body?: unknown, query = "") {
+  const request = useCallback(async (method: string, body?: unknown, query = "") => {
     const response = await fetch("/api/sports/facility-calendar" + query, {
       method, cache: "no-store",
       headers: { "x-tenant-id": tenantId, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -37,9 +37,9 @@ export default function FacilityCalendarManager({ tenantId, facilities }: { tena
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "عملیات تقویم ناموفق بود.");
     return payload;
-  }
+  }, [tenantId]);
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!facilityId) return;
     const data = await request("GET", undefined, "?facility_id=" + encodeURIComponent(facilityId));
     const saved = (data.hours ?? []) as Array<{ day_of_week: number; opens_at: string | null; closes_at: string | null; is_closed: boolean }>;
@@ -50,11 +50,11 @@ export default function FacilityCalendarManager({ tenantId, facilities }: { tena
       return item ? { day_of_week: d.day, opens_at: item.opens_at?.slice(0, 5) ?? "08:00", closes_at: item.closes_at?.slice(0, 5) ?? "20:00", is_closed: item.is_closed } : { day_of_week: d.day, opens_at: "08:00", closes_at: "20:00", is_closed: false };
     }));
     setBlocks(data.blocks ?? []);
-  }
+  }, [facilityId, request]);
 
   useEffect(() => {
     if (facilityId) void load().catch(e => setMessage(e instanceof Error ? e.message : "دریافت تقویم ناموفق بود."));
-  }, [facilityId, tenantId]);
+  }, [facilityId, load]);
 
   function updateDay(day: number, patch: Partial<DayHours>) {
     setHours(current => current.map(item => item.day_of_week === day ? { ...item, ...patch } : item));

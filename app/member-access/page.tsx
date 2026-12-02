@@ -154,7 +154,7 @@ export default function MemberAccessPage() {
     <main className="content-area" dir="rtl">
       <header className="topbar">
         <div><span className="topbar-kicker">ATHLETE ACCOUNT ACCESS</span><h1>اتصال حساب ورزشکاران</h1></div>
-        <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+        <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
       </header>
       {memberships.length > 1 && (
         <label className="tenant-picker">

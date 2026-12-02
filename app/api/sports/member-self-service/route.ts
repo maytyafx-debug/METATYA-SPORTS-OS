@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     context.supabase.from("sports_results")
       .select("id,event_id,score,rank,created_at")
       .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
+      .eq("status", "active")
       .order("created_at", { ascending: false }).limit(100),
   ]);
 
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
   const eventIds = [...new Set((resultRows ?? []).map((row) => row.event_id))];
   const { data: events, error: eventsError } = eventIds.length
     ? await context.supabase.from("sports_events").select("id,title,event_date")
-        .eq("tenant_id", context.tenantId).in("id", eventIds)
+        .eq("tenant_id", context.tenantId).in("id", eventIds).neq("status", "cancelled")
     : { data: [], error: null };
 
   if (eventsError) {
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
   }
 
   const eventById = new Map((events ?? []).map((event) => [event.id, event]));
-  const competitionResults = (resultRows ?? []).map((row) => ({
+  const competitionResults = (resultRows ?? []).filter((row) => eventById.has(row.event_id)).map((row) => ({
     id: row.id,
     competitionName: eventById.get(row.event_id)?.title ?? "مسابقه ثبت‌شده",
     competitionDate: eventById.get(row.event_id)?.event_date ?? row.created_at,

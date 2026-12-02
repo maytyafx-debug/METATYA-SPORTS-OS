@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -32,7 +32,7 @@ export default function FacilitiesPage() {
   const role = memberships.find(m => m.tenant_id === tenantId)?.role ?? "";
   const selected = memberships.find(m => m.tenant_id === tenantId);
 
-  async function request(path: string, method = "GET", body?: unknown) {
+  const request = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(path, {
       method, cache: "no-store",
       headers: { "x-tenant-id": tenantId, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -42,16 +42,16 @@ export default function FacilitiesPage() {
     if (response.status === 401) { router.replace("/login"); throw new Error("برای ادامه وارد حساب شوید."); }
     if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
     return payload;
-  }
+  }, [router, tenantId]);
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!tenantId) return;
     const [f, b, q] = await Promise.all([request("/api/sports/facilities"), request("/api/sports/facility-bookings"), managerRoles.has(role) ? request("/api/sports/public-facility-inquiries") : Promise.resolve({ inquiries: [] })]);
     setFacilities(f.facilities ?? []);
     setBookings(b.bookings ?? []);
     setPublicInquiries(q.inquiries ?? []);
-    if (!facilityId && f.facilities?.length) setFacilityId(f.facilities[0].id);
-  }
+    if (f.facilities?.length) setFacilityId(current => current || f.facilities[0].id);
+  }, [tenantId, role, request]);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +70,7 @@ export default function FacilitiesPage() {
     return () => { active = false; };
   }, [router]);
 
-  useEffect(() => { if (tenantId) void load().catch(e => setMessage(e.message)); }, [tenantId]);
+  useEffect(() => { if (tenantId) void load().catch(e => setMessage(e.message)); }, [tenantId, load]);
 
   async function submitFacility(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
@@ -129,7 +129,7 @@ export default function FacilitiesPage() {
   }
 
   return <main className="content-area" style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
-    <header className="section-heading"><div><span className="eyebrow">FACILITY OPERATIONS</span><h1>مدیریت سالن‌ها و رزرو</h1><p>ثبت اماکن، درخواست رزرو و بررسی تداخل زمان‌بندی</p></div><Link className="button button-quiet" href="/">بازگشت به داشبورد</Link></header>
+    <header className="section-heading"><div><span className="eyebrow">FACILITY OPERATIONS</span><h1>مدیریت سالن‌ها و رزرو</h1><p>ثبت اماکن، درخواست رزرو و بررسی تداخل زمان‌بندی</p></div><Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link></header>
     {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={e => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map(m => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {selected && <p className="module-note">سازمان فعال: {selected.sports_tenants?.name} — نقش: {role}</p>}
     {tenantId && <>

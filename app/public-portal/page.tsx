@@ -128,7 +128,7 @@ export default function PublicPortalManagementPage() {
         <div><span className="public-eyebrow">PUBLIC PORTAL CONTROL CENTER</span><h1>مرکز مدیریت درگاه عمومی</h1><p>نمای یکپارچه وضعیت انتشار محتوا و درخواست‌های رسیده از وب‌سایت عمومی.</p></div>
         <div className="public-portal-admin-actions">
           <Link href="/portal" target="_blank" className="button button-primary">مشاهده وب‌سایت عمومی</Link>
-          <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+          <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
         </div>
       </header>
 

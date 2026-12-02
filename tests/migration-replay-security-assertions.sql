@@ -105,7 +105,8 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-update public.sports_members set status='inactive' where full_name='Synthetic New Athlete';
+update public.sports_members set status='inactive', change_reason='test member deactivation'
+where full_name='Synthetic New Athlete';
 do $$ declare n integer;
 begin
  select count(*) into n from public.sports_member_history

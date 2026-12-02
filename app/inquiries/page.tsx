@@ -131,7 +131,7 @@ export default function PublicInquiryManagementPage() {
     <main className="inquiry-admin" dir="rtl">
       <header className="inquiry-admin-header">
         <div><span className="eyebrow">PUBLIC SERVICE WORKFLOW</span><h1>بررسی درخواست‌های عضویت عمومی</h1><p>تصمیم‌ها ثبت سابقه می‌شوند. تأیید اولیه فقط پرونده پایه و غیرفعال می‌سازد؛ عضویت فعال یا اتصال حساب بدون تکمیل بررسی هویت انجام نمی‌شود.</p></div>
-        <Link className="button button-quiet" href="/">بازگشت به داشبورد</Link>
+        <Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link>
       </header>
       {manageable.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{manageable.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
       {message && <div className="notice" role="status">{message}</div>}

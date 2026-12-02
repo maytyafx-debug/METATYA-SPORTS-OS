@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 type FeedItem = {
   item_type: "event" | "result"; item_id: string; title: string;
@@ -68,7 +69,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
     <div className="public-honors-grid">
       {honors.length === 0 ? <div className="public-empty-state"><strong>هنوز افتخار تأییدشده‌ای برای نمایش ثبت نشده است.</strong><small>پس از ثبت و تأیید جام‌ها، کاپ‌ها، مدال‌ها و عناوین قهرمانی، ویترین به‌صورت خودکار به‌روزرسانی می‌شود.</small></div> : honors.map((honor) => (
         <article className="public-honor-card" key={honor.id}>
-          {honor.image_url ? <img className="public-honor-image" src={honor.image_url} alt={honor.title} loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏆</span><small>ILAM SPORTS HONORS</small></div>}
+          {honor.image_url ? <Image className="public-honor-image" src={honor.image_url} alt={honor.title} width={640} height={420} unoptimized loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏆</span><small>ILAM SPORTS HONORS</small></div>}
           <div className="public-honor-content">
             <span className="public-honor-type">{honorLabels[honor.honor_type]}</span>
             <h3>{honor.title}</h3>

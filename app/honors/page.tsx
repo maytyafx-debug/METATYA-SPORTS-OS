@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -138,7 +139,7 @@ export default function HonorsManagementPage() {
   return <main className="admin-inquiries" dir="rtl">
     <header className="admin-inquiries-header">
       <div><span className="public-eyebrow">CHAMPIONSHIP & HONORS DESK</span><h1>مدیریت ویترین افتخارات</h1><p>ثبت جام‌ها، کاپ‌ها، مدال‌ها، عناوین قهرمانی و دستاوردهای ورزشی هیئت.</p></div>
-      <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+      <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
     </header>
     {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((m) => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
@@ -179,7 +180,7 @@ export default function HonorsManagementPage() {
         }} />
       </label>
       {imageUploading && <small role="status">در حال بارگذاری تصویر…</small>}
-      {imagePreviewUrl && <div className="honor-upload-preview"><img src={imagePreviewUrl} alt="پیش‌نمایش تصویر افتخار" /><button type="button" onClick={async () => {
+      {imagePreviewUrl && <div className="honor-upload-preview"><Image src={imagePreviewUrl} alt="پیش‌نمایش تصویر افتخار" width={120} height={90} unoptimized /><button type="button" onClick={async () => {
         if (imagePath) {
           const { error } = await createSupabaseBrowserClient().storage.from("sports-honors").remove([imagePath]);
           if (error) { setMessage("حذف تصویر از مخزن ناموفق بود."); return; }
@@ -196,7 +197,7 @@ export default function HonorsManagementPage() {
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
-        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
+        <div className="admin-honor-summary">{h.image_preview_url && <Image src={h.image_preview_url} alt="" width={68} height={58} unoptimized />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <div className="admin-honor-actions">
           {h.recipient_display && h.consent_status === "pending" && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت بررسی رضایت</button>}
           {h.minor_subject && !h.guardian_consent_confirmed && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>تأیید رضایت سرپرست</button>}

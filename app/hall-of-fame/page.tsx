@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
@@ -64,7 +65,7 @@ export default async function HallOfFamePage() {
           <div className="hall-grid">
             {data.champions.map((champion) => (
               <article className="hall-card" key={champion.id}>
-                {champion.image_url ? <img src={champion.image_url} alt={champion.athlete_name} loading="lazy" /> : <div className="hall-card-placeholder" aria-hidden="true">✦</div>}
+                {champion.image_url ? <Image src={champion.image_url} alt={champion.athlete_name} width={640} height={400} unoptimized loading="lazy" /> : <div className="hall-card-placeholder" aria-hidden="true">✦</div>}
                 <div className="hall-card-content">
                   <span className="hall-discipline">{champion.discipline_name}</span>
                   <h3>{champion.athlete_name}</h3>
