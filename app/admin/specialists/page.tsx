@@ -46,6 +46,7 @@ export default function SpecialistsPage() {
   const [validUntil, setValidUntil] = useState("");
   const [permittedSports, setPermittedSports] = useState("");
   const [status, setStatus] = useState("active");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (id: string, selectedKind: Kind) => {
     if (!id) return;
@@ -97,15 +98,46 @@ export default function SpecialistsPage() {
     return () => { active = false; };
   }, [tenantId, kind, load]);
 
+
+  function resetForm() {
+    setEditingId(null); setFullName(""); setSportType(""); setCode(""); setSpecialty("");
+    setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("active");
+  }
+  function editSpecialist(item: Specialist) {
+    setEditingId(item.id); setFullName(item.sports_members?.full_name ?? "");
+    setSportType(item.sports_members?.sport_type ?? "");
+    setCode((kind === "coach" ? item.coach_code : item.referee_code) ?? "");
+    setSpecialty(item.specialty ?? "");
+    setGrade((kind === "coach" ? item.coaching_grade : item.referee_grade) ?? "");
+    setValidUntil((kind === "coach" ? item.certificate_valid_until : item.card_valid_until) ?? "");
+    setPermittedSports((item.permitted_sports ?? []).join("، "));
+    setStatus((kind === "coach" ? item.professional_status : item.activity_status) ?? "active");
+    setMessage("پرونده برای ویرایش بارگذاری شد.");
+  }
+  async function archiveSpecialist(item: Specialist) {
+    const name = item.sports_members?.full_name ?? "این پرونده";
+    if (!window.confirm("پرونده «" + name + "» غیرفعال شود؟ سوابق حفظ می‌شوند.")) return;
+    setSaving(true); setMessage("");
+    try {
+      const response = await fetch("/api/sports/specialists", {method:"PATCH",headers:{"Content-Type":"application/json","x-tenant-id":tenantId},body:JSON.stringify({id:item.id,kind,action:"archive"})});
+      const payload=await response.json();
+      if(!response.ok) throw new Error(payload.error || "غیرفعال‌سازی ناموفق بود.");
+      if(editingId===item.id) resetForm();
+      await load(tenantId,kind); setMessage("پرونده غیرفعال شد و سوابق حفظ شدند.");
+    } catch(error) { setMessage(error instanceof Error ? error.message : "عملیات ناموفق بود."); }
+    finally { setSaving(false); }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setMessage("");
     try {
       const response = await fetch("/api/sports/specialists", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
+          ...(editingId ? { id: editingId } : {}),
           kind, full_name: fullName, sport_type: sportType, code, specialty, grade,
           valid_until: validUntil || null,
           permitted_sports: permittedSports.split(/[،,]/).map((value) => value.trim()).filter(Boolean),
@@ -114,10 +146,9 @@ export default function SpecialistsPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت پرونده ناموفق بود.");
-      setFullName(""); setSportType(""); setCode(""); setSpecialty(""); setGrade("");
-      setValidUntil(""); setPermittedSports(""); setStatus("active");
+      resetForm();
       await load(tenantId, kind);
-      setMessage("پرونده با موفقیت ثبت شد.");
+      setMessage(editingId ? "اصلاحات پرونده ذخیره شد." : "پرونده با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت پرونده ناموفق بود.");
     } finally {
@@ -163,7 +194,7 @@ export default function SpecialistsPage() {
 
       {tenantId && (
         <section className="admin-inquiry-section">
-          <h2>{isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
+          <h2>{editingId ? "ویرایش پرونده" : isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
           <form className="form-grid" onSubmit={submit}>
             <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
             <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
@@ -173,7 +204,7 @@ export default function SpecialistsPage() {
             {!isCoach && <label className="field field-wide"><span>رشته‌های مجاز (با ویرگول جدا کنید)</span><input maxLength={1000} value={permittedSports} onChange={(event) => setPermittedSports(event.target.value)} /></label>}
             <label className="field"><span>اعتبار مدرک تا</span><input type="date" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} /></label>
             <label className="field"><span>وضعیت پرونده</span><select value={status} onChange={(event) => setStatus(event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <div className="form-actions"><button className="button button-primary" disabled={saving || !tenantId}>{saving ? "در حال ثبت…" : "ثبت پرونده"}</button></div>
+            <div className="form-actions"><button className="button button-primary" disabled={saving || !tenantId}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ثبت پرونده"}</button>{editingId && <button type="button" className="button button-quiet" disabled={saving} onClick={resetForm}>انصراف از ویرایش</button>}</div>
           </form>
         </section>
       )}
@@ -183,7 +214,7 @@ export default function SpecialistsPage() {
         {!tenantId ? <p className="public-feed-muted">برای نمایش اطلاعات، سازمان فعال را انتخاب کنید.</p> : loading ? <p className="public-feed-muted">در حال دریافت اطلاعات…</p> : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>نام</th><th>رشته</th><th>کد پرونده</th><th>{isCoach ? "تخصص / درجه" : "درجه داوری"}</th><th>اعتبار</th><th>وضعیت</th></tr></thead>
+              <thead><tr><th>نام</th><th>رشته</th><th>کد پرونده</th><th>{isCoach ? "تخصص / درجه" : "درجه داوری"}</th><th>اعتبار</th><th>وضعیت</th><th>عملیات</th></tr></thead>
               <tbody>
                 {rows.length ? rows.map((item) => {
                   const rowStatus = isCoach ? item.professional_status : item.activity_status;
@@ -195,8 +226,9 @@ export default function SpecialistsPage() {
                     <td>{isCoach ? [item.specialty, item.coaching_grade].filter(Boolean).join(" / ") || "—" : item.referee_grade ?? "—"}</td>
                     <td>{expiry ? new Date(expiry + "T00:00:00").toLocaleDateString("fa-IR") : "—"}</td>
                     <td><span className="table-status">{statusLabels[rowStatus ?? ""] ?? rowStatus ?? "—"}</span></td>
+                    <td><div className="table-actions"><button type="button" className="button button-quiet" disabled={saving} onClick={() => editSpecialist(item)}>ویرایش</button><button type="button" className="button button-quiet" disabled={saving || rowStatus === "inactive"} onClick={() => void archiveSpecialist(item)}>غیرفعال‌سازی</button></div></td>
                   </tr>;
-                }) : <tr><td colSpan={6} className="empty-cell">پرونده‌ای برای نمایش ثبت نشده است.</td></tr>}
+                }) : <tr><td colSpan={7} className="empty-cell">پرونده‌ای برای نمایش ثبت نشده است.</td></tr>}
               </tbody>
             </table>
           </div>

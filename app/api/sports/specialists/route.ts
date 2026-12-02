@@ -111,3 +111,47 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ profile_id: data }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
+
+const SPECIALIST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export async function PATCH(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
+  if (!isManager(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه اصلاح پرونده را دارد." }, { status: 403 });
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400 });
+  const input = body as Record<string, unknown>;
+  if (typeof input.id !== "string" || !SPECIALIST_UUID.test(input.id) || !isKind(typeof input.kind === "string" ? input.kind : null))
+    return NextResponse.json({ error: "شناسه یا نوع پرونده معتبر نیست." }, { status: 400 });
+  const kind = input.kind as SpecialistKind;
+  const table = kind === "coach" ? "sports_coach_profiles" : "sports_referee_profiles";
+  const statusColumn = kind === "coach" ? "professional_status" : "activity_status";
+  const codeColumn = kind === "coach" ? "coach_code" : "referee_code";
+  const gradeColumn = kind === "coach" ? "coaching_grade" : "referee_grade";
+  const expiryColumn = kind === "coach" ? "certificate_valid_until" : "card_valid_until";
+  const current = await context.supabase.from(table).select("id,member_id").eq("id",input.id).eq("tenant_id",context.tenantId).maybeSingle();
+  if (current.error) return NextResponse.json({ error: "بررسی پرونده ناموفق بود." }, { status: 400 });
+  if (!current.data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
+  if (input.action === "archive") {
+    const { data, error } = await context.supabase.from(table).update({ [statusColumn]: "inactive" }).eq("id",input.id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
+    if (error || !data) return NextResponse.json({ error: "غیرفعال‌سازی پرونده انجام نشد." }, { status: 400 });
+    return NextResponse.json({ archived: true }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  const fullName = cleanText(input.full_name,150), sportType = cleanText(input.sport_type,100);
+  const code = cleanText(input.code,50), grade = cleanText(input.grade,60);
+  const validUntil = input.valid_until === "" || input.valid_until == null ? null : input.valid_until;
+  const status = typeof input.status === "string" ? input.status : "active";
+  if (!fullName || fullName.length < 2 || (validUntil !== null && !validDate(validUntil)) || !STATUSES.includes(status as (typeof STATUSES)[number]))
+    return NextResponse.json({ error: "اطلاعات پرونده معتبر نیست." }, { status: 400 });
+  const memberUpdate = await context.supabase.from("sports_members").update({full_name:fullName,sport_type:sportType}).eq("id",current.data.member_id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
+  if (memberUpdate.error || !memberUpdate.data) return NextResponse.json({ error: "اصلاح مشخصات پایه ناموفق بود." }, { status: 400 });
+  const profile: Record<string, unknown> = {[codeColumn]:code,[gradeColumn]:grade,[expiryColumn]:validUntil,[statusColumn]:status};
+  if (kind === "coach") profile.specialty = cleanText(input.specialty,120);
+  else {
+    const sports = Array.isArray(input.permitted_sports) ? input.permitted_sports : [];
+    if (sports.length > 30 || sports.some((v)=>typeof v!=="string" || v.trim().length>100)) return NextResponse.json({error:"فهرست رشته‌های مجاز معتبر نیست."},{status:400});
+    profile.permitted_sports = [...new Set(sports.map((v)=>(v as string).trim()).filter(Boolean))];
+  }
+  const {data,error}=await context.supabase.from(table).update(profile).eq("id",input.id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
+  if(error || !data) return NextResponse.json({error:"ذخیره اصلاحات پرونده ناموفق بود."},{status:400});
+  return NextResponse.json({updated:true},{headers:{"Cache-Control":"private, no-store"}});
+}
