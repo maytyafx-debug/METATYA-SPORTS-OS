@@ -10,7 +10,7 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
 };
 
 export type TenantCapability =
-  | "members:read" | "members:create" | "members:update" | "members:archive"
+  | "members:read" | "members:create" | "members:update" | "members:archive" | "members:delete"
   | "events:read" | "events:create" | "events:update" | "events:delete"
   | "results:read" | "results:create" | "results:update" | "results:delete"
   | "memberships:manage" | "competitions:read" | "competitions:manage"
