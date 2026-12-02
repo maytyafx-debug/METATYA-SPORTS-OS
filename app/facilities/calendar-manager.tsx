@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { formatSportsDateTime, fromSportsDateTimeLocal } from "@/lib/sports/date-time";
 
 type Facility = { id: string; name: string };
 type DayHours = { day_of_week: number; opens_at: string; closes_at: string; is_closed: boolean };
@@ -72,7 +73,10 @@ export default function FacilityCalendarManager({ tenantId, facilities }: { tena
   async function addBlock(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
-      await request("POST", { facility_id: facilityId, block_type: blockType, starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), reason });
+      const startsAtIso = fromSportsDateTimeLocal(startsAt);
+      const endsAtIso = fromSportsDateTimeLocal(endsAt);
+      if (!startsAtIso || !endsAtIso) throw new Error("بازه زمانی معتبر نیست.");
+      await request("POST", { facility_id: facilityId, block_type: blockType, starts_at: startsAtIso, ends_at: endsAtIso, reason });
       setStartsAt(""); setEndsAt(""); setReason(""); await load(); setMessage("بازه تعطیلی یا تعمیرات ثبت شد و در دسترس‌بودن عمومی نیز لحاظ می‌شود.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "ثبت بازه ناموفق بود."); }
     finally { setBusy(false); }
@@ -115,7 +119,7 @@ export default function FacilityCalendarManager({ tenantId, facilities }: { tena
       <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت بازه مسدود</button></div>
     </form>
     <div className="table-wrap"><table><thead><tr><th>نوع</th><th>شروع</th><th>پایان</th><th>توضیح داخلی</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody>
-      {blocks.map(b => <tr key={b.id}><td>{({maintenance:"تعمیرات",closure:"تعطیلی",private_event:"برنامه داخلی"})[b.block_type]}</td><td>{new Date(b.starts_at).toLocaleString("fa-IR")}</td><td>{new Date(b.ends_at).toLocaleString("fa-IR")}</td><td>{b.reason || "—"}</td><td>{b.status === "active" ? "فعال" : "لغوشده"}</td><td>{b.status === "active" ? <button type="button" className="button button-quiet" disabled={busy} onClick={() => void cancelBlock(b.id)}>لغو بازه</button> : "—"}</td></tr>)}
+      {blocks.map(b => <tr key={b.id}><td>{({maintenance:"تعمیرات",closure:"تعطیلی",private_event:"برنامه داخلی"})[b.block_type]}</td><td>{formatSportsDateTime(b.starts_at)}</td><td>{formatSportsDateTime(b.ends_at)}</td><td>{b.reason || "—"}</td><td>{b.status === "active" ? "فعال" : "لغوشده"}</td><td>{b.status === "active" ? <button type="button" className="button button-quiet" disabled={busy} onClick={() => void cancelBlock(b.id)}>لغو بازه</button> : "—"}</td></tr>)}
       {!blocks.length && <tr><td colSpan={6} className="empty-cell">بازه‌ای ثبت نشده است.</td></tr>}
     </tbody></table></div>
     {message && <div className="notice" role="status">{message}</div>}
