@@ -133,7 +133,7 @@ export default function FacilitiesPage() {
   }
 
   return <main className="content-area" style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
-    <header className="section-heading"><div><span className="eyebrow">FACILITY OPERATIONS</span><h1>مدیریت سالن‌ها و رزرو</h1><p>ثبت اماکن، درخواست رزرو و بررسی تداخل زمان‌بندی</p></div><Link className="button button-quiet" href="/">بازگشت به داشبورد</Link></header>
+    <header className="section-heading"><div><span className="eyebrow">FACILITY OPERATIONS</span><h1>مدیریت سالن‌ها و رزرو</h1><p>ثبت اماکن، درخواست رزرو و بررسی تداخل زمان‌بندی</p></div><Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link></header>
     {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={e => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map(m => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {selected && <p className="module-note">سازمان فعال: {selected.sports_tenants?.name} — نقش: {role}</p>}
     {tenantId && <>
