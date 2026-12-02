@@ -85,11 +85,11 @@ export const SPORTS_MODULES = [
   {
     key: "competitions",
     navigationOrder: 7,
-    routePath: "/admin#events-calendar",
+    routePath: "/admin/competitions",
     navigationGroup: "عملیات",
     title: "مدیریت مسابقات و ثبت‌نام",
     description: "تقویم رقابت‌ها، دریافت درخواست، بررسی مدارک و نهایی‌سازی ثبت‌نام.",
-    statusLabel: "تقویم و مدیریت رویدادها فعال؛ ثبت‌نام مسابقه در مرحله اتصال",
+    statusLabel: "فعال؛ مدیریت مسابقه، ثبت‌نام و بررسی درخواست‌ها",
     lifecycle: "available",
     featureFlag: "sports.module.competitions",
     coreContractVersion: 1,
