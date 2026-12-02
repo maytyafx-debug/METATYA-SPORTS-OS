@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
   if (isLoginRoute) {
     if (!user) return supabaseResponse;
     const requestedNext = request.nextUrl.searchParams.get("next");
-    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/admin";
+    const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" || requestedNext === "/portal/competitions" ? requestedNext : "/admin";
     return NextResponse.redirect(new URL(destination, request.url));
   }
 
