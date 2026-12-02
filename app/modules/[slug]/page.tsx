@@ -19,7 +19,7 @@ export default async function ModuleDevelopmentPage({
           <h1>{moduleInfo.title}</h1>
           <p>{moduleInfo.description}</p>
         </div>
-        <span className="status-chip status-planned">در حال توسعه</span>
+        <span className="status-chip status-live">{slug === "competitions" ? "فعال" : "در حال توسعه"}</span>
       </header>
       <section className="content-panel">
         <div className="section-heading">
@@ -28,13 +28,14 @@ export default async function ModuleDevelopmentPage({
         </div>
         <p className="module-note">
           {slug === "competitions"
-            ? "مدیریت تقویم و رویدادها از پنل اصلی فعال است. گردش‌کار ثبت‌نام و بررسی درخواست‌های شرکت در مسابقه تا آماده‌شدن API و ساختار داده اختصاصی، دریافت اطلاعات نمی‌کند."
+            ? "مدیریت مسابقات، انتشار شرایط ثبت‌نام، دریافت درخواست ورزشکاران و بررسی و تأیید یا رد درخواست‌ها در دسترس است."
             : "این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند."}
         </p>
         {slug === "competitions" && (
           <div className="form-actions">
-            <Link className="button button-primary" href="/admin#events-calendar">ورود به مدیریت رویدادها و تقویم</Link>
+            <Link className="button button-primary" href="/admin/competitions">ورود به مدیریت مسابقات و ثبت‌نام</Link>
           </div>
+          <div className="form-actions"><Link className="button button-quiet" href="/portal/competitions">ورود به درگاه ثبت‌نام ورزشکاران</Link></div>
         )}
         <ol className="module-roadmap">
           {moduleInfo.roadmap.map((step) => <li key={step}>{step}</li>)}
