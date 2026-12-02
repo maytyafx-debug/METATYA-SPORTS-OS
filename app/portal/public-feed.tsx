@@ -139,7 +139,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {results.length === 0 ? <p className="public-feed-muted">هنوز نتیجه‌ای برای انتشار عمومی تأیید نشده است.</p> : (
         <div className="public-table-wrap"><table className="public-data-table">
           <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>امتیاز</th><th>رتبه</th></tr></thead>
-          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
+          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{formatSportsDate(item.event_date)}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
         </table></div>
       )}
       <small className="public-data-note">نتایج فقط پس از انتشار رسمی نمایش داده می‌شوند؛ اطلاعات هویتی ورزشکاران در این جدول ارائه نمی‌شود.</small>
@@ -165,6 +165,6 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   return <div className="public-feed-list">
     <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong>{item.title}</strong><p>{item.summary}</p></article>)}</section>
-    <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
+    <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {formatSportsDate(item.event_date)} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
   </div>;
 }
