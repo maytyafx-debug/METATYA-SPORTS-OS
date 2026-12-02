@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
-import { canCreateMember, canReadMembers } from "@/lib/tenancy/permissions";
+import { canCreateMember, canReadMembers, canUpdateMember, canDeleteMember } from "@/lib/tenancy/permissions";
 
 export async function GET(req: NextRequest) {
   const context = await resolveTenant(req);
@@ -103,7 +103,6 @@ const MEMBER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 export async function PATCH(req: NextRequest) {
   const context = await resolveTenant(req);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
-  const { canUpdateMember } = await import("@/lib/tenancy/permissions");
   if (!canUpdateMember(context.role)) return NextResponse.json({ error: "اجازه ویرایش پرونده عضو را ندارید." }, { status: 403 });
 
   const body: unknown = await req.json().catch(() => null);
@@ -151,7 +150,6 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const context = await resolveTenant(req);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
-  const { canDeleteMember } = await import("@/lib/tenancy/permissions");
   if (!canDeleteMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("id");
   if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
