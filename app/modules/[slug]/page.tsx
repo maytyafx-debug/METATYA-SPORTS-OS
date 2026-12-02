@@ -27,8 +27,15 @@ export default async function ModuleDevelopmentPage({
           <span className="status-chip">{moduleInfo.statusLabel}</span>
         </div>
         <p className="module-note">
-          این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند.
+          {slug === "competitions"
+            ? "مدیریت تقویم و رویدادها از پنل اصلی فعال است. گردش‌کار ثبت‌نام و بررسی درخواست‌های شرکت در مسابقه تا آماده‌شدن API و ساختار داده اختصاصی، دریافت اطلاعات نمی‌کند."
+            : "این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند."}
         </p>
+        {slug === "competitions" && (
+          <div className="form-actions">
+            <Link className="button button-primary" href="/admin#events-calendar">ورود به مدیریت رویدادها و تقویم</Link>
+          </div>
+        )}
         <ol className="module-roadmap">
           {moduleInfo.roadmap.map((step) => <li key={step}>{step}</li>)}
         </ol>
