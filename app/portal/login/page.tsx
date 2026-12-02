@@ -68,7 +68,7 @@ export default function AthleteLoginPage() {
         <div className="public-section-heading">
           <span className="public-eyebrow">ATHLETE SECURE SIGN IN</span>
           <h1>ورود اختصاصی ورزشکار</h1>
-          <p>با ایمیل و رمز عبوری که هنگام ایجاد حساب از سوی مدیر سازمان دریافت کرده‌اید وارد شوید.</p>
+          <p>با ایمیل دعوت‌شده و رمزی که هنگام پذیرش دعوت خودتان تعیین کرده‌اید وارد شوید.</p>
         </div>
         <form className="form-grid content-panel" onSubmit={submit}>
           <label className="field field-wide">
