@@ -85,6 +85,7 @@ export default function MemberAccessPage() {
   }, []);
 
   useEffect(() => {
+    setMembers([]); setCandidates([]); setLinks([]); setMemberId(""); setUserId("");
     if (!tenantId) return;
     let active = true;
     void load().catch((error) => {
@@ -153,7 +154,7 @@ export default function MemberAccessPage() {
       {memberships.length > 1 && (
         <label className="tenant-picker">
           <span>سازمان فعال</span>
-          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMessage(""); }}>
+          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMemberId(""); setUserId(""); setNewEmail(""); setMessage(""); }}>
             <option value="">انتخاب سازمان</option>
             {memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}
           </select>
