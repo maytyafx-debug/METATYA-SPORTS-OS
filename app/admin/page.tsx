@@ -358,6 +358,8 @@ export default function DashboardPage() {
                 <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
                 <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
                 <Link href="/honors" className="button button-quiet">ویترین افتخارات</Link>
+                <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
+                <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
                 <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
                 <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
                 <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
@@ -506,7 +508,7 @@ export default function DashboardPage() {
                 const detail = plannedModules[item.id];
                 const roadmap = moduleRoadmap[item.id] ?? ["تعریف نیازمندی", "طراحی دسترسی و داده", "پیاده‌سازی و آزمون"];
                 return <article className="module-card" id={item.id} key={item.id}>
-                  <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className="status-chip status-planned">{detail?.status ?? "در حال آماده‌سازی"}</span></div>
+                  <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className={`status-chip ${detail?.status === "فعال" ? "status-active" : "status-planned"}`}>{detail?.status ?? "در حال آماده‌سازی"}</span></div>
                   <h4>{item.title}</h4>
                   <p>{detail?.description ?? "مدیریت اطلاعات و گردش‌کارهای مرتبط در محدوده دسترسی سازمان."}</p>
                   <div className="module-roadmap">
