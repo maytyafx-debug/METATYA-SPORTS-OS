@@ -205,7 +205,7 @@ export default function FootballDashboardPage() {
             <small>ماژول فوتبال در سامانه یکپارچه مدیریت ورزشی استان ایلام</small>
           </div>
           <div className="topbar-inner">
-            <Link className="btn secondary" href="/">هسته مدیریت</Link>
+            <Link className="btn secondary" href="/admin">هسته مدیریت</Link>
             <button className="btn secondary" onClick={signOut}>خروج</button>
           </div>
         </div>
