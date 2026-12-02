@@ -52,6 +52,13 @@ test("acceptance page validates invite token type and never trusts tenant metada
   assert.doesNotMatch(page, /user_metadata|app_metadata/);
 });
 
+test("athlete sets a personal password before membership activation", () => {
+  const passwordUpdate = page.indexOf("supabase.auth.updateUser({ password })");
+  const activationRequest = page.indexOf("/api/sports/member-accounts/accept-invitation");
+  assert.ok(passwordUpdate >= 0, "acceptance page must let the athlete set a password");
+  assert.ok(activationRequest > passwordUpdate, "membership activation must happen after password setup");
+});
+
 test("acceptance page wraps useSearchParams in a Suspense boundary for production rendering", () => {
   assert.match(page, /<Suspense[\s\S]*<AcceptAthleteInvitationContent\s*\/>[\s\S]*<\/Suspense>/);
 });
