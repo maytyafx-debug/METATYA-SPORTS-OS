@@ -91,6 +91,8 @@ export default function DashboardPage() {
   const [membershipNumber, setMembershipNumber] = useState("");
   const [category, setCategory] = useState("");
   const [eventTitle, setEventTitle] = useState("");
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
   const [resultMember, setResultMember] = useState("");
   const [resultEvent, setResultEvent] = useState("");
@@ -309,18 +311,19 @@ export default function DashboardPage() {
     try {
       const date = new Date(eventDate);
       if (Number.isNaN(date.getTime())) throw new Error("تاریخ رویداد معتبر نیست.");
-      await post("/api/sports/events", {
+      await apiFetch("/api/sports/events", { method: editingEventId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingEventId ? { id: editingEventId } : {}),
         title: eventTitle,
         sport_type: eventSportType.trim() || null,
         sport_catalogue_id: eventSportCatalogueId || null,
         event_date: date.toISOString(),
-      });
+      }) });
       setEventTitle("");
+      setEditingEventId(null);
       setEventDate("");
       setEventSportType("");
       setEventSportCatalogueId("");
       await loadData();
-      setMessage("رویداد با موفقیت ثبت شد.");
+      setMessage(editingEventId ? "اصلاحات رویداد ذخیره شد." : "رویداد با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت رویداد ناموفق بود.");
     } finally {
@@ -333,18 +336,19 @@ export default function DashboardPage() {
     setBusy(true);
     setMessage("");
     try {
-      await post("/api/sports/results", {
+      await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
         member_id: resultMember,
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
         notes: resultNotes,
-      });
+      }) });
+      setEditingResultId(null);
       setResultScore("");
       setResultRank("");
       setResultNotes("");
       await loadData();
-      setMessage("نتیجه با موفقیت ثبت شد.");
+      setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "نتیجه با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
     } finally {
@@ -510,10 +514,10 @@ export default function DashboardPage() {
                   <SportCatalogueField tenantId={tenantId} value={eventSportCatalogueId} onChange={(id, name) => { setEventSportCatalogueId(id); setEventSportType(name); }} />
                   {!eventSportCatalogueId && <label className="field"><span>رشته یا حوزه رویداد (متن آزاد)</span><input maxLength={100} value={eventSportType} onChange={(event) => setEventSportType(event.target.value)} /></label>}
                   <label className="field"><span>تاریخ و ساعت</span><input type="datetime-local" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
-                  <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت رویداد</button></div>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
                 </form>
                 <div className="record-list">
-                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time></article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(new Date(item.event_date).toISOString().slice(0,16)); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{item.status !== "cancelled" && <button type="button" className="button button-quiet" onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
                 <p className="module-note">فرآیند ثبت‌نام رقابت‌ها، بررسی مدارک و پرداخت هنوز به API مستقل نیاز دارد و در این نسخه فعال اعلام نمی‌شود.</p>
               </section>
@@ -530,11 +534,11 @@ export default function DashboardPage() {
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
-                    <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت نتیجه</button></div>
+                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
                 )}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
