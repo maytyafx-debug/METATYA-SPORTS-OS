@@ -373,7 +373,7 @@ export default function DashboardPage() {
   return (
     <div className="dashboard-layout">
       <aside className="sidebar">
-        <Link href="/" className="brand-lockup">
+        <Link href="/admin" className="brand-lockup">
           <span className="brand-mark">M</span>
           <span><strong>METATYA</strong><small>SPORTS MANAGEMENT OS</small></span>
         </Link>
