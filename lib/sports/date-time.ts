@@ -42,7 +42,7 @@ export function toSportsDateTimeLocal(value: string | null | undefined): string 
 
 /** Convert a datetime-local value interpreted in Ilam time into an ISO UTC timestamp. */
 export function fromSportsDateTimeLocal(value: string): string | null {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
   if (!match) return null;
 
   const [, yearText, monthText, dayText, hourText, minuteText, secondText = "0"] = match;
