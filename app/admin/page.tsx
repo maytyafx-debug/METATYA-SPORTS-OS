@@ -69,26 +69,26 @@ const navigation = [
 ] as const;
 
 const moduleRoutes: Record<string, string> = { organization: "/admin/organization", coaches: "/admin/coaches", referees: "/admin/referees", honors: "/honors", "hall-of-fame": "/admin/hall-of-fame", "talent-development": "/talent-development", facilities: "/facilities", fees: "/admin/dues", documents: "/admin/documents", finance: "/admin/finance", assets: "/admin/assets", reports: "/reports", "global-sites": "/global-sites", settings: "/admin/settings" };
-const migrationPendingModules = new Set(["organization", "documents", "finance", "assets", "settings"]);
+const sourceOnlyModules = new Set(["organization", "fees", "finance", "documents", "assets", "settings"]);
 
 const plannedModules: Record<string, { description: string; status: string }> = {
-  organization: { description: "مدیریت واحدهای درختی در سازمان فعال با ویرایش، بایگانی و سابقه؛ عضویت و نقش اشخاص را تغییر نمی‌دهد.", status: "گردش‌کار محلی آماده؛ مهاجرت دیتابیس مقصد لازم است" },
+  organization: { description: "مدیریت درختی واحدهای سازمان با ویرایش، بایگانی و سابقه؛ عضویت و نقش اشخاص را تغییر نمی‌دهد.", status: "در سورس پیاده‌سازی‌شده؛ مهاجرت دیتابیس مقصد لازم" },
   coaches: { description: "پرونده تخصصی مربیان، رشته، سطح و شماره مدرک، وضعیت فعال و سوابق تغییر.", status: "بانک و API عملیاتی در این پیش‌نویس" },
   referees: { description: "بانک اطلاعات داوران، رشته، درجه و شماره کارت، وضعیت فعال و سوابق تغییر.", status: "بانک و API عملیاتی در این پیش‌نویس" },
   honors: { description: "ثبت و مدیریت افتخارات، مقام‌ها، مدال‌ها، مستندات و انتشار کنترل‌شده در ویترین عمومی.", status: "API و صفحه مدیریت موجود" },
   "hall-of-fame": { description: "مدیریت پرونده قهرمانان، تصویر، مدال، مدرک و تأیید انتشار در تالار عمومی.", status: "ساختار اولیه؛ نیازمند فعال‌سازی SQL" },
   "talent-development": { description: "پایش پرونده ورزشکاران و سوابق مسابقات؛ ارزیابی تخصصی و برنامه رشد پس از تکمیل داده و گردش‌کار مربوط.", status: "داشبورد پایش اولیه اضافه شد" },
   competitions: { description: "تقویم رقابت‌ها، دریافت درخواست، بررسی مدارک و نهایی‌سازی ثبت‌نام.", status: "نیازمند API اختصاصی" },
-  fees: { description: "تعریف و بایگانی تعرفه، صدور صورتحساب برای عضو فعال و ثبت دستی وضعیت پس از تطبیق رسید؛ پرداخت آنلاین پیاده‌سازی نشده است.", status: "پنل محلی تعرفه و صورتحساب اضافه شد؛ پرداخت آنلاین غیرفعال" },
-  documents: { description: "دفتر فرادادهٔ مکاتبات با اصلاح، پیگیری وضعیت، بایگانی و ممیزی؛ پیوست یا ارسال بیرونی فعال نیست.", status: "دفتر محلی آماده؛ مهاجرت دیتابیس مقصد لازم است" },
-  finance: { description: "خلاصهٔ دقیق صورتحساب‌های شهریهٔ موجود به تفکیک واحد پول؛ دفترکل، هزینه‌ها و پرداخت آنلاین نیست.", status: "گزارش محدود به حداکثر ۵۰۰ صورتحساب اخیر" },
-  assets: { description: "فهرست اموال مستقل از سالن‌ها با ویرایش، وضعیت نگهداری، بایگانی و سابقه.", status: "دفتر محلی آماده؛ مهاجرت دیتابیس مقصد لازم است" },
+  fees: { description: "تعریف، ویرایش و بایگانی تعرفه؛ صدور صورتحساب برای عضو فعال و ثبت دستی پس از تطبیق رسید؛ درگاه آنلاین فعال نیست.", status: "در سورس؛ مهاجرت دیتابیس مقصد لازم؛ بدون درگاه آنلاین" },
+  documents: { description: "دفتر فرادادهٔ مکاتبات با اصلاح، پیگیری وضعیت، بایگانی و ممیزی؛ پیوست فایل یا ارسال بیرونی ندارد.", status: "در سورس؛ فراداده‌محور؛ مهاجرت دیتابیس مقصد لازم" },
+  finance: { description: "خلاصهٔ صورتحساب‌های شهریه فقط؛ حداکثر ۵۰۰ رکورد اخیر؛ دفترکل، هزینه‌ها و تأیید بانکی نیست.", status: "در سورس؛ وابسته به مهاجرت/API شهریه؛ حداکثر ۵۰۰ صورتحساب اخیر" },
+  assets: { description: "فهرست موجودی مستقل از سالن‌ها با ویرایش، وضعیت نگهداری، بایگانی و سابقه؛ دادهٔ رسمی ازپیش‌بارگذاری نشده است.", status: "در سورس؛ مهاجرت دیتابیس مقصد لازم" },
   communications: { description: "مدیریت اطلاعیه و انتشار کنترل‌شده؛ پیامک و پیام‌رسان بیرونی بدون اتصال معتبر غیرفعال می‌مانند.", status: "مدیریت اطلاعیه موجود؛ ارسال بیرونی غیرفعال" },
   facilities: { description: "ثبت سالن‌ها و اماکن، درخواست رزرو، تأیید مسئول و جلوگیری از تداخل زمان‌بندی.", status: "API و صفحه رزرو اضافه شد" },
   reports: { description: "گزارش‌های تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و رزروها با فیلتر تاریخ و خروجی CSV.", status: "API و صفحه گزارش‌گیری اضافه شد" },
   "global-sites": { description: "فهرست مراجع و وب‌سایت‌های بین‌المللی ورزش؛ نشانی‌ها فعلاً عمداً خالی هستند و اتصال خارجی فعال نیست.", status: "ساختار اولیه؛ لینک‌ها ثبت نشده‌اند" },
   security: { description: "ماتریس نقش و کنترل دسترسی چندسازمانی در مسیرهای موجود اعمال می‌شود؛ مدیریت کاربران و بازبینی جامع رخدادها هنوز نیازمند تکمیل است.", status: "کنترل‌های پایه موجود؛ مدیریت جامع نیازمند تکمیل" },
-  settings: { description: "نمای فقط‌خواندنی آمادگی، وضعیت schema و اتصال‌ها؛ مقادیر محرمانه نمایش داده نمی‌شوند.", status: "نمای آمادگی فقط‌خواندنی" },
+  settings: { description: "نمای فقط‌خواندنی آمادگی، وضعیت schema و اتصال‌ها؛ مقادیر محرمانه نمایش داده نمی‌شوند و پیکربندی تغییر نمی‌کند.", status: "نمای آمادگی در سورس؛ فقط‌خواندنی" },
 };
 
 export default function DashboardPage() {
@@ -131,15 +131,15 @@ export default function DashboardPage() {
     "hall-of-fame": ["ثبت مشخصات قهرمان و رشته", "بارگذاری تصویر و مدرک", "تأیید مدیر و نمایش عمومی"],
     "talent-development": ["تجمیع پرونده و سوابق مسابقات", "پایش شاخص‌های ثبت‌شده", "تکمیل ارزیابی و مسیر رشد با داده معتبر"],
     competitions: ["تعریف رویداد و شرایط", "دریافت و بررسی درخواست", "تأیید نهایی و اطلاع‌رسانی"],
-    fees: ["تعریف تعرفه و صورتحساب", "اتصال امن به درگاه", "رسید و تطبیق مالی"],
-    organization: ["تعریف سطوح و واحدها", "تعیین مدیر و محدوده", "کنترل ارتباطات سازمانی"],
-    documents: ["ثبت و شماره‌گذاری", "ارجاع و گردش کار", "بایگانی و جست‌وجو"],
-    finance: ["تعریف سرفصل‌ها", "ثبت و تأیید اسناد", "گزارش و تطبیق"],
-    assets: ["ثبت دارایی و مکان", "تحویل و نگهداری", "ممیزی و گزارش"],
+    fees: ["تعرفهٔ قابل ویرایش و بایگانی", "صدور صورتحساب و ثبت دستی پس از تطبیق رسید", "مهاجرت دیتابیس مقصد لازم؛ درگاه آنلاین و تطبیق خودکار متصل نیست"],
+    organization: ["ساختار سلسله‌مراتبی واحدها", "ویرایش، بایگانی/بازگردانی و ممیزی", "مهاجرت محیط مقصد لازم است؛ نقش و عضویت اشخاص تغییر نمی‌کند"],
+    documents: ["ثبت فرادادهٔ مکاتبه", "ویرایش، بستن/بازگشایی، بایگانی و ممیزی", "مهاجرت مقصد لازم است؛ پیوست فایل و ارسال بیرونی وجود ندارد"],
+    finance: ["جمع‌بندی صورتحساب‌های شهریه به تفکیک واحد پول", "حداکثر ۵۰۰ صورتحساب اخیر؛ بدون نرخ‌تبدیل فرضی", "وابسته به مهاجرت/API شهریه؛ دفترکل، بودجه، هزینه‌ها و تطبیق بانکی ندارد"],
+    assets: ["فهرست‌برداری و ویرایش موجودی/مکان", "ثبت تعمیر و نگهداری، بایگانی و ممیزی", "مهاجرت مقصد لازم؛ گردش‌کار تحویل رسمی پیاده‌سازی نشده"],
     communications: ["مدیریت اطلاعیه", "تنظیم مخاطب و رضایت", "پیگیری تحویل پیام"],
     reports: ["تعریف شاخص و فیلتر", "کنترل سطح دسترسی", "خروجی و منشأ داده"],
     security: ["مدیریت نقش و مجوز", "بازبینی دسترسی", "ثبت رخدادهای ممیزی"],
-    settings: ["پیکربندی سازمان", "نسخه‌بندی تنظیمات", "تاریخچه و بازگشت کنترل‌شده"],
+    settings: ["خواندن آمادگی schema و اتصال‌ها", "نمایش وضعیت بدون افشای مقادیر محرمانه", "فقط‌خواندنی؛ پیکربندی یا اتصال را تغییر نمی‌دهد"],
   };
 
   const filteredModules = useMemo(() => {
@@ -582,11 +582,11 @@ export default function DashboardPage() {
                 const detail = plannedModules[item.id];
                 const roadmap = moduleRoadmap[item.id] ?? ["تعریف نیازمندی", "طراحی دسترسی و داده", "پیاده‌سازی و آزمون"];
                 return <article className="module-card" id={item.id} key={item.id}>
-                  <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className={moduleRoutes[item.id] && !migrationPendingModules.has(item.id) ? "status-chip status-live" : "status-chip status-planned"}>{detail?.status ?? "در حال آماده‌سازی"}</span></div>
+                  <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className={moduleRoutes[item.id] && !sourceOnlyModules.has(item.id) ? "status-chip status-live" : "status-chip status-planned"}>{detail?.status ?? "در حال آماده‌سازی"}</span></div>
                   <h4>{item.title}</h4>
                   <p>{detail?.description ?? "مدیریت اطلاعات و گردش‌کارهای مرتبط در محدوده دسترسی سازمان."}</p>
                   <div className="module-roadmap">
-                    <strong>مسیر تکمیل ماژول</strong>
+                    <strong>{sourceOnlyModules.has(item.id) ? "کارکرد موجود / محدودیت‌ها" : "مسیر تکمیل ماژول"}</strong>
                     <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
                   </div>
                   {moduleRoutes[item.id] && <Link className="button button-quiet" href={moduleRoutes[item.id]}>ورود به بخش</Link>}
