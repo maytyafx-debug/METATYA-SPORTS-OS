@@ -92,6 +92,7 @@ export default function SpecialistsPage() {
     if (!tenantId) { setRows([]); return; }
     let active = true;
     setLoading(true);
+    setRows([]);
     void load(tenantId, kind)
       .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود."); })
       .finally(() => { if (active) setLoading(false); });
