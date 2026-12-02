@@ -36,9 +36,12 @@ export default function PublicFacilitiesPage() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
+      const startsAtIso = fromSportsDateTimeLocal(form.starts_at);
+      const endsAtIso = fromSportsDateTimeLocal(form.ends_at);
+      if (!startsAtIso || !endsAtIso) throw new Error("بازه زمانی درخواست معتبر نیست.");
       const response = await fetch("/api/public/sports-facilities", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, facility_id: facilityId, starts_at: fromSportsDateTimeLocal(form.starts_at), ends_at: fromSportsDateTimeLocal(form.ends_at), attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
+        body: JSON.stringify({ ...form, facility_id: facilityId, starts_at: startsAtIso, ends_at: endsAtIso, attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت درخواست ناموفق بود.");
