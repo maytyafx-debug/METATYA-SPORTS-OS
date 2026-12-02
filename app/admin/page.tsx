@@ -83,6 +83,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardTotals | null>(null);
   const [statsError, setStatsError] = useState("");
   const [memberName, setMemberName] = useState("");
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [memberSportType, setMemberSportType] = useState("");
   const [memberSportCatalogueId, setMemberSportCatalogueId] = useState("");
   const [eventSportType, setEventSportType] = useState("");
@@ -254,6 +255,51 @@ export default function DashboardPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startMemberEdit(item: Member) {
+    setEditingMemberId(item.id);
+    setMemberName(item.full_name);
+    setMemberSportType(item.sport_type ?? "");
+    setMemberSportCatalogueId("");
+    setMembershipNumber(item.membership_number ?? "");
+    setCategory(item.category ?? "");
+    setMessage("ویرایش پرونده انتخاب‌شده؛ پس از ذخیره، اطلاعات قبلی جایگزین می‌شود.");
+    document.getElementById("athletes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cancelMemberEdit() {
+    setEditingMemberId(null);
+    setMemberName(""); setMemberSportType(""); setMemberSportCatalogueId("");
+    setMembershipNumber(""); setCategory("");
+  }
+
+  async function saveMemberEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingMemberId) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
+        id: editingMemberId, full_name: memberName, sport_type: memberSportType.trim() || null,
+        membership_number: membershipNumber.trim() || null, category: category.trim() || null,
+      }) });
+      cancelMemberEdit();
+      await loadData();
+      setMessage("ویرایش پرونده با موفقیت ذخیره شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "ویرایش ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function archiveMember(item: Member) {
+    if (!window.confirm("پرونده «" + item.full_name + "» بایگانی شود؟ اطلاعات و سوابق حذف نمی‌شوند.")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members?id=" + encodeURIComponent(item.id), { method: "DELETE" });
+      if (editingMemberId === item.id) cancelMemberEdit();
+      await loadData();
+      setMessage("پرونده بایگانی شد؛ سوابق و نتایج حفظ شده‌اند.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "بایگانی ناموفق بود."); }
+    finally { setBusy(false); }
   }
 
   async function submitEvent(event: FormEvent<HTMLFormElement>) {
@@ -439,13 +485,13 @@ export default function DashboardPage() {
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
                   <span className="status-chip status-live">اتصال به API موجود</span>
                 </div>
-                <form className="form-grid" onSubmit={submitMember}>
+                <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
                   <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
                   {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
                   <label className="field"><span>شماره عضویت</span><input maxLength={50} value={membershipNumber} onChange={(event) => setMembershipNumber(event.target.value)} /></label>
                   <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
-                  <div className="form-actions"><button className="button button-primary" disabled={busy}>ثبت پرونده عضو</button></div>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت</th></tr></thead>
