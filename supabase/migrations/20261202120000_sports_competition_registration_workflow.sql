@@ -218,3 +218,82 @@ drop trigger if exists sports_competition_registration_review_guard on public.sp
 create trigger sports_competition_registration_review_guard
 before update on public.sports_competition_registrations
 for each row execute function public.guard_sports_competition_review();
+
+-- Private PDF evidence for competition applications.
+alter table public.sports_competition_registrations
+  add column if not exists document_path text;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('sports-competition-documents','sports-competition-documents',false,10485760,array['application/pdf'])
+on conflict (id) do update set
+  public=false,
+  file_size_limit=10485760,
+  allowed_mime_types=array['application/pdf'];
+
+drop policy if exists sports_competition_documents_insert_member on storage.objects;
+create policy sports_competition_documents_insert_member on storage.objects
+for insert to authenticated with check (
+  bucket_id='sports-competition-documents'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[3] ~* '^[0-9a-f-]{36}$'
+  and exists (
+    select 1 from public.sports_member_accounts a
+    join public.sports_tenant_memberships tm
+      on tm.tenant_id=a.tenant_id and tm.user_id=a.user_id
+    where a.tenant_id=(storage.foldername(name))[1]::uuid
+      and a.member_id=(storage.foldername(name))[2]::uuid
+      and a.user_id=(select auth.uid())
+      and tm.status='active' and tm.role='member'
+  )
+  and exists (
+    select 1 from public.sports_events e
+    where e.id=(storage.foldername(name))[3]::uuid
+      and e.tenant_id=(storage.foldername(name))[1]::uuid
+      and e.is_public=true and e.status='scheduled'
+  )
+);
+
+drop policy if exists sports_competition_documents_select on storage.objects;
+create policy sports_competition_documents_select on storage.objects
+for select to authenticated using (
+  bucket_id='sports-competition-documents'
+  and (
+    exists (
+      select 1 from public.sports_tenant_memberships tm
+      where tm.tenant_id=(storage.foldername(name))[1]::uuid
+        and tm.user_id=(select auth.uid())
+        and tm.status='active' and tm.role in ('owner','admin')
+    )
+    or exists (
+      select 1 from public.sports_member_accounts a
+      join public.sports_tenant_memberships tm
+        on tm.tenant_id=a.tenant_id and tm.user_id=a.user_id
+      where a.tenant_id=(storage.foldername(name))[1]::uuid
+        and a.member_id=(storage.foldername(name))[2]::uuid
+        and a.user_id=(select auth.uid())
+        and tm.status='active' and tm.role='member'
+    )
+  )
+);
+
+drop policy if exists sports_competition_documents_delete_unlinked on storage.objects;
+create policy sports_competition_documents_delete_unlinked on storage.objects
+for delete to authenticated using (
+  bucket_id='sports-competition-documents'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+  and exists (
+    select 1 from public.sports_member_accounts a
+    join public.sports_tenant_memberships tm
+      on tm.tenant_id=a.tenant_id and tm.user_id=a.user_id
+    where a.tenant_id=(storage.foldername(name))[1]::uuid
+      and a.member_id=(storage.foldername(name))[2]::uuid
+      and a.user_id=(select auth.uid())
+      and tm.status='active' and tm.role='member'
+  )
+  and not exists (
+    select 1 from public.sports_competition_registrations cr
+    where cr.document_path=name
+  )
+);
