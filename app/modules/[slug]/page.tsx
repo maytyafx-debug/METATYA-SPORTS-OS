@@ -43,7 +43,7 @@ export default async function ModuleDevelopmentPage({
           {moduleInfo.roadmap.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <div className="form-actions">
-          <Link className="button button-primary" href="/">بازگشت به داشبورد مدیریت</Link>
+          <Link className="button button-primary" href="/admin">بازگشت به داشبورد مدیریت</Link>
           <Link className="button button-quiet" href="/portal">مشاهده درگاه عمومی</Link>
         </div>
       </section>
