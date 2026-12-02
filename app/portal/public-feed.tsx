@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatSportsDate, formatSportsDateTime } from "@/lib/sports/date-time";
 
 type FeedItem = {
   item_type: "event" | "result"; item_id: string; title: string;
@@ -116,7 +117,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         <article className="public-feed-card" key={item.id}>
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
           <strong>{item.title}</strong><p>{item.summary}</p>
-          {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+          {item.starts_at && <small>زمان اجرا/نمایش: {formatSportsDateTime(item.starts_at)}</small>}
         </article>
       ))}
     </div>
@@ -127,7 +128,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {events.length === 0 ? <p className="public-feed-muted">در حال حاضر رویداد یا مسابقه منتشرشده‌ای در تقویم وجود ندارد.</p> : (
         <div className="public-table-wrap"><table className="public-data-table">
           <thead><tr><th>رویداد / مسابقه</th><th>رشته</th><th>تاریخ</th><th>محل برگزاری</th></tr></thead>
-          <tbody>{events.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.location || "اعلام نشده"}</td></tr>)}</tbody>
+          <tbody>{events.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{formatSportsDate(item.event_date)}</td><td>{item.location || "اعلام نشده"}</td></tr>)}</tbody>
         </table></div>
       )}
     </div>
