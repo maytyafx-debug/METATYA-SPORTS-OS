@@ -32,10 +32,12 @@ export default async function ModuleDevelopmentPage({
             : "این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند."}
         </p>
         {slug === "competitions" && (
-          <div className="form-actions">
-            <Link className="button button-primary" href="/admin/competitions">ورود به مدیریت مسابقات و ثبت‌نام</Link>
-          </div>
-          <div className="form-actions"><Link className="button button-quiet" href="/portal/competitions">ورود به درگاه ثبت‌نام ورزشکاران</Link></div>
+          <>
+            <div className="form-actions">
+              <Link className="button button-primary" href="/admin/competitions">ورود به مدیریت مسابقات و ثبت‌نام</Link>
+            </div>
+            <div className="form-actions"><Link className="button button-quiet" href="/portal/competitions">ورود به درگاه ثبت‌نام ورزشکاران</Link></div>
+          </>
         )}
         <ol className="module-roadmap">
           {moduleInfo.roadmap.map((step) => <li key={step}>{step}</li>)}
