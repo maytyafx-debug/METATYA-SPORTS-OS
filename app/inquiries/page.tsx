@@ -93,6 +93,8 @@ export default function PublicInquiryManagementPage() {
   }, [router]);
 
   useEffect(() => {
+    setInquiries([]);
+    setNotes({});
     if (!tenantId) return;
     let active = true;
     setLoading(true);
