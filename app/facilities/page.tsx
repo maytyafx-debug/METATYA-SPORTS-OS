@@ -71,7 +71,7 @@ export default function FacilitiesPage() {
     return () => { active = false; };
   }, [router]);
 
-  useEffect(() => { setFacilities([]); setBookings([]); setInquiries([]); setFacilityId(""); setTitle(""); setStartsAt(""); setEndsAt(""); if (!tenantId) return; void load().catch(e => setMessage(e.message)); }, [tenantId]);
+  useEffect(() => { setFacilities([]); setBookings([]); setPublicInquiries([]); setFacilityId(""); setTitle(""); setStartsAt(""); setEndsAt(""); if (!tenantId) return; void load().catch(e => setMessage(e.message)); }, [tenantId]);
 
   async function submitFacility(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
