@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { fromSportsDateTimeLocal, toSportsDateTimeLocal } from "@/lib/sports/date-time";
 
 type TenantMembership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Announcement = {
@@ -75,20 +76,23 @@ export default function AnnouncementManagementPage() {
     return () => { active = false; };
   }, [tenantId, load]);
 
-  function editAnnouncement(item: Announcement) { setEditingId(item.id); setTitle(item.title); setSummary(item.summary); setBody(item.body); setCategory(item.category); setStartsAt(item.starts_at ? new Date(item.starts_at).toISOString().slice(0,16) : ""); setExpiresAt(item.expires_at ? new Date(item.expires_at).toISOString().slice(0,16) : ""); }
+  function editAnnouncement(item: Announcement) { setEditingId(item.id); setTitle(item.title); setSummary(item.summary); setBody(item.body); setCategory(item.category); setStartsAt(item.starts_at ? toSportsDateTimeLocal(item.starts_at) : ""); setExpiresAt(item.expires_at ? toSportsDateTimeLocal(item.expires_at) : ""); }
   function resetAnnouncementForm() { setEditingId(null); setTitle(""); setSummary(""); setBody(""); setCategory("notice"); setStartsAt(""); setExpiresAt(""); }
   async function createAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantId) return;
     setSaving(true); setMessage("");
     try {
+      const startsAtIso = startsAt ? fromSportsDateTimeLocal(startsAt) : null;
+      const expiresAtIso = expiresAt ? fromSportsDateTimeLocal(expiresAt) : null;
+      if ((startsAt && !startsAtIso) || (expiresAt && !expiresAtIso)) throw new Error("بازه زمانی اطلاعیه معتبر نیست.");
       const response = await fetch("/api/sports/announcements", {
         method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
           ...(editingId ? { id: editingId, action: "update" } : {}), title, summary, body, category,
-          starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-          expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+          starts_at: startsAtIso,
+          expires_at: expiresAtIso,
         }),
       });
       const payload = await response.json();
