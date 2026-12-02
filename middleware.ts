@@ -5,8 +5,14 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
-  // Public portal routes and password-recovery pages must remain reachable without a session.
+  const isAdminRoute = path === "/admin" || path.startsWith("/admin/");
+
+  // Public website, approved public honors, athlete portal, login and public APIs.
   if (
+    path === "/" ||
+    path === "/public" ||
+    path === "/hall-of-fame" ||
+    path.startsWith("/hall-of-fame/") ||
     path === "/portal" ||
     path.startsWith("/portal/") ||
     path === "/login" ||
@@ -64,12 +70,32 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (path === "/" && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (isAdminRoute && !user) {
+    return NextResponse.redirect(new URL("/login?next=%2Fadmin", request.url));
+  }
+
+  // A valid session alone is not sufficient for the management console.
+  if (isAdminRoute && user) {
+    const { data: memberships, error } = await supabase
+      .from("sports_tenant_memberships")
+      .select("tenant_id,role,sports_tenants!inner(status)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .eq("sports_tenants.status", "active")
+      .in("role", ["owner", "admin"]);
+
+    if (error || !memberships?.length) {
+      return NextResponse.redirect(new URL("/public?notice=admin-access-required", request.url));
+    }
   }
 
   if (path === "/login" && user) {
-    return NextResponse.redirect(new URL("/portal", request.url));
+    const requestedNext = request.nextUrl.searchParams.get("next");
+    const destination =
+      requestedNext === "/portal/athlete" || requestedNext === "/portal/account"
+        ? requestedNext
+        : "/admin";
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 
   supabaseResponse.headers.set("Cache-Control", "private, no-store");
