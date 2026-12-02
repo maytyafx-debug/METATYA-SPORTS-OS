@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import FacilityCalendarManager from "./calendar-manager";
+import { formatSportsDateTime, fromSportsDateTimeLocal } from "@/lib/sports/date-time";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Facility = { id: string; name: string; facility_type: string; capacity: number | null; status: string; is_public: boolean; public_booking_enabled: boolean };
@@ -83,9 +84,12 @@ export default function FacilitiesPage() {
   async function submitBooking(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
+      const startsAtIso = fromSportsDateTimeLocal(startsAt);
+      const endsAtIso = fromSportsDateTimeLocal(endsAt);
+      if (!startsAtIso || !endsAtIso) throw new Error("بازه زمانی رزرو معتبر نیست.");
       await request("/api/sports/facility-bookings", "POST", {
         facility_id: facilityId, title,
-        starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(),
+        starts_at: startsAtIso, ends_at: endsAtIso,
       });
       setTitle(""); setStartsAt(""); setEndsAt(""); await load();
       setMessage("درخواست رزرو ثبت شد و پس از بررسی مسئول مربوطه تعیین تکلیف می‌شود.");
@@ -150,7 +154,7 @@ export default function FacilitiesPage() {
       <section className="content-panel"><h2>صف درخواست‌های رزرو عمومی</h2>
         <p className="module-note">پذیرش این درخواست‌ها به معنی رزرو قطعی نیست؛ پس از پذیرش برای پیگیری، رزرو باید در بخش درخواست رزرو داخلی ثبت و تأیید شود.</p>
         <div className="table-wrap"><table><thead><tr><th>درخواست‌دهنده</th><th>مکان</th><th>تماس</th><th>بازه درخواستی</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody>
-          {publicInquiries.map(q => <tr key={q.id}><td>{q.applicant_name}</td><td>{q.sports_facilities?.name ?? "مکان"}</td><td>{q.contact_phone}{q.contact_email ? " · " + q.contact_email : ""}</td><td>{new Date(q.requested_starts_at).toLocaleString("fa-IR")} تا {new Date(q.requested_ends_at).toLocaleString("fa-IR")}</td><td>{q.status}</td><td>{q.status === "pending" ? <><button className="button button-primary" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"accepted_for_followup")}>پذیرش برای پیگیری</button> <button className="button button-quiet" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"needs_info")}>اطلاعات تکمیلی</button> <button className="button button-quiet" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"rejected")}>رد</button></> : "بررسی‌شده"}</td></tr>)}
+          {publicInquiries.map(q => <tr key={q.id}><td>{q.applicant_name}</td><td>{q.sports_facilities?.name ?? "مکان"}</td><td>{q.contact_phone}{q.contact_email ? " · " + q.contact_email : ""}</td><td>{formatSportsDateTime(q.requested_starts_at)} تا {formatSportsDateTime(q.requested_ends_at)}</td><td>{q.status}</td><td>{q.status === "pending" ? <><button className="button button-primary" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"accepted_for_followup")}>پذیرش برای پیگیری</button> <button className="button button-quiet" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"needs_info")}>اطلاعات تکمیلی</button> <button className="button button-quiet" disabled={busy} onClick={() => void decidePublicInquiry(q.id,"rejected")}>رد</button></> : "بررسی‌شده"}</td></tr>)}
           {!publicInquiries.length && <tr><td colSpan={6} className="empty-cell">درخواست عمومی جدیدی ثبت نشده است.</td></tr>}
         </tbody></table></div>
       </section>
@@ -165,7 +169,7 @@ export default function FacilitiesPage() {
         </form>}
       </section>
       <section className="content-panel"><h2>درخواست‌ها و وضعیت رزرو</h2><div className="table-wrap"><table><thead><tr><th>سالن</th><th>برنامه</th><th>شروع</th><th>پایان</th><th>وضعیت</th>{managerRoles.has(role) && <th>اقدام</th>}</tr></thead><tbody>
-        {bookings.map(b => <tr key={b.id}><td>{b.sports_facilities?.name ?? facilities.find(f => f.id === b.facility_id)?.name ?? "سالن"}</td><td>{b.title}</td><td>{new Date(b.starts_at).toLocaleString("fa-IR")}</td><td>{new Date(b.ends_at).toLocaleString("fa-IR")}</td><td>{({pending:"در انتظار بررسی",approved:"تأییدشده",rejected:"ردشده",cancelled:"لغوشده"} as Record<string,string>)[b.status] ?? b.status}</td>{managerRoles.has(role) && <td>{b.status === "pending" ? <><button className="button button-primary" disabled={busy} onClick={() => void decide(b.id,"approved")}>تأیید</button> <button className="button button-quiet" disabled={busy} onClick={() => void decide(b.id,"rejected")}>رد</button></> : "—"}</td>}</tr>)}
+        {bookings.map(b => <tr key={b.id}><td>{b.sports_facilities?.name ?? facilities.find(f => f.id === b.facility_id)?.name ?? "سالن"}</td><td>{b.title}</td><td>{formatSportsDateTime(b.starts_at)}</td><td>{formatSportsDateTime(b.ends_at)}</td><td>{({pending:"در انتظار بررسی",approved:"تأییدشده",rejected:"ردشده",cancelled:"لغوشده"} as Record<string,string>)[b.status] ?? b.status}</td>{managerRoles.has(role) && <td>{b.status === "pending" ? <><button className="button button-primary" disabled={busy} onClick={() => void decide(b.id,"approved")}>تأیید</button> <button className="button button-quiet" disabled={busy} onClick={() => void decide(b.id,"rejected")}>رد</button></> : "—"}</td>}</tr>)}
         {!bookings.length && <tr><td colSpan={managerRoles.has(role) ? 6 : 5} className="empty-cell">درخواستی ثبت نشده است.</td></tr>}
       </tbody></table></div></section>
     </>}
