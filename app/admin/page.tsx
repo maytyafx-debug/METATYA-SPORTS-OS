@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -102,6 +102,7 @@ export default function DashboardPage() {
   const [resultNotes, setResultNotes] = useState("");
   const [message, setMessage] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
+  const dataRequestRef = useRef(0);
 
 
 
@@ -138,15 +139,19 @@ export default function DashboardPage() {
   }, [tenantId, router]);
 
   const loadData = useCallback(async () => {
+    if (!tenantId) return;
+    const selectedTenantId = tenantId;
+    const requestId = ++dataRequestRef.current;
     const [memberPayload, eventPayload, resultPayload] = await Promise.all([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
     ]);
+    if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
     setMembers(memberPayload.members ?? []);
     setEvents(eventPayload.events ?? []);
     setResults(resultPayload.results ?? []);
-  }, [apiFetch]);
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -222,12 +227,21 @@ export default function DashboardPage() {
   }, [tenantId, apiFetch]);
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId) {
+      dataRequestRef.current += 1;
+      setMembers([]);
+      setEvents([]);
+      setResults([]);
+      return;
+    }
     let active = true;
     void loadData().catch((error) => {
       if (active) setMessage(error instanceof Error ? error.message : "خطای دریافت اطلاعات");
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      dataRequestRef.current += 1;
+    };
   }, [tenantId, loadData]);
 
   async function post(path: string, body: unknown) {
@@ -437,6 +451,23 @@ export default function DashboardPage() {
                   setResults([]);
                   setStats(null);
                   setStatsError("");
+                  setEditingMemberId(null);
+                  setEditingEventId(null);
+                  setEditingResultId(null);
+                  setMemberName("");
+                  setMemberSportType("");
+                  setMemberSportCatalogueId("");
+                  setMembershipNumber("");
+                  setCategory("");
+                  setEventTitle("");
+                  setEventDate("");
+                  setEventSportType("");
+                  setEventSportCatalogueId("");
+                  setResultMember("");
+                  setResultEvent("");
+                  setResultScore("");
+                  setResultRank("");
+                  setResultNotes("");
                   setTenantId(nextTenantId);
                   setMessage("");
                 }}>
