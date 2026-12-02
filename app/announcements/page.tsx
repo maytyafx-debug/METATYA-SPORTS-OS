@@ -27,6 +27,7 @@ export default function AnnouncementManagementPage() {
   const [category, setCategory] = useState<Announcement["category"]>("notice");
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (id: string) => {
     if (!id) return;
@@ -74,25 +75,25 @@ export default function AnnouncementManagementPage() {
     return () => { active = false; };
   }, [tenantId, load]);
 
+  function editAnnouncement(item: Announcement) { setEditingId(item.id); setTitle(item.title); setSummary(item.summary); setBody(item.body); setCategory(item.category); setStartsAt(item.starts_at ? new Date(item.starts_at).toISOString().slice(0,16) : ""); setExpiresAt(item.expires_at ? new Date(item.expires_at).toISOString().slice(0,16) : ""); }
+  function resetAnnouncementForm() { setEditingId(null); setTitle(""); setSummary(""); setBody(""); setCategory("notice"); setStartsAt(""); setExpiresAt(""); }
   async function createAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantId) return;
     setSaving(true); setMessage("");
     try {
       const response = await fetch("/api/sports/announcements", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
-          title, summary, body, category,
+          ...(editingId ? { id: editingId, action: "update" } : {}), title, summary, body, category,
           starts_at: startsAt ? new Date(startsAt).toISOString() : null,
           expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت اطلاعیه انجام نشد.");
-      setTitle(""); setSummary(""); setBody(""); setStartsAt(""); setExpiresAt("");
-      await load(tenantId);
-      setMessage("اطلاعیه ذخیره شد و تا زمان تأیید مدیر منتشر نخواهد شد.");
+      resetAnnouncementForm(); await load(tenantId); setMessage(editingId ? "اصلاحات محتوا ذخیره شد." : "اطلاعیه ذخیره شد و تا زمان تأیید مدیر منتشر نخواهد شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت اطلاعیه ناموفق بود.");
     } finally { setSaving(false); }
@@ -125,20 +126,20 @@ export default function AnnouncementManagementPage() {
       {manageable.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{manageable.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
       {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
       {tenantId && <form className="admin-inquiry-section announcement-editor" onSubmit={createAnnouncement}>
-        <h2>ثبت محتوای جدید</h2>
+        <h2>{editingId ? "اصلاح محتوا" : "ثبت محتوای جدید"}</h2>
         <label>عنوان<input required minLength={3} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>خلاصه<input required minLength={3} maxLength={500} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
         <label>متن کامل<textarea required minLength={3} maxLength={12000} rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
         <label>دسته‌بندی<select value={category} onChange={(event) => setCategory(event.target.value as Announcement["category"])}><option value="notice">اطلاعیه</option><option value="news">خبر</option><option value="general">عمومی</option></select></label>
         <div className="announcement-dates"><label>شروع نمایش (اختیاری)<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label>پایان نمایش (اختیاری)<input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></div>
-        <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره پیش‌نویس"}</button>
+        <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetAnnouncementForm}>انصراف</button>
       </form>}
       <section className="admin-inquiry-section">
         <h2>محتوای ثبت‌شده</h2>
         {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card" key={item.id}>
             <div><strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
-            <button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+            <button type="button" onClick={() => editAnnouncement(item)}>ویرایش</button><button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
           </article>
         ))}
       </section>

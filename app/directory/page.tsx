@@ -26,6 +26,7 @@ export default function SportsDirectoryManagementPage() {
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (id: string) => {
     if (!id) return;
@@ -68,18 +69,19 @@ export default function SportsDirectoryManagementPage() {
     return () => { active = false; };
   }, [tenantId, load]);
 
+  function editEntry(item: Entry) { setEditingId(item.id); setEntryType(item.entry_type); setName(item.name); setSportType(item.sport_type ?? ""); setSportCatalogueId(item.sport_catalogue_id ?? ""); setCity(item.city); setAddress(item.public_address ?? ""); setPhone(item.public_phone ?? ""); setWebsite(item.website_url ?? ""); setDescription(item.description ?? ""); }
+  function resetEntryForm() { setEditingId(null); setName(""); setSportType(""); setSportCatalogueId(""); setAddress(""); setPhone(""); setWebsite(""); setDescription(""); }
   async function createEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setMessage("");
     try {
       const response = await fetch("/api/sports/directory", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ entry_type: entryType, name, sport_type: sportType || null, sport_catalogue_id: sportCatalogueId || null, city, public_address: address || null, public_phone: phone || null, website_url: website || null, description: description || null }),
+        body: JSON.stringify({ ...(editingId ? { id: editingId, action: "update" } : {}), entry_type: entryType, name, sport_type: sportType || null, sport_catalogue_id: sportCatalogueId || null, city, public_address: address || null, public_phone: phone || null, website_url: website || null, description: description || null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت مورد انجام نشد.");
-      setName(""); setSportType(""); setSportCatalogueId(""); setAddress(""); setPhone(""); setWebsite(""); setDescription("");
-      await load(tenantId); setMessage("مورد ذخیره شد و تا زمان تأیید مدیر در درگاه عمومی نمایش داده نمی‌شود.");
+      resetEntryForm(); await load(tenantId); setMessage(editingId ? "اصلاحات مورد ذخیره شد." : "مورد ذخیره شد و تا زمان تأیید مدیر در درگاه عمومی نمایش داده نمی‌شود.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت مورد ناموفق بود."); }
     finally { setSaving(false); }
   }
@@ -103,7 +105,7 @@ export default function SportsDirectoryManagementPage() {
     {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((m) => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
     {tenantId && <form className="admin-inquiry-section announcement-editor" onSubmit={createEntry}>
-      <h2>ثبت باشگاه یا مرکز جدید</h2>
+      <h2>{editingId ? "اصلاح اطلاعات باشگاه یا مرکز" : "ثبت باشگاه یا مرکز جدید"}</h2>
       <label>نوع مورد<select value={entryType} onChange={(e) => setEntryType(e.target.value as "club" | "facility")}><option value="club">باشگاه ورزشی</option><option value="facility">مرکز / مجموعه ورزشی</option></select></label>
       <label>نام<input required minLength={2} maxLength={180} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <SportCatalogueField tenantId={tenantId} value={sportCatalogueId} onChange={(id, name) => { setSportCatalogueId(id); setSportType(name); }} />
@@ -113,12 +115,12 @@ export default function SportsDirectoryManagementPage() {
       <label>تلفن عمومی (اختیاری)<input maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
       <label>وب‌سایت (اختیاری)<input type="url" placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
       <label>توضیحات (اختیاری)<textarea rows={4} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره پیش‌نویس"}</button>
+      <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetEntryForm}>انصراف</button>
     </form>}
     <section className="admin-inquiry-section"><h2>فهرست ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه یک سازمان انتخاب کنید.</p> : entries.length === 0 ? <p>موردی ثبت نشده است.</p> : entries.map((entry) => <article className="admin-inquiry-card" key={entry.id}>
         <div><strong>{entry.name}</strong><p>{entry.entry_type === "club" ? "باشگاه" : "مرکز ورزشی"} · {entry.city} · {entry.sport_type || "رشته نامشخص"}</p><small>{entry.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
-        <button disabled={busy === entry.id} onClick={() => void toggle(entry)}>{busy === entry.id ? "در حال ثبت…" : entry.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+        <button type="button" onClick={() => editEntry(entry)}>ویرایش</button><button disabled={busy === entry.id} onClick={() => void toggle(entry)}>{busy === entry.id ? "در حال ثبت…" : entry.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
       </article>)}
     </section>
   </main>;
