@@ -76,7 +76,7 @@ export async function middleware(request: NextRequest) {
       .eq("sports_tenants.status", "active")
       .in("role", ["owner", "admin"]);
     if (error || !memberships?.length) {
-      return NextResponse.redirect(new URL("/public?notice=admin-access-required", request.url));
+      return NextResponse.redirect(new URL("/portal", request.url));
     }
   }
 
