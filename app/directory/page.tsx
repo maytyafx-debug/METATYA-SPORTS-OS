@@ -127,7 +127,7 @@ export default function SportsDirectoryManagementPage() {
       <label>تلفن عمومی (اختیاری)<input maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
       <label>وب‌سایت (اختیاری)<input type="url" placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
       <label>توضیحات (اختیاری)<textarea rows={4} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetEntryForm}>انصراف</button>
+      <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetEntryForm}>انصراف</button>}
     </form>}
     <section className="admin-inquiry-section"><h2>فهرست ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه یک سازمان انتخاب کنید.</p> : entries.length === 0 ? <p>موردی ثبت نشده است.</p> : entries.map((entry) => <article className="admin-inquiry-card" key={entry.id}>
