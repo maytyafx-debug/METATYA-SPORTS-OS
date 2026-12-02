@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -10,17 +10,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 function AcceptAthleteInvitationContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [message, setMessage] = useState("در حال تأیید دعوت‌نامه و فعال‌سازی عضویت…");
+  const [message, setMessage] = useState("در حال تأیید دعوت‌نامه…");
+  const [tenantId, setTenantId] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    async function accept() {
-      const tenantId = searchParams.get("tenant") ?? "";
+    async function verifyInvitation() {
+      const requestedTenantId = searchParams.get("tenant") ?? "";
       const tokenHash = searchParams.get("token_hash") ?? "";
       const type = searchParams.get("type");
       const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       const fragmentType = fragment.get("type");
-      if (!UUID.test(tenantId)) {
+      if (!UUID.test(requestedTenantId)) {
         throw new Error("شناسه سازمان در پیوند دعوت معتبر نیست.");
       }
 
@@ -41,6 +46,40 @@ function AcceptAthleteInvitationContent() {
         throw new Error("تأیید ایمیل کامل نشد؛ دوباره از پیوند دعوت استفاده کنید.");
       }
 
+      if (active) {
+        setTenantId(requestedTenantId);
+        setVerified(true);
+        setMessage("ایمیل شما تأیید شد. برای تکمیل حساب، رمز عبور شخصی خود را تعیین کنید.");
+      }
+
+      // Remove one-time tokens from the address bar after verification.
+      window.history.replaceState({}, document.title, "/portal/accept-invitation?tenant=" + encodeURIComponent(requestedTenantId));
+    }
+
+    void verifyInvitation().catch((error) => {
+      if (active) setMessage(error instanceof Error ? error.message : "تأیید دعوت‌نامه ناموفق بود.");
+    });
+    return () => { active = false; };
+  }, [searchParams]);
+
+  async function completeInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (password.length < 12) {
+      setMessage("رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setMessage("تکرار رمز عبور با رمز جدید یکسان نیست.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: passwordError } = await supabase.auth.updateUser({ password });
+      if (passwordError) throw new Error("ثبت رمز عبور انجام نشد؛ دوباره تلاش کنید.");
+
       const response = await fetch("/api/sports/member-accounts/accept-invitation", {
         method: "POST",
         headers: { "x-tenant-id": tenantId },
@@ -48,18 +87,18 @@ function AcceptAthleteInvitationContent() {
       });
       const payload = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(payload.error || "فعال‌سازی عضویت انجام نشد.");
-      if (active) {
-        setMessage("دعوت پذیرفته شد. عضویت شما فعال است؛ در حال ورود به پنل ورزشکار…");
-        router.replace("/portal/account");
-        router.refresh();
-      }
-    }
 
-    void accept().catch((error) => {
-      if (active) setMessage(error instanceof Error ? error.message : "پذیرش دعوت‌نامه ناموفق بود.");
-    });
-    return () => { active = false; };
-  }, [router, searchParams]);
+      setPassword("");
+      setConfirmPassword("");
+      setMessage("دعوت پذیرفته شد و عضویت شما فعال است؛ در حال ورود به پنل ورزشکار…");
+      router.replace("/portal/account");
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تکمیل دعوت‌نامه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <main className="public-portal" dir="rtl">
@@ -75,7 +114,27 @@ function AcceptAthleteInvitationContent() {
           <span className="public-eyebrow">ATHLETE INVITATION</span>
           <h1>پذیرش دعوت عضویت</h1>
           <p role="status" aria-live="polite">{message}</p>
-          <p className="module-note">اگر خطایی مشاهده کردید، برای بررسی وضعیت دعوت با مدیر سازمان تماس بگیرید.</p>
+          {verified && (
+            <form className="form-grid" onSubmit={completeInvitation}>
+              <label className="field field-wide">
+                <span>رمز عبور جدید (حداقل ۱۲ نویسه)</span>
+                <input type="password" required minLength={12} maxLength={72} autoComplete="new-password"
+                  value={password} onChange={(event) => setPassword(event.target.value)} />
+              </label>
+              <label className="field field-wide">
+                <span>تکرار رمز عبور</span>
+                <input type="password" required minLength={12} maxLength={72} autoComplete="new-password"
+                  value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+              </label>
+              <div className="form-actions">
+                <button className="button button-primary" type="submit"
+                  disabled={busy || password.length < 12 || password !== confirmPassword}>
+                  {busy ? "در حال فعال‌سازی…" : "ثبت رمز و فعال‌سازی حساب"}
+                </button>
+              </div>
+            </form>
+          )}
+          <p className="module-note">رمز عبور را خودتان تعیین کنید و آن را در اختیار دیگران قرار ندهید. اگر خطایی مشاهده کردید، برای بررسی وضعیت دعوت با مدیر سازمان تماس بگیرید.</p>
           <Link className="button button-secondary" href="/portal/login">ورود به پنل ورزشکار</Link>
         </div>
       </section>
