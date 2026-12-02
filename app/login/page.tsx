@@ -37,7 +37,7 @@ export default function LoginPage() {
       }
 
       const requestedNext = new URLSearchParams(window.location.search).get("next");
-      const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" ? requestedNext : "/admin";
+      const destination = requestedNext === "/portal/athlete" || requestedNext === "/portal/account" || requestedNext === "/portal/competitions" ? requestedNext : "/admin";
       router.replace(destination);
       router.refresh();
     } catch {
