@@ -74,6 +74,8 @@ export default function HonorsManagementPage() {
   }, [router]);
 
   useEffect(() => {
+    setHonors([]); setAthleteName(""); setDisplayTitle(""); setDisciplineName(""); setAchievementDate("");
+    setHonorType("championship"); setMedalType(""); setLevel(""); setDescription(""); setConsent("pending");
     if (!tenantId) return;
     let active = true; setLoading(true);
     void load(tenantId).catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت افتخارات ناموفق بود."); })
