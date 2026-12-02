@@ -51,6 +51,7 @@ export const SPORTS_MODULES = [
   {
     key: "coaches",
     navigationOrder: 2,
+    routePath: "/admin/specialists?kind=coach",
     navigationGroup: "بانک اطلاعات",
     title: "بانک اطلاعات مربیان",
     description: "پرونده تخصصی مربیان، مدارک، سوابق فعالیت و وضعیت اعتبار.",
@@ -67,6 +68,7 @@ export const SPORTS_MODULES = [
   {
     key: "referees",
     navigationOrder: 3,
+    routePath: "/admin/specialists?kind=referee",
     navigationGroup: "بانک اطلاعات",
     title: "بانک اطلاعات داوران",
     description: "پرونده عوامل داوری، درجات حرفه‌ای، مدارک و سوابق ارزیابی.",
