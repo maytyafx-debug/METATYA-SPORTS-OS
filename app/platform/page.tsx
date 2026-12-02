@@ -5,7 +5,7 @@ import Link from "next/link";
 const areas = [
   { number: "01", title: "مدیریت ورزش", description: "مدیریت سازمان‌ها، فدراسیون‌ها، باشگاه‌ها، آکادمی‌ها، تیم‌ها و فصل‌های ورزشی.", state: "هسته دامنه‌ای" },
   { number: "02", title: "افراد و توسعه", description: "پرونده ورزشکاران، مربیان و عوامل؛ عضویت، حضور، آموزش و مسیر رشد.", state: "نیازمند تکمیل" },
-  { number: "03", title: "مسابقات و عملکرد", description: "رویدادها، تقویم، رقابت‌ها، نتایج و ماژول‌های تخصصی هر رشته.", state: "ماژول‌های مستقل" },
+  { number: "03", title: "مسابقات و عملکرد", description: "رویدادها، تقویم، رقابت‌ها، نتایج و ماژول‌های تخصصی هر رشته.", state: "ماژول‌های درون سامانه" },
   { number: "04", title: "اقتصاد و امکانات", description: "امکانات، تجهیزات، اسناد و گردش‌کارهای مالی در محدوده مجوز هر سازمان.", state: "در نقشه معماری" },
   { number: "05", title: "هوش و نوآوری", description: "تحلیل عملکرد، شاخص‌ها و ابزارهای تصمیم‌یار با داده‌های مجاز و قابل ردیابی.", state: "در نقشه معماری" },
   { number: "06", title: "زیرساخت و اعتماد", description: "هویت، نقش‌ها، امنیت، حریم خصوصی، ممیزی، یکپارچه‌سازی و تداوم خدمت.", state: "هسته مشترک" },
@@ -15,7 +15,7 @@ const platformCores = [
   { title: "مدیریت و تنظیمات مرکزی", description: "مدیریت سازمان‌ها و ماژول‌ها، تنظیمات سطح پلتفرم و سازمان، کاربران، نقش‌ها و مجوزها." },
   { title: "گزارش‌گیری مدیریتی", description: "گزارش‌ها و داشبوردهای مدیریتی با محدوده دسترسی سازمانی، منشأ داده و زمان تولید مشخص." },
   { title: "پشتیبان‌گیری و بازیابی", description: "سیاست پشتیبان‌گیری رمزگذاری‌شده، نقاط بازیابی، بازیابی انتخابی و آزمون بازیابی در محیط ایزوله." },
-  { title: "سامانه مدیریت ورزشی", description: "هسته عملیاتی مدیریت اعضا، رویدادها و نتایج؛ رشته‌های ورزشی به‌صورت ماژول‌های مستقل به آن متصل می‌شوند." },
+  { title: "سامانه مدیریت ورزشی", description: "هسته عملیاتی واحد برای مدیریت اعضا، رویدادها و نتایج؛ همه رشته‌ها در همین سامانه و از طریق ماژول‌های تخصصی داخلی مدیریت می‌شوند." },
 ];
 
 export default function SportsPlatformPage() {
@@ -23,12 +23,12 @@ export default function SportsPlatformPage() {
     <main className="sport-platform">
       <header className="sp-header">
         <Link href="/platform" className="sp-brand">METATYA <span>SPORT OS</span></Link>
-        <span className="sp-kicker">MULTI-CORE SPORTS PLATFORM</span>
+        <span className="sp-kicker">ONE UNIFIED SPORTS SYSTEM</span>
       </header>
 
       <section className="sp-hero">
-        <p className="sp-eyebrow">ONE PLATFORM · SHARED CORES · INDEPENDENT SPORT MODULES</p>
-        <h1>یک پلتفرم ورزشی،<br /><span>چند هسته هماهنگ.</span></h1>
+        <p className="sp-eyebrow">ONE SYSTEM · TWO CONNECTED PORTALS · SPORT MODULES</p>
+        <h1>یک سامانه ورزشی،<br /><span>همه رشته‌ها در یک محصول.</span></h1>
         <p className="sp-lead">METATYA SPORT OS فقط یک پنل مدیریت باشگاه نیست؛ پلتفرم مادر برای اداره سازمان‌های ورزشی و ارائه هسته‌های مشترک مدیریتی است. هر رشته ورزشی از ماژول تخصصی خود استفاده می‌کند، بدون آنکه تنظیمات، گزارش‌گیری، امنیت یا پشتیبان‌گیری را دوباره بسازد.</p>
         <div className="sp-actions">
           <Link className="sp-button primary" href="/login">ورود به سامانه مدیریت ورزشی</Link>
@@ -56,12 +56,12 @@ export default function SportsPlatformPage() {
         <h2>استقلال رشته‌ها، امنیت سازمان‌ها</h2>
         <div className="sp-principle-grid">
           <p><strong>جداسازی سازمانی:</strong> داده و عملیات هر سازمان فقط در محدوده مجوز معتبر آن قابل دسترسی است.</p>
-          <p><strong>ماژولار بودن:</strong> والیبال، فوتبال، تیراندازی و سایر رشته‌ها ماژول‌های مستقل با قواعد تخصصی خود هستند.</p>
+          <p><strong>ماژولار بودن:</strong> والیبال، فوتبال، تیراندازی و سایر رشته‌ها ماژول‌های تخصصی داخل همین سامانه‌اند؛ نه سامانه‌های جداگانه.</p>
           <p><strong>اعتماد و بازیابی:</strong> دسترسی حداقلی، ثبت رویدادهای حساس و بازیابی آزموده‌شده از الزامات پلتفرم‌اند.</p>
         </div>
       </section>
 
-      <footer className="sp-footer"><span>METATYA SPORT OS</span><span>Shared platform · Independent sport modules</span></footer>
+      <footer className="sp-footer"><span>METATYA SPORT OS</span><span>One unified system · Shared platform · Sport modules</span></footer>
 
       <style jsx>{`
         .sport-platform{--ink:#eaf4f0;--muted:#a8bbb4;--line:rgba(170,220,200,.16);--panel:#10211d;min-height:100vh;background:radial-gradient(ellipse at 80% 0%,#174438 0%,#07110f 48%,#050908 100%);color:var(--ink);padding:0 max(22px,calc((100vw - 1160px)/2));font-family:Vazirmatn,Tahoma,sans-serif}

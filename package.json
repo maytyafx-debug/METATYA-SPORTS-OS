@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:security": "node --experimental-strip-types --test tests/tenant-permissions.test.ts",
     "test:volleyball": "node --experimental-strip-types --test tests/volleyball-scoring.test.ts",
-    "test": "npm run test:security && npm run test:volleyball"
+    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory",
+    "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
@@ -24,14 +25,14 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.1",
-    "@tailwindcss/postcss": "4.1.14",
+    "@tailwindcss/postcss": "4.1.18",
     "@types/node": "22.18.0",
     "@types/react": "19.1.12",
     "@types/react-dom": "19.1.9",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
     "postcss": "8.5.23",
-    "tailwindcss": "4.1.14",
+    "tailwindcss": "4.1.18",
     "typescript": "5.9.2"
   },
   "overrides": {

@@ -29,3 +29,17 @@ Read-only inspection of the live table on 2026-11-19 confirms `tenant_id uuid NO
 A separate candidate file `20261119000000_009_sports_member_history_repair.sql` exists on the historical `feat/volleyball-domain-foundation-v1` branch (commit `710099b0123afebbd089e60de411ae2e81df2b13`, 10:53:51 UTC). It is preserved in `docs/archive/` for provenance. It also uses `CREATE TABLE IF NOT EXISTS` and therefore does not itself add `tenant_id` to an already-existing earlier table.
 
 For deterministic CI only, `tests/migration-replay-history-bridge.sql` models the missing, unrecorded schema precondition using the exact current live table shape. It is explicitly a test fixture, not a production migration and not evidence that the same SQL was executed historically. The original ledger migration files remain unchanged.
+
+
+## Verified release-chain reconciliation — 2026-11-24 (read-only)
+
+A fresh comparison was made against Supabase project `megbqtoihsuouiaxpifl` and PR #23's release candidate:
+
+- Live migration ledger: **21 versions**.
+- PR #23 candidate tree at the inspected revision: **38 timestamped migration files**.
+- Exact version overlap: **12**; candidate-only versions: **26**; ledger-only versions relative to this candidate: **9**.
+- Four of the nine ledger-only versions are present verbatim on the dependent athlete-portal branch `feat/athlete-portal-auth-v1`: `20261124140607`, `20261124140612`, `20261124140728`, and `20261124141100`. Their source blob SHAs are respectively `9a65e7a523fcb69424f61977a60416562c791d94`, `909eefbe3ba7dabd3f87c36dea994167bf6ee559`, `3f48ab0c20164c28615a8acb657e31b994ba3d9f`, and `50521993cba6b9fdd1eca0e50f872d424f133456`.
+- Five historical specialist migrations remain without source in the inspected repository branches: `20261122121039`, `20261122121217`, `20261122121406`, `20261122121506`, and `20261122170424`. They must be recovered from a verifiable backup/artifact or remain an explicit reconciliation blocker; do not reconstruct their original contents from current schema.
+- The 26 candidate-only files are not a blanket instruction to apply them. They require dependency ordering and object-by-object comparison against live schema, grants, policies, functions, triggers, and data.
+
+No live database mutation was performed during this inspection.

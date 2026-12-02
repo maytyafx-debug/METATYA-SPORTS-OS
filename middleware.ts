@@ -1,11 +1,43 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const PUBLIC_PAGE_PATHS = new Set([
+  "/",
+  "/portal",
+  "/public",
+  "/hall-of-fame",
+  "/platform",
+]);
+
+function isPublicPath(path: string): boolean {
+  if (PUBLIC_PAGE_PATHS.has(path)) return true;
+  if (path.startsWith("/api/public/")) return true;
+  if (path.startsWith("/portal/")) {
+    const privatePortalPaths = ["/portal/account", "/portal/athlete"];
+    return !privatePortalPaths.some((privatePath) =>
+      path === privatePath || path.startsWith(`${privatePath}/`),
+    );
+  }
+  return false;
+}
+
+function isApiPath(path: string): boolean {
+  return path === "/api" || path.startsWith("/api/");
+}
+
+function safeDestination(value: string | null): string {
+  if (value === "/portal/account" || value === "/portal/athlete") return value;
+  return "/admin";
+}
+
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
-  // Environment values can contain trailing whitespace or CRLF characters in Termux.
+  // Public information and deliberately public intake/feed endpoints stay available
+  // without an administrative session. Athlete self-service is excluded above.
+  if (isPublicPath(path)) return response;
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const key = (
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -26,13 +58,21 @@ export async function middleware(request: NextRequest) {
     (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
     parsedUrl.hostname.length > 0;
 
-  // Do not let a missing or malformed public configuration crash middleware.
-  // Keep /login reachable so the user can see the authentication screen.
+  // Public routes remain usable if the auth provider is not configured; protected
+  // routes fail closed instead of rendering an apparently operational panel.
   if (!validUrl || !key) {
-    if (path !== "/login") {
-      return NextResponse.redirect(new URL("/login", request.url));
+    if (path === "/login") return response;
+    if (isApiPath(path)) {
+      return NextResponse.json(
+        { error: "پیکربندی احراز هویت سامانه کامل نیست." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     }
-    return response;
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", "/admin");
+    return NextResponse.redirect(loginUrl);
   }
 
   let supabaseResponse = response;
@@ -55,12 +95,24 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (path === "/" && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (path === "/login") {
+    if (!user) return supabaseResponse;
+    const requestedNext = request.nextUrl.searchParams.get("next");
+    return NextResponse.redirect(new URL(safeDestination(requestedNext), request.url));
   }
 
-  if (path === "/login" && user) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (!user) {
+    if (isApiPath(path)) {
+      return NextResponse.json(
+        { error: "برای انجام این کار ابتدا وارد حساب شوید." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", "/admin");
+    return NextResponse.redirect(loginUrl);
   }
 
   supabaseResponse.headers.set("Cache-Control", "private, no-store");

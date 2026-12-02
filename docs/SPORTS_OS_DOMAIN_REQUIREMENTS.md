@@ -10,7 +10,9 @@ METATYA is the parent platform and owner of the overall ecosystem. METATYA SPORT
 
 ## Product boundary
 
-METATYA SPORTS OS is a multi-organization, multi-sport platform. The shared core must not encode rules that belong to one sport. Volleyball is an initial sport module/use case, not a separate platform and not a reason to specialize the shared data model.
+METATYA SPORTS OS is **one unified application and product** for the Ilam provincial sports organization. It provides one internal management portal and one public portal within the same application and release lifecycle. All sports and disciplines are modules inside this single product; none is a separate system, repository, deployment, or database project by default.
+
+The shared core must not encode rules that belong to one sport. Volleyball is a sport module/use case, not a separate platform and not a reason to specialize the shared data model. Organization/tenant boundaries may be used to scope legitimate organizations and delegated administration inside the one product; a sport type must never be treated as a tenant boundary.
 
 ## Organization hierarchy
 
@@ -71,7 +73,11 @@ Announcements, notifications, consent-aware contact preferences, delivery record
 ### Analytics
 Organization activity, participation, event operations, attendance, performance trends, and configurable reports. Analytics must respect the same access and privacy boundaries as source records.
 
-## Volleyball module boundary
+## Sport-module boundary (including volleyball)
+
+Sport modules are internal domain modules in the single Sports OS application. They share the same identity, organization scope, permissions, audit, publication, and operational services. A sport module does not own an independent portal, product release, or deployment.
+
+### Volleyball-specific domain boundary
 
 Volleyball-specific concepts belong in a module, not in shared core tables or generic business logic. Examples include:
 

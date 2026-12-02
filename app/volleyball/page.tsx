@@ -95,7 +95,10 @@ export default function VolleyballPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants(id,name,slug)").eq("user_id", user.id).eq("status", "active");
+          .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .eq("sports_tenants.status", "active");
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
         if (!rows.length) { if (active) setMessage("حساب شما به سازمان فعالی متصل نیست."); return; }
@@ -193,11 +196,11 @@ export default function VolleyballPage() {
   return <>
     <header className="topbar"><div className="shell topbar-inner">
       <div><div className="brand">METATYA SPORT OS · VOLLEYBALL</div><small>ماژول والیبال در سامانه جامع METATYA SPORT OS</small></div>
-      <div className="topbar-inner"><Link className="btn secondary" href="/">داشبورد مادر</Link><button className="btn secondary" onClick={signOut}>خروج</button></div>
+      <div className="topbar-inner"><Link className="btn secondary" href="/admin">داشبورد مادر</Link><button className="btn secondary" onClick={signOut}>خروج</button></div>
     </div></header>
     <main className="shell grid">
       <section><h1 className="page-heading">مدیریت والیبال</h1><p className="muted">باشگاه، تیم‌ها، فهرست بازیکنان، برنامه مسابقات و ثبت و تأیید نتایج</p></section>
-      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setPlayers([]);setCompetitions([]);}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
+      {memberships.length > 1 && <section className="panel field"><label htmlFor="tenant">سازمان فعال</label><select id="tenant" value={tenantId} onChange={e=>{setTenantId(e.target.value);setTeams([]);setMatches([]);setSets([]);setPlayers([]);setCompetitions([]);setStandings([]);setSelectedTeam("");setSelectedMatch("");setSelectedCompetition("");}}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id} — {m.role}</option>)}</select></section>}
       {selectedMembership && <p className="muted">سازمان: {selectedMembership.sports_tenants?.name ?? "سازمان فعال"} | نقش: {selectedMembership.role}</p>}
       {message && <section className="panel status" role="status"><p>{message}</p></section>}
       {!tenantId && memberships.length > 1 && <section className="panel"><p>برای مشاهده اطلاعات، سازمان فعال را انتخاب کنید.</p></section>}

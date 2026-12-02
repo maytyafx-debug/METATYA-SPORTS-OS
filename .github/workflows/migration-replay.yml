@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/sports-os-complete-product-v1]
   pull_request:
-    branches: [main]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1]
 
 permissions:
   contents: read
@@ -50,7 +50,17 @@ jobs:
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Verify lifecycle audit and safe record deletion
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-record-lifecycle-assertions.sql
+      - name: Verify coach and referee directories
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-personnel-directory-assertions.sql
       - name: Verify privacy, tenant isolation and member history
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
+      - name: Verify public facility publication, inquiry privacy and RPC gates
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
         run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
+      - name: Replay Hall of Fame design proposal (isolated database only)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/hall_of_fame_schema_v1.sql
+      - name: Verify Hall of Fame schema access controls
+        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql

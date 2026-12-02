@@ -16,6 +16,20 @@ create table if not exists storage.buckets(
  id text primary key,name text not null,public boolean not null default false,
  file_size_limit bigint,allowed_mime_types text[]
 );
+create table if not exists storage.objects(
+ id uuid primary key default gen_random_uuid(),
+ bucket_id text references storage.buckets(id),
+ name text not null
+);
+create or replace function storage.foldername(object_name text) returns text[]
+language sql immutable strict
+as $$
+ select case
+   when array_length(parts,1) > 1 then parts[1:array_length(parts,1)-1]
+   else array[]::text[]
+ end
+ from (select string_to_array(object_name,'/') as parts) p
+$$;
 grant usage on schema public,auth,storage to anon,authenticated,service_role;
 grant select on auth.users to authenticated,service_role;
 alter default privileges in schema public grant all on tables to public,anon,authenticated;
