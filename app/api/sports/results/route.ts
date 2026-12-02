@@ -52,3 +52,22 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: "ثبت نتیجه ناموفق بود؛ ارتباط عضو و رویداد با سازمان را بررسی کنید." }, { status: 400 });
   return NextResponse.json({ result: data }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
+
+export async function PATCH(req: NextRequest) {
+ const context=await resolveTenant(req); if(!context.ok) return NextResponse.json({error:context.error},{status:context.status});
+ if(context.role!=="owner"&&context.role!=="admin") return NextResponse.json({error:"اجازه اصلاح نتیجه را ندارید."},{status:403});
+ const body:unknown=await req.json().catch(()=>null); if(!body||typeof body!=="object"||Array.isArray(body)) return NextResponse.json({error:"درخواست معتبر نیست."},{status:400});
+ const input=body as Record<string,unknown>; if(typeof input.id!=="string"||!UUID.test(input.id)) return NextResponse.json({error:"شناسه نتیجه معتبر نیست."},{status:400});
+ const score=input.score==null||input.score===""?null:Number(input.score), rank=input.rank==null||input.rank===""?null:Number(input.rank);
+ const notes=typeof input.notes==="string"?input.notes.trim():null;
+ if(score!==null&&(!Number.isFinite(score)||Math.abs(score)>999999999)) return NextResponse.json({error:"امتیاز معتبر نیست."},{status:400});
+ if(rank!==null&&(!Number.isSafeInteger(rank)||rank<1)) return NextResponse.json({error:"رتبه معتبر نیست."},{status:400});
+ if(notes!==null&&notes.length>2000) return NextResponse.json({error:"توضیحات بیش از حد طولانی است."},{status:400});
+ const update:Record<string,unknown>={score,rank,notes};
+ if(typeof input.member_id==="string"&&UUID.test(input.member_id)) update.member_id=input.member_id;
+ if(typeof input.event_id==="string"&&UUID.test(input.event_id)) update.event_id=input.event_id;
+ const {data,error}=await context.supabase.from("sports_results").update(update).eq("id",input.id).eq("tenant_id",context.tenantId).select("id,member_id,event_id,score,rank,notes").maybeSingle();
+ if(error) return NextResponse.json({error:"اصلاح نتیجه انجام نشد؛ ارتباط عضو و رویداد را بررسی کنید."},{status:400});
+ if(!data) return NextResponse.json({error:"نتیجه در سازمان فعال پیدا نشد."},{status:404});
+ return NextResponse.json({result:data},{headers:{"Cache-Control":"private, no-store"}});
+}

@@ -21,8 +21,19 @@ type DirectoryEntry = {
   entry_type?: string | null;
   description?: string | null;
 };
+type FeedItem = {
+  item_type: string;
+  item_id: string;
+  title?: string | null;
+  sport_type?: string | null;
+  event_date?: string | null;
+  location?: string | null;
+  score?: number | null;
+  rank?: number | null;
+  published_at?: string | null;
+};
 type PublicFeed = {
-  items?: unknown[];
+  items?: FeedItem[];
   announcements?: FeedAnnouncement[];
   directory?: DirectoryEntry[];
   honors?: unknown[];
@@ -44,6 +55,8 @@ export default async function PublicWebsitePage() {
   const feed = await loadPublicFeed();
   const announcements = (feed.announcements ?? []).slice(0, 4);
   const directory = (feed.directory ?? []).slice(0, 6);
+  const events = (feed.items ?? []).filter((item) => item.item_type === "event").slice(0, 6);
+  const results = (feed.items ?? []).filter((item) => item.item_type === "result").slice(0, 6);
   const stats = [
     { label: "خبر و اطلاعیه منتشرشده", value: feed.announcements?.length ?? 0 },
     { label: "باشگاه و مرکز قابل نمایش", value: feed.directory?.length ?? 0 },
@@ -56,6 +69,8 @@ export default async function PublicWebsitePage() {
         <Link href="/public" className="hall-brand">METATYA <span>SPORTS OS</span></Link>
         <nav aria-label="ناوبری درگاه عمومی">
           <a href="#announcements">اخبار</a>
+          <a href="#events-calendar">رویدادها</a>
+          <a href="#results">نتایج</a>
           <a href="#directory">باشگاه‌ها</a>
           <Link href="/hall-of-fame">تالار افتخارات</Link>
           <Link href="/login">ورود مدیران</Link>
@@ -95,6 +110,54 @@ export default async function PublicWebsitePage() {
           <div className="hall-empty" role="status">
             <strong>{feed.error ? "اتصال محتوای عمومی هنوز آماده نیست." : "اطلاعیه عمومی منتشرشده‌ای وجود ندارد."}</strong>
             <span>اطلاعیه‌های تأییدشده پس از انتشار از پنل مدیریتی در این قسمت نمایش داده می‌شوند.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="hall-section" id="events-calendar">
+        <div className="hall-section-heading"><span>PUBLIC EVENTS</span><h2>تقویم رویدادها</h2></div>
+        {events.length ? (
+          <div className="hall-recent-list">
+            {events.map((item) => (
+              <article key={item.item_id}>
+                <div>
+                  <strong>{item.title || "رویداد ورزشی"}</strong>
+                  <span>{[item.sport_type, item.location].filter(Boolean).join(" · ") || "اطلاعات تکمیلی ثبت نشده است"}</span>
+                </div>
+                {item.event_date ? <time dateTime={item.event_date}>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time> : null}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="hall-empty" role="status">
+            <strong>{feed.error ? "تقویم رویدادها در دسترس نیست." : "رویداد عمومی منتشرشده‌ای وجود ندارد."}</strong>
+            <span>رویدادها پس از ثبت و تأیید انتشار در این قسمت نمایش داده می‌شوند.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="hall-section" id="results">
+        <div className="hall-section-heading"><span>OFFICIAL RESULTS</span><h2>نتایج رسمی</h2></div>
+        {results.length ? (
+          <div className="hall-recent-list">
+            {results.map((item) => (
+              <article key={item.item_id}>
+                <div>
+                  <strong>{item.title || "نتیجه مسابقه"}</strong>
+                  <span>{[
+                    item.sport_type,
+                    item.rank == null ? null : `رتبه ${Number(item.rank).toLocaleString("fa-IR")}`,
+                    item.score == null ? null : `امتیاز ${Number(item.score).toLocaleString("fa-IR")}`,
+                  ].filter(Boolean).join(" · ")}</span>
+                </div>
+                {item.event_date ? <time dateTime={item.event_date}>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time> : null}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="hall-empty" role="status">
+            <strong>{feed.error ? "نتایج رسمی در دسترس نیست." : "نتیجه عمومی منتشرشده‌ای وجود ندارد."}</strong>
+            <span>فقط نتایجی که مدیر سازمان برای انتشار تأیید کرده باشد در این بخش نمایش داده می‌شوند.</span>
           </div>
         )}
       </section>

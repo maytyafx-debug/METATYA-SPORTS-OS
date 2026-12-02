@@ -19,7 +19,7 @@ export default async function ModuleDevelopmentPage({
           <h1>{moduleInfo.title}</h1>
           <p>{moduleInfo.description}</p>
         </div>
-        <span className="status-chip status-planned">در حال توسعه</span>
+        <span className="status-chip status-live">{slug === "competitions" ? "فعال" : "در حال توسعه"}</span>
       </header>
       <section className="content-panel">
         <div className="section-heading">
@@ -27,13 +27,23 @@ export default async function ModuleDevelopmentPage({
           <span className="status-chip">{moduleInfo.statusLabel}</span>
         </div>
         <p className="module-note">
-          این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند.
+          {slug === "competitions"
+            ? "مدیریت مسابقات، انتشار شرایط ثبت‌نام، دریافت درخواست ورزشکاران و بررسی و تأیید یا رد درخواست‌ها در دسترس است."
+            : "این بخش هنوز برای استفاده عملیاتی فعال نشده است. اطلاعات آزمایشی یا فرم‌های ناقص در این صفحه دریافت نمی‌شوند."}
         </p>
+        {slug === "competitions" && (
+          <>
+            <div className="form-actions">
+              <Link className="button button-primary" href="/admin/competitions">ورود به مدیریت مسابقات و ثبت‌نام</Link>
+            </div>
+            <div className="form-actions"><Link className="button button-quiet" href="/portal/competitions">ورود به درگاه ثبت‌نام ورزشکاران</Link></div>
+          </>
+        )}
         <ol className="module-roadmap">
           {moduleInfo.roadmap.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <div className="form-actions">
-          <Link className="button button-primary" href="/">بازگشت به داشبورد مدیریت</Link>
+          <Link className="button button-primary" href="/admin">بازگشت به داشبورد مدیریت</Link>
           <Link className="button button-quiet" href="/portal">مشاهده درگاه عمومی</Link>
         </div>
       </section>
