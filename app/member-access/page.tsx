@@ -27,6 +27,7 @@ export default function MemberAccessPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [links, setLinks] = useState<AccountLink[]>([]);
   const [memberId, setMemberId] = useState("");
+  const [invitationMemberId, setInvitationMemberId] = useState("");
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -85,7 +86,7 @@ export default function MemberAccessPage() {
   }, []);
 
   useEffect(() => {
-    setMembers([]); setCandidates([]); setLinks([]); setMemberId(""); setUserId("");
+    setMembers([]); setCandidates([]); setLinks([]); setMemberId(""); setInvitationMemberId(""); setUserId("");
     if (!tenantId) return;
     let active = true;
     void load().catch((error) => {
@@ -103,7 +104,7 @@ export default function MemberAccessPage() {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
-          member_id: memberId,
+          member_id: invitationMemberId,
           email: newEmail,
         }),
         cache: "no-store",
@@ -111,7 +112,8 @@ export default function MemberAccessPage() {
       const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string };
       if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
       setNewEmail("");
-      setMemberId("");
+      setInvitationMemberId("");
+      setNewEmail("");
       await load();
       setMessage(payload.error || payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.");
     } catch (error) {
@@ -154,7 +156,7 @@ export default function MemberAccessPage() {
       {memberships.length > 1 && (
         <label className="tenant-picker">
           <span>سازمان فعال</span>
-          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMemberId(""); setUserId(""); setNewEmail(""); setMessage(""); }}>
+          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMemberId(""); setInvitationMemberId(""); setUserId(""); setNewEmail(""); setMessage(""); }}>
             <option value="">انتخاب سازمان</option>
             {memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}
           </select>
@@ -166,9 +168,9 @@ export default function MemberAccessPage() {
             <div className="section-heading"><div><span className="eyebrow">ACCOUNT PROVISIONING</span><h3>ساخت حساب ورود ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
             <p className="module-note">برای ایمیل ورزشکار یا سرپرست مجاز دعوت‌نامه ارسال می‌شود و پرونده در همین سازمان به آن متصل خواهد شد. دسترسی فقط پس از تأیید ایمیل و پذیرش دعوت فعال می‌شود؛ مدیر برای ورزشکار رمز تعیین نمی‌کند. اگر ایمیل از قبل حساب داشته باشد، از بخش اتصال حساب موجود استفاده کنید.</p>
             <form className="form-grid" onSubmit={provisionAccount}>
-              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
+              <label className="field"><span>پرونده ورزشکار</span><select required value={invitationMemberId} onChange={(event) => setInvitationMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
               <label className="field"><span>ایمیل ورود</span><input type="email" required autoComplete="off" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
-              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
+              <div className="form-actions"><button className="button button-primary" disabled={busy || !invitationMemberId || !newEmail}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
             </form>
           </section>
           <section className="content-panel">
