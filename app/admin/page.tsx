@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 import { SPORTS_MODULES } from "@/lib/platform/module-registry";
+import { formatSportsDate, fromSportsDateTimeLocal, toSportsDateTimeLocal } from "@/lib/sports/date-time";
 
 type Membership = {
   tenant_id: string;
@@ -309,13 +310,13 @@ export default function DashboardPage() {
     setBusy(true);
     setMessage("");
     try {
-      const date = new Date(eventDate);
-      if (Number.isNaN(date.getTime())) throw new Error("تاریخ رویداد معتبر نیست.");
+      const date = fromSportsDateTimeLocal(eventDate);
+      if (!date) throw new Error("تاریخ رویداد معتبر نیست.");
       await apiFetch("/api/sports/events", { method: editingEventId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingEventId ? { id: editingEventId } : {}),
         title: eventTitle,
         sport_type: eventSportType.trim() || null,
         sport_catalogue_id: eventSportCatalogueId || null,
-        event_date: date.toISOString(),
+        event_date: date,
       }) });
       setEventTitle("");
       setEditingEventId(null);
@@ -517,7 +518,7 @@ export default function DashboardPage() {
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
                 </form>
                 <div className="record-list">
-                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(new Date(item.event_date).toISOString().slice(0,16)); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{item.status !== "cancelled" && <button type="button" className="button button-quiet" onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{formatSportsDate(item.event_date)}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{item.status !== "cancelled" && <button type="button" className="button button-quiet" onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
                 <div className="form-actions"><Link className="button button-primary" href="/admin/competitions">مدیریت کامل مسابقات و بررسی درخواست‌های ثبت‌نام</Link></div>
               </section>
