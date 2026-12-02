@@ -172,11 +172,11 @@ export default function SpecialistsPage() {
 
       <div className="specialist-tabs" role="tablist" aria-label="نوع بانک اطلاعات">
         <button type="button" className={isCoach ? "button button-primary" : "button button-quiet"}
-          onClick={() => { setKind("coach"); window.history.replaceState(null, "", "/admin/specialists?kind=coach"); }}>
+          onClick={() => { resetForm(); setKind("coach"); window.history.replaceState(null, "", "/admin/specialists?kind=coach"); }}>
           بانک مربیان
         </button>
         <button type="button" className={!isCoach ? "button button-primary" : "button button-quiet"}
-          onClick={() => { setKind("referee"); window.history.replaceState(null, "", "/admin/specialists?kind=referee"); }}>
+          onClick={() => { resetForm(); setKind("referee"); window.history.replaceState(null, "", "/admin/specialists?kind=referee"); }}>
           بانک داوران
         </button>
       </div>
@@ -184,7 +184,7 @@ export default function SpecialistsPage() {
       {memberships.length > 1 && (
         <label className="field inquiry-tenant">
           <span>سازمان فعال</span>
-          <select value={tenantId} onChange={(event) => setTenantId(event.target.value)}>
+          <select value={tenantId} onChange={(event) => { resetForm(); setTenantId(event.target.value); }}>
             <option value="">انتخاب سازمان</option>
             {memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}
           </select>
