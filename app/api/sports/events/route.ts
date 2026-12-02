@@ -31,7 +31,7 @@ export async function POST(req:NextRequest) {
  const c=await resolveTenant(req); if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(!canCreateEvent(c.role))return NextResponse.json({error:"اجازه ثبت رویداد ندارید."},{status:403});
  const body:unknown=await req.json().catch(()=>null); if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"درخواست معتبر نیست."},{status:400});
- const input=body as Record<string,unknown>, parsed=parseEvent(input); if(parsed.error)return NextResponse.json({error:parsed.error},{status:400});
+ const input=body as Record<string,unknown>, parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
  const {data,error}=await c.supabase.from("sports_events").insert({tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).select("*").single();
@@ -44,7 +44,7 @@ export async function PATCH(req:NextRequest) {
  const body:unknown=await req.json().catch(()=>null); if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"درخواست معتبر نیست."},{status:400});
  const input=body as Record<string,unknown>; if(typeof input.id!=="string"||!UUID.test(input.id))return NextResponse.json({error:"شناسه رویداد معتبر نیست."},{status:400});
  if(input.action==="cancel"){const {data,error}=await c.supabase.from("sports_events").update({status:"cancelled"}).eq("id",input.id).eq("tenant_id",c.tenantId).select("id,status").maybeSingle();if(error||!data)return NextResponse.json({error:"لغو رویداد ناموفق بود."},{status:400});return NextResponse.json({event:data});}
- const parsed=parseEvent(input); if(parsed.error)return NextResponse.json({error:parsed.error},{status:400});
+ const parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
  const {data,error}=await c.supabase.from("sports_events").update({title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
