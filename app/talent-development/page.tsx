@@ -95,7 +95,7 @@ export default function TalentDevelopmentPage() {
     <main className="content-area" dir="rtl">
       <header className="welcome-row">
         <div><span className="eyebrow">ATHLETE DEVELOPMENT INTELLIGENCE</span><h1>داشبورد استعدادیابی و مسیر رشد</h1><p>نمایش داده‌های واقعی پرونده ورزشکاران و سوابق مسابقات سازمان فعال.</p></div>
-        <Link href="/" className="button button-quiet">بازگشت به مدیریت</Link>
+        <Link href="/admin" className="button button-quiet">بازگشت به مدیریت</Link>
       </header>
       {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id} — {item.role}</option>)}</select></label>}
       {message && <div className="notice" role="status">{message}</div>}
