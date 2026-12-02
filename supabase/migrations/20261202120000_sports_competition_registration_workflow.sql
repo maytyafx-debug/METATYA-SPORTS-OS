@@ -191,3 +191,30 @@ drop trigger if exists sports_competition_registration_capacity on public.sports
 create trigger sports_competition_registration_capacity
 before insert or update of status on public.sports_competition_registrations
 for each row execute function public.enforce_sports_competition_capacity();
+
+-- Prevent clients from forging reviewer identity or changing a reviewed decision.
+create or replace function public.guard_sports_competition_review()
+returns trigger language plpgsql security invoker set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.status is distinct from old.status then
+    if old.status <> 'pending' or new.status not in ('approved','rejected') then
+      raise exception 'invalid competition registration state transition';
+    end if;
+    if new.reviewed_by is distinct from (select auth.uid()) or new.reviewed_at is null then
+      raise exception 'reviewer identity is invalid';
+    end if;
+  elsif tg_op = 'UPDATE' and (
+    new.reviewed_by is distinct from old.reviewed_by or
+    new.reviewed_at is distinct from old.reviewed_at
+  ) then
+    raise exception 'review metadata cannot be changed independently';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists sports_competition_registration_review_guard on public.sports_competition_registrations;
+create trigger sports_competition_registration_review_guard
+before update on public.sports_competition_registrations
+for each row execute function public.guard_sports_competition_review();
