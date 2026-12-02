@@ -17,7 +17,7 @@ const services = [
   { number: "06", title: "پیگیری درخواست", detail: "مشاهده وضعیت درخواست از پنل شخصی ورزشکار.", href: "#tracking" },
   { number: "07", title: "باشگاه‌ها و مراکز", detail: "یافتن مراکز و باشگاه‌های منتشرشده توسط هیئت.", href: "#directory" },
   { number: "08", title: "اماکن و درخواست رزرو", detail: "مشاهده اماکن منتشرشده و ارسال درخواست غیرقطعی.", href: "/portal/facilities" },
-  { number: "09", title: "شرکت در مسابقات", detail: "مشاهده فراخوان‌ها، شرایط و مسیر پیگیری ثبت‌نام مسابقات.", href: "#participation" },
+  { number: "09", title: "شرکت در مسابقات", detail: "مشاهده فراخوان‌ها، شرایط و ثبت درخواست شرکت در مسابقات.", href: "/portal/competitions" },
   { number: "10", title: "درخواست تمدید عضویت", detail: "ارسال و پیگیری درخواست تمدید از پنل اختصاصی ورزشکار.", href: "#renewal" },
   { number: "11", title: "پرداخت شهریه و هزینه‌ها", detail: "مشاهده وضعیت خدمات پرداخت؛ پرداخت آنلاین پس از فعال‌سازی درگاه.", href: "#payment" },
   { number: "12", title: "ارتباط با هیئت", detail: "مشاهده راهنمای ارتباط و ارسال درخواست از مسیرهای رسمی.", href: "#contact" },
@@ -44,7 +44,7 @@ export default function PublicSportsPortalPage() {
             <summary>خدمات کاربران</summary>
             <div className="public-nav-dropdown-menu">
               <a href="#registration">ثبت‌نام اولیه</a>
-              <a href="#participation">شرکت در مسابقات</a>
+              <Link href="/portal/competitions">ثبت‌نام مسابقات</Link>
               <a href="#renewal">درخواست ثبت‌نام و تمدید</a>
               <a href="#payment">پرداخت شهریه</a>
             </div>
@@ -203,7 +203,7 @@ export default function PublicSportsPortalPage() {
           <p>فراخوان‌ها، شرایط سنی و فنی، مدارک لازم و مهلت ثبت‌نام هر مسابقه باید در صفحه همان رویداد اعلام شود. پس از انتشار فراخوان، مسیر ثبت درخواست همان رویداد از این بخش در دسترس قرار می‌گیرد.</p>
         </div>
         <div className="public-tracking-actions">
-          <a className="public-primary-action" href="#calendar">مشاهده مسابقات و فراخوان‌ها</a>
+          <Link className="public-primary-action" href="/portal/competitions">مشاهده مسابقات و ثبت درخواست شرکت</Link>
           <span>ثبت درخواست نهایی فقط مطابق شرایط اعلام‌شده هر مسابقه انجام می‌شود.</span>
         </div>
       </section>
