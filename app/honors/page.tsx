@@ -138,7 +138,7 @@ export default function HonorsManagementPage() {
   return <main className="admin-inquiries" dir="rtl">
     <header className="admin-inquiries-header">
       <div><span className="public-eyebrow">CHAMPIONSHIP & HONORS DESK</span><h1>مدیریت ویترین افتخارات</h1><p>ثبت جام‌ها، کاپ‌ها، مدال‌ها، عناوین قهرمانی و دستاوردهای ورزشی هیئت.</p></div>
-      <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+      <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
     </header>
     {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((m) => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}
