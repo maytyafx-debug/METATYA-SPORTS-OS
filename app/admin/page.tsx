@@ -400,7 +400,7 @@ export default function DashboardPage() {
           </div>
           <div className="topbar-actions"> 
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
-            <Link href="/public" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
+            <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <details className="topbar-menu">
               <summary className="button button-quiet">دسترسی‌های مدیریتی</summary>
               <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
