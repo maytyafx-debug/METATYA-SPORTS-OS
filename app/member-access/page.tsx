@@ -107,12 +107,12 @@ export default function MemberAccessPage() {
         }),
         cache: "no-store",
       });
-      const payload = await response.json() as { error?: string; user_id?: string; message?: string };
+      const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string };
       if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
       setNewEmail("");
       setMemberId("");
       await load();
-      setMessage(payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.");
+      setMessage(payload.error || payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ساخت حساب ورزشکار ناموفق بود.");
     } finally {
