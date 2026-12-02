@@ -6,7 +6,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 export async function GET(req:NextRequest){
  const c=await resolveTenant(req);if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(c.role==="owner"||c.role==="admin"){
-  const {data,error}=await c.supabase.from("sports_competition_registrations").select("id,event_id,member_id,status,applicant_note,review_note,reviewed_at,created_at,sports_events(title,event_date),sports_members(full_name,membership_number,category)").eq("tenant_id",c.tenantId).order("created_at",{ascending:false});
+  const {data,error}=await c.supabase.from("sports_competition_registrations").select("id,event_id,member_id,status,applicant_note,document_path,review_note,reviewed_at,created_at,sports_events(title,event_date),sports_members(full_name,membership_number,category)").eq("tenant_id",c.tenantId).order("created_at",{ascending:false});
   if(error)return NextResponse.json({error:"دریافت درخواست‌ها ناموفق بود."},{status:500});
   return NextResponse.json({registrations:data??[]},{headers:{"Cache-Control":"private, no-store"}});
  }
@@ -32,7 +32,14 @@ export async function POST(req:NextRequest){
  if(eventError||!event||!event.is_public||event.status!=="scheduled")return NextResponse.json({error:"مسابقه برای ثبت‌نام در دسترس نیست."},{status:404});
  const now=Date.now();if(event.registration_opens_at&&Date.parse(event.registration_opens_at)>now||event.registration_closes_at&&Date.parse(event.registration_closes_at)<now)return NextResponse.json({error:"مهلت ثبت‌نام این مسابقه فعال نیست."},{status:409});
  if(event.registration_capacity!==null){const {count,error:countError}=await c.supabase.from("sports_competition_registrations").select("id",{count:"exact",head:true}).eq("tenant_id",c.tenantId).eq("event_id",event.id).eq("status","approved");if(countError)return NextResponse.json({error:"بررسی ظرفیت ناموفق بود."},{status:500});if((count??0)>=event.registration_capacity)return NextResponse.json({error:"ظرفیت تأییدشده مسابقه تکمیل شده است."},{status:409});}
- const {data,error}=await c.supabase.from("sports_competition_registrations").insert({tenant_id:c.tenantId,event_id:event.id,member_id:account.member_id,applicant_note:note||null}).select("id,event_id,status,created_at").single();
+ const documentPath=typeof input.document_path==="string"?input.document_path:null;
+ if(documentPath){
+  const expectedPrefix=c.tenantId+"/"+account.member_id+"/"+event.id+"/";
+  if(!documentPath.startsWith(expectedPrefix)||!documentPath.toLowerCase().endsWith(".pdf"))return NextResponse.json({error:"مسیر مدرک معتبر نیست."},{status:400});
+  const {data:stored}=await c.supabase.storage.from("sports-competition-documents").list(c.tenantId+"/"+account.member_id+"/"+event.id,{search:documentPath.split("/").pop()});
+  if(!stored?.some(file=>c.tenantId+"/"+account.member_id+"/"+event.id+"/"+file.name===documentPath))return NextResponse.json({error:"فایل بارگذاری‌شده پیدا نشد."},{status:400});
+ }
+ const {data,error}=await c.supabase.from("sports_competition_registrations").insert({tenant_id:c.tenantId,event_id:event.id,member_id:account.member_id,applicant_note:note||null,document_path:documentPath}).select("id,event_id,status,created_at").single();
  if(error)return NextResponse.json({error:error.code==="23505"?"برای این مسابقه قبلاً درخواست ثبت کرده‌اید.":"ثبت درخواست ناموفق بود."},{status:error.code==="23505"?409:400});
  return NextResponse.json({registration:data},{status:201,headers:{"Cache-Control":"private, no-store"}});
 }
