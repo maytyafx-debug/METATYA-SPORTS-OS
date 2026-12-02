@@ -68,13 +68,16 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isManagementPage && user) {
+    const staffAccessiblePage = path === "/facilities" || path.startsWith("/facilities/") ||
+      path === "/reports" || path.startsWith("/reports/");
+    const allowedPageRoles = staffAccessiblePage ? ["owner", "admin", "staff"] : ["owner", "admin"];
     const { data: memberships, error } = await supabase
       .from("sports_tenant_memberships")
       .select("tenant_id,role,sports_tenants!inner(status)")
       .eq("user_id", user.id)
       .eq("status", "active")
       .eq("sports_tenants.status", "active")
-      .in("role", ["owner", "admin"]);
+      .in("role", allowedPageRoles);
     if (error || !memberships?.length) {
       return NextResponse.redirect(new URL("/portal", request.url));
     }
