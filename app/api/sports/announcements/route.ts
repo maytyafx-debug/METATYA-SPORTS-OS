@@ -65,13 +65,13 @@ export async function PATCH(request: NextRequest) {
   if (typeof input.id !== "string" || !uuid.test(input.id) || typeof input.publish !== "boolean") {
     return NextResponse.json({ error: "شناسه یا وضعیت انتشار معتبر نیست." }, { status: 400, headers: noStore });
   }
-  const update = input.publish
-    ? { is_public: true, published_at: new Date().toISOString(), published_by: context.user.id }
-    : { is_public: false, published_at: null, published_by: null };
-  const { data, error } = await context.supabase.from("sports_public_announcements").update(update)
-    .eq("id", input.id).eq("tenant_id", context.tenantId)
-    .select("id,is_public,published_at").maybeSingle();
+  const { data, error } = await context.supabase.rpc("set_sports_announcement_publication", {
+    p_tenant_id: context.tenantId,
+    p_announcement_id: input.id,
+    p_publish: input.publish,
+  });
   if (error) return NextResponse.json({ error: "تغییر وضعیت انتشار ناموفق بود." }, { status: 400, headers: noStore });
-  if (!data) return NextResponse.json({ error: "اطلاعیه در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
-  return NextResponse.json({ publication: data }, { headers: noStore });
+  const publication = Array.isArray(data) ? data[0] : data;
+  if (!publication) return NextResponse.json({ error: "اطلاعیه در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+  return NextResponse.json({ publication }, { headers: noStore });
 }

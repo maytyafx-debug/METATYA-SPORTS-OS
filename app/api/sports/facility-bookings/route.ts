@@ -41,6 +41,16 @@ export async function POST(request: NextRequest) {
   }
   if (starts < Date.now() - 60_000) return NextResponse.json({ error: "زمان شروع رزرو نمی‌تواند در گذشته باشد." }, { status: 400, headers: noStore });
 
+  const { data: facility, error: facilityError } = await context.supabase
+    .from("sports_facilities")
+    .select("id,status")
+    .eq("id", facilityId)
+    .eq("tenant_id", context.tenantId)
+    .maybeSingle();
+  if (facilityError) return NextResponse.json({ error: "بررسی وضعیت سالن ناموفق بود." }, { status: 500, headers: noStore });
+  if (!facility) return NextResponse.json({ error: "سالن در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+  if (facility.status !== "active") return NextResponse.json({ error: "ثبت درخواست فقط برای سالن فعال امکان‌پذیر است." }, { status: 409, headers: noStore });
+
   const { data, error } = await context.supabase.from("sports_facility_bookings").insert({
     tenant_id: context.tenantId, facility_id: facilityId, requested_by: context.user.id,
     title, purpose, starts_at: new Date(starts).toISOString(), ends_at: new Date(ends).toISOString(),
@@ -67,8 +77,8 @@ export async function PATCH(request: NextRequest) {
   }
 
   const { data, error } = await context.supabase.from("sports_facility_bookings").update({
-    status, decision_note: note, reviewed_by: context.user.id, reviewed_at: new Date().toISOString(),
-  }).eq("id", id).eq("tenant_id", context.tenantId)
+    status, decision_note: note,
+  }).eq("id", id).eq("tenant_id", context.tenantId).eq("status", "pending")
     .select("id,facility_id,title,starts_at,ends_at,status,decision_note,reviewed_at").maybeSingle();
   if (error) {
     const conflict = /overlap|23P01/i.test(error.message);

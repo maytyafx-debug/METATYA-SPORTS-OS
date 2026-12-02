@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }] = await Promise.all([
+  const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }, { data: duesInvoices, error: duesError }] = await Promise.all([
     context.supabase.from("sports_members")
       .select("id,full_name,sport_type,membership_number,category,status")
       .eq("id", account.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
@@ -43,9 +43,13 @@ export async function GET(request: NextRequest) {
       .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
       .eq("status", "active")
       .order("created_at", { ascending: false }).limit(100),
+    context.supabase.from("sports_member_dues_invoices")
+      .select("id,period_label,amount,currency,due_date,status,issued_at,paid_at,receipt_reference")
+      .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
+      .order("issued_at", { ascending: false }).limit(100),
   ]);
 
-  if (memberError || requestsError || resultsError || !member) {
+  if (memberError || requestsError || resultsError || duesError || !member) {
     return NextResponse.json({ error: "دریافت اطلاعات پرونده ناموفق بود." }, { status: 500, headers: noStore });
   }
 
@@ -68,7 +72,7 @@ export async function GET(request: NextRequest) {
     rank: row.rank,
   }));
 
-  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [], competitionResults }, { headers: noStore });
+  return NextResponse.json({ linked: true, member, renewalRequests: requests ?? [], competitionResults, duesInvoices: duesInvoices ?? [] }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {

@@ -8,12 +8,14 @@ type Membership = { tenant_id: string; role: string; sports_tenants?: { name: st
 type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
 type Renewal = { id: string; status: string; note: string | null; created_at: string; reviewed_at: string | null };
 type CompetitionResult = { id: string; competitionName: string; competitionDate: string; score: number | null; rank: number | null };
-type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; request?: Renewal };
+type DuesInvoice = { id: string; period_label: string; amount: number | string; currency: string; due_date: string | null; status: "issued" | "paid" | "waived" | "void"; issued_at: string; paid_at: string | null; receipt_reference: string | null };
+type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; duesInvoices?: DuesInvoice[]; request?: Renewal };
 
 const statusLabel: Record<string, string> = {
   active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده",
   pending: "در انتظار بررسی", under_review: "در حال بررسی",
   approved: "تأییدشده", rejected: "ردشده", closed: "بسته‌شده",
+  issued: "صادرشده / پرداخت‌نشده", paid: "پرداخت ثبت‌شده", waived: "معاف‌شده", void: "باطل‌شده",
 };
 
 export default function AthleteAccountPage() {
@@ -22,6 +24,7 @@ export default function AthleteAccountPage() {
   const [member, setMember] = useState<Member | null>(null);
   const [requests, setRequests] = useState<Renewal[]>([]);
   const [competitionResults, setCompetitionResults] = useState<CompetitionResult[]>([]);
+  const [duesInvoices, setDuesInvoices] = useState<DuesInvoice[]>([]);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +53,7 @@ export default function AthleteAccountPage() {
     setMember(payload.member ?? null);
     setRequests(payload.renewalRequests ?? []);
     setCompetitionResults(payload.competitionResults ?? []);
+    setDuesInvoices(payload.duesInvoices ?? []);
     if (!payload.linked && payload.message) setMessage(payload.message);
   }, [apiFetch]);
 
@@ -134,6 +138,11 @@ export default function AthleteAccountPage() {
             <div className="section-heading"><div><span className="eyebrow">COMPETITION HISTORY</span><h2>سوابق مسابقات و نتایج</h2></div><span className="status-chip">{competitionResults.length} نتیجه</span></div>
             {competitionResults.length ? <div className="table-wrap"><table><thead><tr><th>نام مسابقه</th><th>امتیاز</th><th>رتبه</th><th>تاریخ</th></tr></thead><tbody>{competitionResults.map((item) => <tr key={item.id}><td>{item.competitionName}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td><td>{new Date(item.competitionDate).toLocaleDateString("fa-IR")}</td></tr>)}</tbody></table></div> : <p className="empty-cell">هنوز نتیجه‌ای برای پرونده شما ثبت نشده است.</p>}
             <p className="module-note">این فهرست فقط از نتایجی ساخته می‌شود که به پرونده متصل به حساب شما تعلق دارند.</p>
+          </section>
+          <section className="content-panel">
+            <div className="section-heading"><div><span className="eyebrow">DUES & RECEIPTS</span><h2>وضعیت صورتحساب و رسید</h2></div><span className="status-chip">فقط مشاهده</span></div>
+            <p className="module-note">این بخش فقط صورتحساب‌های پروندهٔ پیوندشده را نشان می‌دهد و امکان پرداخت یا ارسال وجه ندارد.</p>
+            <div className="record-list">{duesInvoices.length ? duesInvoices.map((item) => <article className="record-row" key={item.id}><div><strong>{item.period_label}</strong><small>{Number(item.amount).toLocaleString("fa-IR", { maximumFractionDigits: 4 })} {item.currency} · {statusLabel[item.status] ?? item.status} · سررسید: {item.due_date ? new Date(`${item.due_date}T00:00:00`).toLocaleDateString("fa-IR") : "تعیین نشده"}</small>{item.receipt_reference && <small>شناسه رسید ثبت‌شده: {item.receipt_reference}</small>}</div><time>{new Date(item.issued_at).toLocaleDateString("fa-IR")}</time></article>) : <p className="empty-cell">صورتحسابی برای پروندهٔ پیوندشده ثبت نشده است.</p>}</div>
           </section>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBERSHIP RENEWAL</span><h2>درخواست تمدید عضویت</h2></div></div>

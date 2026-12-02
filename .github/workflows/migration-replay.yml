@@ -58,6 +58,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
+      - name: Verify remaining finance, booking and announcement safeguards
+        run: psql -v ON_ERROR_STOP=1 -f tests/remaining-module-security-assertions.sql
+      - name: Verify dues tariffs, invoice privacy and manual receipt workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/dues-management-assertions.sql
+      - name: Verify organization, correspondence and asset support registries
+        run: psql -v ON_ERROR_STOP=1 -f tests/admin-support-modules-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
         run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
       - name: Replay Hall of Fame design proposal (isolated database only)

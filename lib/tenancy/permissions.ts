@@ -7,6 +7,11 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
     "events:read", "events:create", "events:update", "events:cancel",
     "results:read", "results:create", "results:update", "results:void",
     "memberships:manage",
+    "dues:manage",
+    "organization:read", "organization:manage",
+    "documents:manage",
+    "assets:read", "assets:create", "assets:update", "assets:archive",
+    "finance:read", "settings:read",
   ],
   admin: [
     "members:read", "members:create", "members:update", "members:archive",
@@ -14,6 +19,11 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
     "events:read", "events:create", "events:update", "events:cancel",
     "results:read", "results:create", "results:update",
     "memberships:manage",
+    "dues:manage",
+    "organization:read", "organization:manage",
+    "documents:manage",
+    "assets:read", "assets:create", "assets:update", "assets:archive",
+    "finance:read", "settings:read",
   ],
   referee: ["members:read", "events:read", "results:read", "results:create"],
   coach: ["members:read", "events:read", "events:create", "results:read", "results:create"],
@@ -21,6 +31,7 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
     "members:read", "members:create", "members:update",
     "personnel:read", "personnel:create", "personnel:update",
     "events:read", "events:create", "results:read", "results:create",
+    "organization:read", "assets:read", "assets:create", "assets:update",
   ],
   member: ["events:read", "results:read"],
 };
@@ -30,7 +41,10 @@ export type TenantCapability =
   | "personnel:read" | "personnel:create" | "personnel:update" | "personnel:archive"
   | "events:read" | "events:create" | "events:update" | "events:cancel"
   | "results:read" | "results:create" | "results:update" | "results:void"
-  | "memberships:manage";
+  | "memberships:manage" | "dues:manage"
+  | "organization:read" | "organization:manage" | "documents:manage"
+  | "assets:read" | "assets:create" | "assets:update" | "assets:archive"
+  | "finance:read" | "settings:read";
 
 export function hasTenantCapability(role: string, capability: TenantCapability): boolean {
   return Object.prototype.hasOwnProperty.call(ROLE_CAPABILITIES, role)
@@ -54,3 +68,13 @@ export const canCreateResult = (role: string) => hasTenantCapability(role, "resu
 export const canUpdateResult = (role: string) => hasTenantCapability(role, "results:update");
 export const canVoidResult = (role: string) => hasTenantCapability(role, "results:void");
 export const canManageMemberships = (role: string) => hasTenantCapability(role, "memberships:manage");
+export const canManageDues = (role: string) => hasTenantCapability(role, "dues:manage");
+export const canReadOrganization = (role: string) => hasTenantCapability(role, "organization:read");
+export const canManageOrganization = (role: string) => hasTenantCapability(role, "organization:manage");
+export const canManageDocuments = (role: string) => hasTenantCapability(role, "documents:manage");
+export const canReadAssets = (role: string) => hasTenantCapability(role, "assets:read");
+export const canCreateAssets = (role: string) => hasTenantCapability(role, "assets:create");
+export const canUpdateAssets = (role: string) => hasTenantCapability(role, "assets:update");
+export const canArchiveAssets = (role: string) => hasTenantCapability(role, "assets:archive");
+export const canReadFinance = (role: string) => hasTenantCapability(role, "finance:read");
+export const canReadSettings = (role: string) => hasTenantCapability(role, "settings:read");

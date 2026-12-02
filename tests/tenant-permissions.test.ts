@@ -8,6 +8,7 @@ import {
   canCreateMember,
   canCreateResult,
   canManageMemberships,
+  canManageDues,
   canArchivePersonnel,
   canCreatePersonnel,
   canReadPersonnel,
@@ -39,6 +40,7 @@ test("owner and admin can manage tenant operational records within policy", () =
     assert.equal(canCancelEvent(role), true);
     assert.equal(canUpdateResult(role), true);
     assert.equal(canManageMemberships(role), true);
+    assert.equal(canManageDues(role), true);
   }
   assert.equal(canVoidResult("owner"), true);
   assert.equal(canVoidResult("admin"), false);
@@ -112,4 +114,39 @@ test("unknown or malformed roles are denied by default", () => {
   assert.equal(canReadMembers("superuser"), false);
   assert.equal(canCreateResult(""), false);
   assert.equal(canManageMemberships("OWNER"), false);
+  assert.equal(canManageDues("OWNER"), false);
+});
+
+test("only owner and admin can manage dues", () => {
+  for (const role of ["staff", "coach", "referee", "member", "unknown", ""]) {
+    assert.equal(canManageDues(role), false);
+  }
+});
+
+test("organization, documents, assets, finance and settings capabilities follow least privilege", () => {
+  for (const role of ["owner", "admin"]) {
+    assert.equal(permissionCapabilities.canReadOrganization(role), true);
+    assert.equal(permissionCapabilities.canManageOrganization(role), true);
+    assert.equal(permissionCapabilities.canManageDocuments(role), true);
+    assert.equal(permissionCapabilities.canReadAssets(role), true);
+    assert.equal(permissionCapabilities.canCreateAssets(role), true);
+    assert.equal(permissionCapabilities.canUpdateAssets(role), true);
+    assert.equal(permissionCapabilities.canArchiveAssets(role), true);
+    assert.equal(permissionCapabilities.canReadFinance(role), true);
+    assert.equal(permissionCapabilities.canReadSettings(role), true);
+  }
+  assert.equal(permissionCapabilities.canReadOrganization("staff"), true);
+  assert.equal(permissionCapabilities.canManageOrganization("staff"), false);
+  assert.equal(permissionCapabilities.canReadAssets("staff"), true);
+  assert.equal(permissionCapabilities.canCreateAssets("staff"), true);
+  assert.equal(permissionCapabilities.canUpdateAssets("staff"), true);
+  assert.equal(permissionCapabilities.canArchiveAssets("staff"), false);
+  for (const role of ["staff", "coach", "referee", "member", "unknown", ""]) {
+    assert.equal(permissionCapabilities.canManageDocuments(role), false);
+    assert.equal(permissionCapabilities.canReadFinance(role), false);
+    assert.equal(permissionCapabilities.canReadSettings(role), false);
+  }
+  for (const capability of ["canDeleteOrganizationUnit", "canDeleteDocument", "canDeleteAsset"]) {
+    assert.equal(capability in permissionCapabilities, false);
+  }
 });

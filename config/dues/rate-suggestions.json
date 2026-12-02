@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "source_label": "نرخ‌های اولیه اعلام‌شده برای پیش‌نویس محلی",
+  "tariffs": [
+    {
+      "id": "education",
+      "name": "شهریه آموزشی",
+      "description": "نرخ پیشنهادی اولیه؛ دورهٔ زمانی تعیین نشده است.",
+      "amount": 1500000,
+      "currency": "تومان",
+      "cadence_label": null
+    },
+    {
+      "id": "specialized",
+      "name": "شهریه تخصصی",
+      "description": "نرخ پیشنهادی اولیه؛ دورهٔ زمانی تعیین نشده است.",
+      "amount": 800000,
+      "currency": "تومان",
+      "cadence_label": null
+    }
+  ]
+}

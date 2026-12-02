@@ -34,6 +34,7 @@ export default function PublicSportsPortalPage() {
           <a href="#registration">عضویت</a>
           <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
           <Link href="/login?next=%2Fadmin" className="public-admin-link">ورود مدیران</Link>
+          <a href="#contact">تماس</a>
         </nav>
       </header>
 
@@ -114,6 +115,11 @@ export default function PublicSportsPortalPage() {
       <section className="public-tracking public-payment" id="payment">
         <div><span className="public-eyebrow">PAYMENTS & RECEIPTS</span><h2>پرداخت و پیگیری مالی</h2><p>بخش پرداخت پس از اتصال درگاه معتبر، ثبت تراکنش، تطبیق مالی و صدور رسید فعال خواهد شد. در حال حاضر پرداخت آنلاین از این صفحه انجام نمی‌شود.</p></div>
         <div className="public-tracking-actions"><span className="public-payment-status">درگاه پرداخت هنوز فعال نشده است</span><span>برای پیگیری درخواست‌های قبلی، از پنل شخصی استفاده کنید.</span><Link href="/portal/account" className="public-secondary-action">مشاهده پنل شخصی</Link></div>
+      </section>
+
+      <section className="public-tracking" id="contact">
+        <div><span className="public-eyebrow">CONTACT & SUPPORT</span><h2>راه‌های ارتباط با هیئت</h2><p>شماره تلفن، نشانی و ایمیل رسمی هنوز در تنظیمات تأییدشدهٔ سامانه ثبت نشده‌اند؛ برای جلوگیری از نمایش اطلاعات نادرست، فعلاً راه تماس مستقیمی درج نشده است.</p></div>
+        <div className="public-tracking-actions"><span className="public-payment-status">اطلاعات تماس رسمی در انتظار ثبت</span><span>برای ارسال درخواست عمومی، از فرم موجود استفاده کنید.</span><a href="#registration" className="public-primary-action">رفتن به فرم درخواست</a></div>
       </section>
 
       <footer className="public-footer">
