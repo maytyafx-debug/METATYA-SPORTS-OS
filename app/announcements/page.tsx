@@ -67,6 +67,8 @@ export default function AnnouncementManagementPage() {
   }, [router]);
 
   useEffect(() => {
+    setItems([]);
+    resetAnnouncementForm();
     if (!tenantId) return;
     let active = true;
     setLoading(true);
