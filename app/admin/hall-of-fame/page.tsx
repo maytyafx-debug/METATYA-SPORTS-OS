@@ -67,6 +67,7 @@ export default function HallOfFameAdminPage() {
   useEffect(() => {
     if (!tenantId) return;
     let active = true;
+    setRows([]);
     void load(tenantId).catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود."); });
     return () => { active = false; };
   }, [tenantId, load]);
