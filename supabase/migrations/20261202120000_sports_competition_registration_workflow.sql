@@ -160,3 +160,34 @@ for update to authenticated using (
 
 grant select, insert, update on public.sports_competition_registrations to authenticated;
 grant select on public.sports_events to authenticated;
+
+-- Serialize final approvals per event and enforce capacity at the database boundary.
+create or replace function public.enforce_sports_competition_capacity()
+returns trigger language plpgsql security invoker set search_path = ''
+as $$
+declare
+  event_capacity integer;
+  approved_count integer;
+begin
+  if new.status = 'approved' and (tg_op = 'INSERT' or old.status is distinct from 'approved') then
+    select e.registration_capacity into event_capacity
+    from public.sports_events e
+    where e.id = new.event_id and e.tenant_id = new.tenant_id
+    for update;
+    if event_capacity is not null then
+      select count(*) into approved_count
+      from public.sports_competition_registrations r
+      where r.tenant_id = new.tenant_id and r.event_id = new.event_id and r.status = 'approved';
+      if approved_count >= event_capacity then
+        raise exception 'competition registration capacity reached';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists sports_competition_registration_capacity on public.sports_competition_registrations;
+create trigger sports_competition_registration_capacity
+before insert or update of status on public.sports_competition_registrations
+for each row execute function public.enforce_sports_competition_capacity();
