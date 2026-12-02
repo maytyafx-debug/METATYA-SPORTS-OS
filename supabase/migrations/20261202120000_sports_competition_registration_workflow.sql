@@ -51,8 +51,16 @@ begin
   ) then
     raise exception 'member does not belong to tenant';
   end if;
-  if new.document_path is not null and new.document_path !~
-    ('^' || new.tenant_id::text || '/' || new.member_id::text || '/' || new.event_id::text || '/[^/]+[.]pdf
+  if new.document_path is not null and (
+    split_part(new.document_path,'/',1) <> new.tenant_id::text or
+    split_part(new.document_path,'/',2) <> new.member_id::text or
+    split_part(new.document_path,'/',3) <> new.event_id::text or
+    split_part(new.document_path,'/',4) = '' or
+    split_part(new.document_path,'/',5) <> '' or
+    lower(right(new.document_path,4)) <> '.pdf'
+  ) then
+    raise exception 'competition document path is outside registration scope';
+  end if;
   return new;
 end;
 $$;
