@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "وضعیت پرونده معتبر نیست." }, { status: 400 });
   }
 
-  let profile: Record<string, unknown>;
+  let profile: Record<string, string | string[] | null>;
   if (kind === "coach") {
     const specialty = cleanText(input.specialty, 120);
     profile = { code, specialty, grade, valid_until: validUntil, status };
