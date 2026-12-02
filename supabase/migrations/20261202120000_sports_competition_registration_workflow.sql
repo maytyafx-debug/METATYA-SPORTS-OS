@@ -1,0 +1,162 @@
+-- Competition registration workflow: tenant-scoped applications with owner/admin review.
+alter table public.sports_events
+  add column if not exists registration_opens_at timestamptz,
+  add column if not exists registration_closes_at timestamptz,
+  add column if not exists registration_capacity integer,
+  add column if not exists registration_instructions text;
+
+alter table public.sports_events
+  add constraint sports_events_registration_capacity_positive
+  check (registration_capacity is null or registration_capacity > 0) not valid;
+
+create table if not exists public.sports_competition_registrations (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.sports_tenants(id) on delete restrict,
+  event_id uuid not null references public.sports_events(id) on delete restrict,
+  member_id uuid not null references public.sports_members(id) on delete restrict,
+  applicant_note text,
+  status text not null default 'pending' check (status in ('pending','approved','rejected','withdrawn')),
+  review_note text,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (tenant_id,event_id,member_id),
+  constraint sports_competition_registrations_note_length check (
+    applicant_note is null or char_length(applicant_note) <= 2000
+  ),
+  constraint sports_competition_registrations_review_length check (
+    review_note is null or char_length(review_note) <= 2000
+  )
+);
+
+create index if not exists sports_competition_registrations_event_status_idx
+  on public.sports_competition_registrations(tenant_id,event_id,status,created_at desc);
+create index if not exists sports_competition_registrations_member_idx
+  on public.sports_competition_registrations(tenant_id,member_id,created_at desc);
+
+create or replace function public.enforce_sports_competition_registration_scope()
+returns trigger language plpgsql security invoker set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.sports_events e
+    where e.id = new.event_id and e.tenant_id = new.tenant_id
+  ) then
+    raise exception 'event does not belong to tenant';
+  end if;
+  if not exists (
+    select 1 from public.sports_members m
+    where m.id = new.member_id and m.tenant_id = new.tenant_id
+  ) then
+    raise exception 'member does not belong to tenant';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists sports_competition_registration_scope on public.sports_competition_registrations;
+create trigger sports_competition_registration_scope
+before insert or update of tenant_id,event_id,member_id on public.sports_competition_registrations
+for each row execute function public.enforce_sports_competition_registration_scope();
+
+alter table public.sports_competition_registrations enable row level security;
+
+drop policy if exists sports_events_select_admin_referee on public.sports_events;
+create policy sports_events_select_admin_referee on public.sports_events
+for select to authenticated using (
+  exists (
+    select 1 from public.sports_tenant_memberships tm
+    where tm.tenant_id = sports_events.tenant_id
+      and tm.user_id = (select auth.uid())
+      and tm.status = 'active'
+      and tm.role in ('owner','admin','referee')
+  )
+  or (
+    is_public = true and status = 'scheduled'
+    and exists (
+      select 1 from public.sports_member_accounts a
+      join public.sports_tenant_memberships tm
+        on tm.tenant_id = a.tenant_id and tm.user_id = a.user_id
+      where a.tenant_id = sports_events.tenant_id
+        and a.user_id = (select auth.uid())
+        and tm.status = 'active' and tm.role = 'member'
+    )
+  )
+  or exists (
+    select 1 from public.sports_competition_registrations cr
+    join public.sports_member_accounts a
+      on a.tenant_id = cr.tenant_id and a.member_id = cr.member_id
+    join public.sports_tenant_memberships tm
+      on tm.tenant_id = a.tenant_id and tm.user_id = a.user_id
+    where cr.tenant_id = sports_events.tenant_id
+      and cr.event_id = sports_events.id
+      and a.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role = 'member'
+  )
+);
+
+drop policy if exists sports_competition_registrations_select on public.sports_competition_registrations;
+create policy sports_competition_registrations_select on public.sports_competition_registrations
+for select to authenticated using (
+  exists (
+    select 1 from public.sports_tenant_memberships tm
+    where tm.tenant_id = sports_competition_registrations.tenant_id
+      and tm.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role in ('owner','admin')
+  )
+  or exists (
+    select 1 from public.sports_member_accounts a
+    join public.sports_tenant_memberships tm
+      on tm.tenant_id = a.tenant_id and tm.user_id = a.user_id
+    where a.tenant_id = sports_competition_registrations.tenant_id
+      and a.member_id = sports_competition_registrations.member_id
+      and a.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role = 'member'
+  )
+);
+
+drop policy if exists sports_competition_registrations_insert_member on public.sports_competition_registrations;
+create policy sports_competition_registrations_insert_member on public.sports_competition_registrations
+for insert to authenticated with check (
+  status = 'pending' and reviewed_by is null and reviewed_at is null
+  and exists (
+    select 1 from public.sports_member_accounts a
+    join public.sports_tenant_memberships tm
+      on tm.tenant_id = a.tenant_id and tm.user_id = a.user_id
+    where a.tenant_id = sports_competition_registrations.tenant_id
+      and a.member_id = sports_competition_registrations.member_id
+      and a.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role = 'member'
+  )
+  and exists (
+    select 1 from public.sports_events e
+    where e.id = sports_competition_registrations.event_id
+      and e.tenant_id = sports_competition_registrations.tenant_id
+      and e.is_public = true and e.status = 'scheduled'
+      and (e.registration_opens_at is null or e.registration_opens_at <= now())
+      and (e.registration_closes_at is null or e.registration_closes_at >= now())
+  )
+);
+
+drop policy if exists sports_competition_registrations_update_admin on public.sports_competition_registrations;
+create policy sports_competition_registrations_update_admin on public.sports_competition_registrations
+for update to authenticated using (
+  exists (
+    select 1 from public.sports_tenant_memberships tm
+    where tm.tenant_id = sports_competition_registrations.tenant_id
+      and tm.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role in ('owner','admin')
+  )
+) with check (
+  exists (
+    select 1 from public.sports_tenant_memberships tm
+    where tm.tenant_id = sports_competition_registrations.tenant_id
+      and tm.user_id = (select auth.uid())
+      and tm.status = 'active' and tm.role in ('owner','admin')
+  )
+);
+
+grant select, insert, update on public.sports_competition_registrations to authenticated;
+grant select on public.sports_events to authenticated;
