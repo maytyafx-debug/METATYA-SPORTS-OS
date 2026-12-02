@@ -80,7 +80,7 @@ export default function ReportsPage() {
   }
 
   return <main className="content-area" style={{ maxWidth: 1100, margin: "0 auto", padding: 24 }}>
-    <header className="section-heading"><div><span className="eyebrow">MANAGEMENT REPORTING</span><h1>گزارش‌گیری و تحلیل عملکرد</h1><p>گزارش تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و درخواست‌های رزرو</p></div><Link className="button button-quiet" href="/">بازگشت به داشبورد</Link></header>
+    <header className="section-heading"><div><span className="eyebrow">MANAGEMENT REPORTING</span><h1>گزارش‌گیری و تحلیل عملکرد</h1><p>گزارش تجمیعی اعضا، رویدادها، نتایج، سالن‌ها و درخواست‌های رزرو</p></div><Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link></header>
     {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={e => { setTenantId(e.target.value); setReport(null); }}><option value="">انتخاب سازمان</option>{memberships.map(m => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
     {tenantId && <>
       {!reportRoles.has(role) ? <div className="notice">نقش فعلی شما مجوز مشاهده گزارش‌های مدیریتی را ندارد.</div> : <>
