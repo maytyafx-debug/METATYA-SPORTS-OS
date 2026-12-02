@@ -49,8 +49,8 @@ export default function AnnouncementManagementPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name)")
-          .eq("user_id", user.id).eq("status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const rows = (data ?? []) as unknown as TenantMembership[];
         const managers = rows.filter((row) => row.role === "owner" || row.role === "admin");
