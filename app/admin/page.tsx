@@ -519,7 +519,7 @@ export default function DashboardPage() {
                 <div className="record-list">
                   {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(new Date(item.event_date).toISOString().slice(0,16)); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{item.status !== "cancelled" && <button type="button" className="button button-quiet" onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
-                <p className="module-note">فرآیند ثبت‌نام رقابت‌ها، بررسی مدارک و پرداخت هنوز به API مستقل نیاز دارد و در این نسخه فعال اعلام نمی‌شود.</p>
+                <div className="form-actions"><Link className="button button-primary" href="/admin/competitions">مدیریت کامل مسابقات و بررسی درخواست‌های ثبت‌نام</Link></div>
               </section>
 
               <section className="content-panel" id="results">
