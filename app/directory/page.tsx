@@ -86,6 +86,18 @@ export default function SportsDirectoryManagementPage() {
     finally { setSaving(false); }
   }
 
+
+  async function removeDraft(entry: Entry) {
+    if(entry.is_public || !window.confirm("پیش‌نویس «"+entry.name+"» حذف شود؟")) return;
+    setBusy(entry.id); setMessage("");
+    try {
+      const response=await fetch("/api/sports/directory?id="+encodeURIComponent(entry.id),{method:"DELETE",headers:{"x-tenant-id":tenantId}});
+      const payload=await response.json(); if(!response.ok) throw new Error(payload.error || "حذف پیش‌نویس انجام نشد.");
+      await load(tenantId); setMessage("پیش‌نویس از فهرست حذف شد.");
+    } catch(error) { setMessage(error instanceof Error?error.message:"حذف ناموفق بود."); }
+    finally { setBusy(""); }
+  }
+
   async function toggle(entry: Entry) {
     setBusy(entry.id); setMessage("");
     try {
@@ -120,7 +132,7 @@ export default function SportsDirectoryManagementPage() {
     <section className="admin-inquiry-section"><h2>فهرست ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه یک سازمان انتخاب کنید.</p> : entries.length === 0 ? <p>موردی ثبت نشده است.</p> : entries.map((entry) => <article className="admin-inquiry-card" key={entry.id}>
         <div><strong>{entry.name}</strong><p>{entry.entry_type === "club" ? "باشگاه" : "مرکز ورزشی"} · {entry.city} · {entry.sport_type || "رشته نامشخص"}</p><small>{entry.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
-        <button type="button" onClick={() => editEntry(entry)}>ویرایش</button><button disabled={busy === entry.id} onClick={() => void toggle(entry)}>{busy === entry.id ? "در حال ثبت…" : entry.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+        <button type="button" onClick={() => editEntry(entry)}>ویرایش</button><button disabled={busy === entry.id} onClick={() => void toggle(entry)}>{busy === entry.id ? "در حال ثبت…" : entry.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>{!entry.is_public && <button type="button" disabled={busy===entry.id} onClick={() => void removeDraft(entry)}>حذف پیش‌نویس</button>}
       </article>)}
     </section>
   </main>;

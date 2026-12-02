@@ -99,6 +99,18 @@ export default function AnnouncementManagementPage() {
     } finally { setSaving(false); }
   }
 
+
+  async function removeDraft(item: Announcement) {
+    if(item.is_public || !window.confirm("پیش‌نویس «"+item.title+"» حذف شود؟")) return;
+    setBusy(item.id); setMessage("");
+    try {
+      const response=await fetch("/api/sports/announcements?id="+encodeURIComponent(item.id),{method:"DELETE",headers:{"x-tenant-id":tenantId}});
+      const payload=await response.json(); if(!response.ok) throw new Error(payload.error || "حذف پیش‌نویس انجام نشد.");
+      await load(tenantId); setMessage("پیش‌نویس حذف شد.");
+    } catch(error) { setMessage(error instanceof Error?error.message:"حذف ناموفق بود."); }
+    finally { setBusy(""); }
+  }
+
   async function togglePublish(item: Announcement) {
     setBusy(item.id); setMessage("");
     try {
@@ -139,7 +151,7 @@ export default function AnnouncementManagementPage() {
         {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card" key={item.id}>
             <div><strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
-            <button type="button" onClick={() => editAnnouncement(item)}>ویرایش</button><button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
+            <button type="button" onClick={() => editAnnouncement(item)}>ویرایش</button><button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>{!item.is_public && <button type="button" disabled={busy===item.id} onClick={() => void removeDraft(item)}>حذف پیش‌نویس</button>}
           </article>
         ))}
       </section>

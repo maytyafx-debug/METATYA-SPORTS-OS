@@ -81,3 +81,12 @@ export async function PATCH(request: NextRequest) {
   if (!data) return NextResponse.json({ error: "اطلاعیه در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
   return NextResponse.json({ publication: data }, { headers: noStore });
 }
+
+export async function DELETE(request: NextRequest) {
+ const result=await managerContext(request); if(!result.context) return result.response!;
+ const id=request.nextUrl.searchParams.get("id"); if(!id||!uuid.test(id)) return NextResponse.json({error:"شناسه محتوا معتبر نیست."},{status:400,headers:noStore});
+ const {data,error}=await result.context.supabase.from("sports_public_announcements").delete().eq("id",id).eq("tenant_id",result.context.tenantId).eq("is_public",false).select("id").maybeSingle();
+ if(error) return NextResponse.json({error:"حذف پیش‌نویس انجام نشد."},{status:400,headers:noStore});
+ if(!data) return NextResponse.json({error:"فقط پیش‌نویس خصوصی قابل حذف است؛ ابتدا انتشار را لغو کنید."},{status:409,headers:noStore});
+ return NextResponse.json({deleted:true},{headers:noStore});
+}
