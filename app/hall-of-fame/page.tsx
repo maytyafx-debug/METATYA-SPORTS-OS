@@ -45,8 +45,8 @@ export default async function HallOfFamePage() {
   return (
     <main className="hall-page" dir="rtl">
       <header className="hall-header">
-        <Link href="/public" className="hall-brand">METATYA <span>SPORTS OS</span></Link>
-        <nav aria-label="ناوبری تالار"><Link href="/public">وب‌سایت عمومی</Link><Link href="/login">ورود مدیران</Link></nav>
+        <Link href="/portal" className="hall-brand">METATYA <span>SPORTS OS</span></Link>
+        <nav aria-label="ناوبری تالار"><Link href="/portal">وب‌سایت عمومی</Link><Link href="/login">ورود مدیران</Link></nav>
       </header>
       <section className="hall-hero">
         <span className="hall-kicker">HALL OF FAME</span>
