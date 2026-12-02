@@ -478,9 +478,6 @@ before update on public.sports_competition_registrations
 for each row execute function public.guard_sports_competition_review();
 
 -- Private PDF evidence for competition applications.
-alter table public.sports_competition_registrations
-  add column if not exists document_path text;
-
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('sports-competition-documents','sports-competition-documents',false,10485760,array['application/pdf'])
 on conflict (id) do update set
