@@ -71,9 +71,10 @@ export default function PublicInquiryManagementPage() {
         }
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name)")
+          .select("tenant_id,role,sports_tenants!inner(name,status)")
           .eq("user_id", user.id)
-          .eq("status", "active");
+          .eq("status", "active")
+          .eq("sports_tenants.status", "active");
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
         if (!active) return;
