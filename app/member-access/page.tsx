@@ -146,8 +146,12 @@ export default function MemberAccessPage() {
       await apiFetch("POST", { member_id: memberId, user_id: userId });
       setMemberId("");
       setUserId("");
-      await load();
       setMessage("اتصال پرونده به حساب با موفقیت ثبت شد.");
+      try {
+        await load();
+      } catch {
+        setMessage("اتصال پرونده به حساب ثبت شد، اما فهرست تازه نشد؛ صفحه را دوباره بارگذاری کنید.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "اتصال پرونده انجام نشد.");
     } finally {
