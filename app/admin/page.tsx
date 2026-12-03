@@ -428,6 +428,7 @@ export default function DashboardPage() {
                 <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
                 <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
                 <Link href="/membership-renewals" className="button button-quiet">مدیریت تمدید عضویت</Link>
+                <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
                 <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
                 <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
                 <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
