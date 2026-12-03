@@ -122,6 +122,15 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'overlapping assignment for the same team member and role' USING ERRCODE='23P01';
   END IF;
+  IF NEW.role IN ('head_coach','team_manager') AND NEW.status='active' AND EXISTS (
+    SELECT 1 FROM public.sports_team_assignments a
+    WHERE a.tenant_id=NEW.tenant_id AND a.team_id=NEW.team_id AND a.role=NEW.role
+      AND a.status='active' AND (TG_OP='INSERT' OR a.id<>NEW.id)
+      AND daterange(a.starts_on, COALESCE(a.ends_on + 1, 'infinity'::date), '[)')
+          && daterange(NEW.starts_on, COALESCE(NEW.ends_on + 1, 'infinity'::date), '[)')
+  ) THEN
+    RAISE EXCEPTION 'overlapping lead responsibility for this team' USING ERRCODE='23P01';
+  END IF;
   NEW.updated_at := now();
   RETURN NEW;
 END; $$;
