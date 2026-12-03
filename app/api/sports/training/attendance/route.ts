@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       entries.length < 1 || entries.length > 200) return fail("جلسه و فهرست حضور و غیاب معتبر الزامی است.");
 
   const { data: session, error: sessionError } = await context.supabase.from("sports_training_sessions")
-    .select("id,status").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
+    .select("id,status,capacity").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
   if (sessionError) return fail("بررسی جلسه ناموفق بود.", 500);
   if (!session) return fail("جلسه در سازمان فعال پیدا نشد.", 404);
   if (session.status !== "planned") return fail("پس از نهایی‌شدن جلسه، سوابق حضور و غیاب قابل تغییر نیستند.", 409);
