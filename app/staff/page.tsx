@@ -15,7 +15,8 @@ export default function StaffDashboardPage() {
         <h2>ماژول‌های مجاز</h2>
         <p className="module-note">دسترسی هر بخش در سمت سرور نیز کنترل می‌شود؛ مشاهده این پیوند به‌تنهایی مجوز انجام عملیات نیست.</p>
         <div className="form-actions">
-          <Link href="/facilities" className="button button-primary">مدیریت سالن‌ها و رزرو</Link>
+          <Link href="/coach-workspace" className="button button-primary">تیم‌ها و مسئولیت‌های من</Link>
+          <Link href="/facilities" className="button button-secondary">مدیریت سالن‌ها و رزرو</Link>
           <Link href="/reports" className="button button-secondary">گزارش‌ها و تحلیل‌ها</Link>
         </div>
       </section>
