@@ -7,7 +7,7 @@ const route = readFileSync(new URL("../app/api/sports/membership-renewals/route.
 const page = readFileSync(new URL("../app/membership-renewals/page.tsx", import.meta.url), "utf8");
 const selfService = readFileSync(new URL("../app/api/sports/member-self-service/route.ts", import.meta.url), "utf8");
 const athleteAccount = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
-const dashboard = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
 
 test("renewal approval records explicit expiry and is tenant-authorized in the database", () => {
   assert.match(migration, /membership_expires_at date/);
