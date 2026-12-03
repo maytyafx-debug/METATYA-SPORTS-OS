@@ -81,7 +81,7 @@ CREATE POLICY sports_training_sessions_member_read ON public.sports_training_ses
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_sessions.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_sessions_manager_insert ON public.sports_training_sessions;
@@ -91,7 +91,7 @@ CREATE POLICY sports_training_sessions_manager_insert ON public.sports_training_
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_sessions.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_sessions_manager_update ON public.sports_training_sessions;
@@ -101,13 +101,13 @@ CREATE POLICY sports_training_sessions_manager_update ON public.sports_training_
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_sessions.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ))
   WITH CHECK (EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_sessions.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_attendance_member_read ON public.sports_training_attendance;
@@ -117,7 +117,7 @@ CREATE POLICY sports_training_attendance_member_read ON public.sports_training_a
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_attendance.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_attendance_manager_insert ON public.sports_training_attendance;
@@ -127,7 +127,7 @@ CREATE POLICY sports_training_attendance_manager_insert ON public.sports_trainin
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_attendance.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_attendance_manager_update ON public.sports_training_attendance;
@@ -137,13 +137,13 @@ CREATE POLICY sports_training_attendance_manager_update ON public.sports_trainin
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_attendance.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ))
   WITH CHECK (marked_by = (SELECT auth.uid()) AND EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_attendance.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
-      AND m.role IN ('owner','admin','staff')
+      AND m.role IN ('owner','admin')
   ));
 
 DROP POLICY IF EXISTS sports_training_audit_service_read ON public.sports_training_audit;
@@ -235,7 +235,7 @@ BEGIN
   IF v_actor IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = NEW.tenant_id AND m.user_id = v_actor
-      AND m.status = 'active' AND m.role IN ('owner','admin','staff')
+      AND m.status = 'active' AND m.role IN ('owner','admin')
   ) THEN
     RAISE EXCEPTION 'authorized training staff required' USING ERRCODE = '42501';
   END IF;
