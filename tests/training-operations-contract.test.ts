@@ -13,7 +13,7 @@ test("training sessions and attendance are tenant-scoped and audited", () => {
   assert.match(migration, /sports_training_attendance/);
   assert.match(migration, /sports_training_audit/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
-  assert.match(migration, /m\.role IN \('owner','admin','staff'\)/);
+  assert.match(migration, /m\.role IN \('owner','admin'\)/);
   assert.match(migration, /sports_training_attendance_member_fk/);
   assert.match(migration, /enforce_sports_training_attendance/);
   assert.match(migration, /training session capacity reached/);
