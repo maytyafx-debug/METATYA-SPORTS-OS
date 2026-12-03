@@ -19,7 +19,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
 testCase("implemented shared modules are available for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
-    if (["coaches", "referees", "competitions", "training"].includes(entry.key)) {
+    if (["coaches", "referees", "competitions", "training", "team-assignments"].includes(entry.key)) {
       assert.equal(entry.lifecycle, "available");
       assert.equal(canActivateSportsModule(entry), true);
     } else {
