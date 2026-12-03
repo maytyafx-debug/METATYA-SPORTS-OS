@@ -260,17 +260,18 @@ BEGIN
     RAISE EXCEPTION 'attendance is locked after session finalization' USING ERRCODE = '23514';
   END IF;
 
-  SELECT EXISTS (
-    SELECT 1 FROM public.sports_training_attendance a
-    WHERE a.session_id = NEW.session_id AND a.member_id = NEW.member_id
-      AND (TG_OP = 'INSERT' OR a.id <> NEW.id)
-  ) INTO v_existing;
-  IF NOT v_existing AND v_capacity IS NOT NULL THEN
-    SELECT count(*) INTO v_count
-    FROM public.sports_training_attendance a
-    WHERE a.session_id = NEW.session_id AND a.tenant_id = NEW.tenant_id;
-    IF v_count >= v_capacity THEN
-      RAISE EXCEPTION 'training session capacity reached' USING ERRCODE = '23514';
+  IF TG_OP = 'INSERT' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.sports_training_attendance a
+      WHERE a.session_id = NEW.session_id AND a.member_id = NEW.member_id
+    ) INTO v_existing;
+    IF NOT v_existing AND v_capacity IS NOT NULL THEN
+      SELECT count(*) INTO v_count
+      FROM public.sports_training_attendance a
+      WHERE a.session_id = NEW.session_id AND a.tenant_id = NEW.tenant_id;
+      IF v_count >= v_capacity THEN
+        RAISE EXCEPTION 'training session capacity reached' USING ERRCODE = '23514';
+      END IF;
     END IF;
   END IF;
 
