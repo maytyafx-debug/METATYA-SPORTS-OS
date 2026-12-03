@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 
 const noStore = { "Cache-Control": "private, no-store" };
-const managers = new Set(["owner", "admin", "staff"]);
+const managers = new Set(["owner", "admin"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = new Set(["present", "absent", "late", "excused"]);
 
