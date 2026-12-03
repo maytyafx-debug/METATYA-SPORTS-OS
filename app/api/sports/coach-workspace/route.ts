@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
     .select("id,team_id,role,starts_on,ends_on,status,notes")
     .eq("tenant_id", context.tenantId).eq("member_id", link.member_id)
     .eq("status", "active").lte("starts_on", new Date().toISOString().slice(0, 10))
+    .or("ends_on.is.null,ends_on.gte." + new Date().toISOString().slice(0, 10))
     .order("starts_on", { ascending: false });
   if (assignmentError) return fail("دریافت مسئولیت‌های فعال ناموفق بود.", 500);
 
