@@ -152,8 +152,10 @@ CREATE POLICY sports_training_audit_service_read ON public.sports_training_audit
 
 REVOKE ALL ON public.sports_training_sessions, public.sports_training_attendance,
   public.sports_training_audit FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.sports_training_sessions TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.sports_training_attendance TO authenticated;
+GRANT SELECT, INSERT ON public.sports_training_sessions TO authenticated;
+GRANT UPDATE (status) ON public.sports_training_sessions TO authenticated;
+GRANT SELECT, INSERT ON public.sports_training_attendance TO authenticated;
+GRANT UPDATE (attendance_status, note, marked_by, marked_at) ON public.sports_training_attendance TO authenticated;
 GRANT SELECT ON public.sports_training_audit TO service_role;
 
 CREATE OR REPLACE FUNCTION public.audit_sports_training_change()
@@ -169,13 +171,23 @@ DECLARE
   v_after jsonb;
   v_entity_type text := TG_ARGV[0];
 BEGIN
+  IF v_entity_type = 'session' THEN
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.status <> 'planned' OR NEW.created_by IS DISTINCT FROM (SELECT auth.uid()) THEN
+        RAISE EXCEPTION 'training sessions must be created as planned by the authenticated actor' USING ERRCODE = '42501';
+      END IF;
+    ELSE
+      IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.created_by IS DISTINCT FROM OLD.created_by
+         OR OLD.status <> 'planned' OR NEW.status NOT IN ('completed','cancelled') THEN
+        RAISE EXCEPTION 'training session identity is immutable and only planned sessions can be finalized' USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END IF;
+
   IF TG_OP = 'UPDATE' THEN
     v_before := to_jsonb(OLD);
+    IF v_entity_type = 'session' THEN NEW.updated_at := now(); END IF;
     v_after := to_jsonb(NEW);
-    IF v_entity_type = 'session' THEN
-      NEW.updated_at := now();
-      v_after := to_jsonb(NEW);
-    END IF;
     v_tenant_id := NEW.tenant_id;
     v_entity_id := NEW.id;
   ELSE
@@ -206,5 +218,72 @@ CREATE TRIGGER sports_training_attendance_audit
   FOR EACH ROW EXECUTE FUNCTION public.audit_sports_training_change('attendance');
 
 REVOKE ALL ON FUNCTION public.audit_sports_training_change() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.enforce_sports_training_attendance()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $attendance_guard$
+DECLARE
+  v_session_status text;
+  v_capacity integer;
+  v_count bigint;
+  v_existing boolean;
+  v_actor uuid := (SELECT auth.uid());
+BEGIN
+  IF v_actor IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships m
+    WHERE m.tenant_id = NEW.tenant_id AND m.user_id = v_actor
+      AND m.status = 'active' AND m.role IN ('owner','admin','staff')
+  ) THEN
+    RAISE EXCEPTION 'authorized training staff required' USING ERRCODE = '42501';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND (
+    NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR
+    NEW.session_id IS DISTINCT FROM OLD.session_id OR
+    NEW.member_id IS DISTINCT FROM OLD.member_id OR
+    NEW.id IS DISTINCT FROM OLD.id
+  ) THEN
+    RAISE EXCEPTION 'attendance identity is immutable' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT status, capacity INTO v_session_status, v_capacity
+  FROM public.sports_training_sessions
+  WHERE id = NEW.session_id AND tenant_id = NEW.tenant_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'training session not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_session_status <> 'planned' THEN
+    RAISE EXCEPTION 'attendance is locked after session finalization' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.sports_training_attendance a
+    WHERE a.session_id = NEW.session_id AND a.member_id = NEW.member_id
+      AND (TG_OP = 'INSERT' OR a.id <> NEW.id)
+  ) INTO v_existing;
+  IF NOT v_existing AND v_capacity IS NOT NULL THEN
+    SELECT count(*) INTO v_count
+    FROM public.sports_training_attendance a
+    WHERE a.session_id = NEW.session_id AND a.tenant_id = NEW.tenant_id;
+    IF v_count >= v_capacity THEN
+      RAISE EXCEPTION 'training session capacity reached' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  NEW.marked_by := v_actor;
+  NEW.marked_at := now();
+  RETURN NEW;
+END;
+$attendance_guard$;
+
+DROP TRIGGER IF EXISTS sports_training_attendance_guard ON public.sports_training_attendance;
+CREATE TRIGGER sports_training_attendance_guard
+  BEFORE INSERT OR UPDATE ON public.sports_training_attendance
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_sports_training_attendance();
+REVOKE ALL ON FUNCTION public.enforce_sports_training_attendance() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
