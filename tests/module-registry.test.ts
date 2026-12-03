@@ -16,7 +16,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
   }
 });
 
-testCase("only the implemented competitions module is available for activation", () => {
+testCase("implemented shared modules are available for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
     if (["coaches", "referees", "competitions", "training"].includes(entry.key)) {
