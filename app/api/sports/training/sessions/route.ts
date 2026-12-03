@@ -3,7 +3,7 @@ import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 
 const noStore = { "Cache-Control": "private, no-store" };
-const managers = new Set(["owner", "admin", "staff"]);
+const managers = new Set(["owner", "admin"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function fail(error: string, status = 400) {
