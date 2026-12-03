@@ -9,7 +9,7 @@ import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
 type Member = { id: string; full_name: string; membership_number: string | null; sport_type: string | null; status: string };
-type Coach = { member_id: string; sports_members: { full_name: string; sport_type: string | null } | null };
+type Coach = { member_id: string; professional_status: string; sports_members: { full_name: string; sport_type: string | null } | null };
 type Session = {
   id: string; title: string; sport_catalogue_id: string | null; coach_member_id: string | null;
   coach_name: string | null; starts_at: string; ends_at: string; location: string | null;
@@ -67,7 +67,7 @@ export default function TrainingOperationsPage() {
     ]);
     setSessions(sessionPayload.sessions ?? []);
     setMembers((memberPayload.members ?? []).filter((member: Member) => member.status === "active"));
-    setCoaches((coachPayload.specialists ?? []).filter((coach: { member_id: string; professional_status?: string }) => coach.member_id));
+    setCoaches((coachPayload.specialists ?? []).filter((coach: Coach) => coach.member_id && coach.professional_status === "active"));
   }, [api, tenantId]);
 
   useEffect(() => {
