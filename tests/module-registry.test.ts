@@ -32,7 +32,7 @@ testCase("implemented shared modules are available for activation", () => {
 
 testCase("module lookup returns only registered modules", () => {
   assert.equal(getSportsModule("coaches")?.title, "بانک اطلاعات مربیان");
-  assert.equal(getSportsModule("training")?.routePath, "/training");
+  assert.equal(getSportsModule("training")?.key, "training");
   assert.equal(getSportsModule("sponsorship"), undefined);
   assert.equal(getSportsModule("../admin"), undefined);
 });
