@@ -81,6 +81,7 @@ CREATE POLICY sports_training_sessions_member_read ON public.sports_training_ses
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_sessions.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
+      AND m.role IN ('owner','admin','staff')
   ));
 
 DROP POLICY IF EXISTS sports_training_sessions_manager_insert ON public.sports_training_sessions;
@@ -116,6 +117,7 @@ CREATE POLICY sports_training_attendance_member_read ON public.sports_training_a
     SELECT 1 FROM public.sports_tenant_memberships m
     WHERE m.tenant_id = sports_training_attendance.tenant_id
       AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
+      AND m.role IN ('owner','admin','staff')
   ));
 
 DROP POLICY IF EXISTS sports_training_attendance_manager_insert ON public.sports_training_attendance;
