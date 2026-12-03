@@ -19,7 +19,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
 testCase("only the implemented competitions module is available for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
-    if (["coaches", "referees", "competitions"].includes(entry.key)) {
+    if (["coaches", "referees", "competitions", "training"].includes(entry.key)) {
       assert.equal(entry.lifecycle, "available");
       assert.equal(canActivateSportsModule(entry), true);
     } else {
@@ -32,6 +32,7 @@ testCase("only the implemented competitions module is available for activation",
 
 testCase("module lookup returns only registered modules", () => {
   assert.equal(getSportsModule("coaches")?.title, "بانک اطلاعات مربیان");
+  assert.equal(getSportsModule("training")?.routePath, "/training");
   assert.equal(getSportsModule("sponsorship"), undefined);
   assert.equal(getSportsModule("../admin"), undefined);
 });
