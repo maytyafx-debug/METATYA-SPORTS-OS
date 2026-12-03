@@ -18,7 +18,6 @@ export default function StaffDashboardPage() {
           <Link href="/facilities" className="button button-primary">مدیریت سالن‌ها و رزرو</Link>
           <Link href="/reports" className="button button-secondary">گزارش‌ها و تحلیل‌ها</Link>
           <Link href="/training" className="button button-secondary">برنامه تمرین و حضور و غیاب</Link>
-          <Link href="/training" className="button button-secondary">برنامه تمرین و حضور و غیاب</Link>
         </div>
       </section>
     </main>
