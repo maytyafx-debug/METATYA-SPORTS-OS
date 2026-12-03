@@ -14,7 +14,7 @@ test("training sessions and attendance are tenant-scoped and audited", () => {
   assert.match(migration, /sports_training_audit/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
   assert.match(migration, /m\.role IN \('owner','admin','staff'\)/);
-  assert.match(migration, /sports_training_attendance_member_fk/);
+  assert.match(migration, /sports_training_attendance_member_fk/);\n  assert.match(migration, /enforce_sports_training_attendance/);\n  assert.match(migration, /training session capacity reached/);\n  assert.match(migration, /FOR UPDATE/);
 });
 
 test("training APIs validate tenant members, active coaches and attendance statuses", () => {
