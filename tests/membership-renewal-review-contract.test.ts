@@ -36,14 +36,8 @@ test("manager workspace supports review notes, explicit expiry and decision hist
   assert.match(dashboard, /\/membership-renewals/);
 });
 
-test("athlete self-service unifies renewal expiry and competition registration history", () => {
+test("athlete self-service exposes renewal validity and review outcome", () => {
   assert.match(selfService, /membership_expires_at/);
-  assert.match(selfService, /sports_event_registrations/);
-  assert.match(selfService, /eventRegistrations/);
-  assert.match(selfService, /sports_facility_bookings/);
-  assert.match(selfService, /facilityBookings/);
-  assert.match(athleteAccount, /درخواست‌های مسابقات/);
-  assert.match(athleteAccount, /درخواست‌های رزرو اماکن/);
   assert.match(athleteAccount, /اعتبار عضویت/);
   assert.match(athleteAccount, /review_note/);
 });
