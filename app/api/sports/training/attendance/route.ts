@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (!sessionId || !UUID.test(sessionId)) return fail("شناسه جلسه معتبر نیست.");
 
   const { data: session, error: sessionError } = await context.supabase.from("sports_training_sessions")
-    .select("id,status").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
+    .select("id,status,capacity").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
   if (sessionError) return fail("بررسی جلسه ناموفق بود.", 500);
   if (!session) return fail("جلسه در سازمان فعال پیدا نشد.", 404);
 
@@ -70,6 +70,13 @@ export async function POST(request: NextRequest) {
   }
 
   const memberIds = normalized.map((item) => item.member_id);
+  if (session.capacity !== null) {
+    const { data: currentAttendance, error: attendanceError } = await context.supabase.from("sports_training_attendance")
+      .select("member_id").eq("tenant_id", context.tenantId).eq("session_id", sessionId);
+    if (attendanceError) return fail("بررسی ظرفیت جلسه ناموفق بود.", 500);
+    const totalMembers = new Set([...(currentAttendance ?? []).map((item) => item.member_id), ...memberIds]);
+    if (totalMembers.size > session.capacity) return fail("تعداد ورزشکاران از ظرفیت جلسه بیشتر است.", 409);
+  }
   const { data: members, error: membersError } = await context.supabase.from("sports_members")
     .select("id").eq("tenant_id", context.tenantId).in("id", memberIds);
   if (membersError) return fail("اعتبارسنجی فهرست ورزشکاران ناموفق بود.", 500);
