@@ -41,7 +41,8 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010'
 do $$ declare n integer;
 begin
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
- if n<>1 then
+ -- The isolated coach integration fixture adds one synthetic coach member to this tenant.
+ if n<>2 then
    raise exception 'tenant owner cannot read own directory: visible %, uid %, helper %, membership %, tenant %',
      n, auth.uid(),
      private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', array['owner','admin','referee','coach','staff']::text[]),
