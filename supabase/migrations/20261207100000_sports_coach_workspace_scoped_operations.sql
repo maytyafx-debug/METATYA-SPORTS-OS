@@ -194,7 +194,7 @@ FOR SELECT TO authenticated USING (EXISTS (
   JOIN public.sports_team_assignments ta ON ta.tenant_id=a.tenant_id AND ta.member_id=a.member_id
   WHERE s.id=sports_training_attendance.session_id
     AND s.tenant_id=sports_training_attendance.tenant_id
-    AND s.team_id IS NOT NULL AND s.status='planned'
+    AND s.team_id IS NOT NULL
     AND a.user_id=(SELECT auth.uid())
     AND m.status='active' AND m.role='coach' AND cp.professional_status='active'
     AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
