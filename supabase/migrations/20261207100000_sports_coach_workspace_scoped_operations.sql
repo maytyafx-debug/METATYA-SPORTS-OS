@@ -47,6 +47,40 @@ CREATE INDEX IF NOT EXISTS sports_team_members_roster_idx
 CREATE INDEX IF NOT EXISTS sports_team_members_member_idx
   ON public.sports_team_members(tenant_id, member_id, status);
 
+CREATE OR REPLACE FUNCTION public.guard_sports_team_member()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $team_member_guard$
+BEGIN
+  IF TG_OP='UPDATE' AND (
+    NEW.id IS DISTINCT FROM OLD.id OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+    OR NEW.team_id IS DISTINCT FROM OLD.team_id OR NEW.member_id IS DISTINCT FROM OLD.member_id
+    OR NEW.starts_on IS DISTINCT FROM OLD.starts_on OR NEW.assigned_by IS DISTINCT FROM OLD.assigned_by
+  ) THEN
+    RAISE EXCEPTION 'team roster identity is immutable; close and create a new membership' USING ERRCODE='23514';
+  END IF;
+  IF NEW.status='active' AND EXISTS (
+    SELECT 1 FROM public.sports_team_members tm
+    WHERE tm.tenant_id=NEW.tenant_id AND tm.team_id=NEW.team_id AND tm.member_id=NEW.member_id
+      AND tm.status='active' AND (TG_OP='INSERT' OR tm.id<>NEW.id)
+      AND daterange(tm.starts_on, COALESCE(tm.ends_on + 1, 'infinity'::date), '[)')
+          && daterange(NEW.starts_on, COALESCE(NEW.ends_on + 1, 'infinity'::date), '[)')
+  ) THEN
+    RAISE EXCEPTION 'overlapping active team roster membership' USING ERRCODE='23P01';
+  END IF;
+  NEW.updated_at:=now();
+  RETURN NEW;
+END;
+$team_member_guard$;
+REVOKE ALL ON FUNCTION public.guard_sports_team_member() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS sports_team_members_guard ON public.sports_team_members;
+CREATE TRIGGER sports_team_members_guard
+BEFORE INSERT OR UPDATE ON public.sports_team_members
+FOR EACH ROW EXECUTE FUNCTION public.guard_sports_team_member();
+
+
 ALTER TABLE public.sports_team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sports_team_members FORCE ROW LEVEL SECURITY;
 
