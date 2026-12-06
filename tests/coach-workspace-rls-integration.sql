@@ -109,9 +109,9 @@ BEGIN
  BEGIN
   INSERT INTO public.sports_training_sessions(tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
     starts_at,ends_at,status,created_by)
-  SELECT 'Forbidden Other Team Session',c.id,'10000000-0000-4000-8000-000000000032',
-   '10000000-0000-4000-8000-000000000043',now()+interval '1 day',now()+interval '2 days',
-   'planned','10000000-0000-4000-8000-000000000011'
+  SELECT '10000000-0000-4000-8000-000000000001','Forbidden Other Team Session',c.id,
+   '10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000043',
+   now()+interval '1 day',now()+interval '2 days','planned','10000000-0000-4000-8000-000000000011'
   FROM public.sports_catalogue c WHERE c.code='volleyball';
   RAISE EXCEPTION 'coach created a session outside assigned team';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
