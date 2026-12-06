@@ -95,7 +95,7 @@ FOR SELECT TO authenticated USING (EXISTS (
     AND a.user_id=(SELECT auth.uid())
     AND m.status='active' AND m.role='coach'
     AND cp.professional_status='active'
-    AND ta.team_id=sports_team_members.team_id AND ta.status='active'
+    AND ta.team_id=sports_team_members.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
     AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
 ));
 
@@ -120,7 +120,7 @@ FOR SELECT TO authenticated USING (
       AND a.user_id=(SELECT auth.uid())
       AND m.status='active' AND m.role='coach'
       AND cp.professional_status='active'
-      AND ta.team_id=sports_training_sessions.team_id AND ta.status='active'
+      AND ta.team_id=sports_training_sessions.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
       AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
   )
 );
@@ -145,7 +145,7 @@ FOR INSERT TO authenticated WITH CHECK (
       AND a.user_id=(SELECT auth.uid())
       AND m.status='active' AND m.role='coach'
       AND cp.professional_status='active'
-      AND ta.team_id=sports_training_sessions.team_id AND ta.status='active'
+      AND ta.team_id=sports_training_sessions.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
       AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
   )
 );
@@ -163,7 +163,7 @@ FOR SELECT TO authenticated USING (EXISTS (
     AND s.team_id IS NOT NULL AND s.status='planned'
     AND a.user_id=(SELECT auth.uid())
     AND m.status='active' AND m.role='coach' AND cp.professional_status='active'
-    AND ta.team_id=s.team_id AND ta.status='active'
+    AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
     AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
     AND EXISTS (
       SELECT 1 FROM public.sports_team_members tm
@@ -189,7 +189,7 @@ FOR INSERT TO authenticated WITH CHECK (
       AND s.team_id IS NOT NULL AND s.status='planned'
       AND a.user_id=(SELECT auth.uid())
       AND m.status='active' AND m.role='coach' AND cp.professional_status='active'
-      AND ta.team_id=s.team_id AND ta.status='active'
+      AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
       AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
       AND tm.member_id=sports_training_attendance.member_id
       AND tm.status='active' AND tm.starts_on<=current_date
@@ -209,7 +209,7 @@ FOR UPDATE TO authenticated USING (EXISTS (
   WHERE s.id=sports_training_attendance.session_id AND s.tenant_id=sports_training_attendance.tenant_id
     AND s.team_id IS NOT NULL AND s.status='planned'
     AND a.user_id=(SELECT auth.uid()) AND m.status='active' AND m.role='coach'
-    AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.status='active'
+    AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
     AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
     AND tm.member_id=sports_training_attendance.member_id AND tm.status='active'
     AND tm.starts_on<=current_date AND (tm.ends_on IS NULL OR tm.ends_on>=current_date)
@@ -224,7 +224,7 @@ FOR UPDATE TO authenticated USING (EXISTS (
     WHERE s.id=sports_training_attendance.session_id AND s.tenant_id=sports_training_attendance.tenant_id
       AND s.team_id IS NOT NULL AND s.status='planned'
       AND a.user_id=(SELECT auth.uid()) AND m.status='active' AND m.role='coach'
-      AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.status='active'
+      AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
       AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
       AND tm.member_id=sports_training_attendance.member_id AND tm.status='active'
       AND tm.starts_on<=current_date AND (tm.ends_on IS NULL OR tm.ends_on>=current_date)
@@ -283,7 +283,7 @@ BEGIN
     JOIN public.sports_team_members tm ON tm.tenant_id=s.tenant_id AND tm.team_id=s.team_id
     WHERE s.id=NEW.session_id AND s.tenant_id=NEW.tenant_id AND s.team_id IS NOT NULL
       AND a.user_id=v_actor AND m.status='active' AND m.role='coach'
-      AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.status='active'
+      AND cp.professional_status='active' AND ta.team_id=s.team_id AND ta.role IN ('head_coach','assistant_coach') AND ta.status='active'
       AND ta.starts_on<=current_date AND (ta.ends_on IS NULL OR ta.ends_on>=current_date)
       AND tm.member_id=NEW.member_id AND tm.status='active'
       AND tm.starts_on<=current_date AND (tm.ends_on IS NULL OR tm.ends_on>=current_date)
