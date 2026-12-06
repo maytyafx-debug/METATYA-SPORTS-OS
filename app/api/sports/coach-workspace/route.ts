@@ -67,9 +67,9 @@ export async function GET(request: NextRequest) {
     roster: roster ?? [], sessions,
     permissions: {
       canViewAssignedTeams: true,
-      canViewAssignedSessions: isCoach(context.role),
-      canCreateSessions: isCoach(context.role),
-      canEditAttendance: isCoach(context.role)
+      canViewAssignedSessions: activeCoach,
+      canCreateSessions: activeCoach,
+      canEditAttendance: activeCoach
     }
   }, { headers: noStore });
 }
