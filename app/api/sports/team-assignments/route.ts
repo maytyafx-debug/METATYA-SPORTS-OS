@@ -17,13 +17,13 @@ export async function GET(request: NextRequest) {
     c.supabase.from("sports_members").select("id,full_name,membership_number,status").eq("tenant_id",c.tenantId).eq("status","active").order("full_name").limit(1000),
   ]);
   if (teams.error || assignments.error || members.error) return fail("دریافت اطلاعات تیم و مسئولیت‌ها ناموفق بود.",500);
-  const ids=[...new Set((assignments.data??[]).map(x=>x.member_id))];
+  const {data:roster,error:rosterError}=await c.supabase.from("sports_team_members").select("id,team_id,member_id,starts_on,ends_on,status,created_at").eq("tenant_id",c.tenantId).order("starts_on",{ascending:false}).limit(2000);\n  if(rosterError) return fail("دریافت فهرست اعضای تیم ناموفق بود.",500);\n  const ids=[...new Set((assignments.data??[]).map(x=>x.member_id))];
   const {data:profiles,error:profileError}=ids.length
     ? await c.supabase.from("sports_coach_profiles").select("member_id,professional_status").eq("tenant_id",c.tenantId).in("member_id",ids)
     : {data:[],error:null};
   if(profileError) return fail("دریافت وضعیت صلاحیت مربیان ناموفق بود.",500);
   const names=new Map((members.data??[]).map(x=>[x.id,x.full_name]));
-  return NextResponse.json({teams:teams.data??[],assignments:(assignments.data??[]).map(x=>({...x,member_name:names.get(x.member_id)??"عضو نامشخص"})),members:members.data??[],coaches:profiles??[]},{headers:noStore});
+  return NextResponse.json({teams:teams.data??[],assignments:(assignments.data??[]).map(x=>({...x,member_name:names.get(x.member_id)??"عضو نامشخص"})),members:members.data??[],coaches:profiles??[],roster:roster??[]},{headers:noStore});
 }
 
 export async function POST(request: NextRequest) {
@@ -44,6 +44,19 @@ export async function POST(request: NextRequest) {
       .select("id,name,sport_catalogue_id,gender,age_group,season,status").single();
     if(error) return fail("ثبت تیم انجام نشد.");
     return NextResponse.json({team:data},{status:201,headers:noStore});
+  }
+  if(b.action==="add_team_member"){
+    if(typeof b.team_id!=="string"||!UUID.test(b.team_id)||typeof b.member_id!=="string"||!UUID.test(b.member_id))
+      return fail("تیم و ورزشکار معتبر الزامی است.");
+    const starts=typeof b.starts_on==="string"?b.starts_on:new Date().toISOString().slice(0,10);
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(starts)) return fail("تاریخ شروع عضویت تیم معتبر نیست.");
+    const {data:team,error:teamError}=await c.supabase.from("sports_teams").select("id").eq("id",b.team_id).eq("tenant_id",c.tenantId).eq("status","active").maybeSingle();
+    const {data:member,error:memberError}=await c.supabase.from("sports_members").select("id").eq("id",b.member_id).eq("tenant_id",c.tenantId).eq("status","active").maybeSingle();
+    if(teamError||memberError||!team||!member) return fail("تیم یا ورزشکار فعال در سازمان پیدا نشد.",404);
+    const {data,error}=await c.supabase.from("sports_team_members").insert({tenant_id:c.tenantId,team_id:b.team_id,member_id:b.member_id,starts_on:starts,assigned_by:c.user.id})
+      .select("id,team_id,member_id,starts_on,status").single();
+    if(error) return fail("افزودن ورزشکار به تیم انجام نشد؛ عضویت تکراری یا تاریخ را بررسی کنید.",409);
+    return NextResponse.json({roster_entry:data},{status:201,headers:noStore});
   }
   if(b.action==="assign"){
     if(typeof b.team_id!=="string"||!UUID.test(b.team_id)||typeof b.member_id!=="string"||!UUID.test(b.member_id)||typeof b.role!=="string"||!roles.has(b.role))
