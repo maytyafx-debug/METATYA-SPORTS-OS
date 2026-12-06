@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
       .eq("tenant_id", context.tenantId).in("team_id", coachingTeamIds).eq("status", "active")
       .lte("starts_on", today).or("ends_on.is.null,ends_on.gte." + today)
     : { data: [], error: null };
-  if (rosterError) return fail("دریافت فهرست ورزشکاران تیم ناموفق بود.", 500);
+  if (rosterError) return fail("دریافت فهرست ورزشکاران تیم ناموفق بود.", 500);\n  const normalizedRoster = (roster ?? []).flatMap((item) => {\n    const member = Array.isArray(item.sports_members) ? item.sports_members[0] : item.sports_members;\n    return member ? [{ ...item, sports_members: member }] : [];\n  });
 
   let sessions: unknown[] = [];
   if (activeCoach && coachingTeamIds.length) {
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     member_id: link.member_id, assignments: assignments ?? [], teams: context.role === "coach" ? (teams ?? []).filter((team) => coachingTeamIds.includes(team.id)) : teams ?? [],
-    roster: roster ?? [], sessions,
+    roster: normalizedRoster, sessions,
     permissions: {
       canViewAssignedTeams: true,
       canViewAssignedSessions: activeCoach,
