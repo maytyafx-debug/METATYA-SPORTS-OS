@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
 
 
 export const runtime = "nodejs";
@@ -21,8 +21,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (status !== "approved" && status !== "pending") return NextResponse.json({ error: "وضعیت درخواستی معتبر نیست." }, { status: 400, headers: noStore });
 
   try {
-    const admin = createSupabaseAdminClient();
-    const { data: current, error: readError } = await admin.from("sports_hall_of_fame")
+    const supabase = context.supabase;
+    const { data: current, error: readError } = await supabase.from("sports_hall_of_fame")
       .select("id,consent_status,minor_subject,guardian_consent_confirmed")
       .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
     if (readError) return NextResponse.json({ error: "بررسی رضایت و پرونده ناموفق بود." }, { status: 503, headers: noStore });
@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const update = status === "approved"
       ? { status, approved_by: context.user.id, approved_at: new Date().toISOString() }
       : { status, approved_by: null, approved_at: null };
-    const { data, error } = await admin.from("sports_hall_of_fame").update(update)
+    const { data, error } = await supabase.from("sports_hall_of_fame").update(update)
       .eq("id", id).eq("tenant_id", context.tenantId)
       .select("id,status,approved_at").maybeSingle();
     if (error) return NextResponse.json({ error: "تغییر وضعیت انجام نشد؛ ساختار داده هنوز فعال نشده است." }, { status: 503, headers: noStore });
