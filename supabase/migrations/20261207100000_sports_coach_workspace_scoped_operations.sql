@@ -137,6 +137,20 @@ REVOKE ALL ON public.sports_team_members FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.sports_team_members TO authenticated;
 -- RLS limits writes to owners/admins; coaches receive SELECT only through their assigned teams.
 
+
+-- Coaches may verify only their own professional profile in scoped RLS checks.
+DROP POLICY IF EXISTS sports_coach_profiles_self_read ON public.sports_coach_profiles;
+CREATE POLICY sports_coach_profiles_self_read ON public.sports_coach_profiles
+FOR SELECT TO authenticated USING (EXISTS (
+  SELECT 1 FROM public.sports_member_accounts a
+  JOIN public.sports_tenant_memberships m
+    ON m.tenant_id=a.tenant_id AND m.user_id=a.user_id
+  WHERE a.tenant_id=sports_coach_profiles.tenant_id
+    AND a.member_id=sports_coach_profiles.member_id
+    AND a.user_id=(SELECT auth.uid())
+    AND m.status='active' AND m.role='coach'
+));
+
 DROP POLICY IF EXISTS sports_training_sessions_assigned_coach_read ON public.sports_training_sessions;
 CREATE POLICY sports_training_sessions_assigned_coach_read ON public.sports_training_sessions
 FOR SELECT TO authenticated USING (
@@ -175,7 +189,6 @@ FOR INSERT TO authenticated WITH CHECK (
       ON ta.tenant_id=a.tenant_id AND ta.member_id=a.member_id
     WHERE a.tenant_id=sports_training_sessions.tenant_id
       AND a.member_id=sports_training_sessions.coach_member_id
-      AND a.member_id=(SELECT sports_training_sessions.coach_member_id)
       AND a.user_id=(SELECT auth.uid())
       AND m.status='active' AND m.role='coach'
       AND cp.professional_status='active'
