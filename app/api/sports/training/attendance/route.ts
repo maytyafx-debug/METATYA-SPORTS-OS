@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (!sessionId || !UUID.test(sessionId)) return fail("شناسه جلسه معتبر نیست.");
 
   let session: SessionAccess;
-  let isManager = managers.has(context.role);
+  const isManager = managers.has(context.role);
   if (isManager) {
     const { data, error } = await context.supabase.from("sports_training_sessions")
       .select("id,status,capacity,team_id").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
   if (typeof sessionId !== "string" || !UUID.test(sessionId) || !Array.isArray(entries) ||
       entries.length < 1 || entries.length > 200) return fail("جلسه و فهرست حضور و غیاب معتبر الزامی است.");
 
-  let session: any;
+  let session: SessionAccess;
   if (isManager) {
     const { data, error } = await context.supabase.from("sports_training_sessions")
       .select("id,status,capacity,team_id").eq("id", sessionId).eq("tenant_id", context.tenantId).maybeSingle();
