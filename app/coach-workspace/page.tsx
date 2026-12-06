@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -25,7 +25,7 @@ const statusNames: Record<AttendanceStatus,string> = { present: "حاضر", abse
 
 export default function CoachWorkspacePage() {
   const router = useRouter();
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [tenantId, setTenantId] = useState("");\n  const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [message, setMessage] = useState("در حال دریافت اطلاعات…");
   const [busy, setBusy] = useState(false);
   const [teamId, setTeamId] = useState("");
@@ -39,7 +39,7 @@ export default function CoachWorkspacePage() {
   const [attendanceNotes, setAttendanceNotes] = useState<Record<string, string>>({});
   const [attendanceMessage, setAttendanceMessage] = useState("");
 
-  async function loadWorkspace(tenantId: string) {
+  const loadWorkspace = useCallback(async (tenantId: string) => {
     const response = await fetch("/api/sports/coach-workspace", {
       headers: { "x-tenant-id": tenantId }, cache: "no-store"
     });
@@ -71,7 +71,7 @@ export default function CoachWorkspacePage() {
     }
     void load();
     return () => { active = false; };
-  }, [router]);
+  }, [router, loadWorkspace]);
 
   async function createSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,7 +79,7 @@ export default function CoachWorkspacePage() {
     setBusy(true); setMessage("");
     try {
       const response = await fetch("/api/sports/coach-workspace", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
           team_id: teamId, title, starts_at: new Date(startsAt).toISOString(),
           ends_at: new Date(endsAt).toISOString(), location: location || null,
@@ -105,7 +105,7 @@ export default function CoachWorkspacePage() {
     setActiveSession(session); setAttendanceMessage("در حال دریافت فهرست ورزشکاران…");
     setAttendance({}); setAttendanceNotes({});
     try {
-      const response = await fetch("/api/sports/training/attendance?session_id=" + encodeURIComponent(session.id), { cache: "no-store" });
+      const response = await fetch("/api/sports/training/attendance?session_id=" + encodeURIComponent(session.id), { cache: "no-store", headers: { "x-tenant-id": tenantId } });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "دریافت حضور و غیاب ناموفق بود.");
       const values: Record<string, AttendanceStatus | ""> = {};
