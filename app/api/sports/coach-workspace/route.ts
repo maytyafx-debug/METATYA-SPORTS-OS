@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   const today = new Date().toISOString().slice(0, 10);
   const { data: assignment, error: assignmentError } = await context.supabase.from("sports_team_assignments")
     .select("id").eq("tenant_id", context.tenantId).eq("member_id", link.member_id)
-    .eq("team_id", teamId).eq("status", "active").lte("starts_on", today)
+    .eq("team_id", teamId).in("role", ["head_coach", "assistant_coach"]).eq("status", "active").lte("starts_on", today)
     .or("ends_on.is.null,ends_on.gte." + today).limit(1).maybeSingle();
   if (assignmentError || !assignment) return fail("برای این تیم مسئولیت فعال مربی ندارید.", 403);
 
