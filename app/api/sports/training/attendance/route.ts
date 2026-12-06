@@ -9,7 +9,9 @@ function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
-type TenantContext = Extract<Awaited<ReturnType<typeof resolveTenant>>, { ok: true }>;\ntype SessionAccess = { id: string; team_id: string | null; coach_member_id?: string | null; status: string; capacity: number | null };\nasync function resolveCoachSession(context: TenantContext, sessionId: string): Promise<{ error: string; status: number } | { session: SessionAccess; memberId: string }> {
+type TenantContext = Extract<Awaited<ReturnType<typeof resolveTenant>>, { ok: true }>;
+type SessionAccess = { id: string; team_id: string | null; coach_member_id?: string | null; status: string; capacity: number | null };
+async function resolveCoachSession(context: TenantContext, sessionId: string): Promise<{ error: string; status: number } | { session: SessionAccess; memberId: string }> {
   const { data: link, error: linkError } = await context.supabase.from("sports_member_accounts")
     .select("member_id").eq("tenant_id", context.tenantId).eq("user_id", context.user.id).maybeSingle();
   if (linkError || !link) return { error: "اتصال حساب مربی معتبر نیست.", status: 403 };
