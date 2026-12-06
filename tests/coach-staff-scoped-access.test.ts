@@ -20,7 +20,7 @@ test("coach read access remains tenant-, account-, assignment- and qualification
 
 test("coach operations require a team roster and active team assignment", () => {
   assert.match(operationsMigration, /CREATE TABLE IF NOT EXISTS public\.sports_team_members/);
-  assert.match(operationsMigration, /sports_training_sessions_assigned_coach_insert/);
+  assert.match(operationsMigration, /sports_coach_profiles_self_read/);\n  assert.match(operationsMigration, /sports_training_sessions_assigned_coach_insert/);
   assert.match(operationsMigration, /sports_training_attendance_assigned_coach_insert/);
   assert.match(operationsMigration, /sports_training_attendance_assigned_coach_update/);
   assert.match(operationsMigration, /team_id IS NOT NULL/);
