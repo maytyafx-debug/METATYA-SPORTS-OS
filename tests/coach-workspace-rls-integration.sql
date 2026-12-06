@@ -48,6 +48,8 @@ SELECT '10000000-0000-4000-8000-000000000043','10000000-0000-4000-8000-000000000
 FROM public.sports_catalogue c WHERE c.code='volleyball'
 ON CONFLICT (id) DO NOTHING;
 
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000020',false);
 INSERT INTO public.sports_training_sessions(id,tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
  starts_at,ends_at,status,created_by)
 SELECT '10000000-0000-4000-8000-000000000044','10000000-0000-4000-8000-000000000002',
@@ -55,6 +57,8 @@ SELECT '10000000-0000-4000-8000-000000000044','10000000-0000-4000-8000-000000000
  now()+interval '2 days',now()+interval '3 days','planned',
  '10000000-0000-4000-8000-000000000020'
 FROM public.sports_catalogue c WHERE c.code='volleyball';
+RESET ROLE;
+
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000011',false);
 
