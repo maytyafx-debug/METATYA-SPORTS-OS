@@ -36,8 +36,8 @@ test("workspace API only exposes assigned teams, their roster and linked coach s
   assert.match(api, /eq\("user_id", context\.user\.id\)/);
   assert.match(api, /sports_team_members/);
   assert.match(api, /eq\("coach_member_id", link\.member_id\)/);
-  assert.match(api, /canCreateSessions: isCoach\(context\.role\)/);
-  assert.match(api, /canEditAttendance: isCoach\(context\.role\)/);
+  assert.match(api, /canCreateSessions: activeCoach/);
+  assert.match(api, /canEditAttendance: activeCoach/);
   assert.match(api, /export async function POST/);
   assert.match(api, /برای این تیم مسئولیت فعال مربی ندارید/);
 });
