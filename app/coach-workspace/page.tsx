@@ -7,9 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Team = { id: string; name: string; season: string | null; age_group: string | null; sport_catalogue_id: string };
 type Session = { id: string; title: string; team_id: string; starts_at: string; ends_at: string; location: string | null; status: string };
-type RosterEntry = { member_id: string; sports_members: { full_name: string; membership_number: string | null; category: string | null } };
 type AttendanceStatus = "present" | "absent" | "late" | "excused";
-type AttendanceRow = { member_id: string; attendance_status: AttendanceStatus; note?: string | null };
 type Workspace = {
   assignments: { id: string; team_id: string; role: string; starts_on: string; ends_on: string | null }[];
   teams: Team[];
@@ -40,15 +38,15 @@ export default function CoachWorkspacePage() {
   const [attendanceNotes, setAttendanceNotes] = useState<Record<string, string>>({});
   const [attendanceMessage, setAttendanceMessage] = useState("");
 
-  const loadWorkspace = useCallback(async (tenantId: string) => {
+  const loadWorkspace = useCallback(async (selectedTenantId: string) => {
     const response = await fetch("/api/sports/coach-workspace", {
-      headers: { "x-tenant-id": tenantId }, cache: "no-store"
+      headers: { "x-tenant-id": selectedTenantId }, cache: "no-store"
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "دریافت فضای کاری ناموفق بود.");
     setWorkspace(payload);
-    if (!teamId && payload.teams?.length) setTeamId(payload.teams[0].id);
-  }
+    setTeamId(current => current || payload.teams?.[0]?.id || "");
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -65,6 +63,7 @@ export default function CoachWorkspacePage() {
         if (!memberships?.length) throw new Error("عضویت فعال مربی یا کارکنان برای این حساب پیدا نشد.");
         if (memberships.length > 1) throw new Error("این حساب به چند سازمان متصل است؛ ابتدا سازمان فعال را از پنل اصلی انتخاب کنید.");
         if (active) {
+          setTenantId(memberships[0].tenant_id);
           await loadWorkspace(memberships[0].tenant_id);
           setMessage("");
         }
@@ -76,11 +75,12 @@ export default function CoachWorkspacePage() {
 
   async function createSession(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!workspace || !teamId) return;
+    if (!workspace || !teamId || !tenantId) return;
     setBusy(true); setMessage("");
     try {
       const response = await fetch("/api/sports/coach-workspace", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
           team_id: teamId, title, starts_at: new Date(startsAt).toISOString(),
           ends_at: new Date(endsAt).toISOString(), location: location || null,
@@ -90,13 +90,7 @@ export default function CoachWorkspacePage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت جلسه ناموفق بود.");
       setTitle(""); setStartsAt(""); setEndsAt(""); setLocation(""); setCapacity("");
-      const supabase = createSupabaseBrowserClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("نشست کاربری معتبر نیست.");
-      const { data: memberships } = await supabase.from("sports_tenant_memberships")
-        .select("tenant_id").eq("user_id", user.id).eq("status", "active").in("role", ["coach","staff"]);
-      if (!memberships?.[0]) throw new Error("سازمان فعال پیدا نشد.");
-      await loadWorkspace(memberships[0].tenant_id);
+      await loadWorkspace(tenantId);
       setMessage("جلسه تمرین با موفقیت ثبت شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت جلسه انجام نشد."); }
     finally { setBusy(false); }
@@ -106,12 +100,14 @@ export default function CoachWorkspacePage() {
     setActiveSession(session); setAttendanceMessage("در حال دریافت فهرست ورزشکاران…");
     setAttendance({}); setAttendanceNotes({});
     try {
-      const response = await fetch("/api/sports/training/attendance?session_id=" + encodeURIComponent(session.id), { cache: "no-store", headers: { "x-tenant-id": tenantId } });
+      const response = await fetch("/api/sports/training/attendance?session_id=" + encodeURIComponent(session.id), {
+        cache: "no-store", headers: { "x-tenant-id": tenantId }
+      });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "دریافت حضور و غیاب ناموفق بود.");
       const values: Record<string, AttendanceStatus | ""> = {};
       const notes: Record<string, string> = {};
-      for (const row of (payload.attendance ?? []) as AttendanceRow[]) {
+      for (const row of (payload.attendance ?? []) as { member_id: string; attendance_status: AttendanceStatus; note?: string | null }[]) {
         values[row.member_id] = row.attendance_status;
         notes[row.member_id] = row.note ?? "";
       }
@@ -121,7 +117,7 @@ export default function CoachWorkspacePage() {
   }
 
   async function saveAttendance() {
-    if (!activeSession) return;
+    if (!activeSession || !tenantId) return;
     const entries = Object.entries(attendance).filter(([, value]) => value !== "").map(([member_id, attendance_status]) => ({
       member_id, attendance_status, note: attendanceNotes[member_id] || null
     }));
@@ -129,7 +125,8 @@ export default function CoachWorkspacePage() {
     setBusy(true); setAttendanceMessage("");
     try {
       const response = await fetch("/api/sports/training/attendance", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({ session_id: activeSession.id, entries })
       });
       const payload = await response.json();
