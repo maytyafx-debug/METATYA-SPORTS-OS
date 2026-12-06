@@ -178,6 +178,7 @@ CREATE POLICY sports_training_sessions_assigned_coach_insert ON public.sports_tr
 FOR INSERT TO authenticated WITH CHECK (
   created_by=(SELECT auth.uid()) AND status='planned'
   AND team_id IS NOT NULL AND coach_member_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM public.sports_teams t WHERE t.id=sports_training_sessions.team_id AND t.tenant_id=sports_training_sessions.tenant_id AND t.status='active' AND t.sport_catalogue_id=sports_training_sessions.sport_catalogue_id)
   AND EXISTS (
     SELECT 1
     FROM public.sports_member_accounts a
