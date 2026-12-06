@@ -7,13 +7,15 @@ type Membership={tenant_id:string;role:string;sports_tenants:{name:string;status
 type Sport={id:string;name_fa:string};
 type Team={id:string;name:string;status:string};
 type Member={id:string;full_name:string;membership_number:string|null};
-type Assignment={id:string;team_id:string;member_id:string;member_name:string;role:string;starts_on:string;ends_on:string|null;status:string};\ntype RosterItem={id:string;team_id:string;member_id:string;starts_on:string;ends_on:string|null;status:string};
+type Assignment={id:string;team_id:string;member_id:string;member_name:string;role:string;starts_on:string;ends_on:string|null;status:string};
+type RosterItem={id:string;team_id:string;member_id:string;starts_on:string;ends_on:string|null;status:string};
 const labels:Record<string,string>={head_coach:"سرمربی",assistant_coach:"مربی کمکی",team_manager:"مسئول تیم",medical_staff:"کادر پزشکی",technical_staff:"کادر فنی"};
 export default function TeamAssignmentsPage(){
  const router=useRouter(),[tenantId,setTenantId]=useState(""),[memberships,setMemberships]=useState<Membership[]>([]);
  const [sports,setSports]=useState<Sport[]>([]),[teams,setTeams]=useState<Team[]>([]),[members,setMembers]=useState<Member[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]),[roster,setRoster]=useState<RosterItem[]>([]);
  const [teamName,setTeamName]=useState(""),[sportId,setSportId]=useState(""),[gender,setGender]=useState("mixed"),[season,setSeason]=useState("");
- const [teamId,setTeamId]=useState(""),[memberId,setMemberId]=useState(""),[role,setRole]=useState("head_coach"),[startsOn,setStartsOn]=useState(new Date().toISOString().slice(0,10));\n const [rosterTeamId,setRosterTeamId]=useState(""),[rosterMemberId,setRosterMemberId]=useState("");
+ const [teamId,setTeamId]=useState(""),[memberId,setMemberId]=useState(""),[role,setRole]=useState("head_coach"),[startsOn,setStartsOn]=useState(new Date().toISOString().slice(0,10));
+ const [rosterTeamId,setRosterTeamId]=useState(""),[rosterMemberId,setRosterMemberId]=useState("");
  const [message,setMessage]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const api=useCallback(async(path:string,init:RequestInit={})=>{const headers=new Headers(init.headers);headers.set("x-tenant-id",tenantId);if(init.body)headers.set("Content-Type","application/json");const res=await fetch(path,{...init,headers,cache:"no-store"});const data=await res.json();if(res.status===401){router.replace("/login");throw new Error("برای ادامه وارد حساب شوید.");}if(!res.ok)throw new Error(data.error||"درخواست ناموفق بود.");return data;},[tenantId,router]);
  const load=useCallback(async()=>{if(!tenantId)return;const d=await api("/api/sports/team-assignments");setTeams(d.teams??[]);setMembers(d.members??[]);setAssignments(d.assignments??[]);setRoster(d.roster??[]);if(!teamId&&d.teams?.length)setTeamId(d.teams[0].id);if(!rosterTeamId&&d.teams?.length)setRosterTeamId(d.teams[0].id);},[api,tenantId,teamId]);
