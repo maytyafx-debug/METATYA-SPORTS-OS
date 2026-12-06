@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
     c.supabase.from("sports_members").select("id,full_name,membership_number,status").eq("tenant_id",c.tenantId).eq("status","active").order("full_name").limit(1000),
   ]);
   if (teams.error || assignments.error || members.error) return fail("دریافت اطلاعات تیم و مسئولیت‌ها ناموفق بود.",500);
-  const {data:roster,error:rosterError}=await c.supabase.from("sports_team_members").select("id,team_id,member_id,starts_on,ends_on,status,created_at").eq("tenant_id",c.tenantId).order("starts_on",{ascending:false}).limit(2000);\n  if(rosterError) return fail("دریافت فهرست اعضای تیم ناموفق بود.",500);\n  const ids=[...new Set((assignments.data??[]).map(x=>x.member_id))];
+  const {data:roster,error:rosterError}=await c.supabase.from("sports_team_members").select("id,team_id,member_id,starts_on,ends_on,status,created_at").eq("tenant_id",c.tenantId).order("starts_on",{ascending:false}).limit(2000);
+  if(rosterError) return fail("دریافت فهرست اعضای تیم ناموفق بود.",500);
+  const ids=[...new Set((assignments.data??[]).map(x=>x.member_id))];
   const {data:profiles,error:profileError}=ids.length
     ? await c.supabase.from("sports_coach_profiles").select("member_id,professional_status").eq("tenant_id",c.tenantId).in("member_id",ids)
     : {data:[],error:null};
