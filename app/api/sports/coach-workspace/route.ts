@@ -28,13 +28,23 @@ export async function GET(request: NextRequest) {
   if (assignmentError) return fail("دریافت مسئولیت‌های فعال ناموفق بود.", 500);
 
   const teamIds = [...new Set((assignments ?? []).map((item) => item.team_id))];
+  const coachingTeamIds = [...new Set((assignments ?? [])
+    .filter((item) => ["head_coach", "assistant_coach"].includes(item.role))
+    .map((item) => item.team_id))];
+  const { data: coachProfile, error: coachProfileError } = isCoach(context.role)
+    ? await context.supabase.from("sports_coach_profiles").select("member_id")
+      .eq("tenant_id", context.tenantId).eq("member_id", link.member_id)
+      .eq("professional_status", "active").maybeSingle()
+    : { data: null, error: null };
+  if (coachProfileError) return fail("بررسی صلاحیت حرفه‌ای مربی ناموفق بود.", 500);
+  const activeCoach = isCoach(context.role) && Boolean(coachProfile) && coachingTeamIds.length > 0;
   const { data: teams, error: teamsError } = teamIds.length
     ? await context.supabase.from("sports_teams").select("id,name,sport_catalogue_id,gender,age_group,season")
       .eq("tenant_id", context.tenantId).in("id", teamIds)
     : { data: [], error: null };
   if (teamsError) return fail("دریافت تیم‌های مرتبط ناموفق بود.", 500);
 
-  const { data: roster, error: rosterError } = teamIds.length && isCoach(context.role)
+  const { data: roster, error: rosterError } = coachingTeamIds.length && activeCoach
     ? await context.supabase.from("sports_team_members")
       .select("id,team_id,member_id,starts_on,ends_on,status,sports_members!inner(full_name,membership_number,category)")
       .eq("tenant_id", context.tenantId).in("team_id", teamIds).eq("status", "active")
@@ -43,17 +53,17 @@ export async function GET(request: NextRequest) {
   if (rosterError) return fail("دریافت فهرست ورزشکاران تیم ناموفق بود.", 500);
 
   let sessions: unknown[] = [];
-  if (isCoach(context.role) && teamIds.length) {
+  if (activeCoach && coachingTeamIds.length) {
     const { data, error } = await context.supabase.from("sports_training_sessions")
       .select("id,title,sport_catalogue_id,team_id,coach_member_id,starts_at,ends_at,location,capacity,status,notes")
-      .eq("tenant_id", context.tenantId).eq("coach_member_id", link.member_id).in("team_id", teamIds)
+      .eq("tenant_id", context.tenantId).eq("coach_member_id", link.member_id).in("team_id", coachingTeamIds)
       .order("starts_at", { ascending: false }).limit(200);
     if (error) return fail("دریافت جلسات تمرین تخصیص‌یافته ناموفق بود.", 500);
     sessions = data ?? [];
   }
 
   return NextResponse.json({
-    member_id: link.member_id, assignments: assignments ?? [], teams: teams ?? [],
+    member_id: link.member_id, assignments: assignments ?? [], teams: context.role === "coach" ? (teams ?? []).filter((team) => coachingTeamIds.includes(team.id)) : teams ?? [],
     roster: roster ?? [], sessions,
     permissions: {
       canViewAssignedTeams: true,
