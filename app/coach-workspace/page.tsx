@@ -25,7 +25,8 @@ const statusNames: Record<AttendanceStatus,string> = { present: "حاضر", abse
 
 export default function CoachWorkspacePage() {
   const router = useRouter();
-  const [tenantId, setTenantId] = useState("");\n  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [tenantId, setTenantId] = useState("");
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [message, setMessage] = useState("در حال دریافت اطلاعات…");
   const [busy, setBusy] = useState(false);
   const [teamId, setTeamId] = useState("");
