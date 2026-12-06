@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     .eq("tenant_id", context.tenantId).eq("session_id", sessionId).order("marked_at", { ascending: false });
   if (error) return fail("دریافت سوابق حضور و غیاب ناموفق بود.", 500);
 
-  let roster: { member_id: string; sports_members: { full_name: string; membership_number: string | null; category: string | null } }[] = [];
+  let roster: { member_id: string; sports_members: { full_name: string; membership_number: string | null; category: string | null }[] }[] = [];
   if (context.role === "coach") {
     const today = new Date().toISOString().slice(0, 10);
     const { data: rosterData, error: rosterError } = await context.supabase.from("sports_team_members")
