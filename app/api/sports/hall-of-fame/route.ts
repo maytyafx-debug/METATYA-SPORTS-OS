@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath, isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
@@ -13,28 +13,17 @@ function managerError(status: number, error: string) {
 }
 
 export async function GET() {
-  const publicTenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!publicTenantSlug) {
-    return NextResponse.json({ error: "سازمان عمومی برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
+  const tenantId = process.env.SPORTS_PUBLIC_TENANT_ID?.trim();
+  if (!tenantId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
+    return NextResponse.json({ error: "شناسه سازمان عمومی برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
-    // The table intentionally denies direct SELECT to anon/authenticated browser roles.
-    // Public output is filtered here on the server with the service-role client.
-    const admin = createSupabaseAdminClient();
-    const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
-      .select("id")
-      .eq("slug", publicTenantSlug)
-      .eq("status", "active")
-      .maybeSingle();
-    if (tenantError || !tenant) {
-      return NextResponse.json({ error: "سازمان عمومی فعال برای تالار افتخارات پیدا نشد." }, { status: 503, headers: noStore });
-    }
-    const { data, error } = await admin.from("sports_hall_of_fame")
+    // Anonymous RLS exposes only approved, consent-cleared records and the public column allowlist.
+    const publicClient = createSupabasePublicClient();
+    const { data, error } = await publicClient.from("sports_hall_of_fame")
       .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
-      .eq("tenant_id", tenant.id)
+      .eq("tenant_id", tenantId)
       .eq("status", "approved")
-      .eq("consent_status", "approved")
-      .or("minor_subject.eq.false,guardian_consent_confirmed.eq.true")
       .order("achievement_date", { ascending: false })
       .limit(200);
     if (error) {
@@ -47,7 +36,7 @@ export async function GET() {
         if (/^https:\/\//i.test(item.image_url)) {
           imageUrl = item.image_url;
         } else {
-          const { data: signed } = await admin.storage.from("sports-honors").createSignedUrl(item.image_url, 1800);
+          const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_url, 1800);
           imageUrl = signed?.signedUrl ?? null;
         }
       }
@@ -111,8 +100,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin.from("sports_hall_of_fame").insert({
+    const supabase = context.supabase;
+    const { data, error } = await supabase.from("sports_hall_of_fame").insert({
       tenant_id: context.tenantId,
       athlete_name: athleteName,
       display_title: displayTitle,
