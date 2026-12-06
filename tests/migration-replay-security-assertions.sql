@@ -41,7 +41,13 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010'
 do $$ declare n integer;
 begin
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
- if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
+ if n<>1 then
+   raise exception 'tenant owner cannot read own directory: visible %, uid %, helper %, membership %, tenant %',
+     n, auth.uid(),
+     private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', array['owner','admin','referee','coach','staff']::text[]),
+     (select count(*) from public.sports_tenant_memberships where tenant_id='10000000-0000-4000-8000-000000000001' and user_id=auth.uid() and status='active' and role='owner'),
+     (select status from public.sports_tenants where id='10000000-0000-4000-8000-000000000001');
+ end if;
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
  if n<>0 then raise exception 'cross-tenant rows leaked'; end if;
  select count(*) into n from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
