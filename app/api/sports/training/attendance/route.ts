@@ -9,7 +9,7 @@ function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
-async function resolveCoachSession(context: any, sessionId: string) {
+type TenantContext = Extract<Awaited<ReturnType<typeof resolveTenant>>, { ok: true }>;\ntype SessionAccess = { id: string; team_id: string | null; coach_member_id?: string | null; status: string; capacity: number | null };\nasync function resolveCoachSession(context: TenantContext, sessionId: string): Promise<{ error: string; status: number } | { session: SessionAccess; memberId: string }> {
   const { data: link, error: linkError } = await context.supabase.from("sports_member_accounts")
     .select("member_id").eq("tenant_id", context.tenantId).eq("user_id", context.user.id).maybeSingle();
   if (linkError || !link) return { error: "اتصال حساب مربی معتبر نیست.", status: 403 };
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const sessionId = request.nextUrl.searchParams.get("session_id");
   if (!sessionId || !UUID.test(sessionId)) return fail("شناسه جلسه معتبر نیست.");
 
-  let session: any;
+  let session: SessionAccess;
   let isManager = managers.has(context.role);
   if (isManager) {
     const { data, error } = await context.supabase.from("sports_training_sessions")
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     .eq("tenant_id", context.tenantId).eq("session_id", sessionId).order("marked_at", { ascending: false });
   if (error) return fail("دریافت سوابق حضور و غیاب ناموفق بود.", 500);
 
-  let roster: any[] = [];
+  let roster: { member_id: string; sports_members: { full_name: string; membership_number: string | null; category: string | null } }[] = [];
   if (context.role === "coach") {
     const today = new Date().toISOString().slice(0, 10);
     const { data: rosterData, error: rosterError } = await context.supabase.from("sports_team_members")
