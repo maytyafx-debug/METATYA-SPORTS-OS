@@ -42,21 +42,19 @@ VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-00000000
  '10000000-0000-4000-8000-000000000030',current_date,'active',
  '10000000-0000-4000-8000-000000000010');
 
-INSERT INTO public.sports_training_sessions(tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
- starts_at,ends_at,status,created_by)
-SELECT 'Synthetic Existing Other Tenant Session','volleyball',NULL,NULL,NULL,
- now()+interval '2 days',now()+interval '3 days','planned','10000000-0000-4000-8000-000000000020'
-WHERE false;
--- Insert a real second-tenant session using its own team and sport.
-INSERT INTO public.sports_training_sessions(tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
- starts_at,ends_at,status,created_by)
-SELECT 'Other Tenant Session',c.id,NULL,'10000000-0000-4000-8000-000000000041',
- '10000000-0000-4000-8000-000000000041',now()+interval '2 days',now()+interval '3 days',
- 'planned','10000000-0000-4000-8000-000000000020'
+INSERT INTO public.sports_teams(id,tenant_id,sport_catalogue_id,name,created_by)
+SELECT '10000000-0000-4000-8000-000000000043','10000000-0000-4000-8000-000000000001',
+ c.id,'Synthetic Unassigned Team','10000000-0000-4000-8000-000000000010'
 FROM public.sports_catalogue c WHERE c.code='volleyball'
-AND EXISTS (SELECT 1 FROM public.sports_members m WHERE m.id='10000000-0000-4000-8000-000000000041')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO public.sports_training_sessions(id,tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
+ starts_at,ends_at,status,created_by)
+SELECT '10000000-0000-4000-8000-000000000044','10000000-0000-4000-8000-000000000002',
+ 'Other Tenant Session',c.id,NULL,'10000000-0000-4000-8000-000000000041',
+ now()+interval '2 days',now()+interval '3 days','planned',
+ '10000000-0000-4000-8000-000000000020'
+FROM public.sports_catalogue c WHERE c.code='volleyball';
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000011',false);
 
@@ -78,22 +76,22 @@ BEGIN
  IF n<>0 THEN RAISE EXCEPTION 'coach can read another tenant team'; END IF;
 END $$;
 
-INSERT INTO public.sports_training_sessions(tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
+INSERT INTO public.sports_training_sessions(id,tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
  starts_at,ends_at,status,created_by)
-SELECT 'Synthetic Coach Session',c.id,'10000000-0000-4000-8000-000000000032',
+SELECT '10000000-0000-4000-8000-000000000042','10000000-0000-4000-8000-000000000001',
+ 'Synthetic Coach Session',c.id,'10000000-0000-4000-8000-000000000032',
  '10000000-0000-4000-8000-000000000040',now()+interval '1 day',now()+interval '2 days',
  'planned','10000000-0000-4000-8000-000000000011'
-FROM public.sports_catalogue c WHERE c.code='volleyball'
-RETURNING id AS coach_session_id \gset
+FROM public.sports_catalogue c WHERE c.code='volleyball';
 
 INSERT INTO public.sports_training_attendance(tenant_id,session_id,member_id,attendance_status,marked_by)
-VALUES ('10000000-0000-4000-8000-000000000001',:'coach_session_id',
+VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000042',
  '10000000-0000-4000-8000-000000000030','present','10000000-0000-4000-8000-000000000011');
 
 UPDATE public.sports_training_attendance
 SET attendance_status='late',note='synthetic edit',
     marked_by='10000000-0000-4000-8000-000000000011'
-WHERE session_id=:'coach_session_id'
+WHERE session_id='10000000-0000-4000-8000-000000000042'
   AND member_id='10000000-0000-4000-8000-000000000030';
 
 DO $$
@@ -101,7 +99,7 @@ DECLARE n integer; v_status text;
 BEGIN
  SELECT count(*),max(attendance_status) INTO n,v_status
  FROM public.sports_training_attendance
- WHERE session_id=:'coach_session_id'
+ WHERE session_id='10000000-0000-4000-8000-000000000042'
    AND member_id='10000000-0000-4000-8000-000000000030';
  IF n<>1 OR v_status<>'late' THEN RAISE EXCEPTION 'coach attendance create/update failed'; END IF;
 END $$;
@@ -112,7 +110,7 @@ BEGIN
   INSERT INTO public.sports_training_sessions(tenant_id,title,sport_catalogue_id,coach_member_id,team_id,
     starts_at,ends_at,status,created_by)
   SELECT 'Forbidden Other Team Session',c.id,'10000000-0000-4000-8000-000000000032',
-   '10000000-0000-4000-8000-000000000041',now()+interval '1 day',now()+interval '2 days',
+   '10000000-0000-4000-8000-000000000043',now()+interval '1 day',now()+interval '2 days',
    'planned','10000000-0000-4000-8000-000000000011'
   FROM public.sports_catalogue c WHERE c.code='volleyball';
   RAISE EXCEPTION 'coach created a session outside assigned team';
