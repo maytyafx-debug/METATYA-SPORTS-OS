@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
   const { data: roster, error: rosterError } = coachingTeamIds.length && activeCoach
     ? await context.supabase.from("sports_team_members")
       .select("id,team_id,member_id,starts_on,ends_on,status,sports_members!inner(full_name,membership_number,category)")
-      .eq("tenant_id", context.tenantId).in("team_id", teamIds).eq("status", "active")
+      .eq("tenant_id", context.tenantId).in("team_id", coachingTeamIds).eq("status", "active")
       .lte("starts_on", today).or("ends_on.is.null,ends_on.gte." + today)
     : { data: [], error: null };
   if (rosterError) return fail("دریافت فهرست ورزشکاران تیم ناموفق بود.", 500);
