@@ -45,11 +45,21 @@ const approvalRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/[id]/route.ts", import.meta.url),
   "utf8",
 );
+const uploadRouteSource = readFileSync(
+  new URL("../app/api/sports/hall-of-fame/upload/route.ts", import.meta.url),
+  "utf8",
+);
 
-test("Hall of Fame APIs use server-only access for protected table operations", () => {
-  for (const source of [publicRouteSource, managerRouteSource, approvalRouteSource]) {
-    assert.match(source, /createSupabaseAdminClient/);
-    assert.doesNotMatch(source, /context\.supabase/);
+test("Hall of Fame APIs use public RLS and authenticated tenant-scoped RLS without service-role access", () => {
+  assert.match(publicRouteSource, /createSupabasePublicClient/);
+  assert.match(publicRouteSource, /SPORTS_PUBLIC_TENANT_ID/);
+  assert.doesNotMatch(publicRouteSource, /createSupabaseAdminClient/);
+  for (const source of [managerRouteSource, approvalRouteSource]) {
+    assert.match(source, /context\.supabase/);
+    assert.doesNotMatch(source, /createSupabaseAdminClient/);
   }
-  assert.doesNotMatch(publicRouteSource, /createSupabasePublicClient/);
+  assert.match(uploadRouteSource, /context\.supabase/);
+  for (const source of [publicRouteSource, managerRouteSource, approvalRouteSource, uploadRouteSource]) {
+    assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|createSupabaseAdminClient/);
+  }
 });
