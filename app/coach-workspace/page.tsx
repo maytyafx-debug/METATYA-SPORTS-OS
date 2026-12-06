@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -73,7 +73,7 @@ export default function CoachWorkspacePage() {
     return () => { active = false; };
   }, [router, loadWorkspace]);
 
-  async function createSession(event: React.FormEvent<HTMLFormElement>) {
+  async function createSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspace || !teamId || !tenantId) return;
     setBusy(true); setMessage("");
