@@ -1,0 +1,165 @@
+# Shared Sports Officials & Assignment Engine — v1
+
+**Status:** Architecture baseline on an isolated feature branch. This document is not an executable migration and does not claim the module is operational.
+
+## 1. Objective
+
+Provide one reusable, tenant-scoped engine for appointing referees and other authorized match/event officials across every sport in METATYA SPORTS OS.
+
+The engine owns the shared lifecycle and security model. Sport adapters provide the rules that genuinely differ by sport. A sport must not create its own duplicate referee directory or a second appointment workflow.
+
+## 2. Existing source of truth — reuse, do not duplicate
+
+Reuse the existing records:
+
+- `sports_members`: the person's organization-scoped identity and contact/profile record.
+- `sports_referee_profiles`: referee code, grade, permitted sports, card expiry and activity status.
+- `sports_tenant_memberships`: authenticated account, tenant membership and active role.
+- `sports_events`: the existing event/competition entry point.
+- Existing competition and sport-specific match/session records through adapters.
+
+Do not create `sports_officials`, another referee profile table, or sport-specific copies of referee identity. Coach profiles remain separate; a coach can only serve as an official when a sport policy explicitly permits an eligible role.
+
+The current referee bank stores `permitted_sports` as text labels. Before using those values for authorization, map them to canonical sport-catalogue identifiers and validate legacy labels. A display label alone is not a secure eligibility key.
+
+## 3. Shared engine boundaries
+
+The shared engine owns:
+
+1. Sport policy and role catalogue, versioned per sport.
+2. Canonical appointment units representing an event, match, heat, round, field/range session or other officiated unit.
+3. Appointment records and state transitions.
+4. Eligibility evaluation against the person's existing referee profile and the selected sport policy.
+5. Conflict detection for overlapping appointments.
+6. Appointment history and actor/reason audit.
+7. Notification outbox records and delivery status (delivery provider integration is separate).
+8. Tenant isolation, authorization, idempotency and concurrency control.
+
+A sport adapter owns only the mapping between its native event/match/session object and a canonical appointment unit, plus sport-specific validation. It must not own a second appointment table or referee directory.
+
+## 4. Canonical model (target schema; implement only after live-schema verification)
+
+### 4.1 Sport policy and roles
+
+A versioned policy is keyed by tenant and canonical sport catalogue entry, with an optional organization-level override. It defines:
+
+- role codes and labels (e.g. first referee, second referee, scorer, line judge; other sports define their own);
+- required number of people per role and whether a role is mandatory;
+- eligible specialist types and minimum referee grade;
+- accepted licence/certificate types and validity requirements;
+- permitted discipline/category/age/gender constraints where relevant;
+- same-person restrictions between roles;
+- conflict-of-interest restrictions;
+- appointment, acceptance, decline, replacement and cancellation rules;
+- approval chain, deadlines and substitution rules.
+
+Policy data must be schema-validated, versioned and immutable once used by an appointment. Updates create a new version; historical appointments retain the policy version and evaluated snapshot.
+
+### 4.2 Canonical appointment unit
+
+A shared `sports_official_units` record represents the thing being officiated. It includes tenant, event, canonical sport, unit kind, schedule interval/timezone, state and a source reference resolved by a registered sport adapter.
+
+Examples of unit kinds include `event`, `match`, `heat`, `session`, `round` and `station`. These are labels, not assumptions that every sport supports every kind.
+
+Native source references are validated by the matching adapter before a unit can be created or changed. The generic assignment table references only the canonical unit ID. This avoids creating a parallel appointment table for each sport and avoids pretending that every sport has the same match schema.
+
+### 4.3 Shared assignment
+
+A single `sports_official_assignments` record references:
+
+- tenant and canonical appointment-unit ID;
+- existing referee profile/member identity and the linked auth user when available;
+- sport-policy version and role code;
+- state: `proposed`, `assigned`, `accepted`, `declined`, `replaced`, `cancelled`;
+- assigned actor, timestamps, response deadline and response metadata;
+- replacement link/reason and idempotency key.
+
+The canonical identity decision is member-first: the referee profile/member is the business identity; the linked auth user is used for delivery and self-service response only after the existing member-account link is verified. Do not accept an arbitrary client-supplied user ID as proof that a person is the selected referee.
+
+### 4.4 History and notifications
+
+- `sports_official_assignment_history` is append-only and records every transition, actor, reason, policy version and timestamp.
+- `sports_official_notification_outbox` stores notification intent and delivery state. The appointment transaction writes the outbox item; a separate worker/provider sends it. Do not claim an email/SMS was sent merely because an outbox row exists.
+
+## 5. Eligibility pipeline
+
+An appointment is allowed only when all shared and sport-specific checks pass:
+
+1. Referee profile belongs to the same tenant and is active.
+2. Existing member identity belongs to that tenant and is not archived/blocked.
+3. Linked account is verified and active when self-service response is required.
+4. Licence/card is current on the appointment date, if required by policy.
+5. Referee grade meets the role's minimum grade.
+6. Canonical sport and discipline are in the referee's permitted scope.
+7. Required certificates/endorsements are present and valid.
+8. Role count and role-combination rules are satisfied.
+9. Person has no conflicting overlapping accepted/assigned appointment.
+10. Event/unit and organization policy permit the appointment.
+
+The generic engine evaluates shared conditions; sport adapters supply only additional constraints. A missing/unknown condition fails closed for roles where it is mandatory. No fallback to a free-text sport name for authorization.
+
+## 6. Sport-specific adapters
+
+The first adapters should be:
+
+- **Volleyball:** adapt existing `sports_volleyball_matches` and `sports_volleyball_match_officials` to canonical units and role codes. Preserve current match scoring behavior. Do not dual-write old and new assignment stores. Use a controlled compatibility/read adapter during migration, then switch writes and reads together after migration tests pass.
+- **Shooting:** map the existing sport/event structure to the relevant discipline, range/field, session or stage unit. Its role catalogue and qualifications must be defined from the shooting board's actual regulations; do not copy volleyball roles.
+- **Other sports:** register an adapter and policy for each sport. A sport can be enabled only when its role catalogue, eligibility rules, unit mapping and tests are complete.
+
+No sport-specific policy should be hard-coded into the shared engine. No shooting-specific roles or numeric requirements are invented in this baseline.
+
+## 7. API and UI contract
+
+Shared route family (final paths may follow established repository conventions):
+
+- `GET /api/sports/official-policies?sport=...`
+- `GET|POST /api/sports/official-units`
+- `GET|POST /api/sports/official-assignments`
+- `POST /api/sports/official-assignments/[id]/respond` (accept/decline by the assigned, verified official)
+- `POST /api/sports/official-assignments/[id]/replace`
+- `POST /api/sports/official-assignments/[id]/cancel`
+
+The shared UI presents a common workflow and dynamically renders the role/qualification fields from the selected sport policy. Sport-specific screens should link into this workflow rather than reimplement it.
+
+All handlers must resolve tenant from the authenticated session, authorize every transition, validate the current policy version, return stable conflict/validation errors and use idempotency for commands.
+
+## 8. Security and data integrity
+
+- Every tenant-owned row has `tenant_id`; enforce same-tenant relationships with composite foreign keys wherever possible.
+- Enable and force RLS where compatible with the verified service/backend access pattern; define explicit role-specific policies.
+- Never trust request `tenant_id`, `user_metadata`, sport labels or client-side eligibility decisions.
+- Recheck eligibility inside the transactional assignment command; a prior UI/API read is not sufficient.
+- Use row/advisory locks or equivalent transactional serialization to prevent duplicate role slots and overlapping appointments under concurrency.
+- Prevent tenant, sport, unit, referee identity and policy snapshot mutation after assignment except through audited commands.
+- Keep assignment history append-only for ordinary application roles.
+- Keep service-role secrets server-side; do not expose them in public clients.
+- Notifications are sent only from the outbox worker and are independently observable.
+
+## 9. Migration and adoption plan
+
+1. Verify the current schema for events, sport catalogue, referee profiles, member-account links, volleyball matches and all existing assignment rows.
+2. Finalize the canonical identity and source-unit adapter against those verified keys.
+3. Add the shared tables, constraints, indexes, RLS and RPC/command boundary in a new additive migration on this feature branch only.
+4. Backfill existing volleyball assignments into the canonical model in a reversible, idempotent migration. Compare row counts and field-level values before switching reads/writes.
+5. Switch volleyball through the adapter; retain the old table during a compatibility window. Drop nothing until a separate approved cleanup after verified parity.
+6. Add shooting adapter only after its actual discipline/session schema and board regulations are confirmed.
+7. Add remaining sports by configuration + adapter, not copied feature implementations.
+
+No production SQL, Supabase branch, paid infrastructure, deployment, merge or live data write is part of this work.
+
+## 10. Required verification before calling it operational
+
+- Migration replay on isolated PostgreSQL from the actual repository baseline.
+- RLS matrix for owner/admin, assigned referee, unassigned referee, coach/staff and another tenant.
+- Positive/negative eligibility tests for grade, expired licence, sport/discipline scope and missing endorsements.
+- Role cardinality and incompatible-role tests.
+- Duplicate/idempotent appointment tests.
+- Concurrent overlap/conflict tests.
+- Accept, decline, deadline expiry, replacement and cancellation transition tests.
+- Append-only history and outbox transaction tests.
+- Volleyball parity test proving every old assignment maps exactly once and scores remain unaffected.
+- Shooting adapter tests against confirmed shooting rules and actual schema.
+- UI E2E: manager appoints; assigned referee sees and responds; manager sees updated status; public views expose only approved/public information.
+- Notification provider delivery test, separately from outbox persistence.
+
+Until these pass, status is **implemented in part / not operationally verified**.
