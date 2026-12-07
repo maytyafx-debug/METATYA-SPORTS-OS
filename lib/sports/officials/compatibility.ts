@@ -58,6 +58,15 @@ export function projectLegacyVolleyballOfficial(input: Readonly<{
   permittedSportKeys: Readonly<Record<string, string>>;
 }>): VolleyballCompatibilityResult {
   const { legacy } = input;
+  const supportedRoles = new Set(["first_referee", "second_referee", "scorer", "line_judge"]);
+  const supportedStatuses = new Set(["assigned", "accepted", "declined", "replaced"]);
+  if (!supportedRoles.has(legacy.officialRole)) {
+    return { compatible: false, reason: "سمت ثبت‌شده در جدول قدیمی والیبال شناخته‌شده نیست." };
+  }
+  if (!supportedStatuses.has(legacy.status)) {
+    return { compatible: false, reason: "وضعیت انتساب قدیمی والیبال شناخته‌شده نیست." };
+  }
+
   const accountMatches = input.accountLinks.filter(
     (link) => link.tenantId === legacy.tenantId && link.userId === legacy.userId,
   );
@@ -90,6 +99,9 @@ export function projectLegacyVolleyballOfficial(input: Readonly<{
       return { compatible: false, reason: "یکی از مجوزهای رشته‌ای قدیمی نگاشت مرجع و تأییدشده ندارد." };
     }
     sportKeys.add(canonicalKey);
+  }
+  if (!sportKeys.has("volleyball")) {
+    return { compatible: false, reason: "پرونده داوری مجوز رشته والیبال را ندارد." };
   }
 
   return {
