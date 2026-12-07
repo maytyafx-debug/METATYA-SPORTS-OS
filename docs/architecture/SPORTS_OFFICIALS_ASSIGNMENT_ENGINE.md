@@ -163,3 +163,23 @@ No production SQL, Supabase branch, paid infrastructure, deployment, merge or li
 - Notification provider delivery test, separately from outbox persistence.
 
 Until these pass, status is **implemented in part / not operationally verified**.
+
+
+## 11. Verified repository schema snapshot (2026-12-07)
+
+The following facts were checked against the migrations and route handlers on this feature branch. They are implementation constraints, not assumptions:
+
+- `sports_referee_profiles` is the existing referee bank. It has `tenant_id`, `member_id`, `referee_code`, `referee_grade`, `permitted_sports text[]`, `card_valid_until` and `activity_status`; its composite foreign key binds the profile to `sports_members(id, tenant_id)`. Reuse it; do not create another referee directory.
+- `sports_member_accounts` is the verified account-to-member bridge. It uniquely links one member and one auth user per tenant. A future assignment must resolve the selected referee profile through its member and this bridge where a self-service account is required; a caller-supplied auth user ID is not sufficient.
+- `sports_tenant_memberships` currently defines tenant roles in its base schema, while `sports_member_accounts` is a separate relationship. Authorization must verify both the profile/member and the account link, not treat membership as proof of referee qualification.
+- The existing volleyball unit is `sports_volleyball_matches` (tenant, optional event/competition, scheduled time, teams, status). Its current assignment table is `sports_volleyball_match_officials`, with `match_id`, `user_id`, `official_role`, `status`, `assigned_by` and `created_at`; the match relationship is tenant-composite. Current role codes are `first_referee`, `second_referee`, `scorer`, `line_judge`. A trigger checks active tenant membership for the assigned auth user, but this legacy path does not itself join the referee profile or verify grade/card/sport scope.
+- `sports_events` is currently a generic tenant event with free-text `sport_type` and `event_date`; the base record is not a substitute for sport-specific session/heat/round structures.
+- `sports_catalogue` currently seeds only football and volleyball as sport entries in the checked migration. The referee profile still stores permitted sports as text labels. Canonical authorization therefore needs an explicit, reviewed alias-to-catalogue mapping and a safe legacy-data reconciliation; no text-label fallback is allowed.
+- The checked migration directory contains no shooting-specific match/session schema or shooting catalogue seed. Therefore a shooting adapter cannot yet be implemented safely from repository evidence. Its actual event/session model and the board's approved role/qualification rules must be supplied or added as a separately verified domain foundation first.
+
+### Consequences for the next implementation increment
+
+1. Keep the current PR as a domain foundation; do not create shared assignment tables until the canonical identity path and legacy membership/role semantics are resolved.
+2. Add a read-only schema/compatibility contract and tests first: referee profile -> member -> member account, tenant equality, active status, canonical sport mapping, and legacy volleyball assignment projection.
+3. Treat the existing volleyball assignment table as a compatibility source only. Do not dual-write, bulk-backfill, or switch its API until parity and identity mapping tests exist.
+4. Do not expose a shooting adapter as enabled while its event/session schema, sport catalogue entry, and official role/qualification policy remain unverified.
