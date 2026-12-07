@@ -53,8 +53,9 @@ begin
 
   if not exists (
     select 1 from pg_constraint
-    where conname='sports_competition_schedule_check'
-      and conrelid='public.sports_competition_schedule'::regclass
+    where conrelid='public.sports_competition_schedule'::regclass
+      and contype='c'
+      and pg_get_constraintdef(oid) like '%ends_at > starts_at%'
   ) then
     raise exception 'schedule interval must be positive';
   end if;
