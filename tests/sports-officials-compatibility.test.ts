@@ -191,3 +191,38 @@ test("does not project scorer identity across tenants or when member is inactive
     membershipRole: "staff",
   }).compatible, false);
 });
+
+import { evaluateOfficialEligibility } from "../lib/sports/officials/eligibility.ts";
+import { volleyballOfficialPolicy } from "../lib/sports/officials/policies/volleyball.ts";
+
+test("rejects a projected legacy referee when the selected role requires an unverified credential", () => {
+  const projection = projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members, refereeProfiles: profiles, permittedSportKeys,
+  });
+  assert.equal(projection.compatible, true);
+  if (!projection.compatible) return;
+
+  const result = evaluateOfficialEligibility({
+    candidate: projection.assignment.candidate,
+    unit: {
+      tenantId: "tenant-a",
+      sportKey: "volleyball",
+      startsAt: "2026-12-10T10:00:00.000Z",
+      endsAt: "2026-12-10T12:00:00.000Z",
+    },
+    policy: {
+      ...volleyballOfficialPolicy,
+      roles: [{
+        code: "first_referee",
+        label: "داور اول",
+        requiredCredentialCodes: ["verified-national-license"],
+      }],
+    },
+    roleCode: "first_referee",
+  });
+
+  assert.equal(result.eligible, false);
+  if (!result.eligible) {
+    assert.equal(result.reasons.some((reason) => reason.includes("verified-national-license")), true);
+  }
+});
