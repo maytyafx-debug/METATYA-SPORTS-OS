@@ -72,3 +72,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql
       - name: Verify isolated official assignment concurrency contract
         run: bash tests/officials-scheduling-concurrency-contract.sh
+      - name: Verify competition and schedule foundation
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-competition-core-assertions.sql
