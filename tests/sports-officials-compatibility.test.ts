@@ -114,3 +114,20 @@ test("fails closed when the referee profile has mapped permissions but not volle
   });
   assert.equal(result.compatible, false);
 });
+
+import { isVolleyballOfficialMembershipRoleAllowed } from "../lib/sports/officials/volleyball-membership.ts";
+
+test("keeps referee roles restricted to referee membership", () => {
+  for (const role of ["first_referee", "second_referee", "line_judge"] as const) {
+    assert.equal(isVolleyballOfficialMembershipRoleAllowed(role, "referee"), true);
+    assert.equal(isVolleyballOfficialMembershipRoleAllowed(role, "staff"), false);
+    assert.equal(isVolleyballOfficialMembershipRoleAllowed(role, "member"), false);
+  }
+});
+
+test("allows staff membership for scorer only, without treating it as referee qualification", () => {
+  assert.equal(isVolleyballOfficialMembershipRoleAllowed("scorer", "staff"), true);
+  assert.equal(isVolleyballOfficialMembershipRoleAllowed("scorer", "referee"), true);
+  assert.equal(isVolleyballOfficialMembershipRoleAllowed("scorer", "member"), false);
+  assert.equal(isVolleyballOfficialMembershipRoleAllowed("first_referee", "staff"), false);
+});
