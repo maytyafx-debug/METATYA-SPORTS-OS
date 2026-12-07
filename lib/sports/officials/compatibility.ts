@@ -20,7 +20,6 @@ export type RefereeProfileRecord = Readonly<{
   gradeCode: string | null;
   permittedSportLabels: readonly string[];
   cardValidUntil: string | null;
-  credentialCodes: readonly string[];
 }>;
 
 export type MemberRecord = Readonly<{
@@ -120,7 +119,9 @@ export function projectLegacyVolleyballOfficial(input: Readonly<{
         gradeCode: profile.gradeCode,
         permittedSportKeys: [...sportKeys],
         cardValidUntil: profile.cardValidUntil,
-        credentialCodes: profile.credentialCodes,
+        // No credential column/source is verified in the live schema; keep empty so
+        // any policy requiring credentials fails closed until a real source is wired.
+        credentialCodes: [],
       },
     },
   };
