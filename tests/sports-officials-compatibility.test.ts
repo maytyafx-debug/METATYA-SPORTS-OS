@@ -131,3 +131,64 @@ test("allows staff membership for scorer only, without treating it as referee qu
   assert.equal(isVolleyballOfficialMembershipRoleAllowed("scorer", "member"), false);
   assert.equal(isVolleyballOfficialMembershipRoleAllowed("first_referee", "staff"), false);
 });
+
+
+import { projectLegacyVolleyballScorer } from "../lib/sports/officials/compatibility.ts";
+
+test("projects an active staff scorer without requiring a referee profile", () => {
+  const result = projectLegacyVolleyballScorer({
+    legacy: { ...legacy, officialRole: "scorer" },
+    accountLinks: links,
+    members,
+    membershipRole: "staff",
+  });
+  assert.equal(result.compatible, true);
+  if (result.compatible) {
+    assert.equal(result.assignment.memberId, "member-a");
+    assert.equal(result.assignment.roleCode, "scorer");
+  }
+});
+
+test("allows referee membership for scorer but rejects ordinary member membership", () => {
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: { ...legacy, officialRole: "scorer" },
+    accountLinks: links,
+    members,
+    membershipRole: "referee",
+  }).compatible, true);
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: { ...legacy, officialRole: "scorer" },
+    accountLinks: links,
+    members,
+    membershipRole: "member",
+  }).compatible, false);
+});
+
+test("fails closed for a scorer with missing or ambiguous account/member identity", () => {
+  const scorer = { ...legacy, officialRole: "scorer" };
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: scorer, accountLinks: [], members, membershipRole: "staff",
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: scorer, accountLinks: [...links, ...links], members, membershipRole: "staff",
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: scorer, accountLinks: links, members: [], membershipRole: "staff",
+  }).compatible, false);
+});
+
+test("does not project scorer identity across tenants or when member is inactive", () => {
+  const scorer = { ...legacy, officialRole: "scorer" };
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: scorer,
+    accountLinks: [{ ...links[0], tenantId: "tenant-b" }],
+    members,
+    membershipRole: "staff",
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballScorer({
+    legacy: scorer,
+    accountLinks: links,
+    members: [{ ...members[0], status: "inactive" }],
+    membershipRole: "staff",
+  }).compatible, false);
+});
