@@ -291,3 +291,48 @@ The proposal is useful evidence that a sport-neutral schedule interval belongs a
 5. The next implementation increment can safely strengthen isolated tests and document the contract; it must not introduce a production migration or API write path until those design gates are resolved.
 
 This review found no approved runtime schedule-duration source. It made no database, deployment or production changes.
+
+
+## 19. Canonical identity and schedule ownership decisions (architecture decision, 2026-12-07)
+
+This section resolves two open design questions for the shared officials engine. It is an architecture decision for the feature branch; it does not create or authorize database objects.
+
+### 19.1 Canonical official identity: member-first, no caller-selected dual identity
+
+**Decision:** the canonical business identity of an official assignment is the existing `sports_members.id` within its tenant, reached through one verified `sports_referee_profiles` row. The assignment must reference the referee profile/member relationship with tenant-consistent keys. An auth `user_id` is not a second independently selectable identity and must never be accepted from the client as the official's identity.
+
+When account-based self-service or notification is needed, resolve the auth user from `sports_member_accounts` using the already-verified `(tenant_id, member_id)` link at command time. If the link is missing, duplicated, inactive or cross-tenant, account-dependent actions fail closed; the business assignment identity remains the member/profile, not a guessed auth user.
+
+Consequences:
+- Do not implement the competition design's open `official_member_id + official_user_id` dual-reference option.
+- Do not create separate member-identity and user-identity assignments for the same person.
+- Keep scorer/staff exceptions explicit in the sport policy; they do not weaken identity or tenant checks.
+- History records the canonical member/profile and the authenticated actor separately.
+
+### 19.2 Schedule interval ownership: competition schedule is authoritative where present
+
+**Decision:** for competition-backed units, the approved schedule interval is sourced from the competition scheduling record (`sports_competition_schedule.starts_at`, `ends_at`, `timezone_name`) once that proposed model is implemented and verified. The officials engine must not independently invent or default a match duration.
+
+The competition design's `sports_competition_officials` table is not adopted as a second assignment store. Official assignments remain owned by the shared `sports_official_assignments` lifecycle. A schedule record describes when/where a unit occurs; an official assignment describes who is appointed to it. These are separate responsibilities, not duplicate appointment stores.
+
+For units not backed by a competition schedule, a registered sport adapter must provide an authoritative, validated interval from its native source. If no such source exists, the unit is not eligible for conflict-checked appointment. The adapter must not manufacture an end time.
+
+### 19.3 Canonical unit mapping contract
+
+- A canonical official unit identifies one officiated source object and its tenant/sport context.
+- For competition-backed units, it maps to exactly one verified schedule row; the schedule row owns the interval.
+- The adapter validates source ownership and same-tenant/same-competition relationships before the shared command can act.
+- The shared assignment stores the canonical unit reference and member-first official identity; it does not copy a guessed duration or accept arbitrary source IDs from the client.
+- Any future schema must enforce uniqueness of the source mapping and tenant-consistent foreign keys, so one native scheduled unit cannot silently become multiple canonical units.
+- If a source object has no authoritative schedule interval, appointment creation/promotion is rejected until its schedule is completed.
+
+### 19.4 Remaining implementation gate
+
+These decisions settle the logical direction, but the competition DDL is still marked PROPOSED and NOT EXECUTED, and the live schema snapshot has not verified those schedule tables. Before executable migration/RPC work:
+1. Reconcile the competition migration history and live schema, including the exact event/competition/schedule keys and constraints.
+2. Design the canonical unit-to-schedule FK/adapter against those verified keys.
+3. Implement member-level transactional serialization and re-read all conflicting assigned/accepted intervals in the same command.
+4. Add concurrent two-session PostgreSQL integration tests in the free CI replay environment.
+5. Keep the old volleyball migration/API and the live Supabase project unchanged until separate explicit approval.
+
+No live data was read or changed for this architecture decision. No migration, deployment, merge or paid resource was created.
