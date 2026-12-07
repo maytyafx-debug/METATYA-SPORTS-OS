@@ -231,3 +231,13 @@ The migration file was reviewed without applying it to any database. Its isolate
 Treat the volleyball migration's RLS as a useful tenant-isolation baseline, but do not reuse its legacy official-assignment trigger as the shared engine's qualification check. The new engine must enforce member/profile/account identity, role-specific eligibility, policy version, cardinality, conflict detection and audited state transitions within its own transactional command boundary. Scorer rules remain distinct from referee rules and must be explicitly represented in the volleyball policy.
 
 No code/API/database change was made as part of this source review.
+
+
+## 15. Live-schema type alignment (2026-12-07)
+
+A concrete mismatch found during the source review was corrected on this feature branch:
+
+- `OfficialCandidate.memberStatus` now matches the verified live constraint exactly: `active | inactive | suspended`. The unverified `archived` state was removed from the shared candidate type.
+- The compatibility projection no longer models `credentialCodes` as a column on `sports_referee_profiles`, because that column is absent from the inspected live schema.
+- Until a real, reviewed credential source is identified and connected, projected candidates carry an empty credential-code list. Any sport role whose policy requires a credential therefore fails closed rather than reading a nonexistent column or silently assuming a qualification.
+- This is a feature-branch type/projection correction only. It does not alter the live database or activate any assignment endpoint.
