@@ -369,3 +369,19 @@ The live public schema confirms:
 6. The next safe implementation task is to produce an isolated PostgreSQL contract test for the future schedule/official-unit relationship and concurrency boundary. It must use no real Ilam rows and must not be applied to the connected Supabase project.
 
 This was a metadata/schema/migration-ledger check only. No member or athlete records were queried, and no database writes, migrations, deployments, merges or paid resources were created.
+
+
+## 21. Isolated schedule contract guard (2026-12-07)
+
+Added a pure, database-independent contract in `lib/sports/officials/schedule-contract.ts` with tests in `tests/sports-officials-schedule-contract.test.ts`.
+
+The contract rejects:
+- missing tenant/event/canonical sport or native source identity;
+- timestamps without an explicit UTC offset;
+- invalid timestamps and non-positive intervals;
+- unknown IANA timezone identifiers;
+- duplicate native source mappings within the same tenant.
+
+The same source identifier remains valid across distinct tenants or distinct source kinds. This contract validates an adapter input; it does not create a schedule, infer a duration, establish that a source row exists, or replace database uniqueness/transactional locking. It is intentionally independent of the absent live schedule tables.
+
+The dedicated test is included in `npm test`. This increment adds no migration, SQL, live data, API write path, or UI behavior. It is not evidence of end-to-end operational readiness.
