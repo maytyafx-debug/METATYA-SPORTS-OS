@@ -17,8 +17,11 @@ begin
     raise exception 'Hall of Fame public and manager column grants are not least-privilege';
   end if;
   if not has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'athlete_name', 'INSERT')
-     or has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'approved_at', 'UPDATE')
-     or has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'document_url', 'UPDATE') then
+     or not has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'status', 'UPDATE')
+     or not has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'approved_by', 'UPDATE')
+     or not has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'approved_at', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'document_url', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.sports_hall_of_fame', 'athlete_name', 'UPDATE') then
     raise exception 'Hall of Fame manager write grants are not least-privilege';
   end if;
   if not has_table_privilege('service_role', 'public.sports_hall_of_fame', 'SELECT')
