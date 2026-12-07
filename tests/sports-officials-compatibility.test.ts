@@ -28,7 +28,6 @@ const profiles: RefereeProfileRecord[] = [
     gradeCode: "national",
     permittedSportLabels: ["والیبال", "volleyball"],
     cardValidUntil: "2027-12-31",
-    credentialCodes: [],
   },
 ];
 const permittedSportKeys = { "والیبال": "volleyball", "volleyball": "volleyball" };
