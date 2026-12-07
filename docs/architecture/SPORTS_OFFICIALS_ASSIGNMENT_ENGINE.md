@@ -198,3 +198,18 @@ A read-only inspection of the configured Supabase project's public schema was pe
 ### Implementation gate from this live snapshot
 
 Do not connect or deploy a write-enabled volleyball assignment API against this live schema yet. First reconcile the absent volleyball match/assignment tables with the repository migration history and deployment target, then verify the exact table definitions, constraints and RLS in an isolated environment. Until that reconciliation is complete, only pure compatibility/policy code and tests may advance in this PR. This check performed no data writes and created no Supabase branch or paid resource.
+
+
+## 13. Live migration-ledger reconciliation (read-only, 2026-12-07)
+
+The connected Supabase project's migration ledger was queried read-only and compared with the feature branch:
+
+- Repository migration `supabase/migrations/20261119180000_010_volleyball_operational_module.sql` exists on this branch and defines both `sports_volleyball_matches` and `sports_volleyball_match_officials` (along with the other volleyball operational tables).
+- The connected project's migration ledger does **not** contain version `20261119180000` / name `010_volleyball_operational_module`. Its later recorded entries include specialist-bank, member self-service, Hall of Fame, catalogue, facilities, module-controls and competition-registration migrations, but this volleyball migration version is absent.
+- This ledger result aligns with the live schema inspection in section 12, where the two volleyball tables were also absent.
+- Therefore, for the connected project inspected on 2026-12-07, the repository's volleyball operational migration is not recorded as applied. This explains the schema absence more directly than assuming an unexplained table loss. The precise historical reason it was not applied is not established by these read-only checks.
+- The legacy API route `app/api/sports/volleyball/matches/[matchId]/officials/route.ts` references `sports_volleyball_match_officials`. Do not treat that route as live-operational or wire the new engine into it until the deployment target and migration state are reconciled. No route request was sent and no deployment was inspected or changed in this step.
+
+### Gate
+
+Keep PR #70 read-only at the API boundary. Do not apply migration `20261119180000` to the live project as a shortcut: it creates the full volleyball operational schema and RLS policies, and applying it is a separate production schema change requiring explicit approval. The next safe work is to inspect the migration's complete RLS/trigger contract and validate it in a free, isolated PostgreSQL replay environment, without using real Ilam records. If no suitable isolated environment is currently available, report that limitation rather than creating a paid Supabase branch.
