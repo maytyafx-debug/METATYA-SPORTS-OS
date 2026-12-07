@@ -48,6 +48,14 @@ test("rejects invalid calendar timestamps and unknown timezone names", () => {
   }).valid, false);
   assert.equal(validateCompetitionScheduleSource({
     ...source,
+    startsAt: "2025-02-29T10:00:00Z",
+  }).valid, false);
+  assert.equal(validateCompetitionScheduleSource({
+    ...source,
+    startsAt: "2024-02-29T10:00:00Z",
+  }).valid, true);
+  assert.equal(validateCompetitionScheduleSource({
+    ...source,
     timezoneName: "Mars/Olympus",
   }).valid, false);
 });
