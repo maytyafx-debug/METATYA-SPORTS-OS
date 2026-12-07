@@ -125,3 +125,66 @@ export function projectLegacyVolleyballOfficial(input: Readonly<{
     },
   };
 }
+
+
+export type VolleyballScorerProjectionResult =
+  | Readonly<{
+      compatible: true;
+      assignment: Readonly<{
+        tenantId: string;
+        memberId: string;
+        userId: string;
+        roleCode: "scorer";
+        status: LegacyVolleyballOfficial["status"];
+      }>;
+    }>
+  | Readonly<{ compatible: false; reason: string }>;
+
+/**
+ * Projects a legacy scorer without imposing referee-profile credentials.
+ * Scorer authorization is based on the existing active member/account link
+ * and the separately verified active tenant-membership role.
+ */
+export function projectLegacyVolleyballScorer(input: Readonly<{
+  legacy: LegacyVolleyballOfficial;
+  accountLinks: readonly MemberAccountLink[];
+  members: readonly MemberRecord[];
+  membershipRole: string;
+}>): VolleyballScorerProjectionResult {
+  const { legacy } = input;
+  if (legacy.officialRole !== "scorer") {
+    return { compatible: false, reason: "این انتساب ثبت‌کننده نیست." };
+  }
+  if (!["assigned", "accepted", "declined", "replaced"].includes(legacy.status)) {
+    return { compatible: false, reason: "وضعیت انتساب ثبت‌کننده شناخته‌شده نیست." };
+  }
+  if (input.membershipRole !== "staff" && input.membershipRole !== "referee") {
+    return { compatible: false, reason: "نقش عضویت برای ثبت‌کننده مجاز نیست." };
+  }
+
+  const accountMatches = input.accountLinks.filter(
+    (link) => link.tenantId === legacy.tenantId && link.userId === legacy.userId,
+  );
+  if (accountMatches.length !== 1) {
+    return { compatible: false, reason: "اتصال حساب ثبت‌کننده به عضو یکتا نیست." };
+  }
+
+  const link = accountMatches[0];
+  const memberMatches = input.members.filter(
+    (member) => member.tenantId === legacy.tenantId && member.memberId === link.memberId,
+  );
+  if (memberMatches.length !== 1 || memberMatches[0].status !== "active") {
+    return { compatible: false, reason: "عضویت ثبت‌کننده در همان سازمان فعال و یکتا نیست." };
+  }
+
+  return {
+    compatible: true,
+    assignment: {
+      tenantId: legacy.tenantId,
+      memberId: link.memberId,
+      userId: legacy.userId,
+      roleCode: "scorer",
+      status: legacy.status,
+    },
+  };
+}
