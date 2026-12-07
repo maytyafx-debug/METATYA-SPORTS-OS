@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  projectLegacyVolleyballOfficial,
+  type LegacyVolleyballOfficial,
+  type MemberAccountLink,
+  type MemberRecord,
+  type RefereeProfileRecord,
+} from "../lib/sports/officials/compatibility.ts";
+
+const legacy: LegacyVolleyballOfficial = {
+  tenantId: "tenant-a",
+  userId: "user-a",
+  officialRole: "first_referee",
+  status: "accepted",
+};
+const links: MemberAccountLink[] = [
+  { tenantId: "tenant-a", memberId: "member-a", userId: "user-a" },
+];
+const members: MemberRecord[] = [
+  { tenantId: "tenant-a", memberId: "member-a", status: "active" },
+];
+const profiles: RefereeProfileRecord[] = [
+  {
+    tenantId: "tenant-a",
+    memberId: "member-a",
+    profileStatus: "active",
+    gradeCode: "national",
+    permittedSportLabels: ["والیبال", "volleyball"],
+    cardValidUntil: "2027-12-31",
+    credentialCodes: [],
+  },
+];
+const permittedSportKeys = { "والیبال": "volleyball", "volleyball": "volleyball" };
+
+test("projects a legacy volleyball user assignment through the existing member-account link", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members, refereeProfiles: profiles, permittedSportKeys,
+  });
+  assert.equal(result.compatible, true);
+  if (result.compatible) {
+    assert.equal(result.assignment.memberId, "member-a");
+    assert.equal(result.assignment.userId, "user-a");
+    assert.deepEqual(result.assignment.candidate.permittedSportKeys, ["volleyball"]);
+    assert.equal(result.assignment.roleCode, "first_referee");
+  }
+});
+
+test("fails closed when no member-account link exists", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy, accountLinks: [], members, refereeProfiles: profiles, permittedSportKeys,
+  });
+  assert.equal(result.compatible, false);
+});
+
+test("fails closed for cross-tenant account links and never borrows another tenant's member", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy,
+    accountLinks: [{ tenantId: "tenant-b", memberId: "member-a", userId: "user-a" }],
+    members, refereeProfiles: profiles, permittedSportKeys,
+  });
+  assert.equal(result.compatible, false);
+});
+
+test("fails closed when membership or referee profile is inactive", () => {
+  const inactiveMember = [{ ...members[0], status: "suspended" as const }];
+  const inactiveProfile = [{ ...profiles[0], profileStatus: "suspended" as const }];
+  assert.equal(projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members: inactiveMember, refereeProfiles: profiles, permittedSportKeys,
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members, refereeProfiles: inactiveProfile, permittedSportKeys,
+  }).compatible, false);
+});
+
+test("fails closed for missing, duplicate or ambiguous member/profile identity", () => {
+  assert.equal(projectLegacyVolleyballOfficial({
+    legacy, accountLinks: [...links, ...links], members, refereeProfiles: profiles, permittedSportKeys,
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members: [], refereeProfiles: profiles, permittedSportKeys,
+  }).compatible, false);
+  assert.equal(projectLegacyVolleyballOfficial({
+    legacy, accountLinks: links, members, refereeProfiles: [...profiles, ...profiles], permittedSportKeys,
+  }).compatible, false);
+});
+
+test("fails closed when a legacy permitted-sport label has no reviewed catalogue mapping", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy,
+    accountLinks: links,
+    members,
+    refereeProfiles: [{ ...profiles[0], permittedSportLabels: ["والیبال", "نامشخص"] }],
+    permittedSportKeys,
+  });
+  assert.equal(result.compatible, false);
+});
