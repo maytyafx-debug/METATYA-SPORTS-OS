@@ -385,3 +385,19 @@ The contract rejects:
 The same source identifier remains valid across distinct tenants or distinct source kinds. This contract validates an adapter input; it does not create a schedule, infer a duration, establish that a source row exists, or replace database uniqueness/transactional locking. It is intentionally independent of the absent live schedule tables.
 
 The dedicated test is included in `npm test`. This increment adds no migration, SQL, live data, API write path, or UI behavior. It is not evidence of end-to-end operational readiness.
+
+
+## 22. Competition and schedule foundation migration (2026-12-07)
+
+An additive migration candidate has now been added on this feature branch:
+
+- `supabase/migrations/20261207150000_sports_competition_core.sql`
+- `public.sports_competitions` is tenant-scoped and references an existing `sports_events` row through the verified composite `(event_id, tenant_id)` key.
+- A competition requires a canonical `sports_catalogue` identifier. A trigger rejects missing event catalogue identity or a competition sport that differs from the event's canonical sport; free-text `sport_type` is not used for authorization.
+- `public.sports_competition_schedule` stores explicit `starts_at`, `ends_at`, IANA timezone, schedule unit kind and lifecycle status. It references its competition with a tenant-composite FK and rejects non-positive intervals and unknown timezone names.
+- Both tables ENABLE and FORCE RLS. Authenticated active tenant members can read; active tenant owners/admins can write. No delete privilege is granted.
+- The migration does not backfill, rewrite or re-parent existing `sports_competition_registrations`; those remain event-scoped for backward compatibility.
+- The migration does not create an official assignment table, appointment RPC, native sport adapter, overlap exclusion constraint, or transaction lock. Those remain subsequent increments and must be implemented against this verified schedule source.
+- CI assertion file: `tests/sports-competition-core-assertions.sql`, added to migration replay after the migration chain.
+
+This is branch-only work. It has not been applied to the live Supabase project. Operational status remains unverified until migration replay, RLS tests, transactional scheduling tests and application integration pass.
