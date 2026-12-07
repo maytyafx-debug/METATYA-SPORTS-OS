@@ -256,3 +256,17 @@ The pure conflict helper has an explicit, tested boundary:
 The unit tests cover cross-tenant isolation, replaced/proposed states and malformed intervals.
 
 **Important implementation limit:** `hasOfficialScheduleConflict` is currently a pure helper in the feature branch. PR #70 changes no API route or database command, and the helper is not yet wired into a transactional assignment path. It therefore does not currently prevent two concurrent appointments from being written. Before any endpoint is enabled, the command boundary must recheck conflicts and serialize competing writes transactionally (for example, with an appropriate member/time lock and database constraints), then prove the behavior with concurrent integration tests. No live database or production endpoint was changed for this review.
+
+## 17. Transactional scheduling prerequisites (source review, 2026-12-07)
+
+The existing volleyball migration was inspected specifically for a safe database-level schedule-conflict command. It does not yet provide enough authoritative data to implement that command without inventing policy:
+
+- `sports_volleyball_matches` stores `scheduled_at` but has no `ends_at`, duration, or approved match-slot duration field. The pure helper accepts start and end timestamps, but the database model cannot currently supply an authoritative end time for an existing match.
+- `sports_volleyball_match_officials` stores the assigned auth `user_id`, role and status. It does not store a canonical `member_id`, policy version, or a shared assignment identity. Identity must be resolved through `sports_member_accounts` and the active member/referee profile, not inferred from a caller-provided value.
+- The existing table is volleyball-specific and the repository migration that creates it is absent from the connected project's migration ledger/schema snapshot. A function depending on it cannot be enabled against that live project.
+- A row lock on the target match alone would not serialize two different matches competing for the same official. A safe implementation needs a deterministic per-tenant/per-member transaction lock (or equivalent database-enforced serialization), then re-reads all conflicting appointments and validates the official's eligibility and unit composition before inserting. It must recheck on promotion from proposed to assigned as well.
+- The duration/end-time rule must be an approved sport policy or persisted match-slot value. Do not assume a standard duration, add a guessed default, or treat the next match's start as the prior match's end.
+
+### Safe next implementation gate
+
+Before writing an assignment RPC/migration, obtain or define an approved source for match end time/duration and confirm the canonical shared assignment storage contract. Then implement the database command and a concurrent two-session integration test in the free PostgreSQL migration-replay environment. Keep the live Supabase project and existing API untouched until schema reconciliation and explicit production approval. This source review made no database or API changes.
