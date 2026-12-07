@@ -270,3 +270,24 @@ The existing volleyball migration was inspected specifically for a safe database
 ### Safe next implementation gate
 
 Before writing an assignment RPC/migration, obtain or define an approved source for match end time/duration and confirm the canonical shared assignment storage contract. Then implement the database command and a concurrent two-session integration test in the free PostgreSQL migration-replay environment. Keep the live Supabase project and existing API untouched until schema reconciliation and explicit production approval. This source review made no database or API changes.
+
+
+## 18. Competition schedule source reconciliation (repository review, 2026-12-07)
+
+The repository contains a broader competition-engine design at `docs/architecture/COMPETITION_ENGINE_DDL_DESIGN.md`. It proposes a shared `sports_competition_schedule` record with mandatory `starts_at`, `ends_at` and `timezone_name`, and a `sports_competition_officials` concept. This is a **PROPOSED DDL — NOT EXECUTED** design, not an approved live schema or an existing runtime source.
+
+The proposal is useful evidence that a sport-neutral schedule interval belongs at the competition scheduling layer, rather than in a volleyball-only duration default. It does not yet authorize the shared officials engine to depend on those table names or columns:
+- The competition design explicitly requires exact SQL types, constraints and object names to be checked against a fresh live-schema snapshot before implementation.
+- Its official identity section leaves a decision open between member-only, user-only or a constrained dual reference.
+- The live schema snapshot in section 12 does not establish that the proposed schedule/official tables exist.
+- The current volleyball match source still has only `scheduled_at`; no approved end-time source or duration rule was found in the inspected route/migration.
+
+### Decision for PR #70
+
+1. Treat `sports_competition_schedule.starts_at/ends_at/timezone_name` as the preferred **design candidate**, not as a verified dependency.
+2. Do not add an inferred duration to volleyball matches and do not create a second sport-specific schedule store.
+3. Before executable DDL, reconcile the competition-engine proposal with the live schema and formally settle canonical assignment identity and the source-to-canonical-unit adapter contract.
+4. Keep the shared helper's required start/end interval and fail-closed behavior. Missing, malformed or non-positive intervals must remain ineligible for appointment.
+5. The next implementation increment can safely strengthen isolated tests and document the contract; it must not introduce a production migration or API write path until those design gates are resolved.
+
+This review found no approved runtime schedule-duration source. It made no database, deployment or production changes.
