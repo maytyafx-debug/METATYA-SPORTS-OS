@@ -21,7 +21,7 @@ export type OfficialCandidate = Readonly<{
   tenantId: string;
   memberId: string;
   profileStatus: "pending" | "active" | "inactive" | "suspended" | "expired";
-  memberStatus: "active" | "inactive" | "suspended" | "archived";
+  memberStatus: "active" | "inactive" | "suspended";
   gradeCode: string | null;
   permittedSportKeys: readonly string[];
   cardValidUntil: string | null;
