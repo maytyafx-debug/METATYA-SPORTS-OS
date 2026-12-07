@@ -32,14 +32,11 @@ export async function GET() {
 
     const champions = await Promise.all((data ?? []).map(async (item) => {
       let imageUrl: string | null = null;
-      if (item.image_url) {
-        if (/^https:\/\//i.test(item.image_url)) {
-          imageUrl = item.image_url;
-        } else {
-          const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_url, 1800);
-          imageUrl = signed?.signedUrl ?? null;
-        }
+      if (item.image_url && isTenantHallOfFameObjectPath(item.image_url, tenantId)) {
+        const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_url, 1800);
+        imageUrl = signed?.signedUrl ?? null;
       }
+
       return {
         id: item.id,
         athlete_name: item.athlete_name,
