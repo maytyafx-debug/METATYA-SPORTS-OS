@@ -95,3 +95,22 @@ test("fails closed when a legacy permitted-sport label has no reviewed catalogue
   });
   assert.equal(result.compatible, false);
 });
+
+test("fails closed for an unknown legacy role instead of projecting it", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy: { ...legacy, officialRole: "unreviewed_role" },
+    accountLinks: links, members, refereeProfiles: profiles, permittedSportKeys,
+  });
+  assert.equal(result.compatible, false);
+});
+
+test("fails closed when the referee profile has mapped permissions but not volleyball", () => {
+  const result = projectLegacyVolleyballOfficial({
+    legacy,
+    accountLinks: links,
+    members,
+    refereeProfiles: [{ ...profiles[0], permittedSportLabels: ["بسکتبال"] }],
+    permittedSportKeys: { "بسکتبال": "basketball" },
+  });
+  assert.equal(result.compatible, false);
+});
