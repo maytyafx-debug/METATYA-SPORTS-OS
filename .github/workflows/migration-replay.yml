@@ -70,3 +70,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql
       - name: Verify foreign-key covering indexes
         run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql
+      - name: Verify isolated official assignment concurrency contract
+        run: bash tests/officials-scheduling-concurrency-contract.sh
