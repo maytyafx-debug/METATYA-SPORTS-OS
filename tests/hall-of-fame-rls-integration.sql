@@ -8,11 +8,12 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 
 INSERT INTO public.sports_hall_of_fame(
- tenant_id,athlete_name,display_title,discipline_name,biography,status,medal_type,
+ tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,
  achievement_date,consent_status,minor_subject,guardian_consent_confirmed,created_by
 ) VALUES (
  '10000000-0000-4000-8000-000000000001',
  'Synthetic Hall Athlete','Synthetic Provincial Champion','volleyball',
+ '10000000-0000-4000-8000-000000000001/hall-of-fame/123e4567-e89b-12d3-a456-426614174000.jpg',
  'Synthetic record for isolated RLS verification','pending','gold',
  DATE '2026-11-30','approved',false,false,
  '10000000-0000-4000-8000-000000000010'
@@ -76,6 +77,12 @@ BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
  WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  IF n<>1 THEN RAISE EXCEPTION 'anonymous visitor cannot read approved consent-cleared honor'; END IF;
+ IF NOT public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/hall-of-fame/123e4567-e89b-12d3-a456-426614174000.jpg') THEN
+   RAISE EXCEPTION 'anonymous visitor cannot access approved Hall of Fame image';
+ END IF;
+ IF public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/hall-of-fame/private-evidence.pdf') THEN
+   RAISE EXCEPTION 'anonymous visitor can access private evidence path';
+ END IF;
  BEGIN
    PERFORM document_url FROM public.sports_hall_of_fame
    WHERE id=current_setting('test.hall_of_fame_id')::uuid;
