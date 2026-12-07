@@ -213,3 +213,21 @@ The connected Supabase project's migration ledger was queried read-only and comp
 ### Gate
 
 Keep PR #70 read-only at the API boundary. Do not apply migration `20261119180000` to the live project as a shortcut: it creates the full volleyball operational schema and RLS policies, and applying it is a separate production schema change requiring explicit approval. The next safe work is to inspect the migration's complete RLS/trigger contract and validate it in a free, isolated PostgreSQL replay environment, without using real Ilam records. If no suitable isolated environment is currently available, report that limitation rather than creating a paid Supabase branch.
+
+
+## 14. Volleyball migration security/contract review (source review, 2026-12-07)
+
+The migration file was reviewed without applying it to any database. Its isolated replay passing proves that the SQL chain executes in the CI test environment; it does not prove the following business-policy gaps are resolved:
+
+- All nine volleyball tables in this migration are configured with both RLS enabled and FORCE RLS. Tenant policies use the active-tenant-role helper; direct PUBLIC/anon table privileges are revoked.
+- The legacy `sports_volleyball_match_officials` insert/update policy admits tenant owners, admins and staff. Its trigger separately requires an active tenant membership and permits either a `referee` membership or (for `scorer` only) a `staff` membership.
+- That trigger validates membership only. It does not resolve `user_id` through `sports_member_accounts`, verify an active `sports_members` row, join `sports_referee_profiles`, check referee grade/card expiry, or verify canonical sport permission. Therefore it is not sufficient as the eligibility boundary for the shared assignment engine.
+- The legacy unique constraint `(match_id,user_id,official_role)` prevents the same person from receiving the same role twice, but does not enforce one-person-per-role cardinality or role-combination rules. Those must be enforced transactionally by the shared policy engine, not inferred from this legacy table.
+- The legacy trigger is not a substitute for authenticated command authorization: API/service entry points must derive the tenant from the authenticated context and re-check eligibility and slot constraints in the same transaction.
+- Score submission and result decision are separate SECURITY DEFINER RPCs. Their existence and SQL replay do not constitute a complete appointment/acceptance lifecycle or referee self-service flow.
+
+### Decision
+
+Treat the volleyball migration's RLS as a useful tenant-isolation baseline, but do not reuse its legacy official-assignment trigger as the shared engine's qualification check. The new engine must enforce member/profile/account identity, role-specific eligibility, policy version, cardinality, conflict detection and audited state transitions within its own transactional command boundary. Scorer rules remain distinct from referee rules and must be explicitly represented in the volleyball policy.
+
+No code/API/database change was made as part of this source review.
