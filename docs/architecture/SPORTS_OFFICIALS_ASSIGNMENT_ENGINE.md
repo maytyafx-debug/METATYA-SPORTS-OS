@@ -183,3 +183,18 @@ The following facts were checked against the migrations and route handlers on th
 2. Add a read-only schema/compatibility contract and tests first: referee profile -> member -> member account, tenant equality, active status, canonical sport mapping, and legacy volleyball assignment projection.
 3. Treat the existing volleyball assignment table as a compatibility source only. Do not dual-write, bulk-backfill, or switch its API until parity and identity mapping tests exist.
 4. Do not expose a shooting adapter as enabled while its event/session schema, sport catalogue entry, and official role/qualification policy remain unverified.
+
+## 12. Live Supabase schema verification (read-only, 2026-12-07)
+
+A read-only inspection of the configured Supabase project's public schema was performed after the compatibility changes. This is a live-schema snapshot, distinct from repository migration replay:
+
+- The live public schema contains `sports_members`, `sports_referee_profiles`, `sports_member_accounts`, `sports_tenant_memberships`, `sports_catalogue` and `sports_catalogue_aliases`.
+- The live `sports_referee_profiles` columns are `tenant_id`, `member_id`, `referee_code`, `referee_grade`, `permitted_sports text[]`, `card_valid_until` and `activity_status`. There is no `credential_codes` column in this live table; no API or adapter may query it unless a separately reviewed schema change adds it.
+- The live `sports_members.status` constraint is `active | inactive | suspended`. Do not assume an `archived` status in database queries.
+- The live `sports_member_accounts` table links `tenant_id`, `member_id` and `user_id`; it is the only verified account/member bridge for this path.
+- The live catalogue currently has active sport codes `football` and `volleyball`. Its reviewed aliases currently include `football`, `soccer`, `فوتبال`, `volleyball` and `والیبال`. Authorization must use the catalogue code reached through the alias table, not display text or an inferred translation.
+- The live public schema inspection did **not** return `sports_volleyball_matches` or `sports_volleyball_match_officials`. Therefore the volleyball API's referenced legacy source tables are not confirmed present in this live project schema, even though corresponding table definitions/handlers may exist in repository history or isolated migration replay.
+
+### Implementation gate from this live snapshot
+
+Do not connect or deploy a write-enabled volleyball assignment API against this live schema yet. First reconcile the absent volleyball match/assignment tables with the repository migration history and deployment target, then verify the exact table definitions, constraints and RLS in an isolated environment. Until that reconciliation is complete, only pure compatibility/policy code and tests may advance in this PR. This check performed no data writes and created no Supabase branch or paid resource.
