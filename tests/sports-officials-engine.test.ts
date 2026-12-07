@@ -90,6 +90,17 @@ test("enforces sport-specific role counts and incompatible role pairs", () => {
   if (!result.eligible) assert.equal(result.reasons.length, 1);
 });
 
+test("rejects duplicate assignment of the same person to the same role", () => {
+  const result = validateUnitRoleComposition(volleyballOfficialPolicy, [
+    { memberId: "same-person", roleCode: "first_referee" },
+    { memberId: "same-person", roleCode: "first_referee" },
+  ]);
+  assert.equal(result.eligible, false);
+  if (!result.eligible) {
+    assert.equal(result.reasons.some((reason) => reason.includes("بیش از یک‌بار")), true);
+  }
+});
+
 test("detects overlapping appointments but permits adjacent time slots", () => {
   const existing = [{
     memberId: "member-a", tenantId: "tenant-a",
