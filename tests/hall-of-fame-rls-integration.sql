@@ -8,35 +8,34 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 
 INSERT INTO public.sports_hall_of_fame(
- id,tenant_id,athlete_name,display_title,discipline_name,biography,status,medal_type,
+ tenant_id,athlete_name,display_title,discipline_name,biography,status,medal_type,
  achievement_date,consent_status,minor_subject,guardian_consent_confirmed,created_by
 ) VALUES (
- '40000000-0000-4000-8000-000000000001',
  '10000000-0000-4000-8000-000000000001',
  'Synthetic Hall Athlete','Synthetic Provincial Champion','volleyball',
  'Synthetic record for isolated RLS verification','pending','gold',
  DATE '2026-11-30','approved',false,false,
  '10000000-0000-4000-8000-000000000010'
-);
+) RETURNING set_config('test.hall_of_fame_id', id::text, false);
 
 DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
- WHERE id='40000000-0000-4000-8000-000000000001' AND status='pending';
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid AND status='pending';
  IF n<>1 THEN RAISE EXCEPTION 'tenant owner could not retrieve newly created pending honor'; END IF;
 END $$;
 
 UPDATE public.sports_hall_of_fame
 SET status='approved', approved_by='10000000-0000-4000-8000-000000000010', approved_at=now()
-WHERE id='40000000-0000-4000-8000-000000000001'
+WHERE id=current_setting('test.hall_of_fame_id')::uuid
   AND tenant_id='10000000-0000-4000-8000-000000000001';
 
 DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
- WHERE id='40000000-0000-4000-8000-000000000001' AND status='approved' AND approved_at IS NOT NULL;
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid AND status='approved' AND approved_at IS NOT NULL;
  IF n<>1 THEN RAISE EXCEPTION 'manager approval did not persist'; END IF;
 END $$;
 RESET ROLE;
@@ -48,10 +47,10 @@ DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
- WHERE id='40000000-0000-4000-8000-000000000001';
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  IF n<>0 THEN RAISE EXCEPTION 'cross-tenant manager read Hall of Fame record'; END IF;
  UPDATE public.sports_hall_of_fame SET status='pending'
- WHERE id='40000000-0000-4000-8000-000000000001';
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  GET DIAGNOSTICS n = ROW_COUNT;
  IF n<>0 THEN RAISE EXCEPTION 'cross-tenant manager changed Hall of Fame record'; END IF;
 END $$;
@@ -64,7 +63,7 @@ DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
- WHERE id='40000000-0000-4000-8000-000000000001';
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  IF n<>0 THEN RAISE EXCEPTION 'coach can read manager-only Hall of Fame record'; END IF;
 END $$;
 RESET ROLE;
@@ -75,11 +74,11 @@ DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_hall_of_fame
- WHERE id='40000000-0000-4000-8000-000000000001';
+ WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  IF n<>1 THEN RAISE EXCEPTION 'anonymous visitor cannot read approved consent-cleared honor'; END IF;
  BEGIN
    PERFORM document_url FROM public.sports_hall_of_fame
-   WHERE id='40000000-0000-4000-8000-000000000001';
+   WHERE id=current_setting('test.hall_of_fame_id')::uuid;
    RAISE EXCEPTION 'anonymous visitor can read private evidence document';
  EXCEPTION WHEN insufficient_privilege THEN
    NULL;
