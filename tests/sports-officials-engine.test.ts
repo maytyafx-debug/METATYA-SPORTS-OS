@@ -123,3 +123,53 @@ test("does not treat declined or cancelled appointments as scheduling conflicts"
   }];
   assert.equal(hasOfficialScheduleConflict({ memberId: "member-a", unit, existing }), false);
 });
+
+
+test("does not report a conflict for another tenant's appointment", () => {
+  const existing = [{
+    memberId: "member-a", tenantId: "tenant-b",
+    startsAt: "2026-12-10T10:30:00.000Z", endsAt: "2026-12-10T11:30:00.000Z",
+    status: "accepted" as const,
+  }];
+  assert.equal(hasOfficialScheduleConflict({ memberId: "member-a", unit, existing }), false);
+});
+
+test("does not treat a replaced appointment as a scheduling conflict", () => {
+  const existing = [{
+    memberId: "member-a", tenantId: "tenant-a",
+    startsAt: "2026-12-10T10:30:00.000Z", endsAt: "2026-12-10T11:30:00.000Z",
+    status: "replaced" as const,
+  }];
+  assert.equal(hasOfficialScheduleConflict({ memberId: "member-a", unit, existing }), false);
+});
+
+test("fails closed when the requested appointment interval is malformed", () => {
+  assert.equal(hasOfficialScheduleConflict({
+    memberId: "member-a",
+    unit: { ...unit, startsAt: "not-a-date" },
+    existing: [],
+  }), true);
+  assert.equal(hasOfficialScheduleConflict({
+    memberId: "member-a",
+    unit: { ...unit, endsAt: unit.startsAt },
+    existing: [],
+  }), true);
+});
+
+test("fails closed for malformed overlapping appointment data in the same tenant", () => {
+  const existing = [{
+    memberId: "member-a", tenantId: "tenant-a",
+    startsAt: "invalid", endsAt: "2026-12-10T11:30:00.000Z",
+    status: "assigned" as const,
+  }];
+  assert.equal(hasOfficialScheduleConflict({ memberId: "member-a", unit, existing }), true);
+});
+
+test("a proposed appointment does not reserve the schedule until assigned", () => {
+  const existing = [{
+    memberId: "member-a", tenantId: "tenant-a",
+    startsAt: "2026-12-10T10:30:00.000Z", endsAt: "2026-12-10T11:30:00.000Z",
+    status: "proposed" as const,
+  }];
+  assert.equal(hasOfficialScheduleConflict({ memberId: "member-a", unit, existing }), false);
+});
