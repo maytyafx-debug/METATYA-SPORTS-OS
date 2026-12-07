@@ -336,3 +336,36 @@ These decisions settle the logical direction, but the competition DDL is still m
 5. Keep the old volleyball migration/API and the live Supabase project unchanged until separate explicit approval.
 
 No live data was read or changed for this architecture decision. No migration, deployment, merge or paid resource was created.
+
+
+## 20. Competition schedule migration/live-schema reconciliation (read-only, 2026-12-07)
+
+The competition DDL proposal and connected Supabase migration ledger/live schema were reconciled without applying changes.
+
+### Repository migration evidence
+
+- The repository contains `20261202095335_sports_competition_registration_workflow.sql`. It extends `sports_events` with registration window/capacity fields and creates `sports_competition_registrations`.
+- That migration does **not** create `sports_competitions`, `sports_competition_schedule`, or `sports_competition_officials`.
+- The competition DDL design remains explicitly marked `PROPOSED DDL — NOT EXECUTED`.
+- The volleyball operational migration `20261119180000_010_volleyball_operational_module.sql` remains in the repository but is not in the connected project's migration ledger.
+
+### Connected project evidence
+
+The read-only migration ledger includes `20261202095335 / sports_competition_registration_workflow`, but does not include a migration for the proposed competition schedule/officials DDL or the volleyball operational module.
+
+The live public schema confirms:
+- `sports_events` has `event_date timestamptz NOT NULL`, `sport_type text`, optional `sport_catalogue_id`, and registration fields.
+- `sports_competition_registrations` exists with `tenant_id`, `event_id`, `member_id`, status and document path.
+- None of `sports_competitions`, `sports_competition_schedule`, `sports_competition_officials`, `sports_official_units`, `sports_official_assignments`, `sports_volleyball_matches` or `sports_volleyball_match_officials` was returned by the live-schema column inspection.
+- The current `sports_events.event_date` is a single timestamp, not an authoritative interval. It cannot be used as an end time or silently expanded into a duration.
+
+### Implementation decision
+
+1. There is currently **no verified live schedule table** for the shared officials engine to reference.
+2. The existing event timestamp and registration workflow are not substitutes for a scheduled officiating unit.
+3. Do not create an officials RPC that references proposed-but-absent competition tables, and do not add a guessed duration to `sports_events` or volleyball.
+4. The next database design must be additive and coordinated with the competition engine: establish the approved competition schedule schema first (or a reviewed equivalent), then attach the shared canonical official-unit mapping to its verified key.
+5. Keep the assignment lifecycle in the shared officials store only; the competition design's proposed officials table remains deferred to avoid parallel appointment records.
+6. The next safe implementation task is to produce an isolated PostgreSQL contract test for the future schedule/official-unit relationship and concurrency boundary. It must use no real Ilam rows and must not be applied to the connected Supabase project.
+
+This was a metadata/schema/migration-ledger check only. No member or athlete records were queried, and no database writes, migrations, deployments, merges or paid resources were created.
