@@ -241,3 +241,18 @@ A concrete mismatch found during the source review was corrected on this feature
 - The compatibility projection no longer models `credentialCodes` as a column on `sports_referee_profiles`, because that column is absent from the inspected live schema.
 - Until a real, reviewed credential source is identified and connected, projected candidates carry an empty credential-code list. Any sport role whose policy requires a credential therefore fails closed rather than reading a nonexistent column or silently assuming a qualification.
 - This is a feature-branch type/projection correction only. It does not alter the live database or activate any assignment endpoint.
+
+
+## 16. Schedule-conflict helper contract (2026-12-07)
+
+The pure conflict helper has an explicit, tested boundary:
+
+- Only appointments with status `assigned` or `accepted` reserve the official's time.
+- `proposed`, `declined`, `replaced` and `cancelled` records do not reserve time. A proposal must be rechecked when it is promoted to `assigned`; a read-time check alone is not safe against concurrent requests.
+- Tenant and member identity must both match before an existing appointment can conflict. Another tenant's appointment is not considered.
+- Adjacent intervals are allowed; overlapping intervals conflict.
+- Invalid requested intervals fail closed. Invalid existing intervals for the same member and tenant also fail closed rather than being ignored.
+
+The unit tests cover cross-tenant isolation, replaced/proposed states and malformed intervals.
+
+**Important implementation limit:** `hasOfficialScheduleConflict` is currently a pure helper in the feature branch. PR #70 changes no API route or database command, and the helper is not yet wired into a transactional assignment path. It therefore does not currently prevent two concurrent appointments from being written. Before any endpoint is enabled, the command boundary must recheck conflicts and serialize competing writes transactionally (for example, with an appropriate member/time lock and database constraints), then prove the behavior with concurrent integration tests. No live database or production endpoint was changed for this review.
