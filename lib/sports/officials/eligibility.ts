@@ -68,8 +68,16 @@ export function validateUnitRoleComposition(
   const reasons: string[] = [];
   const roleCodes = new Set(policy.roles.map((role) => role.code));
 
+  const seenMemberRoles = new Set<string>();
   for (const assignment of assignments) {
-    if (!roleCodes.has(assignment.roleCode)) reasons.push("یکی از سمت‌های انتساب‌یافته در سیاست رشته تعریف نشده است.");
+    if (!roleCodes.has(assignment.roleCode)) {
+      reasons.push("یکی از سمت‌های انتساب‌یافته در سیاست رشته تعریف نشده است.");
+    }
+    const memberRoleKey = JSON.stringify([assignment.memberId, assignment.roleCode]);
+    if (seenMemberRoles.has(memberRoleKey)) {
+      reasons.push("یک فرد نمی‌تواند یک سمت را بیش از یک‌بار در همین واحد مسابقه دریافت کند.");
+    }
+    seenMemberRoles.add(memberRoleKey);
   }
 
   for (const role of policy.roles) {
