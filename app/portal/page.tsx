@@ -31,7 +31,7 @@ export default function PublicSportsPortalPage() {
           <a href="#disciplines">رشته‌ها</a>
           <a href="#news">اخبار</a>
           <a href="#calendar">مسابقات</a>
-          <a href="#athletes">ورزشکاران</a>
+          <a href="#directory">باشگاه‌ها و مراکز</a>
           <a href="#honors">تالار افتخارات</a>
           <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
           <Link href="/login?next=%2Fadmin" className="public-admin-link">ورود مدیران</Link>
@@ -94,7 +94,7 @@ export default function PublicSportsPortalPage() {
         <PublicSportsFeed section="honors" />
       </section>
 
-      <section className="public-section" id="athletes">
+      <section className="public-section" id="directory">
         <div className="public-section-heading"><span className="public-eyebrow">SPORTS DIRECTORY</span><h2>باشگاه‌ها و مراکز ورزشی</h2><p>اطلاعات تماس عمومی فقط برای مراکزی نمایش داده می‌شود که توسط هیئت منتشر شده باشند.</p></div>
         <PublicSportsFeed section="directory" />
       </section>
