@@ -312,3 +312,28 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .hall-admin-links{display:flex;gap:8px;flex-wrap:wrap}.hall-admin-thumb{width:38px;height:38px;display:grid;place-items:center;border-radius:8px;background:#153b29;color:#8de9b4}
 @media(max-width:800px){.hall-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hall-card>img,.hall-card-placeholder{height:210px}}
 @media(max-width:540px){.hall-header{align-items:flex-start;gap:12px}.hall-header nav{gap:12px}.hall-grid{grid-template-columns:1fr}.hall-card>img,.hall-card-placeholder{height:230px}.hall-stats{gap:7px}.hall-stats article{padding:13px 7px}.hall-stats article strong{font-size:24px}.hall-recent-list article{align-items:flex-start;flex-direction:column}.hall-footer{flex-direction:column}.hall-admin-links{margin-top:12px}}
+
+
+/* Ilam shooting federation public portal — reference-led visual layer */
+.shooting-hero{position:relative;overflow:hidden;isolation:isolate;min-height:570px;align-items:center;background:radial-gradient(ellipse at 76% 48%,rgba(0,255,157,.16),transparent 34%),linear-gradient(115deg,#050b09 0%,#0a1711 54%,#10251a 100%)}
+.shooting-hero:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.13;background-image:linear-gradient(rgba(0,255,157,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,157,.2) 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(90deg,transparent,#000)}
+.shooting-hero .public-hero-copy{max-width:660px}
+.shooting-hero .public-hero-copy h1{font-size:clamp(38px,5.6vw,72px);line-height:1.35;letter-spacing:-.04em;text-shadow:0 8px 35px #000}
+.shooting-hero .public-hero-copy p{font-size:14px;line-height:2.25;max-width:590px}
+.shooting-hero-art{min-height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;position:relative;border:1px solid rgba(0,255,157,.23);background:radial-gradient(circle at 50% 45%,#163d2a 0%,#0a1b13 48%,#06100c 76%);box-shadow:inset 0 0 70px #00ff9d12,0 30px 90px #0008}
+.target-rings{width:min(68%,300px);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;background:repeating-radial-gradient(circle,#07110d 0 16px,#b7c7bf 17px 18px,#0b1b13 19px 35px,#00ff9d 36px 37px);box-shadow:0 0 0 1px #00ff9d55,0 0 55px #00ff9d22}
+.target-rings:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#00ff9d;box-shadow:0 0 18px 7px #00ff9d88}
+.target-rings i{position:absolute;width:2px;height:120%;background:#00ff9d33}
+.target-rings i:nth-child(2){transform:rotate(90deg)}
+.target-rings i:nth-child(3){width:120%;height:2px}
+.target-rings b{position:relative;z-index:2;color:#effff6;font-size:23px;text-shadow:0 0 18px #00ff9d}
+.target-caption{font-size:9px;letter-spacing:.2em;color:#a7e8c4}
+.shooting-hero-art>strong{font-size:21px;letter-spacing:.22em;color:#eafff2}
+.shooting-hero-art>small{font-size:9px;letter-spacing:.28em;color:#76c99b}
+.shooting-hero .public-brand-mark{background:linear-gradient(145deg,#00ff9d,#6bc99a);color:#04130c}
+.shooting-hero .public-primary-action{background:#00ff9d;color:#03150d;box-shadow:0 8px 30px #00ff9d30}
+.shooting-hero .public-secondary-action{border-color:#00ff9d66;color:#caffdf}
+.public-portal:has(.shooting-hero){background:#060d09}
+.public-portal:has(.shooting-hero) .public-header{border-color:#00ff9d26}
+.public-portal:has(.shooting-hero) .public-section-heading h2{letter-spacing:-.02em}
+@media(max-width:760px){.shooting-hero{min-height:unset;padding-top:45px;padding-bottom:38px}.shooting-hero-art{min-height:280px}.target-rings{width:210px}.shooting-hero .public-hero-copy h1{font-size:39px}.shooting-hero .public-hero-copy p{font-size:12px}}
