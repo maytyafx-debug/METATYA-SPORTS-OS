@@ -63,7 +63,19 @@ export default function PublicSportsPortalPage() {
         <div className="public-section-heading">
           <span className="public-eyebrow">SHOOTING DISCIPLINES</span>
           <h2>رشته‌های تیراندازی</h2>
-          <p>معرفی رشته‌ها و بخش‌های فعال هیئت؛ اطلاعات هر بخش پس از تأیید مدیران منتشر می‌شود.</p>
+          <p>فهرست رشته‌ها و گرایش‌های فعال پس از دریافت و تأیید اطلاعات رسمی هیئت در این بخش منتشر خواهد شد.</p>
+        </div>
+        <div className="public-empty-state">
+          <strong>فهرست رسمی رشته‌ها هنوز در سامانه ثبت و تأیید نشده است.</strong>
+          <small>برای جلوگیری از نمایش اطلاعات ناقص یا نادرست، فعلاً رشته‌ای به‌عنوان فعال معرفی نمی‌شود.</small>
+        </div>
+      </section>
+
+      <section className="public-section" id="services">
+        <div className="public-section-heading">
+          <span className="public-eyebrow">PUBLIC SERVICES</span>
+          <h2>خدمات و دسترسی سریع</h2>
+          <p>دسترسی به بخش‌های اطلاع‌رسانی، مسابقات، درخواست‌ها و امکانات عمومی هیئت.</p>
         </div>
         <div className="public-service-grid">
           {services.map((service) => (
