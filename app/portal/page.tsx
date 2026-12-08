@@ -65,10 +65,7 @@ export default function PublicSportsPortalPage() {
           <h2>رشته‌های تیراندازی</h2>
           <p>فهرست رشته‌ها و گرایش‌های فعال پس از دریافت و تأیید اطلاعات رسمی هیئت در این بخش منتشر خواهد شد.</p>
         </div>
-        <div className="public-empty-state">
-          <strong>فهرست رسمی رشته‌ها هنوز در سامانه ثبت و تأیید نشده است.</strong>
-          <small>برای جلوگیری از نمایش اطلاعات ناقص یا نادرست، فعلاً رشته‌ای به‌عنوان فعال معرفی نمی‌شود.</small>
-        </div>
+        <PublicSportsFeed section="disciplines" />
       </section>
 
       <section className="public-section" id="services">
