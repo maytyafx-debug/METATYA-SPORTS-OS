@@ -23,6 +23,7 @@ type Honor = {
   achievement_year: number; achievement_level: string | null; description: string | null;
   image_url: string | null; recipient_display: string | null;
 };
+type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
 const honorLabels: Record<Honor["honor_type"], string> = {
   championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد",
@@ -31,16 +32,29 @@ const levelLabels: Record<string, string> = {
   local: "شهرستانی", provincial: "استانی", national: "کشوری", international: "بین‌المللی",
 };
 
-export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" }) {
+export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" | "disciplines" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [honors, setHonors] = useState<Honor[]>([]);
+  const [sports, setSports] = useState<SportOption[]>([]);
+  const [catalogueUnavailable, setCatalogueUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (section === "disciplines") {
+      fetch("/api/public/sports-catalogue", { cache: "no-store" })
+        .then(async (response) => {
+          const payload = await response.json() as { catalogue?: SportOption[] };
+          if (!response.ok) throw new Error("catalogue unavailable");
+          if (active) setSports(payload.catalogue ?? []);
+        })
+        .catch(() => { if (active) setCatalogueUnavailable(true); })
+        .finally(() => { if (active) setLoading(false); });
+      return () => { active = false; };
+    }
     fetch("/api/public/sports-feed", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("feed unavailable");
@@ -61,6 +75,14 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   if (loading) return <div className="public-empty-state"><strong>در حال دریافت اطلاعات رسمی…</strong></div>;
   if (unavailable) return <div className="public-empty-state"><strong>محتوای رسمی در دسترس نیست.</strong><small>اتصال سرویس انتشار عمومی هنوز در محیط اجرا پیکربندی نشده است.</small></div>;
+
+  if (section === "disciplines") return (
+    <div className="public-discipline-grid">
+      {catalogueUnavailable ? <div className="public-empty-state"><strong>فهرست رشته‌ها فعلاً در دسترس نیست.</strong><small>پس از برقراری سرویس کاتالوگ، رشته‌های تأییدشده نمایش داده می‌شوند.</small></div> : sports.length === 0 ? <div className="public-empty-state"><strong>هنوز رشتهٔ تأییدشده‌ای برای نمایش عمومی ثبت نشده است.</strong><small>با ثبت و انتشار رشته‌ها در کاتالوگ رسمی هیئت، این بخش خودکار به‌روزرسانی می‌شود.</small></div> : sports.map((sport) => (
+        <article className="public-discipline-card" key={sport.id}><span className="public-eyebrow">OFFICIAL DISCIPLINE</span><strong>{sport.name_fa}</strong><small>{sport.name_en}</small></article>
+      ))}
+    </div>
+  );
 
   const events = items.filter((item) => item.item_type === "event");
   const results = items.filter((item) => item.item_type === "result");
