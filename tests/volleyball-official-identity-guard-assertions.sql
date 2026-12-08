@@ -20,7 +20,7 @@ begin
     raise exception 'volleyball official trigger must resolve member, account and referee profile';
   end if;
 
-  select qual into v_insert_policy
+  select with_check into v_insert_policy
   from pg_policies
   where schemaname = 'public'
     and tablename = 'sports_volleyball_match_officials'
