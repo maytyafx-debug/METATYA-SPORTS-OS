@@ -63,7 +63,7 @@ function loadPublicSportsFeed(): Promise<PublicFeedPayload> {
   return publicFeedRequest;
 }
 
-export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" }) {
+export default function PublicSportsFeed({ section = "all", sportType }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors"; sportType?: string }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
@@ -90,12 +90,20 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   if (loading) return <div className="public-empty-state"><strong>در حال دریافت اطلاعات رسمی…</strong></div>;
   if (unavailable) return <div className="public-empty-state"><strong>محتوای رسمی در دسترس نیست.</strong><small>اتصال سرویس انتشار عمومی هنوز در محیط اجرا پیکربندی نشده است.</small></div>;
 
-  const events = items.filter((item) => item.item_type === "event");
-  const results = items.filter((item) => item.item_type === "result");
+  const matchesSport = (value: string | null) => {
+    if (!sportType) return true;
+    const normalized = (value ?? "").trim().toLocaleLowerCase("fa");
+    if (sportType === "فوتبال") return normalized.includes("فوتبال") || normalized.includes("football");
+    return normalized === sportType.trim().toLocaleLowerCase("fa");
+  };
+  const events = items.filter((item) => item.item_type === "event" && matchesSport(item.sport_type));
+  const results = items.filter((item) => item.item_type === "result" && matchesSport(item.sport_type));
+  const visibleDirectory = directory.filter((entry) => matchesSport(entry.sport_type));
+  const visibleHonors = honors.filter((honor) => matchesSport(honor.sport_type));
 
   if (section === "honors") return (
     <div className="public-honors-grid">
-      {honors.length === 0 ? <div className="public-empty-state"><strong>هنوز افتخار تأییدشده‌ای برای نمایش ثبت نشده است.</strong><small>پس از ثبت و تأیید جام‌ها، کاپ‌ها، مدال‌ها و عناوین قهرمانی، ویترین به‌صورت خودکار به‌روزرسانی می‌شود.</small></div> : honors.map((honor) => (
+      {visibleHonors.length === 0 ? <div className="public-empty-state"><strong>هنوز افتخار تأییدشده‌ای برای نمایش ثبت نشده است.</strong><small>پس از ثبت و تأیید جام‌ها، کاپ‌ها، مدال‌ها و عناوین قهرمانی، ویترین به‌صورت خودکار به‌روزرسانی می‌شود.</small></div> : visibleHonors.map((honor) => (
         <article className="public-honor-card" key={honor.id}>
           {honor.image_url ? <img className="public-honor-image" src={honor.image_url} alt={honor.title} loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏆</span><small>ILAM SPORTS HONORS</small></div>}
           <div className="public-honor-content">
@@ -148,7 +156,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   if (section === "directory") return (
     <div className="public-feed-list">
-      {directory.length === 0 ? <p className="public-feed-muted">هنوز باشگاه یا مرکز ورزشی برای نمایش عمومی منتشر نشده است.</p> : directory.map((entry) => (
+      {visibleDirectory.length === 0 ? <p className="public-feed-muted">هنوز باشگاه یا مرکز ورزشی برای نمایش عمومی منتشر نشده است.</p> : visibleDirectory.map((entry) => (
         <article className="public-feed-card" key={entry.id}>
           <span className="public-eyebrow">{entry.entry_type === "club" ? "باشگاه ورزشی" : "مرکز ورزشی"}</span>
           <strong>{entry.name}</strong><p>{entry.city} · {entry.sport_type || "رشته‌های ورزشی"}</p>
