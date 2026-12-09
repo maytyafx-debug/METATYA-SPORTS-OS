@@ -28,7 +28,7 @@ create table if not exists storage.objects(
 );
 create or replace function storage.foldername(p_name text)
 returns text[] language sql immutable
-as $ select coalesce((string_to_array(p_name,'/'))[1:greatest(array_length(string_to_array(p_name,'/'),1)-1,0)],'{}'::text[]) $;
+as $$ select coalesce((string_to_array(p_name,'/'))[1:greatest(array_length(string_to_array(p_name,'/'),1)-1,0)],'{}'::text[]) $$;
 grant usage on schema public,auth,storage to anon,authenticated,service_role;
 grant select on auth.users to authenticated,service_role;
 alter default privileges in schema public grant all on tables to public,anon,authenticated;
