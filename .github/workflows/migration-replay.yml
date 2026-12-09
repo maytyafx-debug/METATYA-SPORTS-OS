@@ -2,7 +2,7 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/ilam-shooting-portal-isolated-v1]
   pull_request:
     branches: [feat/ilam-sports-dashboard-foundation-v1]
 
