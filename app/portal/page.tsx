@@ -1,3 +1,4 @@
+import "./public-portal.css";
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
