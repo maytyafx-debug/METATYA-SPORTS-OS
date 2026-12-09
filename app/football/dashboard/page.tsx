@@ -126,15 +126,23 @@ export default function FootballDashboardPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId) {
+      setFootballSportId("");
+      return;
+    }
     let active = true;
-    setFootballSportId("");
     void apiFetch("/api/sports/catalogue").then((payload) => {
       const football = payload.catalogue?.find((item) => item.code === "football" && item.kind === "sport");
       if (active) setFootballSportId(football?.id ?? "");
     }).catch((error) => {
       if (active) setMessage(error instanceof Error ? error.message : "دریافت فهرست مرجع رشته‌ها ناموفق بود.");
     });
+    return () => { active = false; };
+  }, [tenantId, apiFetch]);
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let active = true;
     void loadData().catch((error) => {
       if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
     });
