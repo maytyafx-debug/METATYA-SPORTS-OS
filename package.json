@@ -15,7 +15,7 @@
     "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
     "test:hall-of-fame": "node --experimental-strip-types --test tests/hall-of-fame-contract.test.ts",
     "test:sports-datetime": "node --experimental-strip-types --test tests/sports-datetime.test.ts",
-    "test:football": "node --experimental-strip-types --test tests/football-module-contract.test.ts"
+    "test:football": "node --experimental-strip-types --test tests/football-module-contract.test.ts tests/football-public-portal-contract.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
