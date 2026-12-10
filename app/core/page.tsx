@@ -61,7 +61,7 @@ export default async function SportsCorePage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:px-10">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[.04] p-5">
           <div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">METATYA SPORTS OPERATING SYSTEM</p><h1 className="mt-2 text-2xl font-black">کنسول هسته مرکزی</h1><p className="mt-1 text-sm text-slate-400">نمای مستقل قابلیت‌های مرکزی و ماژول‌های تخصصی سازمان‌ها</p></div>
-          <nav className="flex flex-wrap gap-2 text-sm"><Link className="rounded-lg border border-[#00ff9d]/40 px-4 py-2 text-[#00ff9d]" href="/platform">اکوسیستم METATYA</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/admin">پنل مدیریت</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/portal">پورتال تیراندازی ایلام</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/volleyball">سامانه والیبال</Link></nav>
+          <nav className="flex flex-wrap gap-2 text-sm"><Link className="rounded-lg border border-[#00ff9d]/40 px-4 py-2 text-[#00ff9d]" href="/platform">اکوسیستم METATYA</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/admin">پنل مدیریت</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/portal">پورتال تیراندازی ایلام</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/volleyball">سامانه والیبال</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/football/dashboard">مدیریت فوتبال</Link></nav>
         </header>
 
         <section className="mt-7 grid gap-4 lg:grid-cols-3">
