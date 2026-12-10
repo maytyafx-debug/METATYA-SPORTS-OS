@@ -1,93 +1,89 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { coreModules, sportDomains } from "@/lib/sports-os/core-registry";
 
-const layerLabels: Record<string, string> = {
-  governance: "حکمرانی و سازمان",
-  platform: "زیرساخت مشترک",
-  domain: "دامنه ورزشی",
-  experience: "درگاه و تجربه کاربر",
-  commercial: "خدمات و اشتراک",
-};
+type Tenant = { id: string; name: string; slug: string; status: string };
+type Membership = { tenant_id: string; role: string; sports_tenants: Tenant | Tenant[] | null };
 
-const modules = coreModules.map((m) => ({
-  title: m.title,
-  en: m.englishTitle,
-  desc: m.description,
-  icon: "◈",
-  state: `${layerLabels[m.layer]} · تأیید عملیاتی نشده`,
-}));
+const countTables = [
+  { table: "sports_members", label: "پرونده اعضا" },
+  { table: "sports_events", label: "رویدادها" },
+  { table: "sports_hall_of_fame", label: "افتخارات" },
+  { table: "sports_competition_registrations", label: "ثبت‌نام مسابقات" },
+] as const;
 
-const sports = sportDomains.map((s) => ({
-  name: s.title,
-  en: s.englishTitle,
-  href: s.route,
-  tag: `دامنه مستقل · اولویت ${s.sequence}`,
-}));
+const statusLabel = (status: string) =>
+  status === "active" ? "فعال" : status === "suspended" ? "تعلیق‌شده" : "بایگانی";
 
-export default function SportsCorePage() {
+export default async function SportsCorePage() {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login?next=%2Fcore");
+
+  const { data: memberships, error: membershipError } = await supabase
+    .from("sports_tenant_memberships")
+    .select("tenant_id, role, sports_tenants!inner(id,name,slug,status)")
+    .eq("user_id", user.id)
+    .eq("status", "active");
+
+  const activeMemberships = (memberships ?? []) as unknown as Membership[];
+  const tenants = activeMemberships
+    .map((item) => Array.isArray(item.sports_tenants) ? item.sports_tenants[0] : item.sports_tenants)
+    .filter((tenant): tenant is Tenant => Boolean(tenant));
+
+  const tenantSnapshots = await Promise.all(tenants.map(async (tenant) => {
+    const [moduleResult, ...counts] = await Promise.all([
+      supabase.from("sports_tenant_modules").select("module_key,enabled").eq("tenant_id", tenant.id),
+      ...countTables.map(({ table }) =>
+        supabase.from(table).select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id)
+      ),
+    ]);
+    return {
+      tenant,
+      enabledModules: (moduleResult.data ?? []).filter((item) => item.enabled).length,
+      configuredModules: moduleResult.data?.length ?? 0,
+      moduleError: Boolean(moduleResult.error),
+      counts: countTables.map((item, index) => ({
+        label: item.label,
+        count: counts[index]?.count ?? null,
+        error: Boolean(counts[index]?.error),
+      })),
+    };
+  }));
+
   return (
-    <main className="min-h-screen bg-[#070b12] text-white" dir="rtl">
-      <div className="pointer-events-none fixed inset-0 opacity-30" aria-hidden="true" style={{ backgroundImage: "radial-gradient(ellipse at 15% 5%, rgba(0,255,157,.18), transparent 38%), radial-gradient(ellipse at 90% 35%, rgba(31,83,130,.22), transparent 40%)" }} />
-      <div className="relative mx-auto max-w-7xl px-4 py-7 sm:px-7 lg:px-10">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] px-5 py-4 shadow-2xl shadow-black/20 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-xl border border-[#00ff9d]/40 bg-[#00ff9d]/10 text-2xl font-black text-[#00ff9d]">M</div>
-            <div><p className="text-xs font-bold tracking-[.22em] text-[#00ff9d]">METATYA</p><p className="text-sm font-extrabold tracking-wide">SPORTS OPERATING SYSTEM</p></div>
-          </div>
-          <nav className="flex flex-wrap gap-2 text-xs text-slate-300">
-            <a className="rounded-lg px-3 py-2 hover:bg-white/10" href="#core">هسته مرکزی</a>
-            <a className="rounded-lg px-3 py-2 hover:bg-white/10" href="#sports">رشته‌های ورزشی</a>
-            <a className="rounded-lg px-3 py-2 hover:bg-white/10" href="#architecture">معماری</a>
-          </nav>
-          <span className="rounded-full border border-[#00ff9d]/30 bg-[#00ff9d]/10 px-3 py-1.5 text-xs font-bold text-[#00ff9d]">CORE FOUNDATION</span>
+    <main dir="rtl" className="min-h-screen bg-[#070b12] text-white">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:px-10">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[.04] p-5">
+          <div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">METATYA SPORTS OPERATING SYSTEM</p><h1 className="mt-2 text-2xl font-black">کنسول هسته مرکزی</h1><p className="mt-1 text-sm text-slate-400">وضعیت زنده سازمان‌ها و سرویس‌های متصل به پایگاه داده</p></div>
+          <nav className="flex flex-wrap gap-2 text-sm"><Link className="rounded-lg border border-white/15 px-4 py-2" href="/admin">پنل مدیریت</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/portal">پورتال عمومی</Link></nav>
         </header>
 
-        <section className="grid gap-8 py-16 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:py-24">
-          <div>
-            <p className="mb-4 text-xs font-bold tracking-[.3em] text-[#00ff9d]">ONE CORE · MULTIPLE SPORTS DOMAINS</p>
-            <h1 className="max-w-3xl text-4xl font-black leading-[1.5] sm:text-5xl lg:text-6xl">هسته مرکزی مدیریت هوشمند ورزش</h1>
-            <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">یک زیرساخت مشترک برای مدیریت سازمان‌ها، رشته‌ها، رویدادها و خدمات ورزشی؛ با مرزبندی دسترسی و ماژول‌های تخصصی در یک سامانه یکپارچه.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#core" className="rounded-xl bg-[#00ff9d] px-6 py-3 font-extrabold text-[#04130d] shadow-lg shadow-[#00ff9d]/15">مشاهده اجزای هسته</a>
-              <a href="#sports" className="rounded-xl border border-white/15 bg-white/5 px-6 py-3 font-bold text-white hover:bg-white/10">رشته‌های ورزشی</a>
-            </div>
-          </div>
-          <div className="relative overflow-hidden rounded-3xl border border-[#00ff9d]/20 bg-gradient-to-br from-[#10251f] via-[#0c1722] to-[#111827] p-6 shadow-2xl shadow-black/40">
-            <div className="absolute -left-12 -top-12 h-48 w-48 rounded-full border border-[#00ff9d]/20" />
-            <div className="absolute -left-5 -top-5 h-32 w-32 rounded-full border border-[#00ff9d]/20" />
-            <div className="relative grid aspect-square place-items-center">
-              <div className="grid h-48 w-48 place-items-center rounded-full border border-[#00ff9d]/50 bg-[#00ff9d]/[0.07] shadow-[0_0_80px_rgba(0,255,157,.12)] sm:h-56 sm:w-56">
-                <div className="grid h-36 w-36 place-items-center rounded-full border border-white/15 bg-[#0b121b] text-center sm:h-44 sm:w-44"><span className="text-4xl font-black text-[#00ff9d]">M</span><span className="text-[10px] font-bold tracking-[.25em] text-slate-300">SPORTS CORE</span></div>
-              </div>
-              <span className="absolute right-2 top-8 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-200">IDENTITY</span>
-              <span className="absolute bottom-8 right-0 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-200">SPORTS DOMAIN</span>
-              <span className="absolute left-0 top-1/2 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-200">SECURITY</span>
-              <span className="absolute bottom-8 left-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-200">ANALYTICS</span>
-            </div>
-            <p className="relative text-center text-xs text-slate-400">هسته مشترک · سرویس‌های مرکزی · ماژول‌های تخصصی</p>
-          </div>
+        <section className="mt-7 grid gap-4 sm:grid-cols-3">
+          <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-sm text-slate-400">سازمان‌های قابل دسترس حساب</p><p className="mt-3 text-3xl font-black text-[#00ff9d]">{membershipError ? "—" : tenants.length}</p></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-sm text-slate-400">ماژول‌های تعریف‌شده در هسته</p><p className="mt-3 text-3xl font-black">{coreModules.length}</p></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-sm text-slate-400">دامنه‌های ورزشی طراحی‌شده</p><p className="mt-3 text-3xl font-black">{sportDomains.length}</p></article>
         </section>
 
-        <section id="core" className="scroll-mt-8 py-8">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">CENTRAL PLATFORM</p><h2 className="mt-2 text-2xl font-black sm:text-3xl">اجزای هسته مرکزی</h2></div><p className="text-sm text-slate-400">۱۵ ماژول مرکزی در چهار لایه معماری</p></div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {modules.map((m) => <article key={m.en} className="group rounded-2xl border border-white/10 bg-white/[0.045] p-5 backdrop-blur-lg transition hover:-translate-y-1 hover:border-[#00ff9d]/40 hover:bg-white/[0.07]">
-              <div className="flex items-start justify-between"><span className="grid h-11 w-11 place-items-center rounded-xl border border-[#00ff9d]/25 bg-[#00ff9d]/10 text-xl text-[#00ff9d]">{m.icon}</span><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-slate-400">{m.state}</span></div>
-              <h3 className="mt-5 text-lg font-extrabold">{m.title}</h3><p className="mt-1 text-[10px] font-bold tracking-[.15em] text-[#00ff9d]/75">{m.en}</p><p className="mt-3 text-sm leading-7 text-slate-400">{m.desc}</p>
-            </article>)}
-          </div>
+        <section className="mt-10">
+          <div className="mb-5"><p className="text-xs font-bold tracking-[.2em] text-[#00ff9d]">LIVE TENANT DATA</p><h2 className="mt-2 text-xl font-extrabold">سازمان‌ها و وضعیت واقعی داده‌ها</h2></div>
+          {membershipError ? <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">خواندن عضویت‌ها ناموفق بود؛ دسترسی یا سیاست امنیتی دیتابیس باید بررسی شود.</p> : tenantSnapshots.length === 0 ? <p className="rounded-xl border border-white/10 p-5 text-sm text-slate-400">برای این حساب عضویت فعال سازمانی پیدا نشد. هیچ سازمان یا دادهٔ آزمایشی ساخته نشده است.</p> : (
+            <div className="grid gap-4 lg:grid-cols-2">{tenantSnapshots.map((snapshot) => <article key={snapshot.tenant.id} className="rounded-2xl border border-white/10 bg-white/[.04] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold">{snapshot.tenant.name}</h3><p className="mt-1 text-xs text-slate-400" dir="ltr">{snapshot.tenant.slug}</p></div><span className="rounded-full border border-[#00ff9d]/30 px-3 py-1 text-xs text-[#00ff9d]">{statusLabel(snapshot.tenant.status)}</span></div>
+              <p className="mt-3 text-xs text-slate-400">نقش حساب: {activeMemberships.find((item) => item.tenant_id === snapshot.tenant.id)?.role ?? "نامشخص"}</p>
+              <div className="mt-4 grid grid-cols-2 gap-3">{snapshot.counts.map((item) => <div key={item.label} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-slate-400">{item.label}</p><p className="mt-1 text-xl font-bold">{item.error || item.count === null ? "—" : item.count}</p></div>)}</div>
+              <p className="mt-4 text-xs text-slate-400">{snapshot.moduleError ? "وضعیت کنترل ماژول‌ها قابل خواندن نیست." : `ماژول‌های فعال‌شده برای این سازمان: ${snapshot.enabledModules} از ${snapshot.configuredModules} مورد ثبت‌شده`}</p>
+              <p className="mt-2 text-[11px] text-amber-200/80">فعال بودن یک کلید ماژول به‌تنهایی اثبات عملیاتی بودن گردش‌کار آن نیست.</p>
+            </article>)}</div>
+          )}
         </section>
 
-        <section id="sports" className="scroll-mt-8 py-14">
-          <div className="mb-7"><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">SPORTS DOMAINS</p><h2 className="mt-2 text-2xl font-black sm:text-3xl">ماژول‌های رشته‌ای</h2><p className="mt-2 text-sm text-slate-400">هر رشته درون همین سامانه و با قواعد تخصصی خود فعالیت می‌کند.</p></div>
-          <div className="grid gap-4 md:grid-cols-3">{sports.map(s => <article key={s.en} className="rounded-2xl border border-white/10 bg-[#101923]/80 p-6"><p className="text-[10px] font-bold tracking-[.2em] text-[#00ff9d]">{s.en}</p><h3 className="mt-3 text-2xl font-black">{s.name}</h3><p className="mt-2 text-xs text-slate-400">{s.tag}</p><Link href={s.href} className="mt-6 inline-flex rounded-lg border border-white/15 px-4 py-2 text-xs font-bold hover:border-[#00ff9d]/50 hover:text-[#00ff9d]">رفتن به بخش رشته ←</Link></article>)}</div>
+        <section className="mt-10">
+          <div className="mb-5"><p className="text-xs font-bold tracking-[.2em] text-[#00ff9d]">CORE CAPABILITIES</p><h2 className="mt-2 text-xl font-extrabold">۱۵ قابلیت مرکزی</h2></div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{coreModules.map((module) => <article key={module.id} className="rounded-xl border border-white/10 bg-white/[.035] p-4"><h3 className="font-bold">{module.title}</h3><p className="mt-1 text-[10px] font-semibold tracking-wide text-[#00ff9d]/80" dir="ltr">{module.englishTitle}</p><p className="mt-2 text-xs leading-6 text-slate-400">{module.description}</p><p className="mt-2 text-[11px] text-amber-200">وضعیت عملیاتی: نیازمند آزمون سرتاسری</p></article>)}</div>
         </section>
-
-        <section id="architecture" className="rounded-3xl border border-[#00ff9d]/20 bg-gradient-to-l from-[#00ff9d]/[0.08] to-white/[0.025] p-6 sm:p-9">
-          <p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">ARCHITECTURE PRINCIPLES</p><h2 className="mt-3 text-2xl font-black">یک هسته؛ ماژول‌های تخصصی؛ مرزهای دسترسی روشن</h2>
-          <div className="mt-6 grid gap-4 text-sm leading-7 text-slate-300 sm:grid-cols-2"><p>• هویت، کاربران، نقش‌ها و سیاست‌های امنیتی مشترک</p><p>• داده‌ها و عملیات در محدوده مجوزهای سازمانی</p><p>• قواعد و گردش‌کارهای تخصصی برای هر رشته</p><p>• انتشار عمومی فقط برای محتوای تأییدشده</p></div>
-        </section>
-        <footer className="flex flex-wrap justify-between gap-3 py-8 text-xs text-slate-500"><span>© METATYA SPORTS OS</span><span>CORE FOUNDATION · UI PREVIEW</span></footer>
+        <footer className="mt-10 border-t border-white/10 py-5 text-xs text-slate-500">METATYA SPORTS OS · داده‌ها از Supabase و بر اساس عضویت حساب جاری خوانده می‌شوند.</footer>
       </div>
     </main>
   );
