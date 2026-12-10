@@ -72,7 +72,7 @@ export async function PATCH(request: Request) {
 
   const { data, error } = await supabase
     .from("sports_tenant_modules")
-    .update({ enabled, enabled_by: enabled ? user.id : null })
+    .update({ enabled, updated_by: user.id })
     .eq("tenant_id", tenantId)
     .eq("module_key", moduleKey)
     .select("tenant_id,module_key,enabled,updated_at")
