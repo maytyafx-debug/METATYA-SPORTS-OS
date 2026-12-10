@@ -25,9 +25,12 @@ type HallPayload = {
 };
 
 async function loadHall(): Promise<HallPayload> {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || "http://localhost:3000";
+  // Netlify's URL points at the primary site URL even for Deploy Previews.
+  // Prefer the deploy-specific URL so the server fetch stays on this preview.
+  const base = process.env.DEPLOY_PRIME_URL || process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || "http://localhost:3000";
+  const origin = /^https?:\/\//i.test(base) ? base : `https://${base}`;
   try {
-    const response = await fetch(new URL("/api/sports/hall-of-fame", base), { cache: "no-store" });
+    const response = await fetch(new URL("/api/sports/hall-of-fame", origin), { cache: "no-store" });
     if (!response.ok) return { champions: [], medalCounts: { gold: 0, silver: 0, bronze: 0 }, recentHonors: [], error: "data-unavailable" };
     return await response.json() as HallPayload;
   } catch {
