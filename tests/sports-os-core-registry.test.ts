@@ -4,12 +4,12 @@ import { coreModules, sportDomains, sportModuleAreas } from "../lib/sports-os/co
 
 test("central registry contains exactly fifteen uniquely keyed modules", () => {
   assert.equal(coreModules.length, 15);
-  const ids = coreModules.map((module) => module.id);
+  const ids = coreModules.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const module of coreModules) {
-    assert.ok(module.title.trim().length > 0);
-    assert.ok(module.englishTitle.trim().length > 0);
-    assert.equal(module.shared, true);
+  for (const entry of coreModules) {
+    assert.ok(entry.title.trim().length > 0);
+    assert.ok(entry.englishTitle.trim().length > 0);
+    assert.equal(entry.shared, true);
   }
 });
 
@@ -22,5 +22,5 @@ test("initial sport domains are shooting, football, and volleyball", () => {
 test("sport module areas are unique and operational claims remain unverified", () => {
   assert.ok(sportModuleAreas.length >= 15);
   assert.equal(new Set(sportModuleAreas).size, sportModuleAreas.length);
-  assert.ok(coreModules.every((module) => module.verification === "not_verified"));
+  assert.ok(coreModules.every((entry) => entry.verification === "not_verified"));
 });
