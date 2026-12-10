@@ -61,8 +61,14 @@ export default async function SportsCorePage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-7 lg:px-10">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[.04] p-5">
           <div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">METATYA SPORTS OPERATING SYSTEM</p><h1 className="mt-2 text-2xl font-black">کنسول هسته مرکزی</h1><p className="mt-1 text-sm text-slate-400">نمای مستقل قابلیت‌های مرکزی و ماژول‌های تخصصی سازمان‌ها</p></div>
-          <nav className="flex flex-wrap gap-2 text-sm"><Link className="rounded-lg border border-white/15 px-4 py-2" href="/admin">پنل مدیریت</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/portal">پورتال عمومی</Link></nav>
+          <nav className="flex flex-wrap gap-2 text-sm"><Link className="rounded-lg border border-[#00ff9d]/40 px-4 py-2 text-[#00ff9d]" href="/platform">اکوسیستم METATYA</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/admin">پنل مدیریت</Link><Link className="rounded-lg border border-white/15 px-4 py-2" href="/portal">پورتال تیراندازی ایلام</Link></nav>
         </header>
+
+        <section className="mt-7 grid gap-4 lg:grid-cols-3">
+          <article className="rounded-2xl border border-[#00ff9d]/30 bg-[#00ff9d]/[.05] p-5"><p className="text-xs font-bold tracking-widest text-[#00ff9d]">ILAM · SHOOTING</p><h2 className="mt-2 text-lg font-extrabold">هیئت تیراندازی استان ایلام</h2><p className="mt-2 text-sm leading-6 text-slate-400">پورتال عمومی و خدمات هیئت در مسیر مستقل خود.</p><Link className="mt-4 inline-block text-sm font-bold text-[#00ff9d]" href="/portal">ورود به پورتال ←</Link></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-xs font-bold tracking-widest text-[#00ff9d]">FOOTBALL</p><h2 className="mt-2 text-lg font-extrabold">هیئت فوتبال</h2><p className="mt-2 text-sm leading-6 text-slate-400">به‌عنوان دامنه مستقل در نقشه محصول ثبت شده؛ مسیر عمومی و اتصال عملیاتی آن هنوز در این صفحه تأیید نشده است.</p><span className="mt-4 inline-block text-xs text-amber-200">اتصال: تأییدنشده</span></article>
+          <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-xs font-bold tracking-widest text-[#00ff9d]">METATYA ECOSYSTEM</p><h2 className="mt-2 text-lg font-extrabold">اتصال به اکوسیستم متاتیا</h2><p className="mt-2 text-sm leading-6 text-slate-400">پیوند ناوبری به درگاه پلتفرم متاتیا؛ احراز هویت یکپارچه و SSO بین دو محصول هنوز نیازمند پیکربندی و آزمون است.</p><Link className="mt-4 inline-block text-sm font-bold text-[#00ff9d]" href="/platform">رفتن به پلتفرم METATYA ←</Link></article>
+        </section>
 
         <section className="mt-7 grid gap-4 sm:grid-cols-3">
           <article className="rounded-2xl border border-white/10 bg-white/[.04] p-5"><p className="text-sm text-slate-400">سازمان‌های قابل دسترس حساب</p><p className="mt-3 text-3xl font-black text-[#00ff9d]">{membershipError ? "—" : tenants.length}</p></article>
