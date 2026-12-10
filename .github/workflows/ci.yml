@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/metatya-sports-os-central-core-v1]
   pull_request:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/athlete-services-dashboard-integration-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-sports-os-central-core-v1]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +22,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Node.js
         uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Install dependencies
         run: npm install
       - name: TypeScript check
