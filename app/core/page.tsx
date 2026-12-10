@@ -69,7 +69,7 @@ export default function SportsCorePage() {
         </section>
 
         <section id="core" className="scroll-mt-8 py-8">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">CENTRAL PLATFORM</p><h2 className="mt-2 text-2xl font-black sm:text-3xl">اجزای هسته مرکزی</h2></div><p className="text-sm text-slate-400">۱۲ حوزه معماری در یک سامانه</p></div>
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-[.25em] text-[#00ff9d]">CENTRAL PLATFORM</p><h2 className="mt-2 text-2xl font-black sm:text-3xl">اجزای هسته مرکزی</h2></div><p className="text-sm text-slate-400">۱۵ ماژول مرکزی در چهار لایه معماری</p></div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {modules.map((m) => <article key={m.en} className="group rounded-2xl border border-white/10 bg-white/[0.045] p-5 backdrop-blur-lg transition hover:-translate-y-1 hover:border-[#00ff9d]/40 hover:bg-white/[0.07]">
               <div className="flex items-start justify-between"><span className="grid h-11 w-11 place-items-center rounded-xl border border-[#00ff9d]/25 bg-[#00ff9d]/10 text-xl text-[#00ff9d]">{m.icon}</span><span className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-slate-400">{m.state}</span></div>
