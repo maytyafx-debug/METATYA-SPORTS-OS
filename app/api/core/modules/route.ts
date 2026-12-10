@@ -54,17 +54,27 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "فقط مالک یا مدیر سازمان مجاز به تغییر وضعیت ماژول است." }, { status: 403 });
   }
 
-  const { data, error } = await supabase
+  // Seed a missing registry row in the disabled state (the INSERT RLS policy
+  // intentionally forbids creating an enabled module in one step).
+  const { error: seedError } = await supabase
     .from("sports_tenant_modules")
     .upsert(
-      {
-        tenant_id: tenantId,
-        module_key: moduleKey,
-        enabled,
-        enabled_by: enabled ? user.id : null,
-      },
-      { onConflict: "tenant_id,module_key" },
-    )
+      { tenant_id: tenantId, module_key: moduleKey, enabled: false },
+      { onConflict: "tenant_id,module_key", ignoreDuplicates: true },
+    );
+
+  if (seedError) {
+    return NextResponse.json(
+      { error: "ایجاد تنظیم اولیه ماژول انجام نشد.", code: seedError.code },
+      { status: seedError.code === "42501" ? 403 : 500 },
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("sports_tenant_modules")
+    .update({ enabled, enabled_by: enabled ? user.id : null })
+    .eq("tenant_id", tenantId)
+    .eq("module_key", moduleKey)
     .select("tenant_id,module_key,enabled,updated_at")
     .single();
 
