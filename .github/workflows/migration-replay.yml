@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-sports-os-central-core-v1]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-sports-os-central-core-v1]
 
 permissions:
   contents: read
