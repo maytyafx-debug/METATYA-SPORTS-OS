@@ -1,8 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 :root{color-scheme:dark;--bg:#07110f;--surface:#0d1b18;--surface-2:#11231e;--line:rgba(174,214,196,.14);--text:#edf6f1;--muted:#9aafa5;--accent:#61dda2;--accent-2:#b8e8ce;--danger:#ff8d82}
-*{box-sizing:border-box}
+*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,Arial,sans-serif}html,body{font-family:Vazirmatn,Tahoma,Arial,sans-serif}body{font-synthesis:none;text-rendering:optimizeLegibility}input,button,textarea,select{font-family:inherit}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Vazirmatn,Tahoma,sans-serif}
 button,input,select,textarea{font:inherit}
