@@ -1,25 +1,28 @@
 import Link from "next/link";
+import { coreModules, sportDomains } from "@/lib/sports-os/core-registry";
 
-const modules = [
-  { title: "هویت و دسترسی", en: "Identity & Access", desc: "ورود، کاربران، نقش‌ها و مجوزهای مبتنی بر مسئولیت", icon: "◈", state: "زیرساخت مشترک" },
-  { title: "سازمان و حکمرانی", en: "Organization & Governance", desc: "هیئت‌ها، واحدها، باشگاه‌ها و محدوده مسئولیت", icon: "⌘", state: "زیرساخت مشترک" },
-  { title: "مدیریت رشته‌ها", en: "Sports Domain", desc: "اعضا، ورزشکاران، مربیان، داوران و تیم‌ها", icon: "◎", state: "ماژول دامنه" },
-  { title: "رویداد و مسابقات", en: "Events & Competition", desc: "تقویم، ثبت‌نام، رویدادها، نتایج و امتیازدهی", icon: "▦", state: "ماژول دامنه" },
-  { title: "گردش‌کار و تأیید", en: "Workflow Engine", desc: "چرخه بررسی، تأیید، انتشار و پیگیری درخواست‌ها", icon: "⟳", state: "خدمات مشترک" },
-  { title: "پورتال عمومی", en: "Public Portal", desc: "انتشار محتوای تأییدشده و خدمات عمومی", icon: "▤", state: "درگاه محصول" },
-  { title: "گزارش و تحلیل", en: "Analytics", desc: "گزارش‌های مدیریتی و شاخص‌های عملکرد", icon: "▥", state: "خدمات مشترک" },
-  { title: "امنیت و ممیزی", en: "Security & Audit", desc: "سیاست‌های دسترسی، ثبت رویداد و ردپای تغییرات", icon: "⬡", state: "زیرساخت مشترک" },
-  { title: "اعلان و یکپارچگی", en: "Notifications & API", desc: "اعلان‌ها، API و اتصال سرویس‌های مجاز", icon: "⌁", state: "خدمات مشترک" },
-  { title: "فایل و اسناد", en: "Files & Documents", desc: "مدیریت فایل‌ها و اسناد سازمانی", icon: "▧", state: "خدمات مشترک" },
-  { title: "اشتراک و خدمات", en: "Subscription Services", desc: "مدیریت پلن‌ها و دسترسی خدماتی", icon: "◇", state: "نقشه راه" },
-  { title: "تنظیمات مرکزی", en: "Core Settings", desc: "پیکربندی سیاست‌ها و تنظیمات سطح سامانه", icon: "⚙", state: "زیرساخت مشترک" },
-];
+const layerLabels: Record<string, string> = {
+  governance: "حکمرانی و سازمان",
+  platform: "زیرساخت مشترک",
+  domain: "دامنه ورزشی",
+  experience: "درگاه و تجربه کاربر",
+  commercial: "خدمات و اشتراک",
+};
 
-const sports = [
-  { name: "تیراندازی", en: "SHOOTING", href: "/portal", tag: "اولین محصول" },
-  { name: "فوتبال", en: "FOOTBALL", href: "/football", tag: "ماژول رشته‌ای" },
-  { name: "والیبال", en: "VOLLEYBALL", href: "/volleyball", tag: "ماژول رشته‌ای" },
-];
+const modules = coreModules.map((m) => ({
+  title: m.title,
+  en: m.englishTitle,
+  desc: m.description,
+  icon: "◈",
+  state: `${layerLabels[m.layer]} · تأیید عملیاتی نشده`,
+}));
+
+const sports = sportDomains.map((s) => ({
+  name: s.title,
+  en: s.englishTitle,
+  href: s.route,
+  tag: `دامنه مستقل · اولویت ${s.sequence}`,
+}));
 
 export default function SportsCorePage() {
   return (
