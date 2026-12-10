@@ -1,6 +1,6 @@
 # ADR-002: Shared Sports OS Core with Independent Sport Portals
 
-- **Status:** Proposed for review
+- **Status:** Accepted
 - **Decision date:** 2026-12-10
 - **Applies to:** METATYA-SPORTS-OS
 - **Supersedes:** ADR-001 where it conflicts with this multi-sport product boundary
