@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:security": "node --experimental-strip-types --test tests/tenant-permissions.test.ts",
     "test:volleyball": "node --experimental-strip-types --test tests/volleyball-scoring.test.ts",
-    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory",
-    "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts"
+    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:sports-os-core",
+    "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
+    "test:sports-os-core": "node --experimental-strip-types --test tests/sports-os-core-registry.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
