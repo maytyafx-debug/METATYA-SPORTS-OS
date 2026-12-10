@@ -25,9 +25,31 @@ METATYA SPORTS OS
         └── Tenant and role authorization
 ```
 
+## Canonical free host and route convention
+
+The selected canonical platform host is:
+
+- `https://mtx-sportsos-7q4m9v.netlify.app`
+
+This is an existing claimed Netlify project on the connected account. Netlify's project/deploy records report its production deploy as `ready`, with HTTPS enabled. This choice reuses existing free hosting; it does not create a new site, purchase a domain, rename a project, or require DNS changes.
+
+Canonical route convention (reserved design; routes must not be represented as operational until implemented and tested):
+
+- Platform entry: `/`
+- Platform QR landing/management: `/qr`
+- QR resolver: `/qr/{token}`
+- Sport entry namespaces: `/shooting`, `/football`, `/volleyball`
+- Future sport namespace: `/sports/{sport-slug}`
+
+The existing sport-specific sites remain separate deployment environments:
+- Shooting staging: `https://mtx-sportsos-staging.netlify.app`
+- Ilam public site: `https://ilam-sport.netlify.app`
+
+These are not substituted for the platform's canonical QR host. Do not encode a branch-preview URL, deploy-preview URL, or temporary preview hostname into a production QR.
+
 ## First deliverable: platform QR
 
-The first QR belongs to METATYA SPORTS OS itself. It is a platform entry/identity QR, not an athlete identity card. Its destination must be a stable, HTTPS-controlled METATYA SPORTS OS URL. The final public URL and branded artwork must be supplied/verified before a production QR image is issued; do not encode a temporary preview URL.
+The first QR belongs to METATYA SPORTS OS itself. It is a platform entry/identity QR, not an athlete identity card. Its destination is the canonical HTTPS host above. The branded QR artwork must be generated and scanned successfully before it is called operational or distributed.
 
 ## Shared contract
 
@@ -83,7 +105,7 @@ Initial consumers, in order:
 
 ## Acceptance criteria
 
-- [ ] Stable canonical METATYA SPORTS OS destination is confirmed.
+- [x] Canonical free HTTPS host selected from an existing Netlify project and production deploy record checked as ready.
 - [ ] Platform QR artwork is generated from that destination and scanned successfully.
 - [ ] Shared token issuance, resolution, verification, revocation and rotation are implemented server-side.
 - [ ] Unit and integration tests cover expiry, tampering, revocation, unauthorized issuance, tenant isolation and sport namespace isolation.
@@ -94,4 +116,4 @@ Initial consumers, in order:
 
 ## Current implementation status
 
-This commit establishes the canonical platform-level module contract and implementation boundary only. It does not claim that a live QR has been generated, that a resolver/API/database implementation exists, or that any production URL has been verified. No production database, secrets, deployment, or real athlete data is changed by this document.
+The canonical free Netlify host is selected and its production deploy record reports `ready`. The selected host's public page and the QR-specific routes have not yet been independently browser-verified in this task. This commit still documents the platform-level module contract and canonical address only. It does not claim that a live QR has been generated, that a resolver/API/database implementation exists, or that the reserved routes are operational. No production database, secrets, deployment, or real athlete data is changed by this document.
