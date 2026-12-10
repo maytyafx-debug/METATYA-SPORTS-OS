@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { coreModules, sportDomains } from "@/lib/sports-os/core-registry";
+import CoreModuleControls from "./module-controls";
 
 type Tenant = { id: string; name: string; slug: string; status: string };
 type Membership = { tenant_id: string; role: string; sports_tenants: Tenant | Tenant[] | null };
@@ -43,6 +44,8 @@ export default async function SportsCorePage() {
       tenant,
       enabledModules: (moduleResult.data ?? []).filter((item) => item.enabled).length,
       configuredModules: moduleResult.data?.length ?? 0,
+      enabledModuleKeys: (moduleResult.data ?? []).filter((item) => item.enabled).map((item) => item.module_key as string),
+      role: activeMemberships.find((item) => item.tenant_id === tenant.id)?.role ?? "",
       moduleError: Boolean(moduleResult.error),
       counts: countTables.map((item, index) => ({
         label: item.label,
@@ -75,6 +78,7 @@ export default async function SportsCorePage() {
               <div className="mt-4 grid grid-cols-2 gap-3">{snapshot.counts.map((item) => <div key={item.label} className="rounded-xl bg-black/20 p-3"><p className="text-xs text-slate-400">{item.label}</p><p className="mt-1 text-xl font-bold">{item.error || item.count === null ? "—" : item.count}</p></div>)}</div>
               <p className="mt-4 text-xs text-slate-400">{snapshot.moduleError ? "وضعیت کنترل ماژول‌ها قابل خواندن نیست." : `ماژول‌های فعال‌شده برای این سازمان: ${snapshot.enabledModules} از ${snapshot.configuredModules} مورد ثبت‌شده`}</p>
               <p className="mt-2 text-[11px] text-amber-200/80">فعال بودن یک کلید ماژول به‌تنهایی اثبات عملیاتی بودن گردش‌کار آن نیست.</p>
+              {!snapshot.moduleError && <CoreModuleControls tenantId={snapshot.tenant.id} modules={coreModules} enabledKeys={snapshot.enabledModuleKeys} canManage={["owner", "admin"].includes(snapshot.role)} />}
             </article>)}</div>
           )}
         </section>
