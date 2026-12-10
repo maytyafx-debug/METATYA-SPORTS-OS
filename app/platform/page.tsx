@@ -32,6 +32,7 @@ export default function SportsPlatformPage() {
         <p className="sp-lead">METATYA SPORT OS فقط یک پنل مدیریت باشگاه نیست؛ پلتفرم مادر برای اداره سازمان‌های ورزشی و ارائه هسته‌های مشترک مدیریتی است. هر رشته ورزشی از ماژول تخصصی خود استفاده می‌کند، بدون آنکه تنظیمات، گزارش‌گیری، امنیت یا پشتیبان‌گیری را دوباره بسازد.</p>
         <div className="sp-actions">
           <Link className="sp-button primary" href="/login">ورود به سامانه مدیریت ورزشی</Link>
+          <Link className="sp-button secondary" href="/core">ورود به کنسول هسته مرکزی</Link>
           <a className="sp-button secondary" href="#cores">مشاهده هسته‌های پلتفرم</a>
         </div>
         <p className="sp-note">این صفحه معرفی معماری و مسیرهای محصول است؛ نمایش هر قابلیت به معنی عملیاتی یا تأیید نهایی بودن آن نیست.</p>
