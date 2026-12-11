@@ -1,0 +1,26 @@
+{
+  "id": "/portal",
+  "name": "هیئت تیراندازی استان ایلام",
+  "short_name": "تیراندازی ایلام",
+  "description": "پورتال رسمی هیئت تیراندازی استان ایلام",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/portal",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#020806",
+  "theme_color": "#00f0a0",
+  "icons": [
+    {
+      "src": "/icons/shooting-app.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
