@@ -59,24 +59,35 @@ begin
     and cmd = 'UPDATE';
 
   if v_select_qual is null
-     or position('active' in lower(v_select_qual)) = 0
-     or position('status' in lower(v_select_qual)) = 0 then
-    raise exception 'SELECT policy must enforce active membership and tenant';
+     or position('membership.status' in lower(v_select_qual)) = 0
+     or position('tenant.status' in lower(v_select_qual)) = 0
+     or position('active' in lower(v_select_qual)) = 0 then
+    raise exception 'SELECT policy must enforce active membership and active tenant status';
   end if;
 
   if v_insert_check is null
      or position('enabled = false' in lower(v_insert_check)) = 0
      or position('updated_by' in lower(v_insert_check)) = 0
-     or position('active' in lower(v_insert_check)) = 0 then
-    raise exception 'INSERT policy is missing disabled-seed, actor, or active-state checks';
+     or position('membership.status' in lower(v_insert_check)) = 0
+     or position('membership.role' in lower(v_insert_check)) = 0
+     or position('tenant.status' in lower(v_insert_check)) = 0
+     or position('owner' in lower(v_insert_check)) = 0
+     or position('admin' in lower(v_insert_check)) = 0 then
+    raise exception 'INSERT policy is missing disabled-seed, actor, active tenant/membership, or owner/admin checks';
   end if;
 
   if v_update_using is null
+     or position('membership.status' in lower(v_update_using)) = 0
+     or position('membership.role' in lower(v_update_using)) = 0
+     or position('tenant.status' in lower(v_update_using)) = 0
      or position('active' in lower(v_update_using)) = 0
      or v_update_check is null
      or position('updated_by' in lower(v_update_check)) = 0
+     or position('membership.status' in lower(v_update_check)) = 0
+     or position('membership.role' in lower(v_update_check)) = 0
+     or position('tenant.status' in lower(v_update_check)) = 0
      or position('active' in lower(v_update_check)) = 0 then
-    raise exception 'UPDATE policy is missing active-state or actor checks';
+    raise exception 'UPDATE policy is missing actor, active tenant/membership, or owner/admin checks';
   end if;
 
   if exists (
