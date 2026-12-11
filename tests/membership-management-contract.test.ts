@@ -29,7 +29,8 @@ test("only active or suspended non-owner memberships can be changed", () => {
 test("database RLS independently restricts membership updates to owners", () => {
   assert.match(migration, /CREATE POLICY sports_tenant_memberships_update_owner/);
   assert.match(migration, /ARRAY\['owner'\]::text\[\]/);
-  assert.doesNotMatch(migration, /sports_tenant_memberships_update_admin/);
+  assert.match(migration, /DROP POLICY IF EXISTS sports_tenant_memberships_update_admin/);
+  assert.doesNotMatch(migration, /CREATE POLICY sports_tenant_memberships_update_admin/);
 });
 
 test("successful role or status updates create immutable audit history", () => {
