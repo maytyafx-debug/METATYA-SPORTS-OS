@@ -8,7 +8,7 @@ const migration = readFileSync(
 );
 
 test("Ilam demo-honor visibility update is tenant- and record-scoped", () => {
-  assert.match(migration, /t\.slug = 'ilam-shooting'/);
+  assert.match(migration, /t\.slug = 'ilam-sports-board'/);
   assert.match(migration, /h\.achievement_year = 2026/);
   assert.match(migration, /h\.title = 'قهرمانی کشور'/);
   assert.match(migration, /h\.competition_name = 'ساری'/);
