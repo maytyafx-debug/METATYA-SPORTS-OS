@@ -418,6 +418,7 @@ export default function DashboardPage() {
             <details className="topbar-menu">
               <summary className="button button-quiet">دسترسی‌های مدیریتی</summary>
               <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
+                {selected?.role === "owner" && <Link href="/admin/memberships" className="button button-quiet">مدیریت اعضا و دسترسی‌ها</Link>}
                 <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
                 <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
                 <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
