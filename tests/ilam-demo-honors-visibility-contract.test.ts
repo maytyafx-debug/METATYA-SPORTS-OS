@@ -18,6 +18,8 @@ test("Ilam demo-honor visibility update is tenant- and record-scoped", () => {
   assert.match(migration, /h\.competition_name = 'اسیا'/);
   assert.match(migration, /h\.sport_type = 'تیراندازی'/);
   assert.match(migration, /h\.achievement_level = 'international'/);
+  assert.match(migration, /lower\(btrim\(coalesce\(h\.description, ''\)\)\) IN \('تست نرم افزار', 'تست نرم‌افزار'\)/);
+  assert.match(migration, /lower\(btrim\(coalesce\(h\.description, ''\)\)\) = 'تست'/);
 });
 
 test("migration only revokes public visibility and never deletes honor records", () => {
