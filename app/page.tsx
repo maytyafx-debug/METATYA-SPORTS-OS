@@ -448,6 +448,7 @@ export default function DashboardPage() {
                   <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className="status-chip status-planned">{detail?.status ?? "در حال آماده‌سازی"}</span></div>
                   <h4>{item.title}</h4>
                   <p>{detail?.description ?? "مدیریت اطلاعات و گردش‌کارهای مرتبط در محدوده دسترسی سازمان."}</p>
+                  {item.id === "communications" && <Link className="button button-primary" href="/communications">ورود به مدیریت اخبار و اطلاعیه‌ها</Link>}
                   <div className="module-roadmap">
                     <strong>مسیر تکمیل ماژول</strong>
                     <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
