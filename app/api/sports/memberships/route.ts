@@ -81,7 +81,7 @@ export async function PATCH(request: NextRequest) {
   if (current.user_id === context.user.id) {
     return NextResponse.json({ error: "برای جلوگیری از قطع دسترسی خودتان، تغییر عضویت حساب فعلی مجاز نیست." }, { status: 409, headers: noStore });
   }
-  if (current.status === "invited" || current.status === "revoked") {
+  if (current.status !== "active" && current.status !== "suspended") {
     return NextResponse.json({ error: "عضویت دعوت‌شده یا لغوشده از این بخش قابل فعال‌سازی نیست." }, { status: 409, headers: noStore });
   }
 
