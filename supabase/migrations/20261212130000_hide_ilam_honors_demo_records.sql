@@ -8,7 +8,7 @@ SET is_public = false,
     updated_at = now()
 FROM public.sports_tenants AS t
 WHERE t.id = h.tenant_id
-  AND t.slug = 'ilam-shooting'
+  AND t.slug = 'ilam-sports-board'
   AND h.achievement_year = 2026
   AND (
     (
