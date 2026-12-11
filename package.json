@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:security": "node --experimental-strip-types --test tests/tenant-permissions.test.ts tests/member-invitation-acceptance-contract.test.ts tests/membership-renewal-review-contract.test.ts tests/competition-catalogue-contract.test.ts tests/training-operations-contract.test.ts tests/team-assignments-contract.test.ts tests/coach-staff-scoped-access.test.ts",
+    "test:security": "node --experimental-strip-types --test tests/tenant-permissions.test.ts tests/membership-management-contract.test.ts tests/member-invitation-acceptance-contract.test.ts tests/membership-renewal-review-contract.test.ts tests/competition-catalogue-contract.test.ts tests/training-operations-contract.test.ts tests/team-assignments-contract.test.ts tests/coach-staff-scoped-access.test.ts",
     "test:volleyball": "node --experimental-strip-types --test tests/volleyball-scoring.test.ts",
     "test:module-registry": "node --experimental-strip-types --test tests/module-registry.test.ts",
     "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:hall-of-fame && npm run test:module-registry && npm run test:sports-datetime",
