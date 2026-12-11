@@ -54,12 +54,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "فقط مالک یا مدیر سازمان مجاز به تغییر وضعیت ماژول است." }, { status: 403 });
   }
 
-  // Seed a missing registry row in the disabled state (the INSERT RLS policy
-  // intentionally forbids creating an enabled module in one step).
+  // Seed a missing registry row in the disabled state and populate the
+  // existing schema's audit column so the INSERT RLS policy can authorize it.
   const { error: seedError } = await supabase
     .from("sports_tenant_modules")
     .upsert(
-      { tenant_id: tenantId, module_key: moduleKey, enabled: false },
+      { tenant_id: tenantId, module_key: moduleKey, enabled: false, updated_by: user.id },
       { onConflict: "tenant_id,module_key", ignoreDuplicates: true },
     );
 
