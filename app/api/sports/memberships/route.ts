@@ -59,6 +59,9 @@ export async function PATCH(request: NextRequest) {
   if (!hasRole && !hasStatus) {
     return NextResponse.json({ error: "تغییری برای ذخیره ارسال نشده است." }, { status: 400, headers: noStore });
   }
+  if (hasRole && hasStatus) {
+    return NextResponse.json({ error: "در هر درخواست فقط یک نوع تغییر مجاز است." }, { status: 400, headers: noStore });
+  }
   if (hasRole && !isManagedRole(input.role)) {
     return NextResponse.json({ error: "نقش انتخاب‌شده مجاز نیست؛ واگذاری مالکیت از این بخش انجام نمی‌شود." }, { status: 400, headers: noStore });
   }
