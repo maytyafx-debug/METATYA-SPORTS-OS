@@ -13,15 +13,23 @@ function managerError(status: number, error: string) {
 }
 
 export async function GET() {
-  const publicTenantId = process.env.SPORTS_PUBLIC_TENANT_ID?.trim();
-  if (!publicTenantId || !UUID.test(publicTenantId)) {
-    return NextResponse.json({ error: "شناسه سازمان عمومی پیکربندی نشده است." }, { status: 503, headers: noStore });
+  const publicTenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+  if (!publicTenantSlug) {
+    return NextResponse.json({ error: "شناسه عمومی سازمان ورزشی پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
     const admin = createSupabaseAdminClient();
+    const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
+      .select("id")
+      .eq("slug", publicTenantSlug)
+      .eq("status", "active")
+      .maybeSingle();
+    if (tenantError || !tenant) {
+      return NextResponse.json({ error: "سازمان عمومی فعال پیدا نشد." }, { status: 503, headers: noStore });
+    }
     const { data, error } = await admin.from("sports_hall_of_fame")
       .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
-      .eq("tenant_id", publicTenantId)
+      .eq("tenant_id", tenant.id)
       .eq("status", "approved")
       .order("achievement_date", { ascending: false })
       .limit(200);
