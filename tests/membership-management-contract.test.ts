@@ -23,6 +23,7 @@ test("owner transfer, self-lockout, and owner-row edits are blocked", () => {
 
 test("only active or suspended non-owner memberships can be changed", () => {
   assert.match(api, /current\.status !== "active" && current\.status !== "suspended"/);
+  assert.match(api, /if \(hasRole && hasStatus\)/);
   assert.match(page, /row\.status === "active" \|\| row\.status === "suspended"/);
 });
 
