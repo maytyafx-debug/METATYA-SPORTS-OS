@@ -19,7 +19,7 @@ testCase("module registry has unique stable keys and feature flags", () => {
 testCase("implemented shared modules are available for activation", () => {
   for (const entry of SPORTS_MODULES) {
     assert.equal(entry.enabledByDefault, false);
-    if (["coaches", "referees", "competitions", "training", "team-assignments", "honors", "facilities", "reports"].includes(entry.key)) {
+    if (["organization", "coaches", "referees", "competitions", "training", "team-assignments", "honors", "facilities", "reports"].includes(entry.key)) {
       assert.equal(entry.lifecycle, "available");
       assert.equal(canActivateSportsModule(entry), true);
     } else {
@@ -27,6 +27,7 @@ testCase("implemented shared modules are available for activation", () => {
       assert.equal(canActivateSportsModule(entry), false);
     }
     if (entry.key === "competitions") assert.equal(entry.routePath, "/admin/competitions");
+    if (entry.key === "organization") assert.equal(entry.routePath, "/admin/organization");
   }
 });
 
