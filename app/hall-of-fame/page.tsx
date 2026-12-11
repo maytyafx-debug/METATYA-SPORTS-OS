@@ -3,8 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "تالار افتخارات | METATYA SPORTS OS",
-  description: "نمایش قهرمانان و افتخارات تأییدشده هیئت ورزشی",
+  title: "تالار افتخارات | هیئت تیراندازی استان ایلام",
+  description: "نمایش قهرمانان و افتخارات تأییدشده هیئت تیراندازی استان ایلام",
 };
 
 type Champion = {
@@ -46,11 +46,11 @@ export default async function HallOfFamePage() {
   return (
     <main className="hall-page" dir="rtl">
       <header className="hall-header">
-        <Link href="/public" className="hall-brand">METATYA <span>SPORTS OS</span></Link>
-        <nav aria-label="ناوبری تالار"><Link href="/public">وب‌سایت عمومی</Link><Link href="/login">ورود مدیران</Link></nav>
+        <Link href="/portal" className="hall-brand">هیئت تیراندازی <span>استان ایلام</span></Link>
+        <nav aria-label="ناوبری تالار"><Link href="/portal">بازگشت به پورتال هیئت</Link><Link href="/login">ورود مدیران</Link></nav>
       </header>
       <section className="hall-hero">
-        <span className="hall-kicker">HALL OF FAME</span>
+        <span className="hall-kicker">ILAM SHOOTING · HALL OF FAME</span>
         <h1>تالار افتخارات</h1>
         <p>روایت قهرمانان و دستاوردهایی که پس از بررسی و تأیید رسمی در ویترین هیئت ثبت شده‌اند.</p>
         <div className="hall-stats" aria-label="شمارنده مدال‌های تأییدشده">
@@ -96,7 +96,7 @@ export default async function HallOfFamePage() {
           </div>
         ) : <p className="hall-recent-empty">افتخار تأییدشده‌ای برای نمایش وجود ندارد.</p>}
       </section>
-      <footer className="hall-footer"><span>METATYA SPORTS OS</span><span>تالار افتخارات رسمی هیئت</span></footer>
+      <footer className="hall-footer"><span>METATYA SPORTS OS</span><span>تالار افتخارات رسمی هیئت تیراندازی استان ایلام</span></footer>
     </main>
   );
 }
