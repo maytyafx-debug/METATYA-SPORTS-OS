@@ -152,7 +152,7 @@ export default function MembershipManagementPage() {
                   </td>
                   <td>{row.status === "active" ? "فعال" : row.status === "suspended" ? "معلق" : row.status === "invited" ? "دعوت‌شده" : row.status}</td>
                   <td>
-                    {row.role !== "owner" && row.status !== "invited" && row.status !== "revoked" ? (
+                    {row.role !== "owner" && (row.status === "active" || row.status === "suspended") ? (
                       <div className="table-actions">
                         <button className="button button-primary" disabled={busyId === row.id || roles[row.id] === row.role} onClick={() => void save(row)}>ذخیره نقش</button>
                         <button className="button button-quiet" disabled={busyId === row.id} onClick={() => void save(row, row.status === "suspended" ? "active" : "suspended")}>{row.status === "suspended" ? "فعال‌سازی" : "تعلیق"}</button>
