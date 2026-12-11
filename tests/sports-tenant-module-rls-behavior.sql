@@ -9,7 +9,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.sports_tenant_memberships(tenant_id,user_id,role,status)
 VALUES ('10000000-0000-4000-8000-000000000001',
-        '10000000-0000-4000-8000-000000000013','member','inactive')
+        '10000000-0000-4000-8000-000000000013','member','left')
 ON CONFLICT DO NOTHING;
 
 -- Owner can seed only disabled modules and can later activate through UPDATE.
