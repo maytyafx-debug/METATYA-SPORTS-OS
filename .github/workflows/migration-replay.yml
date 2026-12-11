@@ -68,6 +68,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_sports_tenant_module_rls_reconciliation.sql
       - name: Verify tenant-module RLS reconciliation catalog
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-reconciliation-assertions.sql
+      - name: Verify tenant-module RLS behavior by role and tenant state
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-behavior.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
