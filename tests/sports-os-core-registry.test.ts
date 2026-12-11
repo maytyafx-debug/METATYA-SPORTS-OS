@@ -29,15 +29,15 @@ test("sport module areas are unique and operational claims remain unverified", (
 test("every sport module area has one complete functional blueprint", () => {
   assert.equal(sportModuleBlueprints.length, sportModuleAreas.length);
   assert.deepEqual(
-    [...sportModuleBlueprints.map((module) => module.id)].sort(),
+    [...sportModuleBlueprints.map((blueprint) => blueprint.id)].sort(),
     [...sportModuleAreas].sort(),
   );
-  assert.equal(new Set(sportModuleBlueprints.map((module) => module.id)).size, sportModuleBlueprints.length);
-  for (const module of sportModuleBlueprints) {
-    assert.ok(module.purpose.trim().length > 20);
-    assert.ok(module.records.length >= 3);
-    assert.ok(module.workflow.length >= 3);
-    assert.ok(module.integrations.length >= 2);
-    assert.ok(module.acceptance.length >= 2);
+  assert.equal(new Set(sportModuleBlueprints.map((blueprint) => blueprint.id)).size, sportModuleBlueprints.length);
+  for (const blueprint of sportModuleBlueprints) {
+    assert.ok(blueprint.purpose.trim().length > 20);
+    assert.ok(blueprint.records.length >= 3);
+    assert.ok(blueprint.workflow.length >= 3);
+    assert.ok(blueprint.integrations.length >= 2);
+    assert.ok(blueprint.acceptance.length >= 2);
   }
 });
