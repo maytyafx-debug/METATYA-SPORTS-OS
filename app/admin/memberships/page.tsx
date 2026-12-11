@@ -140,7 +140,6 @@ export default function MembershipManagementPage() {
             <thead><tr><th>شناسه حساب</th><th>نقش فعلی</th><th>تغییر نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
             <tbody>
               {memberships.map((row) => {
-                const protectedRow = row.role === "owner" || row.user_id === "";
                 return <tr key={row.id}>
                   <td dir="ltr"><code>{row.user_id}</code></td>
                   <td>{roleOptions.find(([value]) => value === row.role)?.[1] ?? row.role}</td>
