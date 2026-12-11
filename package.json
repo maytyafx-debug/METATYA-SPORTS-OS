@@ -36,7 +36,8 @@
     "eslint-config-next": "15.5.29",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.18",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "@netlify/plugin-nextjs": "^5.16.10"
   },
   "overrides": {
     "postcss": "8.5.23"
