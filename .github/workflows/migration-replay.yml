@@ -2,7 +2,7 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-sports-os-central-core-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-sports-os-central-core-v1, fix/tenant-module-rls-reconciliation-v1]
   pull_request:
     branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-sports-os-central-core-v1]
 
@@ -47,6 +47,10 @@ jobs:
             if [[ "$(basename "$file")" == 20261119120000_* ]]; then
               psql -v ON_ERROR_STOP=1 -f tests/migration-replay-pre-security-seed.sql
             fi
+            if [[ "$(basename "$file")" == 20261211210000_* ]]; then
+              echo "Deferring tenant-module reconciliation until production-shape fixture is installed"
+              continue
+            fi
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
@@ -58,6 +62,19 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
       - name: Verify central module registry and tenant isolation
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-modules-assertions.sql
+      - name: Rebuild exact production tenant-module schema in disposable database
+        run: psql -v ON_ERROR_STOP=1 -f tests/tenant-module-production-baseline.sql
+      - name: Apply tenant-module RLS reconciliation to production-shape fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_sports_tenant_module_rls_reconciliation.sql
+      - name: Verify tenant-module RLS reconciliation catalog
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-reconciliation-assertions.sql
+      - name: Verify tenant-module RLS behavior by role and tenant state
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-behavior.sql
+      - name: Verify tenant-module RLS migration is safely repeatable
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211210000_sports_tenant_module_rls_reconciliation.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-reconciliation-assertions.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sports-tenant-module-rls-behavior.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
