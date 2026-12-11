@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { coreModules, sportDomains, sportModuleAreas } from "../lib/sports-os/core-registry.ts";
+import { sportModuleBlueprints } from "../lib/sports-os/module-blueprints.ts";
 
 test("central registry contains exactly fifteen uniquely keyed modules", () => {
   assert.equal(coreModules.length, 15);
@@ -23,4 +24,20 @@ test("sport module areas are unique and operational claims remain unverified", (
   assert.ok(sportModuleAreas.length >= 15);
   assert.equal(new Set(sportModuleAreas).size, sportModuleAreas.length);
   assert.ok(coreModules.every((entry) => entry.verification === "not_verified"));
+});
+
+test("every sport module area has one complete functional blueprint", () => {
+  assert.equal(sportModuleBlueprints.length, sportModuleAreas.length);
+  assert.deepEqual(
+    [...sportModuleBlueprints.map((module) => module.id)].sort(),
+    [...sportModuleAreas].sort(),
+  );
+  assert.equal(new Set(sportModuleBlueprints.map((module) => module.id)).size, sportModuleBlueprints.length);
+  for (const module of sportModuleBlueprints) {
+    assert.ok(module.purpose.trim().length > 20);
+    assert.ok(module.records.length >= 3);
+    assert.ok(module.workflow.length >= 3);
+    assert.ok(module.integrations.length >= 2);
+    assert.ok(module.acceptance.length >= 2);
+  }
 });
