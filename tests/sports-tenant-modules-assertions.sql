@@ -49,8 +49,8 @@ END $$;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000010', false);
 
-INSERT INTO public.sports_tenant_modules (tenant_id, module_key, enabled)
-VALUES ('10000000-0000-4000-8000-000000000001', 'public-portal', false);
+INSERT INTO public.sports_tenant_modules (tenant_id, module_key, enabled, updated_by)
+VALUES ('10000000-0000-4000-8000-000000000001', 'public-portal', false, auth.uid());
 
 UPDATE public.sports_tenant_modules
 SET enabled = true, updated_by = auth.uid()
