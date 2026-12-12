@@ -5,6 +5,7 @@ DECLARE
   v_force boolean;
   v_policy_count integer;
   v_actor_column boolean;
+  v_legacy_actor_column boolean;
 BEGIN
   SELECT relforcerowsecurity INTO v_force
   FROM pg_class WHERE oid = 'public.sports_tenant_modules'::regclass;
@@ -34,6 +35,16 @@ BEGIN
   ) INTO v_actor_column;
   IF NOT v_actor_column THEN
     RAISE EXCEPTION 'tenant module registry must expose updated_by';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'sports_tenant_modules'
+      AND column_name = 'enabled_by'
+  ) INTO v_legacy_actor_column;
+  IF NOT v_legacy_actor_column THEN
+    RAISE EXCEPTION 'tenant module registry must preserve the legacy enabled_by column';
   END IF;
 
   IF has_table_privilege('anon', 'public.sports_tenant_modules', 'SELECT')
