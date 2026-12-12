@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
-import { canCancelEvent, canCreateEvent, canReadEvents, canUpdateEvent } from "@/lib/tenancy/permissions";
+import { canCancelEvent, canCreateEvent, canReadEvents, canUpdateEvent, canPublishEvents } from "@/lib/tenancy/permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EVENT_FIELDS = "id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at";
@@ -57,6 +57,24 @@ export async function PATCH(req: NextRequest) {
   }
   if (body.status === "cancelled" && !canCancelEvent(context.role)) {
     return NextResponse.json({ error: "اجازه لغو رویداد را ندارید." }, { status: 403 });
+  }
+
+  if (body.action === "publish" || body.action === "unpublish") {
+    if (!canPublishEvents(context.role)) return NextResponse.json({ error: "انتشار عمومی فقط برای مالک یا مدیر سازمان مجاز است." }, { status: 403 });
+    if (!validReason(body.change_reason)) return NextResponse.json({ error: "دلیل انتشار یا لغو انتشار (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
+    const { data: existing, error: lookupError } = await context.supabase.from("sports_events")
+      .select("id,status").eq("id", body.id).eq("tenant_id", context.tenantId).maybeSingle();
+    if (lookupError) return NextResponse.json({ error: "بررسی رویداد ممکن نشد." }, { status: 500 });
+    if (!existing) return NextResponse.json({ error: "رویداد پیدا نشد." }, { status: 404 });
+    if (body.action === "publish" && existing.status === "cancelled") return NextResponse.json({ error: "رویداد لغوشده قابل انتشار نیست." }, { status: 409 });
+    const publishing = body.action === "publish";
+    const { data, error } = await context.supabase.from("sports_events").update({
+      is_public: publishing, published_at: publishing ? new Date().toISOString() : null,
+      published_by: publishing ? context.user.id : null, change_reason: body.change_reason.trim(),
+    }).eq("id", body.id).eq("tenant_id", context.tenantId).select(EVENT_FIELDS).maybeSingle();
+    if (error) return NextResponse.json({ error: "تغییر وضعیت انتشار رویداد ناموفق بود؛ migration انتشار باید در محیط اعمال شده باشد." }, { status: 400 });
+    if (!data) return NextResponse.json({ error: "رویداد پیدا نشد." }, { status: 404 });
+    return NextResponse.json({ event: data }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   const updates: Record<string, unknown> = { change_reason: body.change_reason.trim() };
