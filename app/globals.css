@@ -455,3 +455,28 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .button{min-height:46px}
   .public-nav{max-width:100%;overflow:visible}
 }
+
+
+/* Ilam football public portal */
+.football-public-portal{--football-accent:#7ee5a8;--football-line:rgba(126,229,168,.2)}
+.football-public-header .public-brand-mark,.football-brand-mark{background:linear-gradient(145deg,#b8f5cd,#45b77b);color:#082317}
+.football-public-hero{background:radial-gradient(ellipse at 18% 55%,#164b31 0%,transparent 44%),linear-gradient(115deg,#08140f,#10251a 58%,#07120e)}
+.football-public-hero .public-hero-copy h1{max-width:680px}
+.football-public-hero .public-eyebrow,.football-public-portal .public-section-heading .public-eyebrow{color:var(--football-accent)}
+.football-hero-visual{position:relative;isolation:isolate;overflow:hidden;min-height:370px;border:1px solid rgba(151,235,180,.25);border-radius:24px;background:radial-gradient(ellipse at 50% 50%,#1b6840 0%,#10432b 46%,#0a2418 100%);box-shadow:0 28px 80px #0005}
+.football-field-lines{position:absolute;inset:22px;border:2px solid rgba(215,255,226,.32);border-radius:8px;transform:perspective(700px) rotateX(7deg)}
+.football-center-line{position:absolute;top:0;bottom:0;left:50%;border-left:2px solid rgba(215,255,226,.32)}
+.football-center-circle{position:absolute;left:50%;top:50%;width:112px;height:112px;border:2px solid rgba(215,255,226,.32);border-radius:50%;transform:translate(-50%,-50%)}
+.football-goal{position:absolute;left:50%;width:42%;height:13%;border:2px solid rgba(215,255,226,.25);transform:translateX(-50%)}
+.football-goal-top{top:-2px;border-top:0;border-radius:0 0 45% 45%}
+.football-goal-bottom{bottom:-2px;border-bottom:0;border-radius:45% 45% 0 0}
+.football-hero-ball{position:absolute;z-index:2;left:50%;top:48%;font-size:clamp(72px,10vw,118px);line-height:1;filter:drop-shadow(0 20px 20px #001b0d99);transform:translate(-50%,-50%) rotate(-12deg)}
+.football-visual-caption{position:absolute;z-index:3;inset-inline:25px;bottom:22px;display:flex;align-items:end;justify-content:space-between;gap:12px}
+.football-visual-caption strong{font-size:12px;letter-spacing:.14em;color:#d9ffe5}
+.football-visual-caption small{font-size:9px;letter-spacing:.1em;color:#a8d7b8}
+.football-service-card{border-color:rgba(126,229,168,.16)}
+.football-service-card>span{color:var(--football-accent)}
+.football-registration{border-color:rgba(126,229,168,.22)}
+.football-public-footer .football-brand-mark{font-size:18px}
+@media(max-width:800px){.football-hero-visual{min-height:270px}.football-center-circle{width:82px;height:82px}.football-field-lines{inset:16px}.football-visual-caption{inset-inline:16px;bottom:14px}}
+@media(prefers-reduced-motion:reduce){.football-public-portal *{scroll-behavior:auto!important;transition-duration:.01ms!important}}

@@ -14,6 +14,7 @@ type Member = {
   id: string;
   full_name: string;
   sport_type: string | null;
+  sport_catalogue_id: string | null;
   membership_number: string | null;
   category: string | null;
   status: string;
@@ -22,6 +23,7 @@ type SportEvent = {
   id: string;
   title: string;
   sport_type: string | null;
+  sport_catalogue_id: string | null;
   event_date: string;
   location: string | null;
   status: string;
@@ -32,12 +34,14 @@ type ApiPayload = {
   events?: SportEvent[];
   member?: Member;
   event?: SportEvent;
+  catalogue?: { id: string; code: string; name_fa: string; kind: string }[];
 };
 
 export default function FootballDashboardPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [tenantId, setTenantId] = useState("");
+  const [footballSportId, setFootballSportId] = useState("");
   const [availableMemberships, setAvailableMemberships] = useState<Membership[]>([]);
   const [tenantName, setTenantName] = useState("سازمان فعال");
   const [role, setRole] = useState("");
@@ -75,9 +79,13 @@ export default function FootballDashboardPage() {
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
     ]);
-    setMembers((membersPayload.members ?? []).filter((member) => member.sport_type === "فوتبال"));
-    setMatches((eventsPayload.events ?? []).filter((event) => event.sport_type === "فوتبال"));
-  }, [apiFetch]);
+    setMembers((membersPayload.members ?? []).filter((member) =>
+      member.sport_catalogue_id === footballSportId || (!member.sport_catalogue_id && member.sport_type === "فوتبال"),
+    ));
+    setMatches((eventsPayload.events ?? []).filter((event) =>
+      event.sport_catalogue_id === footballSportId || (!event.sport_catalogue_id && event.sport_type === "فوتبال"),
+    ));
+  }, [apiFetch, footballSportId]);
 
   useEffect(() => {
     let active = true;
@@ -118,6 +126,21 @@ export default function FootballDashboardPage() {
   }, [router]);
 
   useEffect(() => {
+    if (!tenantId) {
+      setFootballSportId("");
+      return;
+    }
+    let active = true;
+    void apiFetch("/api/sports/catalogue").then((payload) => {
+      const football = payload.catalogue?.find((item) => item.code === "football" && item.kind === "sport");
+      if (active) setFootballSportId(football?.id ?? "");
+    }).catch((error) => {
+      if (active) setMessage(error instanceof Error ? error.message : "دریافت فهرست مرجع رشته‌ها ناموفق بود.");
+    });
+    return () => { active = false; };
+  }, [tenantId, apiFetch]);
+
+  useEffect(() => {
     if (!tenantId) return;
     let active = true;
     void loadData().catch((error) => {
@@ -136,6 +159,7 @@ export default function FootballDashboardPage() {
         body: JSON.stringify({
           full_name: playerName.trim(),
           sport_type: "فوتبال",
+          sport_catalogue_id: footballSportId || null,
           membership_number: membershipNumber.trim() || null,
           category: ageCategory.trim() || null,
         }),
@@ -171,6 +195,7 @@ export default function FootballDashboardPage() {
         body: JSON.stringify({
           title: `${homeTeam.trim()} - ${awayTeam.trim()}`,
           sport_type: "فوتبال",
+          sport_catalogue_id: footballSportId || null,
           event_date: parsedDate.toISOString(),
           location: venue.trim() || null,
         }),
@@ -205,6 +230,8 @@ export default function FootballDashboardPage() {
             <small>ماژول فوتبال در سامانه یکپارچه مدیریت ورزشی استان ایلام</small>
           </div>
           <div className="topbar-inner">
+            <Link className="btn secondary" href="/admin/competitions">مدیریت مسابقات و ثبت‌نام</Link>
+            <Link className="btn secondary" href="/team-assignments">تیم‌ها و مسئولیت‌ها</Link>
             <Link className="btn secondary" href="/admin">هسته مدیریت</Link>
             <button className="btn secondary" onClick={signOut}>خروج</button>
           </div>
@@ -238,6 +265,7 @@ export default function FootballDashboardPage() {
             <div className="stat"><span className="muted">مسابقات برنامه‌ریزی‌شده</span><strong>{matches.length}</strong></div>
           </section>
 
+          {["owner", "admin"].includes(role) && <>
           <section className="panel">
             <h2 className="section-title">ثبت بازیکن</h2>
             <form className="form-grid" onSubmit={submitPlayer}>
@@ -281,6 +309,7 @@ export default function FootballDashboardPage() {
             <p className="muted">در نسخه پایه، مسابقه در هسته مشترک رویدادها با عنوان «میزبان - میهمان» ذخیره می‌شود.</p>
           </section>
 
+          </>}
           <section className="panel">
             <h2 className="section-title">فهرست بازیکنان</h2>
             {members.length === 0 ? <p className="muted">هنوز بازیکنی ثبت نشده است.</p> : (

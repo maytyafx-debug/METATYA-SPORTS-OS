@@ -23,7 +23,7 @@ const initialState: FormState = {
 
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
-export default function RegistrationForm() {
+export default function RegistrationForm({ fixedSportCode }: { fixedSportCode?: string }) {
   const [form, setForm] = useState<FormState>(initialState);
   const [sports, setSports] = useState<SportOption[]>([]);
   const [catalogueMessage, setCatalogueMessage] = useState("");
@@ -37,11 +37,22 @@ export default function RegistrationForm() {
       .then(async response => {
         const payload = await response.json() as { catalogue?: SportOption[]; error?: string };
         if (!response.ok) throw new Error(payload.error || "دریافت فهرست رشته‌ها ناموفق بود.");
-        if (active) setSports(payload.catalogue ?? []);
+        if (active) {
+          const catalogue = payload.catalogue ?? [];
+          setSports(catalogue);
+          if (fixedSportCode) {
+            const fixed = catalogue.find((item) => item.code === fixedSportCode);
+            if (fixed) {
+              setForm((current) => ({ ...current, sportCatalogueId: fixed.id, sportType: fixed.name_fa }));
+            } else {
+              setCatalogueMessage("رشته فوتبال در فهرست مرجع فعال نیست؛ ثبت درخواست تا فعال‌شدن رشته ممکن نیست.");
+            }
+          }
+        }
       })
       .catch(error => { if (active) setCatalogueMessage(error instanceof Error ? error.message : "فهرست رشته‌ها در دسترس نیست."); });
     return () => { active = false; };
-  }, []);
+  }, [fixedSportCode]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -60,7 +71,7 @@ export default function RegistrationForm() {
       });
       const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(payload.error || "ارسال درخواست انجام نشد.");
-      setForm(initialState);
+      setForm(fixedSportCode ? { ...initialState, sportCatalogueId: form.sportCatalogueId, sportType: form.sportType } : initialState);
       setSuccess(true);
       setMessage(payload.message || "درخواست شما ثبت شد و پس از بررسی پیگیری می‌شود.");
     } catch (error) {
@@ -75,7 +86,7 @@ export default function RegistrationForm() {
       <div className="public-form-title"><strong>فرم درخواست</strong><span>فیلدهای ستاره‌دار الزامی هستند</span></div>
       <label>نام و نام خانوادگی متقاضی *<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => update("fullName", e.target.value)} autoComplete="name" /></label>
       <div className="public-form-two">
-        <label>رشته ورزشی *<select value={form.sportCatalogueId} onChange={(e) => {
+        <label>رشته ورزشی *<select disabled={Boolean(fixedSportCode)} value={form.sportCatalogueId} onChange={(e) => {
           const id = e.target.value;
           const selected = sports.find(item => item.id === id);
           update("sportCatalogueId", id);
