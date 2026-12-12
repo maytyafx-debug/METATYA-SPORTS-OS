@@ -37,6 +37,8 @@ test("owner and admin can manage tenant operational records within policy", () =
     assert.equal(canArchiveMember(role), true);
     assert.equal(canUpdateEvent(role), true);
     assert.equal(canCancelEvent(role), true);
+    assert.equal(permissionCapabilities.canPublishEvents(role), true);
+    assert.equal(permissionCapabilities.canPublishResults(role), true);
     assert.equal(canUpdateResult(role), true);
     assert.equal(canManageMemberships(role), true);
   }
@@ -112,4 +114,15 @@ test("unknown or malformed roles are denied by default", () => {
   assert.equal(canReadMembers("superuser"), false);
   assert.equal(canCreateResult(""), false);
   assert.equal(canManageMemberships("OWNER"), false);
+});
+
+test("only tenant owners and admins can publish public events and results", () => {
+  for (const role of ["owner", "admin"]) {
+    assert.equal(permissionCapabilities.canPublishEvents(role), true);
+    assert.equal(permissionCapabilities.canPublishResults(role), true);
+  }
+  for (const role of ["staff", "coach", "referee", "member", "unknown", ""]) {
+    assert.equal(permissionCapabilities.canPublishEvents(role), false);
+    assert.equal(permissionCapabilities.canPublishResults(role), false);
+  }
 });
