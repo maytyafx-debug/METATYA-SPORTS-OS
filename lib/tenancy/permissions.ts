@@ -11,8 +11,8 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
   admin: [
     "members:read", "members:create", "members:update", "members:archive",
     "personnel:read", "personnel:create", "personnel:update", "personnel:archive",
-    "events:read", "events:create", "events:update", "events:cancel",
-    "results:read", "results:create", "results:update",
+    "events:read", "events:create", "events:update", "events:cancel", "events:publish",
+    "results:read", "results:create", "results:update", "results:publish",
     "memberships:manage",
   ],
   referee: ["members:read", "events:read", "results:read", "results:create"],
