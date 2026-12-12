@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   try {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("sports_hall_of_fame")
-      .select("id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
+      .select("id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,consent_status,minor_subject,guardian_consent_confirmed,created_at")
       .eq("tenant_id", context.tenantId)
       .order("created_at", { ascending: false })
       .limit(200);
