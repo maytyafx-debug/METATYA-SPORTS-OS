@@ -133,7 +133,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.sports_tenant_memberships m
@@ -144,7 +144,7 @@ AS $
       AND t.status = 'active'
       AND (p_allowed_roles IS NULL OR m.role = ANY(p_allowed_roles))
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION private.has_active_tenant_role(uuid,text[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.has_active_tenant_role(uuid,text[]) TO authenticated;
 
