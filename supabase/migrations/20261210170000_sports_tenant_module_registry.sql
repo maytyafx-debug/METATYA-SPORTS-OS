@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.sports_tenant_modules (
     'sports-directory'
   )),
   enabled boolean NOT NULL DEFAULT false,
-  updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  enabled_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, module_key)
@@ -63,7 +63,6 @@ ON public.sports_tenant_modules
 FOR INSERT TO authenticated
 WITH CHECK (
   enabled = false
-  AND updated_by = (SELECT auth.uid())
   AND EXISTS (
     SELECT 1
     FROM public.sports_tenant_memberships AS membership
@@ -95,8 +94,7 @@ USING (
   )
 )
 WITH CHECK (
-  updated_by = (SELECT auth.uid())
-  AND EXISTS (
+  EXISTS (
     SELECT 1
     FROM public.sports_tenant_memberships AS membership
     JOIN public.sports_tenants AS tenant
