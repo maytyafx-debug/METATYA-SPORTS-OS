@@ -67,7 +67,7 @@ CREATE OR REPLACE FUNCTION public.set_sports_announcement_publication(
 RETURNS TABLE (id uuid, is_public boolean, published_at timestamptz)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, private
 AS $
 BEGIN
   IF auth.uid() IS NULL THEN
