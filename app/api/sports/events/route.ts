@@ -67,6 +67,12 @@ export async function PATCH(req: NextRequest) {
     if (lookupError) return NextResponse.json({ error: "بررسی رویداد ممکن نشد." }, { status: 500 });
     if (!existing) return NextResponse.json({ error: "رویداد پیدا نشد." }, { status: 404 });
     if (body.action === "publish" && existing.status === "cancelled") return NextResponse.json({ error: "رویداد لغوشده قابل انتشار نیست." }, { status: 409 });
+    if (body.action === "unpublish") {
+      const { data: publicResults, error: resultsError } = await context.supabase.from("sports_results")
+        .select("id").eq("event_id", body.id).eq("tenant_id", context.tenantId).eq("is_public", true).limit(1);
+      if (resultsError) return NextResponse.json({ error: "بررسی نتایج منتشرشده مسابقه ممکن نشد." }, { status: 500 });
+      if (publicResults?.length) return NextResponse.json({ error: "ابتدا انتشار نتایج عمومی این مسابقه را لغو کنید؛ سپس مسابقه را از پورتال خارج کنید." }, { status: 409 });
+    }
     const publishing = body.action === "publish";
     const { data, error } = await context.supabase.from("sports_events").update({
       is_public: publishing, published_at: publishing ? new Date().toISOString() : null,
