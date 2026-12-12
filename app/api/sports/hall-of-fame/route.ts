@@ -27,9 +27,11 @@ export async function GET() {
       return NextResponse.json({ error: "سازمان عمومی فعال پیدا نشد." }, { status: 503, headers: noStore });
     }
     const { data, error } = await admin.from("sports_hall_of_fame")
-      .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
+      .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,consent_status,minor_subject,guardian_consent_confirmed,created_at")
       .eq("tenant_id", tenant.id)
       .eq("status", "approved")
+      .eq("consent_status", "approved")
+      .or("minor_subject.eq.false,guardian_consent_confirmed.eq.true")
       .order("achievement_date", { ascending: false })
       .limit(200);
     if (error) {
@@ -86,6 +88,9 @@ export async function POST(request: NextRequest) {
   const achievementDate = typeof input.achievement_date === "string" ? input.achievement_date : "";
   const medalType = input.medal_type == null || input.medal_type === "" ? null : String(input.medal_type);
   const imagePath = input.image_url == null || input.image_url === "" ? null : String(input.image_url);
+  const minorSubject = input.minor_subject === true;
+  const guardianConsentConfirmed = input.guardian_consent_confirmed === true;
+  const consentConfirmed = input.consent_confirmed === true;
   const documentPath = input.document_url == null || input.document_url === "" ? null : String(input.document_url);
   const pathAllowed = (path: string | null) => path === null || path.startsWith(context.tenantId + "/hall-of-fame/");
 
@@ -96,6 +101,7 @@ export async function POST(request: NextRequest) {
       !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) ||
       Number.isNaN(Date.parse(achievementDate)) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
+      (minorSubject && !guardianConsentConfirmed) ||
       !pathAllowed(imagePath) || !pathAllowed(documentPath)) {
     return managerError(400, "اطلاعات قهرمان یا مسیر فایل معتبر نیست.");
   }
@@ -112,6 +118,9 @@ export async function POST(request: NextRequest) {
       medal_type: medalType,
       achievement_date: achievementDate,
       document_url: documentPath,
+      consent_status: consentConfirmed ? "approved" : "pending",
+      minor_subject: minorSubject,
+      guardian_consent_confirmed: guardianConsentConfirmed,
       status: "pending",
       created_by: context.user.id,
     }).select("id,athlete_name,display_title,status,created_at").single();
