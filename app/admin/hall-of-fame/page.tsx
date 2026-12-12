@@ -10,6 +10,7 @@ type Champion = {
   id: string; athlete_name: string; display_title: string; discipline_name: string;
   image_url: string | null; biography: string | null; status: "pending" | "approved";
   medal_type: "gold" | "silver" | "bronze" | null; achievement_date: string;
+  consent_status: "pending" | "approved" | "revoked"; minor_subject: boolean; guardian_consent_confirmed: boolean;
 };
 const medalLabels = { gold: "طلا", silver: "نقره", bronze: "برنز" };
 
@@ -26,6 +27,9 @@ export default function HallOfFameAdminPage() {
   const [biography, setBiography] = useState("");
   const [imagePath, setImagePath] = useState("");
   const [documentPath, setDocumentPath] = useState("");
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
+  const [minorSubject, setMinorSubject] = useState(false);
+  const [guardianConsentConfirmed, setGuardianConsentConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -90,12 +94,15 @@ export default function HallOfFameAdminPage() {
           athlete_name: athleteName, display_title: displayTitle, discipline_name: disciplineName,
           achievement_date: achievementDate, medal_type: medalType || null,
           biography: biography || null, image_url: imagePath || null, document_url: documentPath || null,
+          consent_confirmed: consentConfirmed, minor_subject: minorSubject,
+          guardian_consent_confirmed: guardianConsentConfirmed,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت افتخار ناموفق بود.");
       setAthleteName(""); setDisplayTitle(""); setDisciplineName(""); setAchievementDate("");
       setMedalType(""); setBiography(""); setImagePath(""); setDocumentPath("");
+      setConsentConfirmed(false); setMinorSubject(false); setGuardianConsentConfirmed(false);
       await load(tenantId);
       setMessage("افتخار ثبت شد و تا زمان تأیید مدیر در سایت عمومی نمایش داده نمی‌شود.");
     } catch (error) {
@@ -140,21 +147,24 @@ export default function HallOfFameAdminPage() {
         catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری تصویر ناموفق بود."); }
         finally { event.target.value = ""; }
       }} /></label>
+      <label className="field-checkbox"><input type="checkbox" checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} /> رضایت معتبر برای انتشار عمومی این پرونده دریافت و بررسی شده است.</label>
+      <label className="field-checkbox"><input type="checkbox" checked={minorSubject} onChange={(event) => { setMinorSubject(event.target.checked); if (!event.target.checked) setGuardianConsentConfirmed(false); }} /> صاحب پرونده زیر ۱۸ سال است.</label>
+      {minorSubject && <label className="field-checkbox"><input type="checkbox" checked={guardianConsentConfirmed} onChange={(event) => setGuardianConsentConfirmed(event.target.checked)} /> رضایت ولی/سرپرست قانونی برای انتشار عمومی دریافت و بررسی شده است.</label>}
       <label>مدرک یا گواهی (PDF یا تصویر)<input type="file" accept="application/pdf,image/jpeg,image/png" onChange={async (event) => {
         const file = event.target.files?.[0]; if (!file || !tenantId) return;
         try { setDocumentPath(await upload(file, "document")); setMessage("مدرک بارگذاری شد."); }
         catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری مدرک ناموفق بود."); }
         finally { event.target.value = ""; }
       }} /></label>
-      <button type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ذخیره در انتظار تأیید"}</button>
-      <small>هیچ پرونده‌ای پیش از تأیید مدیر در سایت عمومی نمایش داده نمی‌شود. مدارک در پاسخ عمومی API ارائه نمی‌شوند.</small>
+      <button type="submit" disabled={busy || (minorSubject && !guardianConsentConfirmed)}>{busy ? "در حال ثبت…" : "ذخیره در انتظار تأیید"}</button>
+      <small>تأیید مدیر به‌تنهایی کافی نیست: رضایت انتشار باید ثبت شده باشد و برای افراد زیر ۱۸ سال رضایت ولی/سرپرست نیز الزامی است. مدارک در پاسخ عمومی API ارائه نمی‌شوند.</small>
     </form>}
     <section className="admin-inquiry-section">
       <h2>پرونده‌های ثبت‌شده</h2>
       {!tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : rows.length === 0 ? <p>هنوز پرونده‌ای ثبت نشده است یا جدول طراحی‌شده هنوز در دیتابیس فعال نشده است.</p> : rows.map((row) => (
         <article className="admin-inquiry-card" key={row.id}>
-          <div className="admin-honor-summary">{row.image_url && <span className="hall-admin-thumb">●</span>}<div><strong>{row.athlete_name} — {row.display_title}</strong><p>{row.discipline_name} · {row.medal_type ? medalLabels[row.medal_type] : "بدون مدال"} · {new Date(row.achievement_date + "T12:00:00").toLocaleDateString("fa-IR")}</p><small>{row.status === "approved" ? "تأییدشده و قابل نمایش عمومی" : "در انتظار تأیید"}</small></div></div>
-          <div className="admin-honor-actions"><button type="button" disabled={busy || row.status === "approved"} onClick={() => void setStatus(row.id, "approved")}>تأیید و انتشار</button><button type="button" disabled={busy || row.status === "pending"} onClick={() => void setStatus(row.id, "pending")}>بازگشت به انتظار</button></div>
+          <div className="admin-honor-summary">{row.image_url && <span className="hall-admin-thumb">●</span>}<div><strong>{row.athlete_name} — {row.display_title}</strong><p>{row.discipline_name} · {row.medal_type ? medalLabels[row.medal_type] : "بدون مدال"} · {new Date(row.achievement_date + "T12:00:00").toLocaleDateString("fa-IR")}</p><small>{row.status === "approved" ? "تأییدشده و قابل نمایش عمومی" : "در انتظار تأیید"} · رضایت: {row.consent_status === "approved" ? "تأییدشده" : "ثبت‌نشده"}{row.minor_subject ? ` · رضایت ولی: ${row.guardian_consent_confirmed ? "تأییدشده" : "ثبت‌نشده"}` : ""}</small></div></div>
+          <div className="admin-honor-actions"><button type="button" disabled={busy || row.status === "approved" || row.consent_status !== "approved" || (row.minor_subject && !row.guardian_consent_confirmed)} onClick={() => void setStatus(row.id, "approved")}>تأیید و انتشار</button><button type="button" disabled={busy || row.status === "pending"} onClick={() => void setStatus(row.id, "pending")}>بازگشت به انتظار</button></div>
         </article>
       ))}
     </section>
