@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canCreateResult, canReadResults, canUpdateResult, canVoidResult } from "@/lib/tenancy/permissions";
+import { canCreateResult, canReadResults, canUpdateResult, canVoidResult, canPublishResults } from "@/lib/tenancy/permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RESULT_FIELDS = "id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status";
@@ -69,6 +69,32 @@ export async function PATCH(req: NextRequest) {
   if (lookupError) return NextResponse.json({ error: "بررسی نتیجه ممکن نشد." }, { status: 500 });
   if (!existing) return NextResponse.json({ error: "نتیجه پیدا نشد." }, { status: 404 });
   if (existing.status === "voided") return NextResponse.json({ error: "این نتیجه قبلاً باطل شده است؛ سابقه آن حفظ می‌شود." }, { status: 409 });
+
+  if (body.action === "publish" || body.action === "unpublish") {
+    if (!canPublishResults(context.role)) return NextResponse.json({ error: "انتشار عمومی نتیجه فقط برای مالک یا مدیر سازمان مجاز است." }, { status: 403 });
+    if (!validReason(body.change_reason)) return NextResponse.json({ error: "دلیل انتشار یا لغو انتشار (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
+    const { data: existing, error: lookupError } = await context.supabase.from("sports_results")
+      .select("id,event_id,status").eq("id", body.id).eq("tenant_id", context.tenantId).maybeSingle();
+    if (lookupError) return NextResponse.json({ error: "بررسی نتیجه ممکن نشد." }, { status: 500 });
+    if (!existing) return NextResponse.json({ error: "نتیجه پیدا نشد." }, { status: 404 });
+    if (body.action === "publish") {
+      if (existing.status === "voided") return NextResponse.json({ error: "نتیجه باطل‌شده قابل انتشار نیست." }, { status: 409 });
+      const { data: parentEvent, error: eventError } = await context.supabase.from("sports_events")
+        .select("status,is_public").eq("id", existing.event_id).eq("tenant_id", context.tenantId).maybeSingle();
+      if (eventError) return NextResponse.json({ error: "بررسی وضعیت مسابقه ممکن نشد." }, { status: 500 });
+      if (!parentEvent || parentEvent.status !== "completed" || !parentEvent.is_public) {
+        return NextResponse.json({ error: "ابتدا مسابقه باید پایان‌یافته و منتشرشده باشد؛ سپس نتیجه قابل انتشار است." }, { status: 409 });
+      }
+    }
+    const publishing = body.action === "publish";
+    const { data, error } = await context.supabase.from("sports_results").update({
+      is_public: publishing, published_at: publishing ? new Date().toISOString() : null,
+      published_by: publishing ? context.user.id : null, change_reason: body.change_reason.trim(),
+    }).eq("id", body.id).eq("tenant_id", context.tenantId).select(RESULT_FIELDS).maybeSingle();
+    if (error) return NextResponse.json({ error: "تغییر وضعیت انتشار نتیجه ناموفق بود؛ migration انتشار باید در محیط اعمال شده باشد." }, { status: 400 });
+    if (!data) return NextResponse.json({ error: "نتیجه پیدا نشد." }, { status: 404 });
+    return NextResponse.json({ result: data }, { headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const updates: Record<string, unknown> = { change_reason: body.change_reason.trim() };
   if (body.member_id !== undefined) {
