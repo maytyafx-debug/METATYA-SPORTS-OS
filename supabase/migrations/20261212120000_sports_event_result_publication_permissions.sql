@@ -5,7 +5,7 @@ BEGIN;
 GRANT UPDATE (is_public, published_at, published_by)
   ON TABLE public.sports_events TO authenticated;
 
-GRANT UPDATE (published_at, published_by)
+GRANT UPDATE (is_public, published_at, published_by)
   ON TABLE public.sports_results TO authenticated;
 
 COMMIT;
