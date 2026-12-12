@@ -21,6 +21,9 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
+// ارسال فرم تا تکمیل DPA و بررسی مقصد داده غیرفعال است.
+const SUBMISSION_ENABLED = false;
+
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
 export default function RegistrationForm() {
@@ -49,6 +52,7 @@ export default function RegistrationForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!SUBMISSION_ENABLED) return;
     setBusy(true);
     setMessage("");
     setSuccess(false);
@@ -95,7 +99,8 @@ export default function RegistrationForm() {
       </>}
       <label className="public-check"><input required type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} /><span>با استفاده از اطلاعات تماس برای پیگیری همین درخواست موافقم.</span></label>
       <label className="public-honeypot" aria-hidden="true">وب‌سایت<input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => update("website", e.target.value)} /></label>
-      <button className="public-primary-action public-submit" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال درخواست"}</button>
+      {!SUBMISSION_ENABLED && <p className="public-form-message" role="status">ارسال درخواست فعلاً فعال نیست و پس از تکمیل بررسی‌های حفاظت داده فعال می‌شود.</p>}
+      <button className="public-primary-action public-submit" disabled={busy || !SUBMISSION_ENABLED}>{busy ? "در حال ارسال…" : "ارسال درخواست"}</button>
       {message && <p className={success ? "public-form-message success" : "public-form-message"} role="status">{message}</p>}
       <small className="public-form-privacy">اطلاعات تماس و جزئیات درخواست در صفحات عمومی نمایش داده نمی‌شود.</small>
     </form>
