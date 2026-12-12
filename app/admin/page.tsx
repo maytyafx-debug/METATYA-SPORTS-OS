@@ -28,6 +28,8 @@ type SportEvent = {
   event_date: string;
   location: string | null;
   status: string;
+  is_public?: boolean;
+  published_at?: string | null;
 };
 type SportResult = {
   id: string;
@@ -38,6 +40,8 @@ type SportResult = {
   notes: string | null;
   created_at: string;
   status?: string;
+  is_public?: boolean;
+  published_at?: string | null;
 };
 type Payload = {
   error?: string;
@@ -361,6 +365,18 @@ export default function DashboardPage() {
     document.getElementById("events-calendar")?.scrollIntoView({ behavior: "smooth" });
   }
 
+  async function publishEvent(item: SportEvent) {
+    const publishing = !item.is_public;
+    const reason = askChangeReason(publishing ? "انتشار عمومی رویداد" : "لغو انتشار رویداد");
+    if (!reason) return;
+    setBusy(true); setMessage("");
+    try {
+      await patch("/api/sports/events", { id: item.id, action: publishing ? "publish" : "unpublish", change_reason: reason });
+      await loadData(); setMessage(publishing ? "رویداد در پورتال عمومی منتشر شد." : "انتشار عمومی رویداد لغو شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "تغییر انتشار رویداد ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
   async function cancelEvent(item: SportEvent) {
     if (!window.confirm("رویداد حذف فیزیکی نمی‌شود؛ وضعیت آن لغو و از سایت عمومی خارج می‌شود. ادامه می‌دهید؟")) return;
     const reason = askChangeReason("لغو رویداد"); if (!reason) return;
@@ -376,6 +392,18 @@ export default function DashboardPage() {
     setEditingResultId(item.id); setResultChangeReason(""); setResultMember(item.member_id); setResultEvent(item.event_id);
     setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank));
     setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function publishResult(item: SportResult) {
+    const publishing = !item.is_public;
+    const reason = askChangeReason(publishing ? "انتشار عمومی نتیجه" : "لغو انتشار نتیجه");
+    if (!reason) return;
+    setBusy(true); setMessage("");
+    try {
+      await patch("/api/sports/results", { id: item.id, action: publishing ? "publish" : "unpublish", change_reason: reason });
+      await loadData(); setMessage(publishing ? "نتیجه در پورتال عمومی منتشر شد." : "انتشار عمومی نتیجه لغو شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "تغییر انتشار نتیجه ناموفق بود."); }
+    finally { setBusy(false); }
   }
 
   async function voidResult(item: SportResult) {
@@ -539,7 +567,7 @@ export default function DashboardPage() {
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره ویرایش" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={resetEventForm}>انصراف</button>}</div>
                 </form>}
                 <div className="record-list">
-                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"} · {{ scheduled: "برنامه‌ریزی‌شده", ongoing: "در حال اجرا", completed: "پایان‌یافته", cancelled: "لغوشده" }[item.status] ?? item.status}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time><div className="record-actions">{canEditEvents && <button type="button" className="button button-quiet" onClick={() => editEvent(item)}>ویرایش</button>}{canManage && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void cancelEvent(item)}>حذف / لغو</button>}</div></article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"} · {item.is_public ? "منتشرشده" : "پیش‌نویس"} · {{ scheduled: "برنامه‌ریزی‌شده", ongoing: "در حال اجرا", completed: "پایان‌یافته", cancelled: "لغوشده" }[item.status] ?? item.status}</small></div><time>{new Date(item.event_date).toLocaleDateString("fa-IR")}</time><div className="record-actions">{canEditEvents && <button type="button" className="button button-quiet" onClick={() => editEvent(item)}>ویرایش</button>}{canManage && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void publishEvent(item)}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button>}{canManage && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void cancelEvent(item)}>لغو رویداد</button>}</div></article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
                 <p className="module-note">فرآیند ثبت‌نام رقابت‌ها، بررسی مدارک و پرداخت هنوز به API مستقل نیاز دارد و در این نسخه فعال اعلام نمی‌شود.</p>
               </section>
@@ -561,7 +589,7 @@ export default function DashboardPage() {
                   </form>
                 ) : <p className="empty-cell">نقش حساب شما اجازه ثبت یا اصلاح نتیجه را نمی‌دهد.</p>}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : "معتبر"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><div className="record-actions">{canEditResults && item.status !== "voided" && <button type="button" className="button button-quiet" onClick={() => editResult(item)}>ویرایش</button>}{canVoidResults && item.status !== "voided" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void voidResult(item)}>حذف / ابطال</button>}</div></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : "معتبر"} · {item.is_public ? "منتشرشده" : "پیش‌نویس"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><div className="record-actions">{canEditResults && item.status !== "voided" && <button type="button" className="button button-quiet" onClick={() => editResult(item)}>ویرایش</button>}{canManage && item.status !== "voided" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void publishResult(item)}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button>}{canVoidResults && item.status !== "voided" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void voidResult(item)}>ابطال</button>}</div></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
