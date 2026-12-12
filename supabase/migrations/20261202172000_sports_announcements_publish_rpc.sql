@@ -68,7 +68,7 @@ RETURNS TABLE (id uuid, is_public boolean, published_at timestamptz)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '28000';
