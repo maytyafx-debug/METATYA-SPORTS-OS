@@ -123,6 +123,31 @@ GRANT INSERT (tenant_id, name, asset_tag, category, quantity, location_label, de
 GRANT UPDATE (name, asset_tag, category, quantity, location_label, description, status, change_reason)
   ON public.sports_assets TO authenticated;
 
+-- Resolve tenant access from the existing membership model; do not trust user metadata.
+CREATE OR REPLACE FUNCTION private.has_active_tenant_role(
+  p_tenant_id uuid,
+  p_allowed_roles text[] DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.sports_tenant_memberships m
+    JOIN public.sports_tenants t ON t.id = m.tenant_id
+    WHERE m.tenant_id = p_tenant_id
+      AND m.user_id = (SELECT auth.uid())
+      AND m.status = 'active'
+      AND t.status = 'active'
+      AND (p_allowed_roles IS NULL OR m.role = ANY(p_allowed_roles))
+  );
+$$;
+REVOKE ALL ON FUNCTION private.has_active_tenant_role(uuid,text[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.has_active_tenant_role(uuid,text[]) TO authenticated;
+
 CREATE POLICY sports_organization_units_select_tenant
   ON public.sports_organization_units FOR SELECT TO authenticated
   USING (private.has_active_tenant_role(tenant_id, NULL));

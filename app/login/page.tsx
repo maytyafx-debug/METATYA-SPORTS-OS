@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,24 +39,66 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-wrap">
-      <section className="panel auth-card">
-        <h1 className="page-heading">ورود به پنل METATYA Sports OS</h1>
-        <p className="muted">برای مدیریت سامانه با حساب مجاز خود وارد شوید.</p>
-        <p className="muted"><Link href="/">بازگشت به سایت عمومی</Link></p>
-        <form className="grid" onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="email">ایمیل</label>
-            <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+    <main className="auth-shell">
+      <div className="auth-topbar">
+        <Link href="/" className="auth-back">بازگشت به درگاه عمومی <span aria-hidden="true">←</span></Link>
+        <span className="auth-secure"><i /> محیط امن مدیریت</span>
+      </div>
+
+      <section className="auth-layout" aria-label="ورود به سامانه مدیریت">
+        <aside className="auth-showcase">
+          <div className="auth-brand">
+            <span className="auth-brand-mark" aria-hidden="true">M</span>
+            <span><strong>METATYA</strong><small>SPORTS MANAGEMENT OS</small></span>
           </div>
-          <div className="field">
-            <label htmlFor="password">رمز عبور</label>
-            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <div className="auth-showcase-copy">
+            <span className="auth-eyebrow">ILAM PROVINCIAL SPORTS BOARD</span>
+            <h1>مدیریت هوشمند<br /><em>ورزش استان ایلام</em></h1>
+            <p>یک پنل یکپارچه برای مدیریت سازمان، محتوا و خدمات ورزشی؛ با دسترسی متناسب با مسئولیت هر کاربر.</p>
           </div>
-          <button className="btn" disabled={busy}>{busy ? "در حال ورود..." : "ورود به پنل مدیریت"}</button>
-        </form>
-        {message && <p className="status error" role="alert">{message}</p>}
+          <div className="auth-showcase-bottom">
+            <span className="auth-orbit" aria-hidden="true"><i /><b /></span>
+            <span><strong>SECURE ACCESS</strong><small>دسترسی کنترل‌شده · اطلاعات سازمانی</small></span>
+          </div>
+          <span className="auth-watermark" aria-hidden="true">METATYA</span>
+        </aside>
+
+        <div className="auth-form-side">
+          <div className="auth-form-heading">
+            <span className="auth-eyebrow">خوش آمدید</span>
+            <h2>ورود به پنل مدیریت</h2>
+            <p>برای ادامه، اطلاعات حساب کاربری مجاز خود را وارد کنید.</p>
+          </div>
+          <form className="auth-form" onSubmit={submit}>
+            <div className="auth-field">
+              <label htmlFor="email">آدرس ایمیل</label>
+              <div className="auth-input-wrap">
+                <span aria-hidden="true">✉</span>
+                <input id="email" type="email" inputMode="email" autoComplete="username" placeholder="name@example.com" required value={email} onChange={(event) => setEmail(event.target.value)} />
+              </div>
+            </div>
+            <div className="auth-field">
+              <label htmlFor="password">رمز عبور</label>
+              <div className="auth-input-wrap">
+                <span aria-hidden="true">⌑</span>
+                <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="رمز عبور حساب" required value={password} onChange={(event) => setPassword(event.target.value)} />
+                <button type="button" className="auth-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}>{showPassword ? "پنهان" : "نمایش"}</button>
+              </div>
+            </div>
+            {message && <p className="auth-error" role="alert">{message}</p>}
+            <button className="auth-submit" type="submit" disabled={busy}>
+              <span>{busy ? "در حال بررسی اطلاعات..." : "ورود امن به سامانه"}</span>
+              <b aria-hidden="true">←</b>
+            </button>
+          </form>
+          <div className="auth-help">
+            <span>ورود فقط برای کاربران دارای دسترسی مجاز امکان‌پذیر است.</span>
+            <span className="auth-help-line" />
+            <small>METATYA SPORTS OS <i>•</i> ILAM</small>
+          </div>
+        </div>
       </section>
+      <footer className="auth-footer"><span>© METATYA SPORTS OS</span><span>سامانه مدیریت ورزش استان ایلام</span></footer>
     </main>
   );
 }

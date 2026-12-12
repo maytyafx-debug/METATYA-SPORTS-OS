@@ -80,8 +80,13 @@ BEGIN
        SELECT 1 FROM public.sports_tenants t
        WHERE t.id = p_tenant_id AND t.status = 'active'
      )
-     OR NOT private.has_active_tenant_role(
-       p_tenant_id, ARRAY['owner','admin']::text[]
+     OR NOT EXISTS (
+       SELECT 1
+       FROM public.sports_tenant_memberships m
+       WHERE m.tenant_id = p_tenant_id
+         AND m.user_id = auth.uid()
+         AND m.status = 'active'
+         AND m.role IN ('owner','admin')
      ) THEN
     RAISE EXCEPTION 'announcement publication is not authorized'
       USING ERRCODE = '42501';

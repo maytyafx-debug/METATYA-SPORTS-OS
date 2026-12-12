@@ -34,6 +34,11 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const response = NextResponse.next({ request });
 
+  // The public Hall of Fame page reads this endpoint without an admin session.
+  // Its GET handler returns approved records only; POST still passes through auth
+  // and performs its own tenant/role authorization in the route handler.
+  if (path === "/api/sports/hall-of-fame" && request.method === "GET") return response;
+
   // Public information and deliberately public intake/feed endpoints stay available
   // without an administrative session. Athlete self-service is excluded above.
   if (isPublicPath(path)) return response;
