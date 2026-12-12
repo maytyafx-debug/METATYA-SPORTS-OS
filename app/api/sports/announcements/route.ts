@@ -70,7 +70,19 @@ export async function PATCH(request: NextRequest) {
     p_announcement_id: input.id,
     p_publish: input.publish,
   });
-  if (error) return NextResponse.json({ error: "تغییر وضعیت انتشار ناموفق بود." }, { status: 400, headers: noStore });
+  if (error) {
+    const code = error.code;
+    if (code === "42501") {
+      return NextResponse.json({ error: "مجوز انتشار برای این سازمان تأیید نشد؛ نقش مالک یا مدیر سازمان را بررسی کنید." }, { status: 403, headers: noStore });
+    }
+    if (code === "28000" || code === "PGRST301") {
+      return NextResponse.json({ error: "نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید." }, { status: 401, headers: noStore });
+    }
+    if (code === "PGRST202" || code === "42883") {
+      return NextResponse.json({ error: "سرویس انتشار در پایگاه داده نصب یا همگام‌سازی نشده است." }, { status: 503, headers: noStore });
+    }
+    return NextResponse.json({ error: "عملیات انتشار در پایگاه داده انجام نشد. کد خطا: " + (code || "UNKNOWN") }, { status: 500, headers: noStore });
+  }
   const publication = Array.isArray(data) ? data[0] : data;
   if (!publication) return NextResponse.json({ error: "اطلاعیه در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
   return NextResponse.json({ publication }, { headers: noStore });
