@@ -4,6 +4,7 @@ DO $$
 DECLARE
   v_force boolean;
   v_policy_count integer;
+  v_actor_column boolean;
 BEGIN
   SELECT relforcerowsecurity INTO v_force
   FROM pg_class WHERE oid = 'public.sports_tenant_modules'::regclass;
@@ -25,6 +26,16 @@ BEGIN
     RAISE EXCEPTION 'tenant module registry policies are incomplete';
   END IF;
 
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'sports_tenant_modules'
+      AND column_name = 'updated_by'
+  ) INTO v_actor_column;
+  IF NOT v_actor_column THEN
+    RAISE EXCEPTION 'tenant module registry must expose updated_by';
+  END IF;
+
   IF has_table_privilege('anon', 'public.sports_tenant_modules', 'SELECT')
      OR has_table_privilege('anon', 'public.sports_tenant_modules', 'INSERT')
      OR NOT has_table_privilege('authenticated', 'public.sports_tenant_modules', 'SELECT')
@@ -38,11 +49,11 @@ END $$;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000010', false);
 
-INSERT INTO public.sports_tenant_modules (tenant_id, module_key, enabled)
-VALUES ('10000000-0000-4000-8000-000000000001', 'public-portal', false);
+INSERT INTO public.sports_tenant_modules (tenant_id, module_key, enabled, updated_by)
+VALUES ('10000000-0000-4000-8000-000000000001', 'public-portal', false, auth.uid());
 
 UPDATE public.sports_tenant_modules
-SET enabled = true, enabled_by = auth.uid()
+SET enabled = true, updated_by = auth.uid()
 WHERE tenant_id = '10000000-0000-4000-8000-000000000001'
   AND module_key = 'public-portal';
 
