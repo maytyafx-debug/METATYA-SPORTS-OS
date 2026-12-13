@@ -11,8 +11,9 @@ const entryPoints = [
   { title: "کنسول هسته مرکزی", detail: "ساختار سازمانی و مدیریت قابلیت‌های مشترک", href: "/core", mark: "02" },
   { title: "پنل مدیریت", detail: "ورود مدیران و دسترسی به عملیات مدیریتی", href: "/login?next=%2Fadmin", mark: "03" },
   { title: "پرتال ورزشکار", detail: "خدمات و پرونده شخصی ورزشکار", href: "/portal/athlete", mark: "04" },
-  { title: "گزارش‌ها و تحلیل", detail: "مرکز گزارش‌گیری سامانه", href: "/reports", mark: "05" },
-  { title: "مدیریت درگاه‌ها", detail: "مدیریت سایت‌ها و سازمان‌های زیرمجموعه", href: "/global-sites", mark: "06" },
+  { title: "بازار استعداد ورزشی", detail: "درگاه مستقل ورزشکاران و حامیان؛ مسیر محصول هنوز ایجاد نشده", href: "/talent-development", mark: "05" },
+  { title: "گزارش‌ها و تحلیل", detail: "مرکز گزارش‌گیری سامانه", href: "/reports", mark: "06" },
+  { title: "مدیریت درگاه‌ها", detail: "مدیریت سایت‌ها و سازمان‌های زیرمجموعه", href: "/global-sites", mark: "07" },
 ];
 
 const moduleRoutes: Record<string, string> = {
@@ -117,13 +118,77 @@ export default function SportsOSHomePage() {
         </section>
 
         <section className="so-section">
-          <div className="so-heading"><div><span className="so-kicker">SHARED CORE MODULES</span><h2>ماژول‌های هسته مشترک</h2><p>تعریف معماری از رجیستری مرکزی پروژه خوانده می‌شود؛ نمایش در این فهرست به معنی تأیید عملیات واقعی نیست.</p></div></div>
+          <div className="so-heading"><div><span className="so-kicker">SHARED CORE · 01–15</span><h2>۱. هسته مشترک مرکزی</h2><p>۱۵ قابلیت پایه مطابق نقشه مرجع؛ مسیرها فقط به صفحات موجود متصل شده‌اند.</p></div></div>
           <div className="so-grid">
-            {coreModules.map((module, index) => {
-              const href = moduleRoutes[module.id];
-              const card = <><div className="so-card-top"><span className="so-number">{String(index + 1).padStart(2, "0")}</span><span aria-hidden="true">{href ? "↙" : "•"}</span></div><h3>{module.title}</h3><p>{module.description}</p><em>{moduleStatus}</em></>;
-              return href ? <Link className="so-card" href={href} key={module.id}>{card}</Link> : <article className="so-card" key={module.id}>{card}<em>مسیر اختصاصی در این صفحه تعریف نشده است</em></article>;
-            })}
+            {[
+              ["مدیریت سازمان‌ها","هیئت‌ها، فدراسیون‌ها و واحدها","/global-sites"],
+              ["مدیریت کاربران","حساب‌های کاربری و ورود","/login?next=%2Fadmin"],
+              ["نقش‌ها و دسترسی‌ها","RBAC و سطح دسترسی","/core"],
+              ["امنیت و تفکیک داده","Tenant Isolation و RLS","/core"],
+              ["رجیستری ماژول‌ها","مدیریت فعال‌سازی قابلیت‌ها","/core"],
+              ["بانک اطلاعات اعضا","پرونده ورزشکاران و اعضا","/portal/athlete"],
+              ["مدیریت مربیان","پرونده و سوابق مربیان","/admin/coaches"],
+              ["مدیریت داوران","پرونده و سوابق داوران","/admin/referees"],
+              ["فهرست رشته‌ها","ساختار رشته‌های ورزشی","/directory"],
+              ["باشگاه‌ها و مراکز","مدیریت باشگاه‌ها و مراکز","/directory"],
+              ["مسابقات و رویدادها","تعریف و مدیریت رویداد","/portal#calendar"],
+              ["ثبت‌نام و عضویت","درخواست‌ها و ثبت‌نام‌ها","/portal"],
+              ["نتایج رسمی","ثبت و انتشار نتایج","/portal"],
+              ["اخبار و اطلاعیه‌ها","مدیریت محتوای رسمی","/announcements"],
+              ["تالار افتخارات","سوابق و قهرمانان","/hall-of-fame"]
+            ].map((m,i)=><Link className="so-card" href={m[2]} key={m[0]}><div className="so-card-top"><span className="so-number">{String(i+1).padStart(2,"0")}</span><span aria-hidden="true">↙</span></div><h3>{m[0]}</h3><p>{m[1]}</p><em>ورود به بخش موجود · عملیات سرتاسری تأییدنشده</em></Link>)}
+          </div>
+        </section>
+
+        <section className="so-section">
+          <div className="so-heading"><div><span className="so-kicker">ADMIN OPERATIONS · 16–25</span><h2>۲. ماژول‌های مدیریتی و عملیاتی</h2><p>قابلیت‌های مدیریتی مصوب در کنسول مرکزی.</p></div></div>
+          <div className="so-grid">
+            {[
+              ["مدیریت افتخارات","مدال‌ها، احکام و گواهی‌ها","/honors"],
+              ["استعدادیابی","شناسایی و ارزیابی استعداد","/talent-development"],
+              ["سالن‌ها و اماکن","ثبت، مدیریت و رزرو","/facilities"],
+              ["مالی و پرداخت","شهریه، هزینه و پرداخت","/admin"],
+              ["مکاتبات","نامه‌ها و درخواست‌های اداری","/inquiries"],
+              ["اموال و دارایی‌ها","تجهیزات و موجودی","/admin"],
+              ["ارتباطات","پیام‌ها و اطلاع‌رسانی","/announcements"],
+              ["گزارش‌ها و تحلیل","آمار و داشبورد مدیریتی","/reports"],
+              ["مدیریت درگاه‌ها","سایت‌های عمومی زیرمجموعه","/global-sites"],
+              ["تنظیمات و امنیت","تنظیمات و کنترل دسترسی","/core"]
+            ].map((m,i)=><Link className="so-card" href={m[2]} key={m[0]}><div className="so-card-top"><span className="so-number">{String(i+16).padStart(2,"0")}</span><span aria-hidden="true">↙</span></div><h3>{m[0]}</h3><p>{m[1]}</p><em>ورود به بخش موجود · عملیات سرتاسری تأییدنشده</em></Link>)}
+          </div>
+        </section>
+
+        <section className="so-section">
+          <div className="so-heading"><div><span className="so-kicker">SHARED SERVICES</span><h2>۴. زیرسیستم‌های خدماتی مشترک</h2><p>دسترسی بر اساس نقش کاربران سامانه.</p></div></div>
+          <div className="so-grid">
+            {[
+              ["پرتال ورزشکاران","ورزشکاران","/portal/athlete"],
+              ["میز کار مربیان","مربیان","/admin/coaches"],
+              ["میز کار داوران","داوران","/admin/referees"],
+              ["پنل باشگاه‌ها","مدیران باشگاه","/directory"],
+              ["درگاه عمومی","مردم و مخاطبان","/portal"],
+              ["پنل مدیریت هیئت","مدیران و کارشناسان","/admin"]
+            ].map((m,i)=><Link className="so-card" href={m[2]} key={m[0]}><div className="so-card-top"><span className="so-number">0{i+1}</span><span aria-hidden="true">↙</span></div><h3>{m[0]}</h3><p>کاربران اصلی: {m[1]}</p></Link>)}
+            <article className="so-card"><div className="so-card-top"><span className="so-number">07</span><span>—</span></div><h3>بازار استعداد ورزشی</h3><p>ورزشکاران و حامیان</p><em>مسیر مستقل بازار هنوز ایجاد نشده است.</em></article>
+          </div>
+        </section>
+
+        <section className="so-section">
+          <div className="so-heading"><div><span className="so-kicker">SPORT-SPECIFIC SYSTEMS</span><h2>۳. زیرسیستم‌های تخصصی رشته‌ها</h2><p>هر رشته با درگاه عمومی و پنل تخصصی مستقل، متصل به هسته مشترک.</p></div></div>
+          <div className="so-grid">
+            <Link className="so-card" href="/portal"><div className="so-card-top"><span className="so-number">01</span><span>↙</span></div><h3>تیراندازی ایلام · مرجع توسعه</h3><p>رشته‌ها و رده‌ها، ورزشکاران، مسابقات، نتایج، مربیان و داوران، باشگاه‌ها، افتخارات، اخبار و عضویت.</p><em>ورود به درگاه موجود · عملیات سرتاسری تأییدنشده</em></Link>
+            <Link className="so-card" href="/football/dashboard"><div className="so-card-top"><span className="so-number">02</span><span>↙</span></div><h3>فوتبال</h3><p>تیم‌ها، بازیکنان، کادر فنی، لیگ‌ها، برنامه بازی‌ها، نتایج، رده‌بندی و سوابق.</p><em>ورود به داشبورد موجود · عملیات سرتاسری تأییدنشده</em></Link>
+            <Link className="so-card" href="/volleyball"><div className="so-card-top"><span className="so-number">03</span><span>↙</span></div><h3>والیبال</h3><p>تیم‌ها، بازیکنان، مربیان، داوران، مسابقات، برنامه بازی‌ها، نتایج و آمار.</p><em>ورود به زیرسیستم موجود · عملیات سرتاسری تأییدنشده</em></Link>
+            <article className="so-card"><div className="so-card-top"><span className="so-number">04</span><span>+</span></div><h3>سایر رشته‌های ورزشی</h3><p>افزودن رشته‌های جدید با ماژول تخصصی مستقل و استفاده از هسته مشترک.</p><em>قابل توسعه · رشته جدید هنوز ایجاد نشده است</em></article>
+          </div>
+        </section>
+
+        <section className="so-section">
+          <div className="so-heading"><div><span className="so-kicker">SYSTEM CONNECTION MAP</span><h2>۵. نقشه ارتباط اجزای سامانه</h2><p>هسته مشترک، درگاه‌ها و زیرسیستم‌های تخصصی در یک ساختار چندسازمانی.</p></div></div>
+          <div className="so-card">
+            <div className="so-pills"><span className="so-pill">METATYA SPORTS OS</span><span className="so-pill">Shared Core</span><span className="so-pill">Auth · RBAC · RLS</span><span className="so-pill">Members · Clubs · Coaches · Referees</span><span className="so-pill">Events · Registration · Results</span><span className="so-pill">News · Honors · Reports</span><span className="so-pill">Finance · Facilities · Correspondence</span><span className="so-pill">Module Registry</span></div>
+            <div className="so-pills" style={{marginTop:14}}><span className="so-pill">Public Portal</span><span className="so-pill">Admin Console</span><span className="so-pill">Athlete Portal</span><span className="so-pill">Talent Marketplace · مسیر مستقل ایجاد نشده</span></div>
+            <div className="so-pills" style={{marginTop:14}}><span className="so-pill">Shooting OS</span><span className="so-pill">Football OS</span><span className="so-pill">Volleyball OS</span><span className="so-pill">Other Sports</span></div>
           </div>
         </section>
 
