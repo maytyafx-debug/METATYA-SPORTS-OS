@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { coreModules, sportDomains, sportModuleAreas } from "@/lib/sports-os/core-registry";
+import { coreModules } from "@/lib/sports-os/core-registry";
 
 export const metadata = {
   title: "METATYA SPORTS OS | مرکز یکپارچه مدیریت ورزش",
