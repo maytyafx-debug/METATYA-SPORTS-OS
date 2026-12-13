@@ -1,8 +1,8 @@
-# تطبیق ledger زنده با فایل‌های migration مخزن
+# تطبیق ledger زنده با فایل‌های migration مخزن (اصلاح‌شده)
 
 تاریخ: 2026-12-14 | پروژه: `megbqtoihsuouiaxpifl` | شاخه مرجع مخزن: `docs/prd-decisions-v1`
 
-روش: مقایسهٔ **نامی** (بدون نسخهٔ زمانی) بین `list_migrations` زنده و فایل‌های `supabase/migrations/`. این گزارش **محتوا** را با schema زنده مقایسه نکرده است؛ هر مورد «نیاز به بررسی محتوا» دارد.
+روش: مقایسهٔ **نامی** بین `list_migrations` زنده و فایل‌های `supabase/migrations/`. این گزارش محتوا را با schema زنده مقایسه نکرده است.
 
 ## خلاصه
 - ledger زنده: **54** مورد
@@ -25,7 +25,7 @@
 20261125092820 | sports_tenant_hierarchy
 20261125092825 | sports_fk_covering_indexes
 20261125092839 | sports_fk_remaining_indexes
-20261125093551? (در ledger: sports_honors_catalogue_column_access) | sports_honors_catalogue_column_access
+20261125093315 | sports_honors_catalogue_column_access
 20261125094128 | sports_hall_of_fame_authenticated_access
 20261125094212 | sports_hall_of_fame_public_authenticated_read
 20261125094246 | sports_hall_of_fame_public_anon_only
@@ -36,8 +36,6 @@
 20261202095331 | sports_tenant_module_controls
 20261202095335 | sports_competition_registration_workflow
 20261212191241 | sports_admin_support_modules
-
-> یادداشت: شمارهٔ دقیق نسخه برای بعضی موارد در ledger با یادداشت قبلی اختلاف جزئی دارد؛ ملاک، نام ثبت‌شده در `list_migrations` است.
 
 ## ب) منطبق نامی (31)
 شامل: `metatya_initial_schema`، `revoke_rls_auto_enable_execute`، `create_leads_table`، `create_data_bank`، `create_orders_fallback`، `create_private_paid_packs_bucket`، `sports_multitenancy_core`، `sports_foreign_key_indexes`، `007_public_sports_rbac_hardening`، `008_public_sports_rbac_policy_cleanup`، `009_sports_member_history`، `009_sports_member_history_repair`، `sports_athlete_self_rls`، `public_sports_publication`، `public_announcements`، `public_sports_directory`، `public_sports_inquiries`، `sports_catalogue_foundation`، `sports_honors_gallery`، `sports_catalogue_nullable_references`، `sports_catalogue_public_submission_rpc`، `sports_honors_storage`، `sports_honors_active_tenant_publication`، `sports_inquiry_membership_review`، `sports_rbac_api_contract_alignment`، `sports_facility_booking_and_reporting`، `federation_directory_and_booking_audit`، `sports_public_facility_intake`، `sports_facility_hours_and_blocks`، `sports_tenant_module_rls_reconciliation`، `add_sports_content_revisions_and_update_fn`.
@@ -54,15 +52,18 @@
 - `20261210170000_sports_tenant_module_registry.sql`
 - `20261212120000_sports_event_result_publication_permissions.sql`
 
-## تحلیل
-1. **مورد الف (23 مورد):** بیشتر آن‌ها اجرا شده‌اند ولی فایلشان در مخزن نیست. این یعنی مخزن برای بازتولید schema کامل نیست. راه اصلاح: بازیابی فایل‌ها از artifact یا تاریخچهٔ GitHub (در صورت وجود) یا تولید یک migration افزایشی با همان schema فعلی؛ **حدس زدن فایل ممنوع است** (مطابق سند گیت‌ها).
-2. **مورد ج (10 فایل):** اجرا نشده‌اند یا با نام دیگری اجرا شده‌اند. برای هر کدام باید محتوا با schema زنده مقایسه شود.
-3. **مورد ب:** منطبق نامی است، ولی محتوا هنوز مقایسه نشده است.
+## د) وضعیت PR #23 (فقط‌خواندنی)
+- وضعیت: Draft، باز، **mergeable_state = dirty (تضاد ادغام)**، آخرین به‌روزرسانی: 2026-11-24.
+- شاخه پایه: `feat/athlete-services-dashboard-integration-v1` (نه `main`).
+- توضیحات PR می‌گوید migrationهای فید عمومی و تالار افتخارات «روی Supabase زنده اعمال نشده‌اند». **این ادعا امروز نادرست است:** `sports_hall_of_fame`، `sports_tenant_hierarchy` و چند migration عمومی در ledger زنده ثبت شده‌اند.
+- بنابراین توضیح PR باید با وضعیت واقعی به‌روز شود و با شاخه به `main` و حل تضاد ادغام بررسی شود.
 
-## اقدام پیشنهادی بعدی
-- گام ۱: برای مورد ج، بررسی read-only که آیا جداول/توابع آن‌ها در schema زنده وجود دارند.
-- گام ۲: برای مورد الف، پیدا کردن منبع فایل (commit قدیمی یا backup) یا تهیهٔ migration افزایشی جایگزین.
+## ه) اقدام بعدی
+- گام ۱: برای مورد ج، بررسی read-only که جداول/توابع آن‌ها در schema زنده وجود دارند.
+- گام ۲: برای مورد الف، پیدا کردن منبع فایل یا تهیهٔ migration افزایشی جایگزین.
+- گام ۳: به‌روزرسانی و ادغام PR #23 با شاخه به `main` (با تأیید مالک).
 - هیچ اجرای migration روی پروژهٔ زنده بدون تأیید مالک انجام نمی‌شود.
 
-## وضعیت گیت ۲
-**باز.** این گزارش فقط تطبیق نامی است و گیت را نمی‌بندد.
+## وضعیت گیت‌ها
+- گیت ۱ (PR): باز (PR #23 در تضاد ادغام و با شاخه پایه غیراستاندارد).
+- گیت ۲ (migration): **باز.**
