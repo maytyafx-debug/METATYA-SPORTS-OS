@@ -64,6 +64,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
         run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
+      - name: Verify controlled result publication lifecycle and audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-result-publication-assertions.sql
       - name: Verify Hall of Fame schema access controls
         run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql
       - name: Verify Hall of Fame behavioral RLS and approval workflow
