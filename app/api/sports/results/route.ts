@@ -20,8 +20,21 @@ export async function GET(req: NextRequest) {
   const { data, error } = await context.supabase.from("sports_results")
     .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: "دریافت نتایج ناموفق بود." }, { status: 500 });
-  return NextResponse.json({ results: data ?? [] }, { headers: NO_STORE });
+  if (!error) return NextResponse.json({ results: data ?? [] }, { headers: NO_STORE });
+  // Preview deployments may still point at the pre-migration database. Keep existing
+  // records readable without pretending lifecycle operations are available.
+  if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
+    const legacy = await context.supabase.from("sports_results")
+      .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at")
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    if (!legacy.error) {
+      return NextResponse.json({
+        results: (legacy.data ?? []).map((item) => ({ ...item, status: "active", change_reason: null, voided_at: null, void_reason: null })),
+        lifecycleMigrationPending: true,
+      }, { headers: NO_STORE });
+    }
+  }
+  return NextResponse.json({ error: "دریافت نتایج ناموفق بود." }, { status: 500 });
 }
 
 export async function POST(req: NextRequest) {
@@ -50,10 +63,17 @@ export async function POST(req: NextRequest) {
   if (notes !== null && notes.length > 2000) {
     return NextResponse.json({ error: "توضیحات نباید بیش از ۲۰۰۰ نویسه باشد." }, { status: 400 });
   }
-  const { data, error } = await context.supabase.from("sports_results").insert({
+  let { data, error } = await context.supabase.from("sports_results").insert({
     tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
     score, rank, notes, change_reason: "ثبت اولیه نتیجه",
   }).select("id,member_id,event_id,score,rank,notes,is_public,published_at,status").single();
+  if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
+    const legacy = await context.supabase.from("sports_results").insert({
+      tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id, score, rank, notes,
+    }).select("id,member_id,event_id,score,rank,notes,is_public,published_at").single();
+    data = legacy.data ? { ...legacy.data, status: "active" } : null;
+    error = legacy.error;
+  }
   if (error) return NextResponse.json({ error: "ثبت نتیجه ناموفق بود؛ ارتباط عضو و رویداد با سازمان را بررسی کنید." }, { status: 400 });
   return NextResponse.json({ result: data }, { status: 201, headers: NO_STORE });
 }
@@ -80,7 +100,8 @@ export async function PATCH(req: NextRequest) {
 
     const { data: current, error: readError } = await context.supabase.from("sports_results")
       .select("id,event_id,status,is_public").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
-    if (readError || !current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404 });
+    if (readError) return NextResponse.json({ error: "برای فعال‌سازی گردش انتشار، Migration جدید باید روی پایگاه داده محیط آزمایشی اعمال شود." }, { status: 503 });
+    if (!current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404 });
     if (current.status !== "active") return NextResponse.json({ error: "نتیجه باطل‌شده قابل انتشار یا تغییر نیست." }, { status: 409 });
 
     if (action === "publish") {
