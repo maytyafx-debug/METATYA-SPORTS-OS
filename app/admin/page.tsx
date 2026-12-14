@@ -37,6 +37,10 @@ type SportResult = {
   rank: number | null;
   notes: string | null;
   created_at: string;
+  is_public?: boolean;
+  published_at?: string | null;
+  status?: "active" | "voided";
+  void_reason?: string | null;
 };
 type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
 type Payload = {
@@ -357,6 +361,7 @@ export default function DashboardPage() {
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
         notes: resultNotes,
+        ...(editingResultId ? { change_reason: window.prompt("دلیل اصلاح نتیجه را وارد کنید (حداقل ۵ نویسه):") ?? "" } : {}),
       }) });
       setEditingResultId(null);
       setResultScore("");
@@ -366,6 +371,29 @@ export default function DashboardPage() {
       setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "نتیجه با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeResultLifecycle(item: SportResult, action: "publish" | "unpublish" | "void") {
+    const labels = { publish: "انتشار عمومی", unpublish: "لغو انتشار", void: "ابطال نتیجه" };
+    const reason = window.prompt("دلیل «" + labels[action] + "» را وارد کنید (حداقل ۵ نویسه):");
+    if (!reason || reason.trim().length < 5) {
+      setMessage("برای این عملیات ثبت دلیل معتبر الزامی است.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiFetch("/api/sports/results", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, action, change_reason: reason.trim() }),
+      });
+      await loadData();
+      setMessage(labels[action] + " با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تغییر وضعیت نتیجه ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -572,7 +600,7 @@ export default function DashboardPage() {
                   </form>
                 )}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "voided" && <><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, item.is_public ? "unpublish" : "publish")}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, "void")}>ابطال</button></>}</article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
