@@ -22,6 +22,10 @@ BEGIN
     WHERE schemaname='public' AND tablename='sports_record_history'
       AND policyname='sports_record_history_select_admin'
   ) THEN RAISE EXCEPTION 'manager-only history policy missing'; END IF;
+  IF has_table_privilege('authenticated','public.sports_results','UPDATE') THEN
+    RAISE EXCEPTION 'broad result table updates must be revoked'; END IF;
+  IF NOT has_column_privilege('authenticated','public.sports_results','is_public','UPDATE') THEN
+    RAISE EXCEPTION 'controlled publication column update grant missing'; END IF;
   IF NOT has_table_privilege('authenticated','public.sports_record_history','SELECT') THEN
     RAISE EXCEPTION 'authenticated history read grant missing'; END IF;
   IF has_table_privilege('authenticated','public.sports_record_history','INSERT') THEN
