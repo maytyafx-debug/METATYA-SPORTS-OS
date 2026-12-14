@@ -55,8 +55,6 @@ begin
   ) then
     raise exception 'module update policy must enforce owner/admin and actor identity';
   end if;
-end $$;
-
   if not exists (
     select 1 from information_schema.columns
     where table_schema='public' and table_name='sports_tenant_modules'
@@ -85,5 +83,7 @@ end $$;
   ) then
     raise exception 'module update policy must require an active tenant in both USING and WITH CHECK';
   end if;
+
+end $$;
 
 select 'module controls RLS assertions passed' as result;
