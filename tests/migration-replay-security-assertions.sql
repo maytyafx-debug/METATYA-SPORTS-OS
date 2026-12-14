@@ -41,7 +41,14 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010'
 do $$ declare n integer;
 begin
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
- if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
+ -- The isolated coach integration fixture adds one synthetic coach member to this tenant.
+ if n<>2 then
+   raise exception 'tenant owner cannot read own directory: visible %, uid %, helper %, membership %, tenant %',
+     n, auth.uid(),
+     private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', array['owner','admin','referee','coach','staff']::text[]),
+     (select count(*) from public.sports_tenant_memberships where tenant_id='10000000-0000-4000-8000-000000000001' and user_id=auth.uid() and status='active' and role='owner'),
+     (select status from public.sports_tenants where id='10000000-0000-4000-8000-000000000001');
+ end if;
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
  if n<>0 then raise exception 'cross-tenant rows leaked'; end if;
  select count(*) into n from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
@@ -353,14 +360,14 @@ INSERT INTO public.sports_tenant_memberships(tenant_id,user_id,role,status)
 VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000013','member','active');
 INSERT INTO public.sports_members(id,tenant_id,full_name,sport_type,status,membership_number,category)
 VALUES
- ('10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000001','Synthetic Linked Athlete','volleyball','active','SYN-003','adult');
+ ('10000000-0000-4000-8000-000000000033','10000000-0000-4000-8000-000000000001','Synthetic Linked Athlete','volleyball','active','SYN-003','adult');
 INSERT INTO public.sports_member_accounts(tenant_id,member_id,user_id,linked_by)
-VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000010');
+VALUES ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000033','10000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000010');
 INSERT INTO public.sports_events(id,tenant_id,title,sport_type,event_date,status)
 VALUES ('10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001','Synthetic Athlete Event','volleyball','2026-11-20T10:00:00Z','completed');
 INSERT INTO public.sports_results(id,tenant_id,member_id,event_id,score,rank)
 VALUES
- ('10000000-0000-4000-8000-000000000050','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000032','10000000-0000-4000-8000-000000000040',9.5,1),
+ ('10000000-0000-4000-8000-000000000050','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000033','10000000-0000-4000-8000-000000000040',9.5,1),
  ('10000000-0000-4000-8000-000000000051','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000030','10000000-0000-4000-8000-000000000040',8.5,2);
 
 SET ROLE authenticated;
