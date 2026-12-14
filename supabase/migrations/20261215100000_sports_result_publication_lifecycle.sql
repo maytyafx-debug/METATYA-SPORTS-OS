@@ -56,7 +56,6 @@ CREATE POLICY sports_record_history_select_admin
   ));
 REVOKE ALL ON public.sports_record_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.sports_record_history TO authenticated;
-GRANT USAGE, SELECT ON SEQUENCE public.sports_record_history_id_seq TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.audit_sports_result_lifecycle()
 RETURNS trigger
