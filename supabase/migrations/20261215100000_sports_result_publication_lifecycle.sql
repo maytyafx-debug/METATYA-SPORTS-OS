@@ -101,7 +101,9 @@ CREATE TRIGGER sports_results_lifecycle_audit
   FOR EACH ROW EXECUTE FUNCTION public.audit_sports_result_lifecycle();
 
 -- Keep all writes tenant/RLS controlled; grant only the lifecycle columns needed by the API.
-GRANT UPDATE (status, change_reason, voided_at, voided_by, void_reason,
+REVOKE UPDATE ON public.sports_results FROM authenticated;
+GRANT UPDATE (member_id, event_id, score, rank, notes,
+              status, change_reason, voided_at, voided_by, void_reason,
               is_public, published_at, published_by)
   ON public.sports_results TO authenticated;
 
