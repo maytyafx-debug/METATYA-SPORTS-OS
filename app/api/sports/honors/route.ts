@@ -110,7 +110,7 @@ export async function PATCH(request: NextRequest) {
   if (input.action !== "publish" || typeof input.publish !== "boolean") {
     return NextResponse.json({ error: "عملیات درخواست معتبر نیست." }, { status: 400, headers: noStore });
   }
-  if (input.publish && ((current.recipient_display && current.consent_status !== "approved") ||
+  if (input.publish && (((current.subject_name || current.recipient_display) && current.consent_status !== "approved") ||
       (current.minor_subject && !current.guardian_consent_confirmed))) {
     return NextResponse.json({ error: "برای انتشار نام یا تصویر فرد، وضعیت رضایت لازم و در مورد افراد زیر سن قانونی تأیید سرپرست باید ثبت شود." }, { status: 409, headers: noStore });
   }
