@@ -11,7 +11,7 @@ type Honor = {
   id: string; sport_catalogue_id: string | null; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
   title: string; competition_name: string | null; sport_type: string | null; achievement_year: number;
   achievement_level: string | null; description: string | null; image_path: string | null; image_preview_url: string | null;
-  recipient_display: string | null; subject_name: string | null; consent_status: "pending" | "approved" | "not_required";
+  recipient_display: string | null; subject_name: string | null; consent_status: "pending" | "approved" | "not_required" | "revoked";
   achievement_date: string | null; medal_type: "gold" | "silver" | "bronze" | null; document_path: string | null;
   minor_subject: boolean; guardian_consent_confirmed: boolean; is_public: boolean;
 };
@@ -219,9 +219,9 @@ export default function HonorsManagementPage() {
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
-        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{h.subject_name || h.recipient_display ? (h.subject_name || h.recipient_display) + " · " : ""}{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_date || h.achievement_year} · {h.medal_type ? ({ gold: "طلا", silver: "نقره", bronze: "برنز" }[h.medal_type]) : ""} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{(h.subject_name || h.recipient_display) && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
+        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{h.subject_name || h.recipient_display ? (h.subject_name || h.recipient_display) + " · " : ""}{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_date || h.achievement_year} · {h.medal_type ? ({ gold: "طلا", silver: "نقره", bronze: "برنز" }[h.medal_type]) : ""} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.consent_status === "revoked" ? " · رضایت لغوشده" : (h.subject_name || h.recipient_display) && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <div className="admin-honor-actions">
-          {(h.subject_name || h.recipient_display) && h.consent_status === "pending" && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت بررسی رضایت</button>}
+          {(h.subject_name || h.recipient_display || h.consent_status === "revoked") && (h.consent_status === "pending" || h.consent_status === "revoked") && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت یا تأیید مجدد رضایت</button>}
           {h.minor_subject && !h.guardian_consent_confirmed && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>تأیید رضایت سرپرست</button>}
           <button type="button" disabled={busy === h.id} onClick={() => void toggle(h)}>{busy === h.id ? "در حال ثبت…" : h.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
         </div>
