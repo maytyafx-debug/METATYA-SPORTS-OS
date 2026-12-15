@@ -179,7 +179,7 @@ export default function PublicSportsPortalPage() {
             <h2>ثبت‌نام و درخواست عضویت</h2>
             <p>ارسال درخواست اولیه؛ عضویت نهایی پس از بررسی و تأیید مسئول مجاز انجام می‌شود.</p>
           </div>
-          <RegistrationForm />
+          <RegistrationForm fixedSportType="تیراندازی" />
         </section>
 
         <section className="shooting-lower-section" id="renewal">
