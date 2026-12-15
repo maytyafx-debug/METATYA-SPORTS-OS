@@ -33,7 +33,16 @@ SET is_public=true,published_at=now(),published_by='10000000-0000-4000-8000-0000
 WHERE id=current_setting('test.hall_of_fame_id')::uuid
   AND tenant_id='10000000-0000-4000-8000-000000000001';
 
-DO $$
+INSERT INTO public.sports_honors(
+ tenant_id,honor_type,title,sport_type,achievement_year,
+ consent_status,minor_subject,guardian_consent_confirmed,is_public,created_by
+) VALUES (
+ '10000000-0000-4000-8000-000000000001',
+ 'achievement','Synthetic Private Draft Honor','volleyball',2025,
+ 'pending',false,false,false,'10000000-0000-4000-8000-000000000010'
+) RETURNING set_config('test.hall_of_fame_draft_id', id::text, false);
+
+DO $
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_honors
@@ -58,16 +67,19 @@ BEGIN
 END $$;
 RESET ROLE;
 
--- Coaches are not granted manager access to honors.
+-- Coaches may see public honors, but cannot read manager-only draft rows.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000011',false);
-DO $$
+DO $
 DECLARE n integer;
 BEGIN
  SELECT count(*) INTO n FROM public.sports_honors
+ WHERE id=current_setting('test.hall_of_fame_draft_id')::uuid;
+ IF n<>0 THEN RAISE EXCEPTION 'coach can read manager-only draft honor'; END IF;
+ SELECT count(*) INTO n FROM public.sports_honors
  WHERE id=current_setting('test.hall_of_fame_id')::uuid;
- IF n<>0 THEN RAISE EXCEPTION 'coach can read manager-only honor'; END IF;
-END $$;
+ IF n<>1 THEN RAISE EXCEPTION 'coach cannot read published public honor'; END IF;
+END $;
 RESET ROLE;
 
 -- Public access sees the published, consent-cleared row but never private evidence.
