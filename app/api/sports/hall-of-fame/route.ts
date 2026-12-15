@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
       displayTitle.length < 2 || displayTitle.length > 200 ||
       disciplineName.length < 2 || disciplineName.length > 120 ||
       (biography !== null && biography.length > 3000) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(achievementDate) || !Number.isFinite(Date.parse(achievementDate)) ||
+      !isValidHallOfFameDateOnly(achievementDate) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
       !hasValidHallOfFameConsent(consentConfirmed, minorSubject, guardianConsentConfirmed) ||
       (imagePath !== null && !imagePattern.test(imagePath)) ||
