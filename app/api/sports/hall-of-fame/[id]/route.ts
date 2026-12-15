@@ -23,7 +23,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
   if (readError) return NextResponse.json({ error: "بررسی رضایت و پرونده ناموفق بود." }, { status: 503, headers: noStore });
   if (!current) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
-  if (status === "approved" && ((current.recipient_display && current.consent_status !== "approved") ||
+  if (status === "approved" && ((Boolean(current.subject_name || current.recipient_display) && current.consent_status !== "approved") ||
       (current.minor_subject && !current.guardian_consent_confirmed))) {
     return NextResponse.json({ error: "بدون رضایت معتبر و تأیید سرپرست برای افراد زیر ۱۸ سال، انتشار مجاز نیست." }, { status: 409, headers: noStore });
   }
