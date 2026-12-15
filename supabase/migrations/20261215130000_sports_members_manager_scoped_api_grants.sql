@@ -7,8 +7,8 @@ REVOKE SELECT, INSERT ON TABLE public.sports_members FROM authenticated;
 GRANT SELECT (id, tenant_id, full_name, sport_type)
   ON TABLE public.sports_members TO authenticated;
 
-GRANT INSERT (tenant_id, full_name, phone, sport_type)
+GRANT INSERT (tenant_id, full_name, phone, sport_type, status)
   ON TABLE public.sports_members TO authenticated;
 
-GRANT UPDATE (full_name, sport_type)
+GRANT UPDATE (full_name, sport_type, change_reason)
   ON TABLE public.sports_members TO authenticated;
