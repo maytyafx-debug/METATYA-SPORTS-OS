@@ -12,7 +12,8 @@ ALTER TABLE public.sports_honors
 
 ALTER TABLE public.sports_honors
   DROP CONSTRAINT IF EXISTS sports_honors_image_path_check,
-  DROP CONSTRAINT IF EXISTS sports_honors_title_check;
+  DROP CONSTRAINT IF EXISTS sports_honors_title_check,
+  DROP CONSTRAINT IF EXISTS sports_honors_consent_status_check;
 
 ALTER TABLE public.sports_honors
   ADD CONSTRAINT sports_honors_image_path_unified_check
@@ -23,6 +24,8 @@ ALTER TABLE public.sports_honors
     ),
   ADD CONSTRAINT sports_honors_title_unified_check
     CHECK (char_length(btrim(title)) BETWEEN 2 AND 200),
+  ADD CONSTRAINT sports_honors_consent_status_unified_check
+    CHECK (consent_status IN ('pending','approved','not_required','revoked')),
   ADD CONSTRAINT sports_honors_medal_type_check
     CHECK (medal_type IS NULL OR medal_type IN ('gold','silver','bronze')),
   ADD CONSTRAINT sports_honors_document_path_check
@@ -57,7 +60,7 @@ SELECT
   h.image_url,
   h.athlete_name,
   CASE WHEN h.consent_status = 'approved' THEN h.athlete_name ELSE NULL END,
-  CASE WHEN h.consent_status = 'approved' THEN 'approved' ELSE 'pending' END,
+  h.consent_status,
   h.minor_subject,
   h.guardian_consent_confirmed,
   (h.status = 'approved' AND h.consent_status = 'approved'
@@ -97,7 +100,8 @@ AS $
     WHERE h.id = p_honor_id
       AND t.status = 'active'
       AND h.is_public = true
-      AND (h.subject_name IS NULL AND h.recipient_display IS NULL OR h.consent_status = 'approved')
+      AND h.consent_status <> 'revoked'
+      AND ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
 $;
