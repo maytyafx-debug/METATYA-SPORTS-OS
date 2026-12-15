@@ -25,7 +25,78 @@ ALTER TABLE public.sports_honors
   CHECK (medal_type IS NULL OR medal_type IN ('gold','silver','bronze')),
   ADD CONSTRAINT sports_honors_document_path_check
   CHECK (document_path IS NULL OR document_path ~ (
-    '^' || tenant_id::text || '/hall-of-fame/[A-Za-z0-9-]+\\.(pdf|jpg|png)$'
+    '^' || tenant_id::text || '/([A-Za-z0-9-]+\\.(pdf|jpg|png)|hall-of-fame/[A-Za-z0-9-]+\\.(pdf|jpg|png))
+  ));
+
+CREATE UNIQUE INDEX IF NOT EXISTS sports_honors_legacy_hall_of_fame_uidx
+  ON public.sports_honors(legacy_hall_of_fame_id)
+  WHERE legacy_hall_of_fame_id IS NOT NULL;
+
+-- Copy every legacy champion. Consent-pending names remain manager-only in subject_name.
+INSERT INTO public.sports_honors (
+  id, tenant_id, honor_type, title, sport_type, achievement_year, description,
+  image_path, subject_name, recipient_display, consent_status, minor_subject,
+  guardian_consent_confirmed, is_public, published_at, published_by, created_by,
+  created_at, updated_at, achievement_date, medal_type, document_path,
+  legacy_hall_of_fame_id
+)
+SELECT
+  h.id,
+  h.tenant_id,
+  CASE WHEN h.medal_type IS NOT NULL THEN 'medal' ELSE 'achievement' END,
+  CASE WHEN char_length(btrim(h.display_title)) < 3
+       THEN 'افتخار ' || btrim(h.display_title) ELSE btrim(h.display_title) END,
+  h.discipline_name,
+  EXTRACT(YEAR FROM h.achievement_date)::integer,
+  h.biography,
+  h.image_url,
+  h.athlete_name,
+  CASE WHEN h.consent_status = 'approved' THEN h.athlete_name ELSE NULL END,
+  CASE WHEN h.consent_status = 'approved' THEN 'approved' ELSE 'pending' END,
+  h.minor_subject,
+  h.guardian_consent_confirmed,
+  (h.status = 'approved' AND h.consent_status = 'approved'
+    AND (NOT h.minor_subject OR h.guardian_consent_confirmed)),
+  CASE WHEN h.status = 'approved' THEN COALESCE(h.approved_at, h.created_at) ELSE NULL END,
+  h.approved_by,
+  h.created_by,
+  h.created_at,
+  h.updated_at,
+  h.achievement_date,
+  h.medal_type,
+  h.document_url,
+  h.id
+FROM public.sports_hall_of_fame h
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.sports_honors x
+  WHERE x.legacy_hall_of_fame_id = h.id OR x.id = h.id
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- The unified public API needs only these additional non-sensitive display fields.
+GRANT SELECT (achievement_date, medal_type) ON public.sports_honors TO anon;
+GRANT SELECT (subject_name, achievement_date, medal_type, document_path, legacy_hall_of_fame_id)
+  ON public.sports_honors TO authenticated;
+
+-- Public image checks now resolve both old-path and new-path media through the canonical table.
+CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor_image(p_path text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.sports_honors h
+    JOIN public.sports_tenants t ON t.id = h.tenant_id
+    WHERE h.image_path = p_path AND t.status = 'active' AND h.is_public = true
+      AND (h.recipient_display IS NULL OR h.consent_status IN ('approved','not_required'))
+      AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  );
+$$;
+REVOKE ALL ON FUNCTION public.can_read_public_sports_honor_image(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor_image(text) TO anon, authenticated;
+
+COMMIT;
+
   ));
 
 CREATE UNIQUE INDEX IF NOT EXISTS sports_honors_legacy_hall_of_fame_uidx
