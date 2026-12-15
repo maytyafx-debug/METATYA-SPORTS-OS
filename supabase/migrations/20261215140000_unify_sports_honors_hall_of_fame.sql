@@ -84,6 +84,26 @@ GRANT SELECT (achievement_date, medal_type) ON public.sports_honors TO anon;
 GRANT SELECT (subject_name, achievement_date, medal_type, document_path, legacy_hall_of_fame_id)
   ON public.sports_honors TO authenticated;
 
+-- Public row access requires consent whenever an internal or public person identity is present.
+CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor(p_honor_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.sports_honors h
+    JOIN public.sports_tenants t ON t.id = h.tenant_id
+    WHERE h.id = p_honor_id
+      AND t.status = 'active'
+      AND h.is_public = true
+      AND (h.subject_name IS NULL AND h.recipient_display IS NULL OR h.consent_status = 'approved')
+      AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  );
+$;
+REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon, authenticated;
+
 -- Public image signing is now resolved exclusively against canonical, approved honors rows.
 CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor_image(p_path text)
 RETURNS boolean
@@ -97,7 +117,7 @@ AS $$
     WHERE h.image_path = p_path
       AND t.status = 'active'
       AND h.is_public = true
-      AND (h.recipient_display IS NULL OR h.consent_status IN ('approved','not_required'))
+      AND ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
 $$;
