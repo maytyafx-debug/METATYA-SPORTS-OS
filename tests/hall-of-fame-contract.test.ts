@@ -131,6 +131,6 @@ test("public Hall of Fame and image signing enforce tenant activity, publication
   assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor\(/);
   assert.match(unifiedMigrationSource, /h\.is_public = true/);
   assert.match(unifiedMigrationSource, /h\.subject_name IS NULL AND h\.recipient_display IS NULL OR h\.consent_status = 'approved'/);
-  assert.match(unifiedMigrationSource, /h\.minor_subject OR h\.guardian_consent_confirmed/);
+  assert.match(unifiedMigrationSource, /NOT h\.minor_subject OR h\.guardian_consent_confirmed/);
   assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor_image\(/);
 });
