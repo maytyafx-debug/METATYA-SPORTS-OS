@@ -43,6 +43,7 @@ export async function PATCH(req:NextRequest) {
  if(c.role!=="owner"&&c.role!=="admin")return NextResponse.json({error:"فقط مدیر مجاز می‌تواند رویداد را اصلاح کند."},{status:403});
  const body:unknown=await req.json().catch(()=>null); if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"درخواست معتبر نیست."},{status:400});
  const input=body as Record<string,unknown>; if(typeof input.id!=="string"||!UUID.test(input.id))return NextResponse.json({error:"شناسه رویداد معتبر نیست."},{status:400});
+ if(input.action==="complete"){const {data,error}=await c.supabase.from("sports_events").update({status:"completed"}).eq("id",input.id).eq("tenant_id",c.tenantId).neq("status","cancelled").select("id,status").maybeSingle();if(error||!data)return NextResponse.json({error:"ثبت اتمام رویداد ناموفق بود."},{status:400});return NextResponse.json({event:data});}
  if(input.action==="cancel"){const {data,error}=await c.supabase.from("sports_events").update({status:"cancelled"}).eq("id",input.id).eq("tenant_id",c.tenantId).select("id,status").maybeSingle();if(error||!data)return NextResponse.json({error:"لغو رویداد ناموفق بود."},{status:400});return NextResponse.json({event:data});}
  const parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});

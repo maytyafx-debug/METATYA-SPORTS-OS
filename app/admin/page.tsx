@@ -28,6 +28,7 @@ type SportEvent = {
   event_date: string;
   location: string | null;
   status: string;
+  is_public?: boolean;
 };
 type SportResult = {
   id: string;
@@ -37,6 +38,10 @@ type SportResult = {
   rank: number | null;
   notes: string | null;
   created_at: string;
+  is_public?: boolean;
+  published_at?: string | null;
+  status?: "active" | "voided";
+  void_reason?: string | null;
 };
 type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
 type Payload = {
@@ -95,6 +100,7 @@ export default function DashboardPage() {
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
+  const [eventIsPublic, setEventIsPublic] = useState(false);
   const [resultMember, setResultMember] = useState("");
   const [resultEvent, setResultEvent] = useState("");
   const [resultScore, setResultScore] = useState("");
@@ -331,10 +337,12 @@ export default function DashboardPage() {
         sport_type: eventSportType.trim() || null,
         sport_catalogue_id: eventSportCatalogueId || null,
         event_date: date,
+        is_public: eventIsPublic,
       }) });
       setEventTitle("");
       setEditingEventId(null);
       setEventDate("");
+      setEventIsPublic(false);
       setEventSportType("");
       setEventSportCatalogueId("");
       await loadData();
@@ -357,6 +365,7 @@ export default function DashboardPage() {
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
         notes: resultNotes,
+        ...(editingResultId ? { change_reason: window.prompt("دلیل اصلاح نتیجه را وارد کنید (حداقل ۵ نویسه):") ?? "" } : {}),
       }) });
       setEditingResultId(null);
       setResultScore("");
@@ -366,6 +375,29 @@ export default function DashboardPage() {
       setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "نتیجه با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeResultLifecycle(item: SportResult, action: "publish" | "unpublish" | "void") {
+    const labels = { publish: "انتشار عمومی", unpublish: "لغو انتشار", void: "ابطال نتیجه" };
+    const reason = window.prompt("دلیل «" + labels[action] + "» را وارد کنید (حداقل ۵ نویسه):");
+    if (!reason || reason.trim().length < 5) {
+      setMessage("برای این عملیات ثبت دلیل معتبر الزامی است.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiFetch("/api/sports/results", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, action, change_reason: reason.trim() }),
+      });
+      await loadData();
+      setMessage(labels[action] + " با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تغییر وضعیت نتیجه ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -548,10 +580,11 @@ export default function DashboardPage() {
                   <SportCatalogueField tenantId={tenantId} value={eventSportCatalogueId} onChange={(id, name) => { setEventSportCatalogueId(id); setEventSportType(name); }} />
                   {!eventSportCatalogueId && <label className="field"><span>رشته یا حوزه رویداد (متن آزاد)</span><input maxLength={100} value={eventSportType} onChange={(event) => setEventSportType(event.target.value)} /></label>}
                   <label className="field"><span>تاریخ و ساعت</span><input type="datetime-local" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
-                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
+                  <label className="field"><span><input type="checkbox" checked={eventIsPublic} onChange={(event) => setEventIsPublic(event.target.checked)} /> نمایش عمومی رویداد</span></label>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventIsPublic(false); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
                 </form>
                 <div className="record-list">
-                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{formatSportsDate(item.event_date)}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{item.status !== "cancelled" && <button type="button" className="button button-quiet" onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{formatSportsDate(item.event_date)}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventIsPublic(item.is_public === true); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "completed" && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("آیا برگزاری این رویداد پایان یافته است؟")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"complete"})}); await loadData(); setMessage("رویداد تکمیل‌شده ثبت شد؛ امکان انتشار نتایج آن فراهم است."); } catch(e) { setMessage(e instanceof Error ? e.message : "ثبت اتمام رویداد ناموفق بود."); } })()}>ثبت اتمام رویداد</button>}{item.status !== "cancelled" && item.status !== "completed" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
                 <div className="form-actions"><Link className="button button-primary" href="/admin/competitions">مدیریت کامل مسابقات و بررسی درخواست‌های ثبت‌نام</Link></div>
               </section>
@@ -572,7 +605,7 @@ export default function DashboardPage() {
                   </form>
                 )}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "voided" && <><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, item.is_public ? "unpublish" : "publish")}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, "void")}>ابطال</button></>}</article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
