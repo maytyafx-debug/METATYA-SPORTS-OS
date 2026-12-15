@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       (level !== null && !levels.has(level)) || (imagePath !== null && (!imagePathPattern.test(imagePath) || imagePath.length > 240)) ||
       (documentPath !== null && (!documentPathPattern.test(documentPath) || documentPath.length > 260)) ||
       (subjectName !== null && (subjectName.length < 2 || subjectName.length > 160)) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(achievementDate) || !Number.isFinite(Date.parse(achievementDate)) ||
+      !isValidHallOfFameDateOnly(achievementDate) ||
       (medalType !== null && !["gold","silver","bronze"].includes(medalType)) ||
       (recipient !== null && (recipient.length < 2 || recipient.length > 120)) ||
       !["pending","approved","not_required"].includes(consent) ||
