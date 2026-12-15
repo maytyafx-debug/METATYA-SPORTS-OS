@@ -34,5 +34,7 @@ testCase("module lookup returns only registered modules", () => {
   assert.equal(getSportsModule("coaches")?.title, "بانک اطلاعات مربیان");
   assert.equal(getSportsModule("training")?.key, "training");
   assert.equal(getSportsModule("sponsorship"), undefined);
+  assert.equal(getSportsModule("hall-of-fame"), undefined);
+  assert.equal(getSportsModule("honors")?.routePath, "/honors");
   assert.equal(getSportsModule("../admin"), undefined);
 });
