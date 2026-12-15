@@ -124,7 +124,7 @@ test("unification preserves legacy rows and evidence without destructive table o
   assert.match(unifiedMigrationSource, /legacy_hall_of_fame_id/);
   assert.match(unifiedMigrationSource, /h\.document_url/);
   assert.match(unifiedMigrationSource, /h\.image_url/);
-  assert.doesNotMatch(unifiedMigrationSource, /DROP TABLE|DELETE FROM public\.sports_hall_of_fame|storage\.objects.*DELETE/is);
+  assert.doesNotMatch(unifiedMigrationSource, /DROP TABLE|DELETE FROM public\.sports_hall_of_fame|storage\.objects[\s\S]*DELETE/i);
 });
 
 test("public Hall of Fame and image signing enforce tenant activity, publication, and consent", () => {
