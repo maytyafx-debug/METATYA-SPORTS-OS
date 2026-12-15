@@ -23,10 +23,19 @@ export async function GET(request: NextRequest) {
     .eq("tenant_id", result.context.tenantId).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
   const honors = await Promise.all((data ?? []).map(async (honor) => {
-    if (!honor.image_path) return { ...honor, image_preview_url: null };
-    const { data: signed, error: signedError } = await result.context!.supabase.storage
-      .from("sports-honors").createSignedUrl(honor.image_path, 3600);
-    return { ...honor, image_preview_url: signedError ? null : signed?.signedUrl ?? null };
+    const [imageResult, documentResult] = await Promise.all([
+      honor.image_path
+        ? result.context!.supabase.storage.from("sports-honors").createSignedUrl(honor.image_path, 3600)
+        : Promise.resolve({ data: null, error: null }),
+      honor.document_path
+        ? result.context!.supabase.storage.from("sports-honors").createSignedUrl(honor.document_path, 3600)
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    return {
+      ...honor,
+      image_preview_url: imageResult.error ? null : imageResult.data?.signedUrl ?? null,
+      document_preview_url: documentResult.error ? null : documentResult.data?.signedUrl ?? null,
+    };
   }));
   return NextResponse.json({ honors }, { headers: noStore });
 }
