@@ -42,7 +42,7 @@ INSERT INTO public.sports_honors(
  'pending',false,false,false,'10000000-0000-4000-8000-000000000010'
 ) RETURNING set_config('test.hall_of_fame_draft_id', id::text, false);
 
-DO $
+DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(id) INTO n FROM public.sports_honors
@@ -70,7 +70,7 @@ RESET ROLE;
 -- Coaches may see public honors, but cannot read manager-only draft rows.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000011',false);
-DO $
+DO $$
 DECLARE n integer;
 BEGIN
  SELECT count(id) INTO n FROM public.sports_honors
