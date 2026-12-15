@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
-import { hasValidHallOfFameConsent, isTenantHallOfFameObjectPath, isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
+import { hasValidHallOfFameConsent } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
