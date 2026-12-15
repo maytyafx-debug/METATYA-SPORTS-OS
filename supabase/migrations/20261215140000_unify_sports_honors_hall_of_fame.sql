@@ -121,6 +121,7 @@ AS $$
     WHERE h.image_path = p_path
       AND t.status = 'active'
       AND h.is_public = true
+      AND h.consent_status <> 'revoked'
       AND ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
