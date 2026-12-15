@@ -95,7 +95,7 @@ CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor(p_honor_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.sports_honors h
@@ -107,7 +107,7 @@ AS $
       AND ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon, authenticated;
 
