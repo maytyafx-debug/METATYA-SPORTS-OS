@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
   if (typeof input.id !== "string" || !UUID.test(input.id)) return NextResponse.json({ error: "شناسه افتخار معتبر نیست." }, { status: 400, headers: noStore });
 
   const { data: current, error: readError } = await result.context.supabase.from("sports_honors")
-    .select("id,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
+    .select("id,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
     .eq("id", input.id).eq("tenant_id", result.context.tenantId).maybeSingle();
   if (readError) return NextResponse.json({ error: "بررسی شرایط افتخار ناموفق بود." }, { status: 400, headers: noStore });
   if (!current) return NextResponse.json({ error: "افتخار در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
@@ -100,7 +100,7 @@ export async function PATCH(request: NextRequest) {
     const guardianConfirmed = current.minor_subject ? input.guardian_confirmed === true : false;
     if (current.minor_subject && !guardianConfirmed) return NextResponse.json({ error: "تأیید سرپرست قانونی برای فرد زیر سن قانونی الزامی است." }, { status: 409, headers: noStore });
     const { data, error } = await result.context.supabase.from("sports_honors")
-      .update({ consent_status: current.recipient_display ? "approved" : "not_required", guardian_consent_confirmed: guardianConfirmed })
+      .update({ consent_status: (current.subject_name || current.recipient_display) ? "approved" : "not_required", guardian_consent_confirmed: guardianConfirmed })
       .eq("id", input.id).eq("tenant_id", result.context.tenantId)
       .select("id,consent_status,guardian_consent_confirmed").maybeSingle();
     if (error) return NextResponse.json({ error: "ثبت بررسی رضایت ناموفق بود." }, { status: 400, headers: noStore });
