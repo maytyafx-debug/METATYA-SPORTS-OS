@@ -139,6 +139,7 @@ test("private evidence paths are available only to authorized managers", () => {
 });
 
 test("public Hall of Fame and image signing enforce tenant activity, publication, and consent", () => {
+  assert.match(honorsApiSource, /recipient_display: approvedRecipient/);
   assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor\(/);
   assert.match(unifiedMigrationSource, /h\.is_public = true/);
   assert.match(unifiedMigrationSource, /h\.consent_status <> 'revoked'/);
