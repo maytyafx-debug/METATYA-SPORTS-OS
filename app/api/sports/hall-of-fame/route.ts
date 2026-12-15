@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await context.supabase.from("sports_honors").insert({
       tenant_id: context.tenantId,
       honor_type: medalType ? "medal" : "achievement",
-      title: displayTitle.length < 3 ? "افتخار " + displayTitle : displayTitle,
+      title: displayTitle,
       sport_type: disciplineName,
       achievement_year: Number(achievementDate.slice(0, 4)),
       achievement_date: achievementDate,
