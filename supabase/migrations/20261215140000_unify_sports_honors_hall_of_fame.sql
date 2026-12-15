@@ -13,7 +13,8 @@ ALTER TABLE public.sports_honors
 ALTER TABLE public.sports_honors
   DROP CONSTRAINT IF EXISTS sports_honors_image_path_check,
   DROP CONSTRAINT IF EXISTS sports_honors_title_check,
-  DROP CONSTRAINT IF EXISTS sports_honors_consent_status_check;
+  DROP CONSTRAINT IF EXISTS sports_honors_consent_status_check,
+  DROP CONSTRAINT IF EXISTS sports_honors_recipient_display_check;
 
 ALTER TABLE public.sports_honors
   ADD CONSTRAINT sports_honors_image_path_unified_check
@@ -26,6 +27,8 @@ ALTER TABLE public.sports_honors
     CHECK (char_length(btrim(title)) BETWEEN 2 AND 200),
   ADD CONSTRAINT sports_honors_consent_status_unified_check
     CHECK (consent_status IN ('pending','approved','not_required','revoked')),
+  ADD CONSTRAINT sports_honors_recipient_display_unified_check
+    CHECK (recipient_display IS NULL OR char_length(btrim(recipient_display)) BETWEEN 2 AND 160),
   ADD CONSTRAINT sports_honors_medal_type_check
     CHECK (medal_type IS NULL OR medal_type IN ('gold','silver','bronze')),
   ADD CONSTRAINT sports_honors_document_path_check
