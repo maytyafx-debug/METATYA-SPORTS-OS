@@ -1,5 +1,5 @@
-import SportsPersonnelDirectory from "@/components/admin/sports-personnel-directory";
+import { redirect } from "next/navigation";
 
 export default function RefereesDirectoryPage() {
-  return <SportsPersonnelDirectory kind="referees" />;
+  redirect("/admin/specialists?kind=referee");
 }
