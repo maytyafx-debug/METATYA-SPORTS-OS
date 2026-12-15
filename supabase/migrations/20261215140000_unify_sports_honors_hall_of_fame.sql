@@ -123,7 +123,7 @@ RETURNS TABLE (
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
          h.achievement_year, h.achievement_level, h.description,
          h.image_path, h.recipient_display
@@ -137,7 +137,7 @@ AS $
     AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   ORDER BY h.achievement_year DESC, h.published_at DESC NULLS LAST
   LIMIT 100;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_public_sports_honors(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_honors(text) TO anon, authenticated;
 
