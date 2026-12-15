@@ -32,43 +32,31 @@ CREATE POLICY sports_public_announcements_manager_select
 ON public.sports_public_announcements FOR SELECT TO authenticated
 USING (EXISTS (
   SELECT 1 FROM public.sports_tenant_memberships m
+  JOIN public.sports_tenants t ON t.id = m.tenant_id
   WHERE m.tenant_id = sports_public_announcements.tenant_id
     AND m.user_id = (SELECT auth.uid())
-    AND m.status = 'active'
-    AND m.role IN ('owner','admin','staff')
+    AND m.status = 'active' AND t.status = 'active'
+    AND m.role IN ('owner','admin')
 ));
 
 DROP POLICY IF EXISTS sports_public_announcements_manager_insert ON public.sports_public_announcements;
 CREATE POLICY sports_public_announcements_manager_insert
 ON public.sports_public_announcements FOR INSERT TO authenticated
-WITH CHECK (EXISTS (
-  SELECT 1 FROM public.sports_tenant_memberships m
-  WHERE m.tenant_id = sports_public_announcements.tenant_id
-    AND m.user_id = (SELECT auth.uid())
-    AND m.status = 'active'
-    AND m.role IN ('owner','admin','staff')
-));
-
-DROP POLICY IF EXISTS sports_public_announcements_manager_update ON public.sports_public_announcements;
-CREATE POLICY sports_public_announcements_manager_update
-ON public.sports_public_announcements FOR UPDATE TO authenticated
-USING (EXISTS (
-  SELECT 1 FROM public.sports_tenant_memberships m
-  WHERE m.tenant_id = sports_public_announcements.tenant_id
-    AND m.user_id = (SELECT auth.uid())
-    AND m.status = 'active'
-    AND m.role IN ('owner','admin','staff')
-))
-WITH CHECK (EXISTS (
-  SELECT 1 FROM public.sports_tenant_memberships m
-  WHERE m.tenant_id = sports_public_announcements.tenant_id
-    AND m.user_id = (SELECT auth.uid())
-    AND m.status = 'active'
-    AND m.role IN ('owner','admin','staff')
-));
+WITH CHECK (
+  is_public = false AND published_at IS NULL AND published_by IS NULL
+  AND created_by = (SELECT auth.uid())
+  AND EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships m
+    JOIN public.sports_tenants t ON t.id = m.tenant_id
+    WHERE m.tenant_id = sports_public_announcements.tenant_id
+      AND m.user_id = (SELECT auth.uid())
+      AND m.status = 'active' AND t.status = 'active'
+      AND m.role IN ('owner','admin')
+  )
+);
 
 REVOKE ALL ON public.sports_public_announcements FROM anon, PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON public.sports_public_announcements TO authenticated;
+GRANT SELECT, INSERT ON public.sports_public_announcements TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_public_sports_announcements(p_tenant_slug text)
 RETURNS TABLE (
@@ -84,6 +72,7 @@ AS $$
   WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
     AND t.status = 'active'
     AND a.is_public = true
+    AND a.published_at IS NOT NULL
     AND (a.starts_at IS NULL OR a.starts_at <= now())
     AND (a.expires_at IS NULL OR a.expires_at > now())
   ORDER BY a.published_at DESC NULLS LAST
