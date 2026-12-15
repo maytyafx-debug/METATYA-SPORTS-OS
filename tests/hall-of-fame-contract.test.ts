@@ -97,7 +97,7 @@ test("Hall of Fame uploads are tenant-scoped, bounded, and stored in a private b
   assert.match(storageMigrationSource, /sports_tenant_memberships/);
 });
 
-test("public image authorization reads only approved, consent-cleared current Hall of Fame records", () => {
+test("legacy image policy was tenant-scoped before canonical data unification", () => {
   assert.match(imagePolicyMigrationSource, /FROM public\.sports_hall_of_fame h/);
   assert.match(imagePolicyMigrationSource, /h\.image_url\s*=\s*p_path/);
   assert.match(imagePolicyMigrationSource, /h\.status\s*=\s*'approved'/);
@@ -130,6 +130,7 @@ test("unification preserves legacy rows and evidence without destructive table o
 test("public Hall of Fame and image signing enforce tenant activity, publication, and consent", () => {
   assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor\(/);
   assert.match(unifiedMigrationSource, /h\.is_public = true/);
+  assert.match(unifiedMigrationSource, /h\.consent_status <> 'revoked'/);
   assert.match(unifiedMigrationSource, /h\.subject_name IS NULL AND h\.recipient_display IS NULL OR h\.consent_status = 'approved'/);
   assert.match(unifiedMigrationSource, /NOT h\.minor_subject OR h\.guardian_consent_confirmed/);
   assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor_image\(/);
