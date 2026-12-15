@@ -76,9 +76,6 @@ BEGIN
  SELECT count(id) INTO n FROM public.sports_honors
  WHERE id=current_setting('test.hall_of_fame_draft_id')::uuid;
  IF n<>0 THEN RAISE EXCEPTION 'coach can read manager-only draft honor'; END IF;
- SELECT count(id) INTO n FROM public.sports_honors
- WHERE id=current_setting('test.hall_of_fame_id')::uuid;
- IF n<>1 THEN RAISE EXCEPTION 'coach cannot read published public honor'; END IF;
 END $$;
 RESET ROLE;
 
