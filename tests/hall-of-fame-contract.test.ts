@@ -41,12 +41,28 @@ const managerRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/manage/route.ts", import.meta.url),
   "utf8",
 );
+const honorsApiSource = readFileSync(
+  new URL("../app/api/sports/honors/route.ts", import.meta.url),
+  "utf8",
+);
 const approvalRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/[id]/route.ts", import.meta.url),
   "utf8",
 );
 const uploadRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/upload/route.ts", import.meta.url),
+  "utf8",
+);
+const unifiedMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261215140000_unify_sports_honors_hall_of_fame.sql", import.meta.url),
+  "utf8",
+);
+const unifiedAdminRouteSource = readFileSync(
+  new URL("../app/admin/hall-of-fame/page.tsx", import.meta.url),
+  "utf8",
+);
+const unifiedHonorsPageSource = readFileSync(
+  new URL("../app/honors/page.tsx", import.meta.url),
   "utf8",
 );
 
@@ -85,11 +101,51 @@ test("Hall of Fame uploads are tenant-scoped, bounded, and stored in a private b
   assert.match(storageMigrationSource, /sports_tenant_memberships/);
 });
 
-test("public image authorization reads only approved, consent-cleared current Hall of Fame records", () => {
+test("legacy image policy was tenant-scoped before canonical data unification", () => {
   assert.match(imagePolicyMigrationSource, /FROM public\.sports_hall_of_fame h/);
   assert.match(imagePolicyMigrationSource, /h\.image_url\s*=\s*p_path/);
   assert.match(imagePolicyMigrationSource, /h\.status\s*=\s*'approved'/);
   assert.match(imagePolicyMigrationSource, /h\.consent_status\s*=\s*'approved'/);
   assert.match(imagePolicyMigrationSource, /h\.guardian_consent_confirmed/);
   assert.doesNotMatch(imagePolicyMigrationSource, /FROM public\.sports_honors\s/);
+});
+
+
+test("Hall of Fame and honors now share one canonical tenant-scoped data source", () => {
+  assert.match(publicRouteSource, /from\("sports_honors"\)/);
+  assert.doesNotMatch(publicRouteSource, /from\("sports_hall_of_fame"\)/);
+  assert.match(managerRouteSource, /from\("sports_honors"\)/);
+  assert.match(approvalRouteSource, /from\("sports_honors"\)/);
+  assert.match(unifiedAdminRouteSource, /redirect\("\/honors"\)/);
+  assert.match(unifiedHonorsPageSource, /achievement_date/);
+  assert.match(unifiedHonorsPageSource, /medal_type/);
+  assert.match(unifiedHonorsPageSource, /document_path/);
+});
+
+test("unification preserves legacy rows and evidence without destructive table or file deletion", () => {
+  assert.match(unifiedMigrationSource, /INSERT INTO public\.sports_honors/);
+  assert.match(unifiedMigrationSource, /FROM public\.sports_hall_of_fame h/);
+  assert.match(unifiedMigrationSource, /legacy_hall_of_fame_id/);
+  assert.match(unifiedMigrationSource, /h\.document_url/);
+  assert.match(unifiedMigrationSource, /h\.image_url/);
+  assert.doesNotMatch(unifiedMigrationSource, /DROP TABLE|DELETE FROM public\.sports_hall_of_fame|storage\.objects[\s\S]*DELETE/i);
+});
+
+test("private evidence paths are available only to authorized managers", () => {
+  assert.match(unifiedMigrationSource, /GRANT SELECT \(subject_name, achievement_date, medal_type, document_path, legacy_hall_of_fame_id\)[\s\S]*?TO authenticated/);
+  assert.doesNotMatch(unifiedMigrationSource, /GRANT SELECT \([^;]*document_path[^;]*\) ON public\.sports_honors TO anon/);
+  assert.match(honorsApiSource, /document_preview_url/);
+  assert.doesNotMatch(publicRouteSource.split("export async function POST")[0], /document_path|document_url/);
+});
+
+test("public Hall of Fame and image signing enforce tenant activity, publication, and consent", () => {
+  assert.match(honorsApiSource, /recipient_display: approvedRecipient/);
+  assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor\(/);
+  assert.match(unifiedMigrationSource, /h\.is_public = true/);
+  assert.match(unifiedMigrationSource, /h\.consent_status <> 'revoked'/);
+  assert.match(unifiedMigrationSource, /h\.subject_name IS NULL AND h\.recipient_display IS NULL\) OR h\.consent_status = 'approved'/);
+  assert.match(unifiedMigrationSource, /NOT h\.minor_subject OR h\.guardian_consent_confirmed/);
+  assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.can_read_public_sports_honor_image\(/);
+  assert.match(unifiedMigrationSource, /CREATE OR REPLACE FUNCTION public\.get_public_sports_honors\(/);
+  assert.match(unifiedMigrationSource, /h\.subject_name IS NULL AND h\.recipient_display IS NULL\) OR h\.consent_status = 'approved'/);
 });

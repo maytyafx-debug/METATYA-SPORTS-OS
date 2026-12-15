@@ -11,7 +11,8 @@ type Honor = {
   id: string; sport_catalogue_id: string | null; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
   title: string; competition_name: string | null; sport_type: string | null; achievement_year: number;
   achievement_level: string | null; description: string | null; image_path: string | null; image_preview_url: string | null;
-  recipient_display: string | null; consent_status: "pending" | "approved" | "not_required";
+  recipient_display: string | null; subject_name: string | null; consent_status: "pending" | "approved" | "not_required" | "revoked";
+  achievement_date: string | null; medal_type: "gold" | "silver" | "bronze" | null; document_path: string | null; document_preview_url: string | null;
   minor_subject: boolean; guardian_consent_confirmed: boolean; is_public: boolean;
 };
 const typeLabels = { championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد" };
@@ -32,6 +33,9 @@ export default function HonorsManagementPage() {
   const [sport, setSport] = useState("");
   const [sportCatalogueId, setSportCatalogueId] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [achievementDate, setAchievementDate] = useState(new Date().toISOString().slice(0, 10));
+  const [medalType, setMedalType] = useState<"gold" | "silver" | "bronze" | "">("");
+  const [documentPath, setDocumentPath] = useState("");
   const [level, setLevel] = useState("provincial");
   const [description, setDescription] = useState("");
   const [imagePath, setImagePath] = useState("");
@@ -75,7 +79,7 @@ export default function HonorsManagementPage() {
 
   useEffect(() => {
     setHonors([]); setTitle(""); setCompetition(""); setSport(""); setSportCatalogueId("");
-    setYear(String(new Date().getFullYear())); setLevel("provincial"); setDescription(""); setImagePath("");
+    setYear(String(new Date().getFullYear())); setAchievementDate(new Date().toISOString().slice(0, 10)); setMedalType(""); setDocumentPath(""); setLevel("provincial"); setDescription(""); setImagePath("");
     setImagePreviewUrl(""); setRecipient(""); setConsent("pending"); setMinor(false); setGuardian(false);
     if (!tenantId) return;
     let active = true; setLoading(true);
@@ -92,13 +96,15 @@ export default function HonorsManagementPage() {
         body: JSON.stringify({
           honor_type: honorType, title, competition_name: competition || null, sport_type: sport || null, sport_catalogue_id: sportCatalogueId || null,
           achievement_year: Number(year), achievement_level: level || null, description: description || null,
-          image_path: imagePath || null, recipient_display: recipient || null, consent_status: consent,
+          image_path: imagePath || null, document_path: documentPath || null,
+          subject_name: recipient || null, recipient_display: consent === "approved" ? recipient || null : null,
+          achievement_date: achievementDate || year + "-01-01", medal_type: medalType || null, consent_status: consent,
           minor_subject: minor, guardian_consent_confirmed: guardian,
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت افتخار انجام نشد.");
-      setTitle(""); setCompetition(""); setDescription(""); setSport(""); setSportCatalogueId(""); setImagePath(""); setImagePreviewUrl(""); setRecipient("");
+      setTitle(""); setCompetition(""); setDescription(""); setSport(""); setSportCatalogueId(""); setImagePath(""); setImagePreviewUrl(""); setDocumentPath(""); setRecipient(""); setMedalType("");
       setConsent("pending"); setMinor(false); setGuardian(false);
       await load(tenantId); setMessage("افتخار ثبت شد و تا زمان تأیید مدیر در ویترین عمومی نمایش داده نمی‌شود.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت افتخار ناموفق بود."); }
@@ -140,7 +146,7 @@ export default function HonorsManagementPage() {
 
   return <main className="admin-inquiries" dir="rtl">
     <header className="admin-inquiries-header">
-      <div><span className="public-eyebrow">CHAMPIONSHIP & HONORS DESK</span><h1>مدیریت ویترین افتخارات</h1><p>ثبت جام‌ها، کاپ‌ها، مدال‌ها، عناوین قهرمانی و دستاوردهای ورزشی هیئت.</p></div>
+      <div><span className="public-eyebrow">UNIFIED HONORS & HALL OF FAME</span><h1>مدیریت افتخارات و تالار افتخارات</h1><p>یک پرونده واحد برای قهرمانی‌ها، مدال‌ها، گواهی‌ها و قهرمانان؛ با حفظ رضایت، مدارک و کنترل انتشار عمومی.</p><Link href="/hall-of-fame" className="button button-quiet">مشاهده تالار افتخارات عمومی</Link></div>
       <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
     </header>
     {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((m) => <option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name ?? m.tenant_id}</option>)}</select></label>}
@@ -153,7 +159,8 @@ export default function HonorsManagementPage() {
       <div className="announcement-dates">
         <SportCatalogueField tenantId={tenantId} value={sportCatalogueId} onChange={(id, name) => { setSportCatalogueId(id); setSport(name); }} />
       {!sportCatalogueId && <label>رشته ورزشی (متن آزاد)<input maxLength={100} value={sport} onChange={(e) => setSport(e.target.value)} /></label>}
-        <label>سال کسب افتخار<input required type="number" min="1900" max="2200" value={year} onChange={(e) => setYear(e.target.value)} /></label>
+        <label>تاریخ کسب افتخار<input required type="date" value={achievementDate} onChange={(e) => { setAchievementDate(e.target.value); setYear(e.target.value.slice(0, 4)); }} /></label>
+      <label>نوع مدال<select value={medalType} onChange={(e) => setMedalType(e.target.value as typeof medalType)}><option value="">بدون مدال مشخص</option><option value="gold">طلا</option><option value="silver">نقره</option><option value="bronze">برنز</option></select></label>
       </div>
       <label>سطح افتخار<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="local">شهرستانی</option><option value="provincial">استانی</option><option value="national">کشوری</option><option value="international">بین‌المللی</option></select></label>
       <label>تصویر جام، کاپ یا مدرک
@@ -189,6 +196,19 @@ export default function HonorsManagementPage() {
         }
         setImagePath(""); setImagePreviewUrl(""); setMessage("تصویر از پیش‌نویس حذف شد.");
       }}>حذف تصویر از پیش‌نویس</button></div>}
+      <label>مدرک یا گواهی (PDF یا تصویر)<input type="file" accept="application/pdf,image/jpeg,image/png" disabled={imageUploading || !tenantId} onChange={async (event) => {
+        const file = event.target.files?.[0]; if (!file) return;
+        if (!["application/pdf","image/jpeg","image/png"].includes(file.type) || file.size > 8 * 1024 * 1024) { setMessage("قالب مدرک معتبر نیست یا حجم آن بیش از ۸ مگابایت است."); event.target.value = ""; return; }
+        setImageUploading(true);
+        try {
+          const extension = file.type === "application/pdf" ? "pdf" : file.type === "image/jpeg" ? "jpg" : "png";
+          const objectPath = tenantId + "/" + crypto.randomUUID() + "." + extension;
+          const { data, error } = await createSupabaseBrowserClient().storage.from("sports-honors").upload(objectPath, file, { cacheControl: "3600", contentType: file.type, upsert: false });
+          if (error) throw error;
+          setDocumentPath(data.path); setMessage("مدرک در مخزن خصوصی بارگذاری شد.");
+        } catch (error) { setMessage(error instanceof Error ? error.message : "بارگذاری مدرک ناموفق بود."); }
+        finally { setImageUploading(false); event.target.value = ""; }
+      }} />{documentPath && <small>مدرک بارگذاری‌شده: {documentPath.split("/").pop()}</small>}</label>
       <label>توضیحات کوتاه<textarea rows={3} maxLength={3000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label>نام نمایشی فرد یا تیم (اختیاری)<input maxLength={120} value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="در صورت نداشتن رضایت، خالی بماند" /></label>
       <label>وضعیت رضایت<select value={consent} onChange={(e) => setConsent(e.target.value as typeof consent)}><option value="pending">در انتظار بررسی رضایت</option><option value="approved">رضایت ثبت و تأیید شده</option><option value="not_required">نیازی به نمایش هویت فرد نیست</option></select></label>
@@ -199,9 +219,10 @@ export default function HonorsManagementPage() {
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
       {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
-        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_year} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.recipient_display && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
+        <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{h.subject_name || h.recipient_display ? (h.subject_name || h.recipient_display) + " · " : ""}{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_date || h.achievement_year} · {h.medal_type ? ({ gold: "طلا", silver: "نقره", bronze: "برنز" }[h.medal_type]) : ""} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.consent_status === "revoked" ? " · رضایت لغوشده" : (h.subject_name || h.recipient_display) && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <div className="admin-honor-actions">
-          {h.recipient_display && h.consent_status === "pending" && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت بررسی رضایت</button>}
+          {h.document_preview_url && <a href={h.document_preview_url} target="_blank" rel="noreferrer" className="button button-quiet">مشاهده مدرک</a>}
+          {(h.subject_name || h.recipient_display || h.consent_status === "revoked") && (h.consent_status === "pending" || h.consent_status === "revoked") && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>ثبت یا تأیید مجدد رضایت</button>}
           {h.minor_subject && !h.guardian_consent_confirmed && <button type="button" disabled={busy === h.id} onClick={() => void confirmConsent(h)}>تأیید رضایت سرپرست</button>}
           <button type="button" disabled={busy === h.id} onClick={() => void toggle(h)}>{busy === h.id ? "در حال ثبت…" : h.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
         </div>

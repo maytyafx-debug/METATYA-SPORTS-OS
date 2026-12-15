@@ -19,7 +19,7 @@ const endpoints = [
   { key: "events", title: "تقویم مسابقات", href: "/#events-calendar", description: "رویدادهای ثبت‌شده و وضعیت نمایش عمومی" },
   { key: "results", title: "نتایج مسابقات", href: "/#results", description: "نتایج ثبت‌شده و انتشار کنترل‌شده" },
   { key: "directory", title: "باشگاه‌ها و مراکز", href: "/directory", description: "فهرست مراکز مجاز برای نمایش عمومی" },
-  { key: "honors", title: "ویترین افتخارات", href: "/honors", description: "جام‌ها، مدال‌ها و افتخارات تأییدشده" },
+  { key: "honors", title: "مدیریت افتخارات و تالار افتخارات", href: "/honors", description: "پرونده واحد قهرمانان، مدال‌ها، گواهی‌ها و انتشار کنترل‌شده در تالار عمومی" },
   { key: "inquiries", title: "درخواست‌های عضویت", href: "/inquiries", description: "بررسی درخواست‌های ثبت‌شده از درگاه عمومی" },
 ] as const;
 
