@@ -19,7 +19,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (status !== "approved" && status !== "pending") return NextResponse.json({ error: "وضعیت درخواستی معتبر نیست." }, { status: 400, headers: noStore });
 
   const { data: current, error: readError } = await context.supabase.from("sports_honors")
-    .select("id,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
+    .select("id,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
     .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
   if (readError) return NextResponse.json({ error: "بررسی رضایت و پرونده ناموفق بود." }, { status: 503, headers: noStore });
   if (!current) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
