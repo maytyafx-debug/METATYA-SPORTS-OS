@@ -1,7 +1,2 @@
-/* Hero banner: empty shooting hall (conceptual image, no athletes). Loaded by app/portal/page.tsx and overrides .shooting-hero-photo from globals.css. */
-.shooting-hero-photo{
-  background-image:url('/images/shooting-hall-empty.jpg');
-  background-size:cover;
-  background-position:center;
-  background-repeat:no-repeat;
-}
+/* The hero background and target motif are provided by app/globals.css.
+   Do not override them with the legacy empty image placeholder. */
