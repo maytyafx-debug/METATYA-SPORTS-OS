@@ -79,7 +79,7 @@ BEGIN
  SELECT count(id) INTO n FROM public.sports_honors
  WHERE id=current_setting('test.hall_of_fame_id')::uuid;
  IF n<>1 THEN RAISE EXCEPTION 'coach cannot read published public honor'; END IF;
-END $;
+END $$;
 RESET ROLE;
 
 -- Public access sees the published, consent-cleared row but never private evidence.
