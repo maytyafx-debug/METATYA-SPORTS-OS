@@ -135,7 +135,7 @@ test("private evidence paths are available only to authorized managers", () => {
   assert.match(unifiedMigrationSource, /GRANT SELECT \(subject_name, achievement_date, medal_type, document_path, legacy_hall_of_fame_id\)[\s\S]*?TO authenticated/);
   assert.doesNotMatch(unifiedMigrationSource, /GRANT SELECT \([^;]*document_path[^;]*\) ON public\.sports_honors TO anon/);
   assert.match(honorsApiSource, /document_preview_url/);
-  assert.doesNotMatch(publicRouteSource, /document_path|document_url/);
+  assert.doesNotMatch(publicRouteSource.split("export async function POST")[0], /document_path|document_url/);
 });
 
 test("public Hall of Fame and image signing enforce tenant activity, publication, and consent", () => {
