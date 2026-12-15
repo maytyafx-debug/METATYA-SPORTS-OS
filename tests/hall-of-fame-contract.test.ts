@@ -41,6 +41,10 @@ const managerRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/manage/route.ts", import.meta.url),
   "utf8",
 );
+const honorsApiSource = readFileSync(
+  new URL("../app/api/sports/honors/route.ts", import.meta.url),
+  "utf8",
+);
 const approvalRouteSource = readFileSync(
   new URL("../app/api/sports/hall-of-fame/[id]/route.ts", import.meta.url),
   "utf8",
@@ -130,7 +134,7 @@ test("unification preserves legacy rows and evidence without destructive table o
 test("private evidence paths are available only to authorized managers", () => {
   assert.match(unifiedMigrationSource, /GRANT SELECT \(subject_name, achievement_date, medal_type, document_path, legacy_hall_of_fame_id\)[\s\S]*?TO authenticated/);
   assert.doesNotMatch(unifiedMigrationSource, /GRANT SELECT \([^;]*document_path[^;]*\) ON public\.sports_honors TO anon/);
-  assert.match(managerRouteSource, /document_preview_url/);
+  assert.match(honorsApiSource, /document_preview_url/);
   assert.doesNotMatch(publicRouteSource, /document_path|document_url/);
 });
 
