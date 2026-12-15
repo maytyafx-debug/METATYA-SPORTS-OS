@@ -109,10 +109,15 @@ export async function PATCH(request: NextRequest) {
     if (input.confirmed !== true) return NextResponse.json({ error: "برای ثبت رضایت باید تأیید صریح انجام شود." }, { status: 400, headers: noStore });
     const guardianConfirmed = current.minor_subject ? input.guardian_confirmed === true : false;
     if (current.minor_subject && !guardianConfirmed) return NextResponse.json({ error: "تأیید سرپرست قانونی برای فرد زیر سن قانونی الزامی است." }, { status: 409, headers: noStore });
+    const approvedRecipient = current.subject_name || current.recipient_display || null;
     const { data, error } = await result.context.supabase.from("sports_honors")
-      .update({ consent_status: (current.subject_name || current.recipient_display) ? "approved" : "not_required", guardian_consent_confirmed: guardianConfirmed })
+      .update({
+        consent_status: approvedRecipient ? "approved" : "not_required",
+        recipient_display: approvedRecipient,
+        guardian_consent_confirmed: guardianConfirmed,
+      })
       .eq("id", input.id).eq("tenant_id", result.context.tenantId)
-      .select("id,consent_status,guardian_consent_confirmed").maybeSingle();
+      .select("id,consent_status,recipient_display,guardian_consent_confirmed").maybeSingle();
     if (error) return NextResponse.json({ error: "ثبت بررسی رضایت ناموفق بود." }, { status: 400, headers: noStore });
     return NextResponse.json({ consent: data }, { headers: noStore });
   }
