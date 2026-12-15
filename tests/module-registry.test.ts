@@ -35,6 +35,8 @@ testCase("module lookup returns only registered modules", () => {
   assert.equal(getSportsModule("training")?.key, "training");
   assert.equal(getSportsModule("sponsorship"), undefined);
   assert.equal(getSportsModule("hall-of-fame"), undefined);
-  assert.equal(getSportsModule("honors")?.routePath, "/honors");
+  const honorsModule = getSportsModule("honors");
+  assert.ok(honorsModule && "routePath" in honorsModule);
+  if (honorsModule && "routePath" in honorsModule) assert.equal(honorsModule.routePath, "/honors");
   assert.equal(getSportsModule("../admin"), undefined);
 });
