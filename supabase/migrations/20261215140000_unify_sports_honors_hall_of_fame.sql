@@ -55,8 +55,7 @@ SELECT
   h.id,
   h.tenant_id,
   CASE WHEN h.medal_type IS NOT NULL THEN 'medal' ELSE 'achievement' END,
-  CASE WHEN char_length(btrim(h.display_title)) < 3
-       THEN 'افتخار ' || btrim(h.display_title) ELSE btrim(h.display_title) END,
+  btrim(h.display_title),
   h.discipline_name,
   EXTRACT(YEAR FROM h.achievement_date)::integer,
   h.biography,
