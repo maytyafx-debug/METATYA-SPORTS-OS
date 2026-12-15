@@ -84,9 +84,9 @@ SET ROLE anon;
 DO $$
 DECLARE n integer;
 BEGIN
- SELECT count(id) INTO n FROM public.sports_honors
+ SELECT count(id) INTO n FROM public.get_public_sports_honors('synthetic-tenant-one')
  WHERE id=current_setting('test.hall_of_fame_id')::uuid;
- IF n<>1 THEN RAISE EXCEPTION 'anonymous visitor cannot read published consent-cleared honor'; END IF;
+ IF n<>1 THEN RAISE EXCEPTION 'public honors RPC omitted published consent-cleared honor'; END IF;
  IF NOT public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/hall-of-fame/123e4567-e89b-12d3-a456-426614174000.jpg') THEN
    RAISE EXCEPTION 'anonymous visitor cannot access approved Hall of Fame image';
  END IF;
