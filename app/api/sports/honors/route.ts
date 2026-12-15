@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
