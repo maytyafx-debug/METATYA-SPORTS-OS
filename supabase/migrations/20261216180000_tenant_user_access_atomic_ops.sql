@@ -10,7 +10,7 @@ create or replace function public.manage_sports_tenant_membership(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path=public
+set search_path=''
 as $$
 declare
  actor_role text;
