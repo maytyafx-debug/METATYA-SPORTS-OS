@@ -7,7 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fromSportsDateTimeLocal, formatSportsDateTime } from "@/lib/sports/date-time";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string; status: string } | null };
 type Member = { id: string; full_name: string; membership_number: string | null; sport_type: string | null; status: string };
 type Coach = { member_id: string; professional_status: string; sports_members: { full_name: string; sport_type: string | null } | null };
 type Session = {
@@ -78,15 +78,15 @@ export default function TrainingOperationsPage() {
         const { data: { user }, error: authError } = await supabase.auth.getUser();
         if (authError || !user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active")
           .in("role", ["owner", "admin"]);
         if (error) throw error;
-        const rows = (data ?? []) as unknown as Membership[];
+        const rows = ((data ?? []) as unknown as Membership[]).filter((row) => row.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(rows);
         if (rows.length === 1) setTenantId(rows[0].tenant_id);
-        if (!rows.length) setMessage("برای مدیریت تمرین و حضور و غیاب به نقش مدیر، مالک یا مسئول نیاز دارید.");
+        if (!rows.length) setMessage("این حساب عضویت فعال مدیریتی در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود.");
       } finally { if (active) setLoading(false); }
