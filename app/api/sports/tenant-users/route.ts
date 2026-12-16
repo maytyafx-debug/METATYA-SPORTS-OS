@@ -96,12 +96,6 @@ export async function PATCH(req:NextRequest){
  if(!roleProvided&&!statusProvided)return NextResponse.json({error:"تغییری ارسال نشده است."},{status:400,headers});
  if(roleProvided&&!isAssignableTenantRole(body.role))return NextResponse.json({error:"نقش نامعتبر است؛ مالکیت از این بخش قابل انتقال نیست."},{status:400,headers});
  if(statusProvided&&(typeof body.status!=="string"||!STATUSES.includes(body.status)))return NextResponse.json({error:"وضعیت نامعتبر است."},{status:400,headers});
- if(roleProvided&&body.role==="member"){
-  const {data:link,error:linkError}=await a.db.from("sports_member_accounts").select("id")
-   .eq("tenant_id",a.c.tenantId).eq("user_id",body.user_id??"").maybeSingle();
-  if(linkError)return NextResponse.json({error:"بررسی اتصال پرونده عضو ناموفق بود."},{status:503,headers});
-  if(!link)return NextResponse.json({error:"برای تغییر نقش به عضو، ابتدا پرونده ورزشکار را از بخش اتصال حساب‌ها متصل کنید."},{status:409,headers});
- }
  const {data,error}=await a.db.rpc("manage_sports_tenant_membership",{
   p_action:"update",p_tenant_id:a.c.tenantId,p_actor_user_id:a.c.user.id,
   p_membership_id:body.id,p_role:roleProvided?body.role:null,p_status:statusProvided?body.status:null
