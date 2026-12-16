@@ -67,9 +67,6 @@ begin
   if p_role='member' and not exists(select 1 from public.sports_member_accounts where tenant_id=p_tenant_id and user_id=target_row.user_id) then
    raise exception 'member_profile_link_required';
   end if;
-  if p_role='member' and not exists(select 1 from public.sports_member_accounts where tenant_id=p_tenant_id and user_id=target_row.user_id) then
-   raise exception 'member_profile_link_required';
-  end if;
   if p_status is not null and p_status not in ('active','suspended','left') then raise exception 'invalid_status'; end if;
   if p_status='active' and target_row.status<>'suspended' then raise exception 'invalid_status_transition'; end if;
   if p_status='suspended' and target_row.status<>'active' then raise exception 'invalid_status_transition'; end if;
