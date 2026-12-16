@@ -20,7 +20,9 @@ export async function POST(req:NextRequest){
  if(m.role==="member"){
   const {data:link,error:le}=await db.from("sports_member_accounts").select("member_id").eq("tenant_id",tenantId).eq("user_id",user.id).maybeSingle();
   if(le)return NextResponse.json({error:"بررسی پرونده عضو ناموفق بود."},{status:503,headers});
-  if(link){const {data:member,error:memberError}=await db.from("sports_members").select("id").eq("id",link.member_id).eq("tenant_id",tenantId).eq("status","active").maybeSingle();if(memberError||!member)return NextResponse.json({error:"پرونده عضو فعال نیست."},{status:409,headers});}
+  if(!link)return NextResponse.json({error:"پرونده ورزشکاری به این دعوت متصل نیست؛ مدیر سازمان باید ابتدا پرونده را متصل کند."},{status:409,headers});
+  const {data:member,error:memberError}=await db.from("sports_members").select("id").eq("id",link.member_id).eq("tenant_id",tenantId).eq("status","active").maybeSingle();
+  if(memberError||!member)return NextResponse.json({error:"پرونده عضو فعال نیست."},{status:409,headers});
  }
  const {data:activated,error}=await db.from("sports_tenant_memberships").update({status:"active"}).eq("id",m.id).eq("tenant_id",tenantId).eq("user_id",user.id).eq("status","invited").select("id,role,status").maybeSingle();
  if(error||!activated)return NextResponse.json({error:"فعال‌سازی عضویت ناموفق بود."},{status:503,headers});
