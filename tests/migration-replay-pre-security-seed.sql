@@ -6,7 +6,10 @@ insert into auth.users(id) values
 ('10000000-0000-4000-8000-000000000020');
 insert into public.sports_tenants(id,name,slug,status) values
 ('10000000-0000-4000-8000-000000000001','Synthetic Tenant One','synthetic-tenant-one','active'),
-('10000000-0000-4000-8000-000000000002','Synthetic Tenant Two','synthetic-tenant-two','active');
+('10000000-0000-4000-8000-000000000002','Synthetic Tenant Two','synthetic-tenant-two','active'),
+('10000000-0000-4000-8000-000000000003','Replay Ilam Sports Board','ilam-sports-board','active'),
+('10000000-0000-4000-8000-000000000004','Replay Ilam Shooting','ilam-shooting','active'),
+('10000000-0000-4000-8000-000000000005','Replay Ilam Football','ilam-football','active');
 insert into public.sports_tenant_memberships(tenant_id,user_id,role,status) values
 ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010','owner','active'),
 ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000011','coach','active'),
