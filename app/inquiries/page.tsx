@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type Membership = {
   tenant_id: string;
   role: string;
-  sports_tenants: { name: string } | null;
+  sports_tenants: { name: string; slug: string } | null;
 };
 type Inquiry = {
   id: string;
@@ -71,7 +71,7 @@ export default function PublicInquiryManagementPage() {
         }
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id)
           .eq("status", "active")
           .eq("sports_tenants.status", "active");
@@ -79,9 +79,9 @@ export default function PublicInquiryManagementPage() {
         const rows = (data ?? []) as unknown as Membership[];
         if (!active) return;
         setMemberships(rows);
-        const manageable = rows.filter((item) => item.role === "owner" || item.role === "admin");
+        const manageable = rows.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (manageable.length === 1) setTenantId(manageable[0].tenant_id);
-        else if (manageable.length === 0) setMessage("برای بررسی درخواست‌ها به نقش مدیر یا مالک سازمان نیاز دارید.");
+        else if (manageable.length === 0) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود.");
       } finally {
@@ -138,7 +138,7 @@ export default function PublicInquiryManagementPage() {
       </header>
       {manageable.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(e) => setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{manageable.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
       {message && <div className="notice" role="status">{message}</div>}
-      {!tenantId && manageable.length > 1 && <div className="notice">برای مشاهده درخواست‌ها یک سازمان را انتخاب کنید.</div>}
+      {!tenantId && manageable.length === 0 && <div className="notice">دسترسی مدیریتی فعال برای هیئت تیراندازی استان ایلام پیدا نشد.</div>}
       {loading ? <div className="loading-card">در حال دریافت درخواست‌ها…</div> : tenantId ? (
         <section className="inquiry-list">
           <div className="inquiry-list-heading"><div><span className="eyebrow">REVIEW QUEUE</span><h2>صف بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست</span></div>
