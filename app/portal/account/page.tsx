@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string } | null };
-type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
+type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string; membership_expires_at: string | null };
 type Renewal = { id: string; status: string; note: string | null; review_note: string | null; created_at: string; reviewed_at: string | null };
 type CompetitionResult = { id: string; competitionName: string; competitionDate: string; score: number | null; rank: number | null };
 type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; request?: Renewal };
@@ -148,7 +148,7 @@ export default function AthleteAccountPage() {
               <div className="athlete-id-card-bottom">
                 <div><small>رشته ورزشی</small><strong>{member.sport_type || "ثبت نشده"}</strong></div>
                 <div><small>رده ورزشی</small><strong>{member.category || "ثبت نشده"}</strong></div>
-                <div><small>اعتبار عضویت</small><strong>در پرونده ثبت نشده</strong></div>
+                <div><small>اعتبار عضویت</small><strong>{member.membership_expires_at ? new Date(member.membership_expires_at + "T00:00:00").toLocaleDateString("fa-IR") : "ثبت نشده"}</strong></div>
               </div>
               <div className="athlete-id-watermark" aria-hidden="true">M</div>
             </article>
