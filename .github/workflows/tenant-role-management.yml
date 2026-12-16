@@ -1,0 +1,37 @@
+name: Tenant role management checks
+
+on:
+  pull_request:
+    branches:
+      - fix/athlete-registration-management-closure-v1
+  push:
+    branches:
+      - feat/tenant-user-access-management-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-role-management-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Security and role tests
+        run: npm run test:security
