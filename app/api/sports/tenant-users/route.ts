@@ -63,7 +63,7 @@ export async function POST(req:NextRequest){
  if(email===a.c.user.email?.toLowerCase())return NextResponse.json({error:"حساب مالک فعلی از قبل عضو سازمان است."},{status:409,headers});
  const siteOrigin=getSiteOrigin();
  if(!siteOrigin)return NextResponse.json({error:"آدرس امن سایت در متغیر DEPLOY_PRIME_URL، URL یا NEXT_PUBLIC_SITE_URL تنظیم نشده است."},{status:503,headers});
- let user;
+ let user:Awaited<ReturnType<typeof authUser>>;
  try{user=await authUser(a.db,email);}catch{return NextResponse.json({error:"بررسی حساب کاربری ناموفق بود."},{status:503,headers});}
  let userId:string,inviteSent=false;
  if(user){
