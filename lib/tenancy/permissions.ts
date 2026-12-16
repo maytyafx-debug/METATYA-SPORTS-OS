@@ -9,7 +9,7 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
  admin:["members:read","members:create","members:update","members:archive","events:read","events:create","events:update","results:read","results:create","results:update","results:publish","memberships:manage","competitions:read","competitions:manage","competitions:review","reports:read","content:manage"],
  registration_manager:["members:read","members:create","members:update","members:archive","memberships:manage","events:read","competitions:read","competitions:review"],
  content_manager:["events:read","results:read","content:manage"],
- viewer:["members:read","events:read","results:read","competitions:read","reports:read"],
+ viewer:["members:read","events:read","results:read","reports:read"],
  referee:["members:read","events:read","results:read","results:create"],
  coach:[], staff:["reports:read"], member:["competitions:read","competitions:apply"]
 };
