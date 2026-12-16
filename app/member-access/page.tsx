@@ -7,7 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type Membership = {
   tenant_id: string;
   role: string;
-  sports_tenants?: { id: string; name: string; status: string } | null;
+  sports_tenants?: { id: string; name: string; slug: string; status: string } | null;
 };
 type Member = { id: string; full_name: string; sport_type: string | null; status: string };
 type Candidate = { user_id: string; role: string };
@@ -70,15 +70,15 @@ export default function MemberAccessPage() {
         }
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(id,name,status)")
-          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+          .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active").eq("sports_tenants.slug", "ilam-shooting");
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
-        const managers = rows.filter((item) => item.role === "owner" || item.role === "admin");
+        const managers = rows.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (active) {
           setMemberships(managers);
           if (managers.length === 1) setTenantId(managers[0].tenant_id);
-          if (!managers.length) setMessage("حساب شما دسترسی مدیریت اتصال پرونده‌ها را ندارد.");
+          if (!managers.length) setMessage("این حساب عضویت فعال مدیریتی در هیئت تیراندازی استان ایلام ندارد.");
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "دریافت سازمان‌ها ناموفق بود.");
