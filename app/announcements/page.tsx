@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fromSportsDateTimeLocal, toSportsDateTimeLocal } from "@/lib/sports/date-time";
 
-type TenantMembership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type TenantMembership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Announcement = {
   id: string; title: string; summary: string; body: string; category: "news" | "notice" | "general";
   starts_at: string | null; expires_at: string | null; is_public: boolean; published_at: string | null; created_at: string;
@@ -49,15 +49,15 @@ export default function AnnouncementManagementPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const rows = (data ?? []) as unknown as TenantMembership[];
-        const managers = rows.filter((row) => row.role === "owner" || row.role === "admin");
+        const managers = rows.filter((row) => (row.role === "owner" || row.role === "admin") && row.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (managers.length === 0) setMessage("برای مدیریت اطلاعیه‌ها به نقش مدیر یا مالک سازمان نیاز دارید.");
+        if (managers.length === 0) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود.");
       } finally { if (active) setLoading(false); }
@@ -154,7 +154,7 @@ export default function AnnouncementManagementPage() {
       </form>}
       <section className="admin-inquiry-section">
         <h2>محتوای ثبت‌شده</h2>
-        {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
+        {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>دسترسی مدیریتی فعال برای هیئت تیراندازی استان ایلام پیدا نشد.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card" key={item.id}>
             <div><strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
             <button type="button" onClick={() => editAnnouncement(item)}>ویرایش</button><button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>{!item.is_public && <button type="button" disabled={busy===item.id} onClick={() => void removeDraft(item)}>حذف پیش‌نویس</button>}
