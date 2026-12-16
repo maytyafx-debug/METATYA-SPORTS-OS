@@ -5,7 +5,7 @@ import { hasTenantCapability } from "@/lib/tenancy/permissions";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export async function GET(req:NextRequest){
  const c=await resolveTenant(req);if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
- if(c.role==="owner"||c.role==="admin"){
+ if(hasTenantCapability(c.role,"competitions:review")){
   const {data,error}=await c.supabase.from("sports_competition_registrations").select("id,event_id,member_id,status,applicant_note,document_path,review_note,reviewed_at,created_at,sports_events(title,event_date),sports_members(full_name,membership_number,category)").eq("tenant_id",c.tenantId).order("created_at",{ascending:false});
   if(error)return NextResponse.json({error:"دریافت درخواست‌ها ناموفق بود."},{status:500});
   return NextResponse.json({registrations:data??[]},{headers:{"Cache-Control":"private, no-store"}});
