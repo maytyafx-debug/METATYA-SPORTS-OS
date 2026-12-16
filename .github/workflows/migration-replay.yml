@@ -76,5 +76,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql
       - name: Verify organization RPC security contracts
         run: psql -v ON_ERROR_STOP=1 -f tests/organization-rpc-security-assertions.sql
+      - name: Verify organization RPC behavior and membership isolation
+        run: psql -v ON_ERROR_STOP=1 -f tests/organization-rpc-behavior-integration.sql
       - name: Verify foreign-key covering indexes
         run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql
