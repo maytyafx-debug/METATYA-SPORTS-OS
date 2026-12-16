@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { canManageContent } from "@/lib/tenancy/permissions";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -8,7 +8,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!canManageMemberships(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مشاهده پرونده‌ها را دارد." }, { status: 403, headers: noStore });
+  if (!canManageContent(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مشاهده پرونده‌ها را دارد." }, { status: 403, headers: noStore });
   try {
     const { data, error } = await context.supabase.from("sports_honors")
       .select("id,subject_name,recipient_display,title,sport_type,image_path,description,is_public,medal_type,achievement_date,achievement_year,consent_status,minor_subject,guardian_consent_confirmed,created_at")
