@@ -31,19 +31,34 @@ async function authUser(db:ReturnType<typeof createSupabaseAdminClient>,email:st
 }
 export async function GET(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
- const {data,error}=await a.db.from("sports_tenant_memberships").select("id,user_id,role,status,created_at").eq("tenant_id",a.c.tenantId).order("created_at").limit(500);
+ const {data:memberships,error}=await a.db.from("sports_tenant_memberships")
+  .select("id,user_id,role,status,created_at").eq("tenant_id",a.c.tenantId).order("created_at").limit(500);
  if(error)return NextResponse.json({error:"فهرست اعضا دریافت نشد."},{status:503,headers});
- const [usersResult,linksResult]=await Promise.all([\n  Promise.all((data??[]).map(async m=>{
-  const {data:u,error:userError}=await a.db.auth.admin.getUserById(m.user_id);
-  return {...m,email:userError?"ایمیل نامشخص":u.user?.email??"ایمیل نامشخص"};
- }));
- return NextResponse.json({users},{headers});
+ const wanted=new Set((memberships??[]).map(m=>m.user_id));
+ const emailById=new Map<string,string>();
+ for(let page=1;page<=20&&wanted.size;page++){
+  const {data,error:userError}=await a.db.auth.admin.listUsers({page,perPage:1000});
+  if(userError)return NextResponse.json({error:"دریافت ایمیل اعضا ناموفق بود."},{status:503,headers});
+  for(const u of data.users){if(wanted.has(u.id)){emailById.set(u.id,u.email??"ایمیل نامشخص");wanted.delete(u.id);}}
+  if(data.users.length<1000)break;
+ }
+ const users=(memberships??[]).map(m=>({...m,email:emailById.get(m.user_id)??"ایمیل نامشخص"}));
+ const [membersResult,linksResult]=await Promise.all([
+  a.db.from("sports_members").select("id,full_name,sport_type").eq("tenant_id",a.c.tenantId).eq("status","active").order("full_name").limit(500),
+  a.db.from("sports_member_accounts").select("member_id").eq("tenant_id",a.c.tenantId)
+ ]);
+ if(membersResult.error||linksResult.error)return NextResponse.json({error:"فهرست پرونده‌های قابل اتصال دریافت نشد."},{status:503,headers});
+ const linked=new Set((linksResult.data??[]).map(x=>x.member_id));
+ const availableMembers=(membersResult.data??[]).filter(m=>!linked.has(m.id));
+ return NextResponse.json({users,availableMembers},{headers});
 }
 export async function POST(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
  const body=await req.json().catch(()=>null);
  if(!body||typeof body.email!=="string"||!isAssignableTenantRole(body.role))return NextResponse.json({error:"ایمیل معتبر و یک نقش قابل‌اختصاص الزامی است. انتقال مالکیت از این بخش انجام نمی‌شود."},{status:400,headers});
- const email=body.email.trim().toLowerCase(),role:AssignableTenantRole=body.role;\n const memberId=typeof body.member_id==="string"&&UUID.test(body.member_id)?body.member_id:null;\n if((role==="member"&&!memberId)||(role!=="member"&&body.member_id!==undefined))return NextResponse.json({error:"برای نقش عضو، انتخاب پرونده فعال الزامی است؛ برای سایر نقش‌ها پرونده انتخاب نکنید."},{status:400,headers});
+ const email=body.email.trim().toLowerCase(),role:AssignableTenantRole=body.role;
+ const memberId=typeof body.member_id==="string"&&UUID.test(body.member_id)?body.member_id:null;
+ if((role==="member"&&!memberId)||(role!=="member"&&body.member_id!==undefined))return NextResponse.json({error:"برای نقش عضو، انتخاب پرونده فعال الزامی است؛ برای سایر نقش‌ها پرونده انتخاب نکنید."},{status:400,headers});
  if(!EMAIL.test(email)||email.length>254)return NextResponse.json({error:"ایمیل معتبر نیست."},{status:400,headers});
  if(email===a.c.user.email?.toLowerCase())return NextResponse.json({error:"حساب مالک فعلی از قبل عضو سازمان است."},{status:409,headers});
  const siteOrigin=getSiteOrigin();
@@ -63,10 +78,10 @@ export async function POST(req:NextRequest){
   userId=data.user.id;inviteSent=true;
  }
  const {data,error}=await a.db.rpc("manage_sports_tenant_membership",{
-  p_action:"invite",p_tenant_id:a.c.tenantId,p_actor_user_id:a.c.user.id,
-  p_target_user_id:userId,p_role:role
+  p_action:role==="member"?"invite_member":"invite",p_tenant_id:a.c.tenantId,p_actor_user_id:a.c.user.id,
+  p_target_user_id:userId,p_role:role,p_member_id:memberId
  });
- if(error)return NextResponse.json({error:inviteSent?"ایمیل دعوت ارسال شد اما ثبت امن عضویت ناموفق بود؛ دعوت را دوباره نفرستید و عضویت را بررسی کنید.":"ثبت دعوت عضویت ناموفق بود."},{status:503,headers});
+ if(error)return NextResponse.json({error:inviteSent?"ایمیل دعوت ارسال شد اما ثبت امن عضویت/اتصال پرونده ناموفق بود؛ دعوت را دوباره نفرستید و وضعیت را بررسی کنید.":"ثبت دعوت عضویت ناموفق بود."},{status:503,headers});
  const acceptanceUrl=new URL("/portal/accept-invitation",siteOrigin);acceptanceUrl.searchParams.set("tenant",a.c.tenantId);
  return NextResponse.json({
   membership:data?.membership??null,inviteSent,acceptanceUrl:acceptanceUrl.toString(),
@@ -76,12 +91,17 @@ export async function POST(req:NextRequest){
 export async function PATCH(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
  const body=await req.json().catch(()=>null);
- if(!body||typeof body.id!=="string"||!UUID.test(body.id))return NextResponse.json({error:"شناسه عضویت الزامی است."},{status:400,headers});
- const roleProvided=body.role!==undefined;
- const statusProvided=body.status!==undefined;
+ if(!body||typeof body.id!=="string"||!UUID.test(body.id))return NextResponse.json({error:"شناسه عضویت معتبر نیست."},{status:400,headers});
+ const roleProvided=body.role!==undefined,statusProvided=body.status!==undefined;
  if(!roleProvided&&!statusProvided)return NextResponse.json({error:"تغییری ارسال نشده است."},{status:400,headers});
  if(roleProvided&&!isAssignableTenantRole(body.role))return NextResponse.json({error:"نقش نامعتبر است؛ مالکیت از این بخش قابل انتقال نیست."},{status:400,headers});
  if(statusProvided&&(typeof body.status!=="string"||!STATUSES.includes(body.status)))return NextResponse.json({error:"وضعیت نامعتبر است."},{status:400,headers});
+ if(roleProvided&&body.role==="member"){
+  const {data:link,error:linkError}=await a.db.from("sports_member_accounts").select("id")
+   .eq("tenant_id",a.c.tenantId).eq("user_id",body.user_id??"").maybeSingle();
+  if(linkError)return NextResponse.json({error:"بررسی اتصال پرونده عضو ناموفق بود."},{status:503,headers});
+  if(!link)return NextResponse.json({error:"برای تغییر نقش به عضو، ابتدا پرونده ورزشکار را از بخش اتصال حساب‌ها متصل کنید."},{status:409,headers});
+ }
  const {data,error}=await a.db.rpc("manage_sports_tenant_membership",{
   p_action:"update",p_tenant_id:a.c.tenantId,p_actor_user_id:a.c.user.id,
   p_membership_id:body.id,p_role:roleProvided?body.role:null,p_status:statusProvided?body.status:null
