@@ -58,6 +58,10 @@ export default function OrganizationPage() {
     setRole(selected?.role ?? "");
     setOrganizations([]);
     if (!selected) return;
+    if (selected.role !== "owner" && selected.role !== "admin") {
+      setMessage("برای مشاهده ساختار زیرمجموعه، نقش مالک یا مدیر در سازمان والد لازم است.");
+      return;
+    }
     setMessage("");
     void load(tenantId).catch((error) => setMessage(error instanceof Error ? error.message : "دریافت ساختار ناموفق بود."));
   }, [tenantId, memberships, load]);
