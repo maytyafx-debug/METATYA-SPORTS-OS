@@ -11,7 +11,7 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
  content_manager:["events:read","results:read","content:manage"],
  viewer:["members:read","events:read","results:read","competitions:read","reports:read"],
  referee:["members:read","events:read","results:read","results:create"],
- coach:[], staff:[], member:["competitions:read","competitions:apply"]
+ coach:[], staff:["reports:read"], member:["competitions:read","competitions:apply"]
 };
 export type TenantCapability = "members:read"|"members:create"|"members:update"|"members:archive"|"members:delete"|"events:read"|"events:create"|"events:update"|"events:delete"|"results:read"|"results:create"|"results:update"|"results:publish"|"results:delete"|"memberships:manage"|"competitions:read"|"competitions:manage"|"competitions:review"|"competitions:apply"|"reports:read"|"content:manage";
 export function hasTenantCapability(role:string, capability:TenantCapability):boolean {
