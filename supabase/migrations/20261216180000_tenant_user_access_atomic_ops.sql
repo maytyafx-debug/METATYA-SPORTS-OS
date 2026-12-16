@@ -5,7 +5,8 @@ create or replace function public.manage_sports_tenant_membership(
  p_membership_id uuid default null,
  p_target_user_id uuid default null,
  p_role text default null,
- p_status text default null
+ p_status text default null,
+ p_member_id uuid default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -34,7 +35,7 @@ begin
  if actor_role is distinct from 'owner' then raise exception 'owner_required'; end if;
 
  if p_action='invite' then
-  if p_target_user_id is null or p_role is null or p_role not in ('admin','registration_manager','content_manager','viewer','referee','coach','staff','member') then
+  if p_target_user_id is null or p_role is null or p_role not in ('admin','registration_manager','content_manager','viewer','referee','coach','staff') then
    raise exception 'invalid_invitation';
   end if;
   if exists(select 1 from public.sports_tenant_memberships where tenant_id=p_tenant_id and user_id=p_target_user_id) then
@@ -45,6 +46,17 @@ begin
   insert into public.sports_tenant_membership_audit(tenant_id,membership_id,actor_user_id,target_user_id,action,new_role,new_status)
    values(p_tenant_id,changed_row.id,p_actor_user_id,p_target_user_id,'invited',p_role,'invited');
   return jsonb_build_object('membership',to_jsonb(changed_row));
+ elsif p_action='invite_member' then
+  if p_target_user_id is null or p_member_id is null or p_role is distinct from 'member' then raise exception 'invalid_member_invitation'; end if;
+  if not exists(select 1 from public.sports_members where id=p_member_id and tenant_id=p_tenant_id and status='active') then raise exception 'active_member_not_found'; end if;
+  if exists(select 1 from public.sports_member_accounts where tenant_id=p_tenant_id and (member_id=p_member_id or user_id=p_target_user_id)) then raise exception 'member_account_already_linked'; end if;
+  insert into public.sports_tenant_memberships(tenant_id,user_id,role,status)
+   values(p_tenant_id,p_target_user_id,'member','invited') returning * into changed_row;
+  insert into public.sports_member_accounts(tenant_id,member_id,user_id,linked_by)
+   values(p_tenant_id,p_member_id,p_target_user_id,p_actor_user_id);
+  insert into public.sports_tenant_membership_audit(tenant_id,membership_id,actor_user_id,target_user_id,action,new_role,new_status)
+   values(p_tenant_id,changed_row.id,p_actor_user_id,p_target_user_id,'invited','member','invited');
+  return jsonb_build_object('membership',to_jsonb(changed_row),'member_id',p_member_id);
  elsif p_action='update' then
   select * into target_row from public.sports_tenant_memberships
    where tenant_id=p_tenant_id and id=p_membership_id for update;
@@ -184,5 +196,26 @@ create policy sports_honors_registration_manager_update
  with check (exists (
   select 1 from public.sports_tenant_memberships m
   where m.tenant_id=sports_honors.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_competition_registrations_select_registration_manager
+ on public.sports_competition_registrations for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_competition_registrations.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_competition_registrations_update_registration_manager
+ on public.sports_competition_registrations for update
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_competition_registrations.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ))
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_competition_registrations.tenant_id and m.user_id=auth.uid()
    and m.status='active' and m.role='registration_manager'
  ));
