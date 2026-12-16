@@ -3,7 +3,7 @@ import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const managers = new Set(["owner", "admin", "registration_manager"]);
+const managers = new Set(["owner", "admin"]);
 
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
