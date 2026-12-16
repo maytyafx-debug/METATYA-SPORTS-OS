@@ -67,14 +67,14 @@ test("acceptance page wraps useSearchParams in a Suspense boundary for productio
 
 
 test("athlete self-service selects only fields present in the live sports_members schema", () => {
-  assert.match(selfService, /\\.select\\("id,full_name,sport_type,membership_number,category,status"\\)/);
+  assert.ok(selfService.includes('.select("id,full_name,sport_type,membership_number,category,status")'));
   assert.doesNotMatch(selfService, /membership_expires_at/);
   assert.doesNotMatch(athleteAccountPage, /membership_expires_at/);
 });
 
 test("managers can explicitly activate an inactive member file before sending an account invitation", () => {
-  assert.match(adminDashboard, /async function activateMember\\(item: Member\\)/);
-  assert.match(adminDashboard, /status: "active"/);
-  assert.match(adminDashboard, /item\\.status === "inactive"/);
-  assert.match(adminDashboard, /فعال‌سازی/);
+  assert.ok(adminDashboard.includes("async function activateMember(item: Member)"));
+  assert.ok(adminDashboard.includes('status: "active"'));
+  assert.ok(adminDashboard.includes('item.status === "inactive"'));
+  assert.ok(adminDashboard.includes("فعال‌سازی"));
 });
