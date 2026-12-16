@@ -6,6 +6,8 @@ const provision = readFileSync("app/api/sports/member-accounts/provision/route.t
 const accept = readFileSync("app/api/sports/member-accounts/accept-invitation/route.ts", "utf8");
 const page = readFileSync("app/portal/accept-invitation/page.tsx", "utf8");
 const selfService = readFileSync("app/api/sports/member-self-service/route.ts", "utf8");
+const adminDashboard = readFileSync("app/admin/page.tsx", "utf8");
+const athleteAccountPage = readFileSync("app/portal/account/page.tsx", "utf8");
 
 test("new invitations return to the tenant-scoped acceptance page", () => {
   assert.match(provision, /process\.env\.URL/);
@@ -61,4 +63,18 @@ test("athlete sets a personal password before membership activation", () => {
 
 test("acceptance page wraps useSearchParams in a Suspense boundary for production rendering", () => {
   assert.match(page, /<Suspense[\s\S]*<AcceptAthleteInvitationContent\s*\/>[\s\S]*<\/Suspense>/);
+});
+
+
+test("athlete self-service selects only fields present in the live sports_members schema", () => {
+  assert.match(selfService, /\\.select\\("id,full_name,sport_type,membership_number,category,status"\\)/);
+  assert.doesNotMatch(selfService, /membership_expires_at/);
+  assert.doesNotMatch(athleteAccountPage, /membership_expires_at/);
+});
+
+test("managers can explicitly activate an inactive member file before sending an account invitation", () => {
+  assert.match(adminDashboard, /async function activateMember\\(item: Member\\)/);
+  assert.match(adminDashboard, /status: "active"/);
+  assert.match(adminDashboard, /item\\.status === "inactive"/);
+  assert.match(adminDashboard, /فعال‌سازی/);
 });
