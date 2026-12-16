@@ -8,7 +8,7 @@ create table if not exists public.sports_tenant_membership_audit (
  membership_id uuid,
  actor_user_id uuid not null references auth.users(id),
  target_user_id uuid,
- action text not null check(action in ('invited','role_changed','suspended','reactivated','access_revoked')),
+ action text not null check(action in ('invited','invitation_accepted','role_changed','suspended','reactivated','access_revoked')),
  old_role text,new_role text,old_status text,new_status text,
  created_at timestamptz not null default now()
 );
