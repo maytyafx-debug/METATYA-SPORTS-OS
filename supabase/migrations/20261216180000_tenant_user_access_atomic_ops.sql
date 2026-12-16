@@ -26,7 +26,7 @@ begin
    where id=target_row.id and tenant_id=p_tenant_id and user_id=p_actor_user_id and status='invited'
    returning * into changed_row;
   insert into public.sports_tenant_membership_audit(tenant_id,membership_id,actor_user_id,target_user_id,action,old_role,new_role,old_status,new_status)
-   values(p_tenant_id,changed_row.id,p_actor_user_id,p_actor_user_id,'reactivated',target_row.role,changed_row.role,'invited','active');
+   values(p_tenant_id,changed_row.id,p_actor_user_id,p_actor_user_id,'invitation_accepted',target_row.role,changed_row.role,'invited','active');
   return jsonb_build_object('membership',to_jsonb(changed_row));
  end if;
 
