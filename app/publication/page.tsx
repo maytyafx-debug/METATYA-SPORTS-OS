@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type EventItem = { id: string; title: string; sport_type: string | null; event_date: string; location: string | null; status: string; is_public: boolean };
 type ResultItem = { id: string; event_id: string; score: number | null; rank: number | null; created_at: string; is_public: boolean };
 
@@ -42,15 +42,15 @@ export default function PublicationManagementPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id).eq("status", "active");
         if (error) throw error;
         const managers = ((data ?? []) as unknown as Membership[])
-          .filter((item) => item.role === "owner" || item.role === "admin");
+          .filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (managers.length === 0) setMessage("برای مدیریت انتشار به نقش مدیر یا مالک سازمان نیاز دارید.");
+        if (managers.length === 0) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود.");
       } finally { if (active) setLoading(false); }
