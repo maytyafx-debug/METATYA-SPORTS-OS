@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, feat/results-controlled-publication-v1]
+  pull_request:
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, integration/sports-os-unified-v1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Tenant authorization and volleyball scoring tests
+        run: npm test
+      - name: Production dependency audit
+        run: npm audit --omit=dev
+      - name: Production build
+        run: npm run build

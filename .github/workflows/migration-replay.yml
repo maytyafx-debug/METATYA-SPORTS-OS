@@ -1,0 +1,78 @@
+name: Migration replay and security integration
+
+on:
+  push:
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, fix/hall-of-fame-rls-no-service-key-v1, fix/coach-workspace-scoped-operations-rebased-v1, feat/results-controlled-publication-v1]
+  pull_request:
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  migration-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sports_replay
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sports_replay"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: sports_replay
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Bootstrap Supabase-compatible test roles and schemas
+        run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-bootstrap.sql
+      - name: Replay historical chain and proposed migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in supabase/migrations/*.sql; do
+            if [[ "$(basename "$file")" == 20261119105357_* ]]; then
+              psql -v ON_ERROR_STOP=1 -f tests/migration-replay-history-bridge.sql
+            fi
+            if [[ "$(basename "$file")" == 20261119120000_* ]]; then
+              psql -v ON_ERROR_STOP=1 -f tests/migration-replay-pre-security-seed.sql
+            fi
+            echo "Applying $file"
+            psql -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Verify isolated coach workspace session and attendance operations
+        run: psql -v ON_ERROR_STOP=1 -f tests/coach-workspace-rls-integration.sql
+      - name: Create synthetic specialist ACL fixture for source-recovery gap
+        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-fixture.sql
+      - name: Apply isolated specialist privilege hardening proposal
+        run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/security_privilege_hardening_v1.sql
+      - name: Verify specialist privilege boundaries
+        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-assertions.sql
+      - name: Verify privacy, tenant isolation and member history
+        run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
+      - name: Verify public facility publication, inquiry privacy and RPC gates
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
+      - name: Verify volleyball RLS, scoring RPCs and immutable result audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
+      - name: Verify controlled result publication lifecycle and audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-result-publication-assertions.sql
+      - name: Verify Hall of Fame schema access controls
+        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql
+      - name: Verify Hall of Fame behavioral RLS and approval workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-rls-integration.sql
+      - name: Verify tenant-scoped module controls
+        run: psql -v ON_ERROR_STOP=1 -f tests/module-controls-assertions.sql
+      - name: Verify tenant hierarchy and cycle prevention
+        run: psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql
+      - name: Verify foreign-key covering indexes
+        run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql

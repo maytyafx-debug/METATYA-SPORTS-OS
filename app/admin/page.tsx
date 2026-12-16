@@ -1,0 +1,675 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import SportCatalogueField from "@/components/sports/sport-catalogue-field";
+import { SPORTS_MODULES } from "@/lib/platform/module-registry";
+import { formatSportsDate, fromSportsDateTimeLocal, toSportsDateTimeLocal } from "@/lib/sports/date-time";
+
+type Membership = {
+  tenant_id: string;
+  role: string;
+  sports_tenants: { id: string; name: string; slug: string; status: string } | null;
+};
+type Member = {
+  id: string;
+  full_name: string;
+  sport_type: string | null;
+  membership_number: string | null;
+  category: string | null;
+  status: string;
+};
+type SportEvent = {
+  id: string;
+  title: string;
+  sport_type: string | null;
+  event_date: string;
+  location: string | null;
+  status: string;
+  is_public?: boolean;
+};
+type SportResult = {
+  id: string;
+  member_id: string;
+  event_id: string;
+  score: number | null;
+  rank: number | null;
+  notes: string | null;
+  created_at: string;
+  is_public?: boolean;
+  published_at?: string | null;
+  status?: "active" | "voided";
+  void_reason?: string | null;
+};
+type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
+type Payload = {
+  error?: string;
+  members?: Member[];
+  events?: SportEvent[];
+  results?: SportResult[];
+  report?: { totals: DashboardTotals };
+};
+
+const navigation = [
+  { id: "overview", title: "داشبورد مرکزی", group: "مدیریت" },
+  { id: "athletes", title: "بانک اطلاعات ورزشکاران", group: "بانک اطلاعات" },
+  ...[...SPORTS_MODULES]
+    .sort((left, right) => left.navigationOrder - right.navigationOrder)
+    .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
+] as const;
+
+const moduleRoutes = Object.fromEntries(
+  SPORTS_MODULES.flatMap((entry) =>
+    "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+  ),
+) as Record<string, string>;
+
+const plannedModules = Object.fromEntries(
+  SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
+) as Record<string, { description: string; status: string }>;
+
+const moduleRoadmap = Object.fromEntries(
+  SPORTS_MODULES.map((entry) => [entry.key, [...entry.roadmap]]),
+) as Record<string, string[]>;
+
+
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [activeUserId, setActiveUserId] = useState("");
+  const [tenantId, setTenantId] = useState("");
+  const [members, setMembers] = useState<Member[]>([]);
+  const [events, setEvents] = useState<SportEvent[]>([]);
+  const [results, setResults] = useState<SportResult[]>([]);
+  const [stats, setStats] = useState<DashboardTotals | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [memberName, setMemberName] = useState("");
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [memberSportType, setMemberSportType] = useState("");
+  const [memberSportCatalogueId, setMemberSportCatalogueId] = useState("");
+  const [eventSportType, setEventSportType] = useState("");
+  const [eventSportCatalogueId, setEventSportCatalogueId] = useState("");
+  const [membershipNumber, setMembershipNumber] = useState("");
+  const [category, setCategory] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editingResultId, setEditingResultId] = useState<string | null>(null);
+  const [eventDate, setEventDate] = useState("");
+  const [eventIsPublic, setEventIsPublic] = useState(false);
+  const [resultMember, setResultMember] = useState("");
+  const [resultEvent, setResultEvent] = useState("");
+  const [resultScore, setResultScore] = useState("");
+  const [resultRank, setResultRank] = useState("");
+  const [resultNotes, setResultNotes] = useState("");
+  const [message, setMessage] = useState("");
+  const [moduleSearch, setModuleSearch] = useState("");
+  const dataRequestRef = useRef(0);
+
+
+
+  const filteredModules = useMemo(() => {
+    const query = moduleSearch.trim().toLocaleLowerCase("fa");
+    return navigation.filter((item) => {
+      if (item.id === "overview" || item.id === "athletes") return false;
+      if (!query) return true;
+      const detail = plannedModules[item.id];
+      return [item.title, detail?.description, detail?.status].some((value) =>
+        value?.toLocaleLowerCase("fa").includes(query),
+      );
+    });
+  }, [moduleSearch]);
+
+  const selected = useMemo(
+    () => memberships.find((item) => item.tenant_id === tenantId),
+    [memberships, tenantId],
+  );
+
+  const apiFetch = useCallback(async (path: string, init: RequestInit = {}): Promise<Payload> => {
+    if (!tenantId) throw new Error("ابتدا سازمان فعال را انتخاب کنید.");
+    const headers = new Headers(init.headers);
+    headers.set("x-tenant-id", tenantId);
+    if (init.body) headers.set("Content-Type", "application/json");
+    const response = await fetch(path, { ...init, headers, cache: "no-store" });
+    const payload = (await response.json()) as Payload;
+    if (response.status === 401) {
+      router.replace("/login");
+      throw new Error("نشست شما منقضی شده است.");
+    }
+    if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
+    return payload;
+  }, [tenantId, router]);
+
+  const loadData = useCallback(async () => {
+    if (!tenantId) return;
+    const selectedTenantId = tenantId;
+    const requestId = ++dataRequestRef.current;
+    const [memberPayload, eventPayload, resultPayload] = await Promise.all([
+      apiFetch("/api/sports/members"),
+      apiFetch("/api/sports/events"),
+      apiFetch("/api/sports/results"),
+    ]);
+    if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
+    setMembers(memberPayload.members ?? []);
+    setEvents(eventPayload.events ?? []);
+    setResults(resultPayload.results ?? []);
+  }, [apiFetch, tenantId]);
+
+  useEffect(() => {
+    let active = true;
+    async function initialize() {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
+        if (active) setActiveUserId(user.id);
+        const { data, error } = await supabase
+          .from("sports_tenant_memberships")
+          .select("tenant_id,role,sports_tenants!inner(id,name,slug,status)")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .eq("sports_tenants.status", "active");
+        if (error) throw error;
+        if (!data?.length) {
+          if (active) setMessage("حساب شما هنوز به هیچ سازمان فعالی متصل نشده است.");
+          return;
+        }
+        const rows = data as unknown as Membership[];
+        if (active) {
+          setMemberships(rows);
+          let lastTenantId = "";
+          try {
+            lastTenantId = window.localStorage.getItem("metatya:sports-os:last-tenant:" + user.id) ?? "";
+          } catch {
+            // Storage may be unavailable; organization selection remains usable for this session.
+          }
+          const rememberedMembership = rows.find((item) => item.tenant_id === lastTenantId);
+          if (rememberedMembership) {
+            setTenantId(rememberedMembership.tenant_id);
+          } else if (lastTenantId) {
+            try {
+              window.localStorage.removeItem("metatya:sports-os:last-tenant:" + user.id);
+            } catch {
+              // Ignore unavailable browser storage.
+            }
+          }
+          if (!rememberedMembership && rows.length === 1) setTenantId(rows[0].tenant_id);
+        }
+      } catch (error) {
+        if (active) setMessage(error instanceof Error ? error.message : "خطای ارتباط با سرویس");
+      } finally {
+        if (active) setReady(true);
+      }
+    }
+    void initialize();
+    return () => { active = false; };
+  }, [router]);
+
+  useEffect(() => {
+    if (!tenantId) {
+      setStats(null);
+      setStatsError("");
+      return;
+    }
+    let active = true;
+    setStats(null);
+    setStatsError("");
+    void apiFetch("/api/sports/reports").then((payload) => {
+      if (active) {
+        setStats(payload.report?.totals ?? null);
+        if (!payload.report?.totals) setStatsError("آمار تجمیعی از سرویس دریافت نشد.");
+      }
+    }).catch((error) => {
+      if (active) setStatsError(error instanceof Error ? error.message : "دریافت آمار ناموفق بود.");
+    });
+    return () => { active = false; };
+  }, [tenantId, apiFetch]);
+
+  useEffect(() => {
+    if (!tenantId) {
+      dataRequestRef.current += 1;
+      setMembers([]);
+      setEvents([]);
+      setResults([]);
+      return;
+    }
+    let active = true;
+    void loadData().catch((error) => {
+      if (active) setMessage(error instanceof Error ? error.message : "خطای دریافت اطلاعات");
+    });
+    return () => {
+      active = false;
+      dataRequestRef.current += 1;
+    };
+  }, [tenantId, loadData]);
+
+  async function post(path: string, body: unknown) {
+    return apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  async function submitMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      await post("/api/sports/members", {
+        full_name: memberName,
+        sport_type: memberSportType.trim() || null,
+        sport_catalogue_id: memberSportCatalogueId || null,
+        membership_number: membershipNumber.trim() || null,
+        category: category.trim() || null,
+      });
+      setMemberName("");
+      setMemberSportType("");
+      setMemberSportCatalogueId("");
+      setMembershipNumber("");
+      setCategory("");
+      await loadData();
+      setMessage("پرونده عضو با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ثبت اطلاعات ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startMemberEdit(item: Member) {
+    setEditingMemberId(item.id);
+    setMemberName(item.full_name);
+    setMemberSportType(item.sport_type ?? "");
+    setMemberSportCatalogueId("");
+    setMembershipNumber(item.membership_number ?? "");
+    setCategory(item.category ?? "");
+    setMessage("ویرایش پرونده انتخاب‌شده؛ پس از ذخیره، اطلاعات قبلی جایگزین می‌شود.");
+    document.getElementById("athletes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cancelMemberEdit() {
+    setEditingMemberId(null);
+    setMemberName(""); setMemberSportType(""); setMemberSportCatalogueId("");
+    setMembershipNumber(""); setCategory("");
+  }
+
+  async function saveMemberEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingMemberId) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
+        id: editingMemberId, full_name: memberName, sport_type: memberSportType.trim() || null,
+        membership_number: membershipNumber.trim() || null, category: category.trim() || null,
+      }) });
+      cancelMemberEdit();
+      await loadData();
+      setMessage("ویرایش پرونده با موفقیت ذخیره شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "ویرایش ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function activateMember(item: Member) {
+    if (item.status !== "inactive") return;
+    if (!window.confirm("پرونده «" + item.full_name + "» فعال شود؟ پس از فعال‌سازی، امکان ارسال دعوت حساب ورزشکار فراهم می‌شود.")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, status: "active" }),
+      });
+      await loadData();
+      setMessage("پرونده با موفقیت فعال شد؛ اکنون می‌توانید از بخش اتصال حساب ورزشکار دعوت‌نامه ارسال کنید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "فعال‌سازی پرونده ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archiveMember(item: Member) {
+    if (!window.confirm("پرونده «" + item.full_name + "» بایگانی شود؟ اطلاعات و سوابق حذف نمی‌شوند.")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members?id=" + encodeURIComponent(item.id), { method: "DELETE" });
+      if (editingMemberId === item.id) cancelMemberEdit();
+      await loadData();
+      setMessage("پرونده بایگانی شد؛ سوابق و نتایج حفظ شده‌اند.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "بایگانی ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitEvent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const date = fromSportsDateTimeLocal(eventDate);
+      if (!date) throw new Error("تاریخ رویداد معتبر نیست.");
+      await apiFetch("/api/sports/events", { method: editingEventId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingEventId ? { id: editingEventId } : {}),
+        title: eventTitle,
+        sport_type: eventSportType.trim() || null,
+        sport_catalogue_id: eventSportCatalogueId || null,
+        event_date: date,
+        is_public: eventIsPublic,
+      }) });
+      setEventTitle("");
+      setEditingEventId(null);
+      setEventDate("");
+      setEventIsPublic(false);
+      setEventSportType("");
+      setEventSportCatalogueId("");
+      await loadData();
+      setMessage(editingEventId ? "اصلاحات رویداد ذخیره شد." : "رویداد با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ثبت رویداد ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitResult(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
+        member_id: resultMember,
+        event_id: resultEvent,
+        score: resultScore === "" ? null : Number(resultScore),
+        rank: resultRank === "" ? null : Number(resultRank),
+        notes: resultNotes,
+        ...(editingResultId ? { change_reason: window.prompt("دلیل اصلاح نتیجه را وارد کنید (حداقل ۵ نویسه):") ?? "" } : {}),
+      }) });
+      setEditingResultId(null);
+      setResultScore("");
+      setResultRank("");
+      setResultNotes("");
+      await loadData();
+      setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "نتیجه با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeResultLifecycle(item: SportResult, action: "publish" | "unpublish" | "void") {
+    const labels = { publish: "انتشار عمومی", unpublish: "لغو انتشار", void: "ابطال نتیجه" };
+    const reason = window.prompt("دلیل «" + labels[action] + "» را وارد کنید (حداقل ۵ نویسه):");
+    if (!reason || reason.trim().length < 5) {
+      setMessage("برای این عملیات ثبت دلیل معتبر الزامی است.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiFetch("/api/sports/results", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, action, change_reason: reason.trim() }),
+      });
+      await loadData();
+      setMessage(labels[action] + " با موفقیت ثبت شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تغییر وضعیت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    await createSupabaseBrowserClient().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
+
+  if (!ready) {
+    return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
+  }
+
+  const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "عضو";
+  const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "رویداد";
+
+  return (
+    <div className="dashboard-layout">
+      <aside className="sidebar">
+        <Link href="/admin" className="brand-lockup">
+          <span className="brand-mark">M</span>
+          <span><strong>METATYA</strong><small>SPORTS MANAGEMENT OS</small></span>
+        </Link>
+        <div className="sidebar-caption">منوی سامانه</div>
+        <nav className="side-nav" aria-label="منوی اصلی">
+          {navigation.map((item, index) => (
+            <a key={item.id} className={index === 0 ? "nav-link active" : "nav-link"} href={`#${item.id}`}>
+              <span className="nav-number">{String(index + 1).padStart(2, "0")}</span>
+              <span>{item.title}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="online-dot" /> اتصال پنل برقرار است
+          <small>نسخه پایه مدیریتی</small>
+        </div>
+      </aside>
+
+      <div className="main-column">
+        <header className="topbar">
+          <div>
+            <span className="topbar-kicker">ILAM PROVINCIAL SPORTS BOARD</span>
+            <h1>سامانه مدیریت هیئت ورزشی استان ایلام</h1>
+          </div>
+          <div className="topbar-actions"> 
+            <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
+            <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
+            <details className="topbar-menu">
+              <summary className="button button-quiet">دسترسی‌های مدیریتی</summary>
+              <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
+                <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
+                <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
+                <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
+                <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
+                <Link href="/honors" className="button button-quiet">مدیریت افتخارات و تالار افتخارات</Link>
+                <Link href="/admin#athletes" className="button button-quiet">بانک اطلاعات ورزشکاران</Link>
+                <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
+                <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
+                <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
+                <Link href="/membership-renewals" className="button button-quiet">مدیریت تمدید عضویت</Link>
+                <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
+                <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
+                <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
+                <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
+                <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
+                <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
+                <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
+                <Link href="/admin/users" className="button button-quiet">کاربران و سطح دسترسی</Link>
+                <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+              </nav>
+            </details>
+            {memberships.length > 1 && (
+              <label className="tenant-picker">
+                <span>سازمان فعال</span>
+                <select value={tenantId} onChange={(event) => {
+                  const nextTenantId = event.target.value;
+                  if (activeUserId) {
+                    const storageKey = "metatya:sports-os:last-tenant:" + activeUserId;
+                    if (nextTenantId) window.localStorage.setItem(storageKey, nextTenantId);
+                    else window.localStorage.removeItem(storageKey);
+                  }
+                  setMembers([]);
+                  setEvents([]);
+                  setResults([]);
+                  setStats(null);
+                  setStatsError("");
+                  setEditingMemberId(null);
+                  setEditingEventId(null);
+                  setEditingResultId(null);
+                  setMemberName("");
+                  setMemberSportType("");
+                  setMemberSportCatalogueId("");
+                  setMembershipNumber("");
+                  setCategory("");
+                  setEventTitle("");
+                  setEventDate("");
+                  setEventSportType("");
+                  setEventSportCatalogueId("");
+                  setResultMember("");
+                  setResultEvent("");
+                  setResultScore("");
+                  setResultRank("");
+                  setResultNotes("");
+                  setTenantId(nextTenantId);
+                  setMessage("");
+                }}>
+                  <option value="">انتخاب سازمان</option>
+                  {memberships.map((item) => (
+                    <option key={item.tenant_id} value={item.tenant_id}>
+                      {item.sports_tenants?.name ?? item.tenant_id} — {item.role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button className="button button-quiet" onClick={signOut}>خروج</button>
+          </div>
+        </header>
+
+        <main className="content-area">
+          {selected && (
+            <div className="organization-strip">
+              <span>سازمان فعال</span>
+              <strong>{selected.sports_tenants?.name ?? "سازمان انتخاب‌شده"}</strong>
+              <span className="role-chip">نقش: {selected.role}</span>
+            </div>
+          )}
+
+          <section className="welcome-row" id="overview">
+            <div>
+              <span className="eyebrow">مرکز فرماندهی و مدیریت</span>
+              <h2>نمای کلی عملکرد سامانه</h2>
+              <p>نمایی یکپارچه از داده‌های ثبت‌شده و دسترسی‌های سازمان فعال.</p>
+            </div>
+            <div className="date-chip">پنل مدیریتی استان ایلام</div>
+          </section>
+
+          {memberships.length > 1 && !tenantId && (
+            <div className="notice">برای مشاهده اطلاعات، ابتدا سازمان فعال را انتخاب کنید.</div>
+          )}
+
+          {tenantId && (
+            <>
+              <section className="stats-grid" aria-label="آمار پایه">
+                <article className="stat-card"><span>پرونده اعضا</span><strong>{stats ? stats.members.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card"><span>رویدادهای ثبت‌شده</span><strong>{stats ? stats.events.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card"><span>نتایج ثبت‌شده</span><strong>{stats ? stats.results.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card stat-card-accent"><span>وضعیت سازمان</span><strong>فعال</strong><small>بر اساس عضویت معتبر حساب</small></article>
+              </section>
+              {statsError && <p className="module-note" role="status">{statsError}</p>}
+
+              <section className="content-panel" id="athletes">
+                <div className="section-heading">
+                  <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
+                  <span className="status-chip status-live">اتصال به API موجود</span>
+                </div>
+                <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
+                  <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
+                  <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
+                  {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
+                  <label className="field"><span>شماره عضویت</span><input maxLength={50} value={membershipNumber} onChange={(event) => setMembershipNumber(event.target.value)} /></label>
+                  <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
+                </form>
+                <div className="table-wrap">
+                  <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status === "inactive" && <button type="button" className="button button-primary" onClick={() => void activateMember(item)} disabled={busy}>فعال‌سازی</button>}<button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={5} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="content-panel" id="events-calendar">
+                <div className="section-heading">
+                  <div><span className="eyebrow">EVENTS & CALENDAR</span><h3>رویدادها و تقویم اجرایی</h3></div>
+                  <span className="status-chip status-live">ثبت رویداد فعال</span>
+                </div>
+                <form className="form-grid" onSubmit={submitEvent}>
+                  <label className="field"><span>عنوان رویداد</span><input required minLength={2} maxLength={200} value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} /></label>
+                  <SportCatalogueField tenantId={tenantId} value={eventSportCatalogueId} onChange={(id, name) => { setEventSportCatalogueId(id); setEventSportType(name); }} />
+                  {!eventSportCatalogueId && <label className="field"><span>رشته یا حوزه رویداد (متن آزاد)</span><input maxLength={100} value={eventSportType} onChange={(event) => setEventSportType(event.target.value)} /></label>}
+                  <label className="field"><span>تاریخ و ساعت</span><input type="datetime-local" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
+                  <label className="field"><span><input type="checkbox" checked={eventIsPublic} onChange={(event) => setEventIsPublic(event.target.checked)} /> نمایش عمومی رویداد</span></label>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventIsPublic(false); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
+                </form>
+                <div className="record-list">
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{formatSportsDate(item.event_date)}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventIsPublic(item.is_public === true); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "completed" && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("آیا برگزاری این رویداد پایان یافته است؟")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"complete"})}); await loadData(); setMessage("رویداد تکمیل‌شده ثبت شد؛ امکان انتشار نتایج آن فراهم است."); } catch(e) { setMessage(e instanceof Error ? e.message : "ثبت اتمام رویداد ناموفق بود."); } })()}>ثبت اتمام رویداد</button>}{item.status !== "cancelled" && item.status !== "completed" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                </div>
+                <div className="form-actions"><Link className="button button-primary" href="/admin/competitions">مدیریت کامل مسابقات و بررسی درخواست‌های ثبت‌نام</Link></div>
+              </section>
+
+              <section className="content-panel" id="results">
+                <div className="section-heading">
+                  <div><span className="eyebrow">PERFORMANCE RECORDS</span><h3>ثبت و مشاهده نتایج</h3></div>
+                  <span className="status-chip status-live">اتصال به API موجود</span>
+                </div>
+                {members.length === 0 || events.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، ابتدا یک عضو و یک رویداد ثبت کنید.</p> : (
+                  <form className="form-grid" onSubmit={submitResult}>
+                    <label className="field"><span>عضو</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
+                    <label className="field"><span>رویداد</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب رویداد</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                    <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
+                    <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
+                    <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
+                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
+                  </form>
+                )}
+                <div className="record-list">
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "voided" && <><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, item.is_public ? "unpublish" : "publish")}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, "void")}>ابطال</button></>}</article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                </div>
+              </section>
+            </>
+          )}
+
+          <section className="module-section" aria-label="ماژول‌های مدیریتی">
+            <div className="section-heading">
+              <div><span className="eyebrow">UNIFIED ADMINISTRATION</span><h3>ماژول‌های مدیریتی سامانه</h3></div>
+              <span className="status-chip">۱۷ حوزه مصوب</span>
+            </div>
+            <label className="module-search">
+              <span>جست‌وجو در ماژول‌ها</span>
+              <input type="search" value={moduleSearch} onChange={(event) => setModuleSearch(event.target.value)} placeholder="نام بخش یا قابلیت موردنظر…" />
+              <small>{filteredModules.length.toLocaleString("fa-IR")} بخش قابل نمایش</small>
+            </label>
+            <div className="module-grid">
+              {filteredModules.map((item) => {
+                const detail = plannedModules[item.id];
+                const roadmap = moduleRoadmap[item.id] ?? ["تعریف نیازمندی", "طراحی دسترسی و داده", "پیاده‌سازی و آزمون"];
+                return <article className="module-card" id={item.id} key={item.id}>
+                  <div className="module-card-top"><span className="module-symbol">{String(navigation.findIndex((entry) => entry.id === item.id) + 1).padStart(2, "0")}</span><span className={`status-chip ${detail?.status === "فعال" ? "status-active" : "status-planned"}`}>{detail?.status ?? "در حال آماده‌سازی"}</span></div>
+                  <h4>{item.title}</h4>
+                  <p>{detail?.description ?? "مدیریت اطلاعات و گردش‌کارهای مرتبط در محدوده دسترسی سازمان."}</p>
+                  <div className="module-roadmap">
+                    <strong>مسیر تکمیل ماژول</strong>
+                    <ol>{roadmap.map((step) => <li key={step}>{step}</li>)}</ol>
+                  </div>
+                  {moduleRoutes[item.id]
+                    ? <Link className="button button-quiet" href={moduleRoutes[item.id]}>ورود به بخش</Link>
+                    : <Link className="button button-quiet" href={`/modules/${item.id}`}>مشاهده وضعیت توسعه</Link>}
+                </article>;
+              })}
+              {filteredModules.length === 0 && <p className="empty-cell">ماژولی با این عبارت پیدا نشد.</p>}
+            </div>
+          </section>
+
+          <section className="content-panel" id="organization-context">
+            <div className="section-heading"><div><span className="eyebrow">ORGANIZATION CONTEXT</span><h3>ساختار و محدوده سازمانی</h3></div><span className="status-chip status-live">انتخاب سازمان فعال</span></div>
+            <p className="module-note">اطلاعات این پنل بر اساس عضویت معتبر حساب و سازمان انتخاب‌شده بارگذاری می‌شود. مدیریت کامل ساختار سازمانی در مرحله توسعه بعدی قرار دارد.</p>
+          </section>
+
+          {message && <div className="notice" role="status" aria-live="polite">{message}</div>}
+          <footer className="page-footer"><span>METATYA SPORTS MANAGEMENT OS</span><span>سامانه مدیریت هیئت ورزشی استان ایلام</span></footer>
+        </main>
+      </div>
+    </div>
+  );
+}
