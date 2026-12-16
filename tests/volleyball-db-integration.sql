@@ -18,7 +18,14 @@ INSERT INTO public.sports_tenant_memberships(tenant_id,user_id,role,status) VALU
 INSERT INTO public.sports_members(id,tenant_id,full_name,sport_type,status) VALUES
 ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000001','Athlete One','volleyball','active'),
 ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000001','Athlete Two','volleyball','active'),
-('00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000001','Athlete Three','volleyball','active');
+('00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000001','Athlete Three','volleyball','active'),
+('00000000-0000-4000-8000-000000000033','00000000-0000-4000-8000-000000000001','Referee One','volleyball','active');
+
+INSERT INTO public.sports_member_accounts(tenant_id,member_id,user_id,linked_by) VALUES
+('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000033','00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000010');
+
+INSERT INTO public.sports_referee_profiles(tenant_id,member_id,referee_code,permitted_sports,activity_status) VALUES
+('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000033','REF-001',ARRAY['volleyball'],'active');
 
 -- Owner creates two teams and a third team not registered in the competition.
 SET ROLE authenticated;
