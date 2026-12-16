@@ -7,7 +7,7 @@ const headers={"Cache-Control":"private, no-store"};
 const STATUSES=["active","suspended","left"] as const;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function getSiteOrigin(){
+function hasSameOrigin(request:NextRequest){\n const origin=request.headers.get("origin");\n if(!origin)return false;\n try{return new URL(origin).origin===request.nextUrl.origin;}catch{return false;}\n}\nfunction getSiteOrigin(){
  const raw=process.env.DEPLOY_PRIME_URL||process.env.URL||process.env.NEXT_PUBLIC_SITE_URL;
  if(!raw)return null;
  try{const url=new URL(raw);if(url.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(url.hostname))return null;return url.origin;}catch{return null;}
