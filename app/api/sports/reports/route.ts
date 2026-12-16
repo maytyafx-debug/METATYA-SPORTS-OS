@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
   if (!canReadReports(context.role)) return NextResponse.json({ error: "دسترسی گزارش‌گیری برای نقش شما فعال نیست." }, { status: 403, headers: noStore });
 
-  let reportDb;
+  let reportDb: ReturnType<typeof createSupabaseAdminClient>;
   try { reportDb = createSupabaseAdminClient(); } catch { return NextResponse.json({ error: "سرویس امن گزارش‌گیری روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
   const params = request.nextUrl.searchParams;
   const from = params.get("from");
