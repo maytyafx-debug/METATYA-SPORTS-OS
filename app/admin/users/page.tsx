@@ -34,5 +34,30 @@ export default function UsersAccessPage(){
  {rows.map(r=><tr key={r.id}><td style={{padding:10}}>{r.email}</td><td>{r.role==="owner"?"مالک":<select disabled={busy||r.user_id===self||r.status==="left"} value={r.role} onChange={e=>void change(r,{role:e.target.value})}>{roles.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>}</td><td>{statuses[r.status]??r.status}</td><td style={{padding:10,display:"flex",gap:6,flexWrap:"wrap"}}>{r.status==="active"&&<button disabled={busy||r.role==="owner"} onClick={()=>void change(r,{status:"suspended"})}>تعلیق</button>}{r.status==="suspended"&&<button disabled={busy||r.role==="owner"} onClick={()=>void change(r,{status:"active"})}>رفع تعلیق</button>}{["active","suspended","invited"].includes(r.status)&&<button disabled={busy||r.role==="owner"} onClick={()=>{if(window.confirm("دسترسی این کاربر لغو شود؟"))void change(r,{status:"left"});}}>لغو دسترسی</button>}</td></tr>)}
  {!rows.length&&<tr><td colSpan={4} style={{padding:20}}>عضوی برای نمایش ثبت نشده است.</td></tr>}</tbody></table></div></section>
  {msg&&<p role="status" style={{padding:12,marginTop:16,border:"1px solid var(--border)",borderRadius:10}}>{msg}</p>}
+ 
+ <style jsx global>{`
+  main[dir="rtl"]{max-width:1120px!important;padding:clamp(16px,3vw,34px)!important;margin:28px auto!important;background:linear-gradient(145deg,rgba(12,22,25,.98),rgba(7,13,17,.98));border:1px solid rgba(0,255,157,.14);border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,.28);}
+  main[dir="rtl"]>header{padding:8px 4px 24px;border-bottom:1px solid rgba(148,163,184,.16);margin-bottom:8px}
+  main[dir="rtl"]>header small{display:inline-flex;padding:7px 11px;border:1px solid rgba(0,255,157,.3);border-radius:999px;color:#00ff9d;letter-spacing:.12em;font-weight:800;font-size:10px}
+  main[dir="rtl"]>header h1{font-size:clamp(24px,4vw,34px);line-height:1.4;margin:12px 0 5px;color:#f4f8f7;font-weight:850}
+  main[dir="rtl"]>header p{color:#a8b8b5;margin:0;font-size:14px;line-height:1.9}
+  main[dir="rtl"]>header a{padding:10px 14px;border:1px solid rgba(0,255,157,.28);border-radius:12px;color:#00e990;text-decoration:none;font-weight:700;background:rgba(0,255,157,.06)}
+  main[dir="rtl"]>section{background:linear-gradient(145deg,rgba(20,32,36,.94),rgba(12,21,25,.94));border:1px solid rgba(148,163,184,.18)!important;border-radius:20px!important;padding:clamp(16px,2.5vw,24px)!important;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+  main[dir="rtl"] h2{font-size:19px;font-weight:800;color:#f0f7f5;margin:0 0 18px;padding-right:12px;border-right:3px solid #00ff9d}
+  main[dir="rtl"] label{display:block;color:#d9e5e1;font-size:13px;font-weight:700;line-height:1.9}
+  main[dir="rtl"] input,main[dir="rtl"] select{box-sizing:border-box!important;width:100%;min-height:46px;padding:11px 13px!important;margin-top:7px!important;border:1px solid rgba(148,163,184,.25)!important;border-radius:12px!important;background:#0b1519!important;color:#f2f7f5!important;outline:none;font:inherit;transition:border-color .18s,box-shadow .18s}
+  main[dir="rtl"] input:focus,main[dir="rtl"] select:focus{border-color:#00d98a!important;box-shadow:0 0 0 3px rgba(0,255,157,.1)}
+  main[dir="rtl"] button{min-height:42px;padding:10px 16px!important;border:1px solid rgba(0,255,157,.35)!important;border-radius:12px!important;background:linear-gradient(135deg,#00d98a,#00a86b)!important;color:#06140f!important;font-weight:800!important;cursor:pointer;transition:transform .18s,filter .18s,opacity .18s}
+  main[dir="rtl"] button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+  main[dir="rtl"] button:disabled{opacity:.45;cursor:not-allowed}
+  main[dir="rtl"] section p{color:#9fb0ad;font-size:12px;line-height:2;margin:15px 0 0}
+  main[dir="rtl"] table{border-collapse:separate!important;border-spacing:0;min-width:680px!important;color:#e5eeeb;font-size:13px}
+  main[dir="rtl"] thead th{padding:14px 12px!important;color:#8fe8c2;background:rgba(0,255,157,.06);border-bottom:1px solid rgba(0,255,157,.16)}
+  main[dir="rtl"] tbody td{padding:12px!important;border-bottom:1px solid rgba(148,163,184,.12);vertical-align:middle}
+  main[dir="rtl"] tbody tr:last-child td{border-bottom:0}
+  main[dir="rtl"] tbody select{min-width:150px;margin:0!important}
+  main[dir="rtl"]>p[role="status"]{background:rgba(0,255,157,.07);border-color:rgba(0,255,157,.28)!important;color:#baf8dc}
+  @media(max-width:640px){main[dir="rtl"]{margin:10px!important;border-radius:19px!important;padding:15px!important}main[dir="rtl"]>header{align-items:flex-start!important}main[dir="rtl"]>header a{font-size:12px}main[dir="rtl"]>section{margin-top:14px!important}main[dir="rtl"] form{grid-template-columns:1fr!important}main[dir="rtl"] table{min-width:620px!important}}
+ `}</style>
  </main>;
 }
