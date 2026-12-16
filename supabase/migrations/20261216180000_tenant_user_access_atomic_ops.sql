@@ -75,3 +75,114 @@ $$;
 
 revoke all on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
 grant execute on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text) to service_role;
+
+-- Keep API capability checks and database RLS aligned for the new organization roles.
+create policy sports_members_select_registration_viewer
+ on public.sports_members for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_members.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role in ('registration_manager','viewer')
+ ));
+
+create policy sports_members_insert_registration_manager
+ on public.sports_members for insert
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_members.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_members_update_registration_manager
+ on public.sports_members for update
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_members.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ))
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_members.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_events_select_content_viewer_registration
+ on public.sports_events for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_events.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role in ('registration_manager','content_manager','viewer')
+ ));
+
+create policy sports_results_select_content_viewer
+ on public.sports_results for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_results.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role in ('content_manager','viewer')
+ ));
+
+create policy sports_public_announcements_select_content_manager
+ on public.sports_public_announcements for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  join public.sports_tenants t on t.id=m.tenant_id
+  where m.tenant_id=sports_public_announcements.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and t.status='active' and m.role='content_manager'
+ ));
+
+create policy sports_public_announcements_insert_content_manager
+ on public.sports_public_announcements for insert
+ with check (
+  is_public=false and published_at is null and published_by is null and created_by=auth.uid()
+  and exists (
+   select 1 from public.sports_tenant_memberships m
+   join public.sports_tenants t on t.id=m.tenant_id
+   where m.tenant_id=sports_public_announcements.tenant_id and m.user_id=auth.uid()
+    and m.status='active' and t.status='active' and m.role='content_manager'
+  )
+ );
+
+create policy sports_public_announcements_update_content_manager
+ on public.sports_public_announcements for update
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  join public.sports_tenants t on t.id=m.tenant_id
+  where m.tenant_id=sports_public_announcements.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and t.status='active' and m.role='content_manager'
+ ))
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  join public.sports_tenants t on t.id=m.tenant_id
+  where m.tenant_id=sports_public_announcements.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and t.status='active' and m.role='content_manager'
+ ));
+
+create policy sports_honors_registration_manager_select
+ on public.sports_honors for select
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_honors.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_honors_registration_manager_insert
+ on public.sports_honors for insert
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_honors.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
+
+create policy sports_honors_registration_manager_update
+ on public.sports_honors for update
+ using (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_honors.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ))
+ with check (exists (
+  select 1 from public.sports_tenant_memberships m
+  where m.tenant_id=sports_honors.tenant_id and m.user_id=auth.uid()
+   and m.status='active' and m.role='registration_manager'
+ ));
