@@ -3,7 +3,7 @@ import {FormEvent,useEffect,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {createSupabaseBrowserClient} from "@/lib/supabase/client";
-type Membership={tenant_id:string;role:string;sports_tenants:{name:string}|null};
+type Membership={tenant_id:string;role:string;sports_tenants:{name:string;slug:string}|null};
 type Entry={id:string;name:string;organization_type:string;country_region:string|null;description:string|null;website_url:string|null;verification_status:string;last_verified_at:string|null};
 const labels:Record<string,string>={international_federation:"فدراسیون بین‌المللی",continental_federation:"فدراسیون قاره‌ای",national_federation:"فدراسیون ملی",olympic_body:"نهاد المپیکی",official_resource:"منبع رسمی ورزشی"};
 const managers=new Set(["owner","admin"]);
@@ -19,8 +19,8 @@ export default function GlobalSitesPage(){
  async function load(){if(!tenantId)return;const payload=await api("/api/sports/federations");setEntries(payload.entries??[]);}
  useEffect(()=>{let active=true;async function init(){
   const supabase=createSupabaseBrowserClient();const {data:{user}}=await supabase.auth.getUser();if(!user){router.replace("/login");return;}
-  const {data,error}=await supabase.from("sports_tenant_memberships").select("tenant_id,role,sports_tenants!inner(name,status)").eq("user_id",user.id).eq("status","active").eq("sports_tenants.status","active");
-  if(error){if(active)setMessage("دریافت عضویت سازمانی ناموفق بود.");return;}const rows=(data??[]) as unknown as Membership[];
+  const {data,error}=await supabase.from("sports_tenant_memberships").select("tenant_id,role,sports_tenants!inner(name,slug,status)").eq("user_id",user.id).eq("status","active").eq("sports_tenants.status","active").eq("sports_tenants.slug","ilam-shooting");
+  if(error){if(active)setMessage("دریافت عضویت سازمانی ناموفق بود.");return;}const rows=((data??[]) as unknown as Membership[]).filter((row)=>row.sports_tenants?.slug==="ilam-shooting");
   if(active){setMemberships(rows);if(rows.length===1)setTenantId(rows[0].tenant_id);}
  }void init();return()=>{active=false;};},[router]);
  useEffect(()=>{if(tenantId)void load().catch(e=>setMessage(e instanceof Error?e.message:"دریافت فهرست ناموفق بود."));else setEntries([]);},[tenantId]);
