@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { canManageContent } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -25,12 +26,14 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "نوع محتوا، شناسه یا فرمان انتشار معتبر نیست." }, { status: 400, headers: noStore });
   }
 
+  let admin;
+  try { admin = createSupabaseAdminClient(); } catch { return NextResponse.json({ error: "سرویس امن انتشار روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
   const table = input.type === "event" ? "sports_events" : "sports_results";
   const update = input.publish
     ? { is_public: true, published_at: new Date().toISOString(), published_by: context.user.id }
     : { is_public: false, published_at: null, published_by: null };
 
-  const { data, error } = await context.supabase
+  const { data, error } = await admin
     .from(table)
     .update(update)
     .eq("id", input.id)
