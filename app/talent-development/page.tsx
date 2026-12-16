@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string };
 type Result = { id: string; member_id: string; event_id: string; score: number | null; rank: number | null; created_at: string };
 type EventRow = { id: string; title: string; event_date: string };
@@ -53,11 +53,11 @@ export default function TalentDevelopmentPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { window.location.assign("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
-          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active").eq("sports_tenants.slug", "ilam-shooting");
         if (error) throw error;
-        const rows = (data ?? []) as unknown as Membership[];
-        if (!rows.length) throw new Error("حساب شما به سازمان فعالی متصل نیست.");
+        const rows = ((data ?? []) as unknown as Membership[]).filter((row) => row.sports_tenants?.slug === "ilam-shooting");
+        if (!rows.length) throw new Error("این حساب عضویت فعالی در هیئت تیراندازی استان ایلام ندارد.");
         if (active) {
           setMemberships(rows);
           if (rows.length === 1) setTenantId(rows[0].tenant_id);
