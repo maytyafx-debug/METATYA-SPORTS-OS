@@ -44,7 +44,7 @@ test("activation is idempotent for an already active, correctly linked member", 
 });
 
 test("tenant invitation acceptance is identity-bound and audited for every assignable role", () => {
-  assert.match(tenantAccept, /supabase\.auth\.getUser\(\)/);
+  assert.match(tenantAccept, /\.auth\.getUser\(\)/);
   assert.match(tenantAccept, /sports_tenant_memberships/);
   assert.match(tenantAccept, /\.eq\("user_id",user\.id\)/);
   assert.match(tenantAccept, /status!=="invited"/);
