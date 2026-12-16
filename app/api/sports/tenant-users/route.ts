@@ -33,7 +33,7 @@ export async function GET(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
  const {data,error}=await a.db.from("sports_tenant_memberships").select("id,user_id,role,status,created_at").eq("tenant_id",a.c.tenantId).order("created_at").limit(500);
  if(error)return NextResponse.json({error:"فهرست اعضا دریافت نشد."},{status:503,headers});
- const users=await Promise.all((data??[]).map(async m=>{
+ const [usersResult,linksResult]=await Promise.all([\n  Promise.all((data??[]).map(async m=>{
   const {data:u,error:userError}=await a.db.auth.admin.getUserById(m.user_id);
   return {...m,email:userError?"ایمیل نامشخص":u.user?.email??"ایمیل نامشخص"};
  }));
@@ -43,7 +43,7 @@ export async function POST(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
  const body=await req.json().catch(()=>null);
  if(!body||typeof body.email!=="string"||!isAssignableTenantRole(body.role))return NextResponse.json({error:"ایمیل معتبر و یک نقش قابل‌اختصاص الزامی است. انتقال مالکیت از این بخش انجام نمی‌شود."},{status:400,headers});
- const email=body.email.trim().toLowerCase(),role:AssignableTenantRole=body.role;
+ const email=body.email.trim().toLowerCase(),role:AssignableTenantRole=body.role;\n const memberId=typeof body.member_id==="string"&&UUID.test(body.member_id)?body.member_id:null;\n if((role==="member"&&!memberId)||(role!=="member"&&body.member_id!==undefined))return NextResponse.json({error:"برای نقش عضو، انتخاب پرونده فعال الزامی است؛ برای سایر نقش‌ها پرونده انتخاب نکنید."},{status:400,headers});
  if(!EMAIL.test(email)||email.length>254)return NextResponse.json({error:"ایمیل معتبر نیست."},{status:400,headers});
  if(email===a.c.user.email?.toLowerCase())return NextResponse.json({error:"حساب مالک فعلی از قبل عضو سازمان است."},{status:409,headers});
  const siteOrigin=getSiteOrigin();
