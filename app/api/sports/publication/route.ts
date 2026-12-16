@@ -26,7 +26,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "نوع محتوا، شناسه یا فرمان انتشار معتبر نیست." }, { status: 400, headers: noStore });
   }
 
-  let admin;
+  let admin: ReturnType<typeof createSupabaseAdminClient>;
   try { admin = createSupabaseAdminClient(); } catch { return NextResponse.json({ error: "سرویس امن انتشار روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
   const table = input.type === "event" ? "sports_events" : "sports_results";
   const update = input.publish
