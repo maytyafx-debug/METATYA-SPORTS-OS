@@ -4,6 +4,7 @@ import test from "node:test";
 
 const provision = readFileSync("app/api/sports/member-accounts/provision/route.ts", "utf8");
 const accept = readFileSync("app/api/sports/member-accounts/accept-invitation/route.ts", "utf8");
+const tenantAccept = readFileSync("app/api/sports/tenant-users/accept/route.ts", "utf8");
 const page = readFileSync("app/portal/accept-invitation/page.tsx", "utf8");
 const selfService = readFileSync("app/api/sports/member-self-service/route.ts", "utf8");
 const adminDashboard = readFileSync("app/admin/page.tsx", "utf8");
@@ -42,6 +43,14 @@ test("activation is idempotent for an already active, correctly linked member", 
   assert.match(accept, /already_active: true/);
 });
 
+test("tenant invitation acceptance is identity-bound and audited for every assignable role", () => {
+  assert.match(tenantAccept, /\.auth\.getUser\(\)/);
+  assert.match(tenantAccept, /sports_tenant_memberships/);
+  assert.match(tenantAccept, /\.eq\("user_id",user\.id\)/);
+  assert.match(tenantAccept, /status!=="invited"/);
+  assert.match(tenantAccept, /p_action:"accept"/);
+});
+
 test("athlete self-service remains unavailable until membership is active", () => {
   assert.match(selfService, /context\.role !== "member"/);
   assert.match(accept, /user\.email_confirmed_at/);
@@ -56,7 +65,7 @@ test("acceptance page validates invite token type and never trusts tenant metada
 
 test("athlete sets a personal password before membership activation", () => {
   const passwordUpdate = page.indexOf("supabase.auth.updateUser({ password })");
-  const activationRequest = page.indexOf("/api/sports/member-accounts/accept-invitation");
+  const activationRequest = page.indexOf("/api/sports/tenant-users/accept");
   assert.ok(passwordUpdate >= 0, "acceptance page must let the athlete set a password");
   assert.ok(activationRequest > passwordUpdate, "membership activation must happen after password setup");
 });

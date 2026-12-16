@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { canManageContent } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -8,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export async function PATCH(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!canManageMemberships(context.role)) {
+  if (!canManageContent(context.role)) {
     return NextResponse.json({ error: "فقط مدیر سازمان اجازه انتشار یا لغو انتشار را دارد." }, { status: 403, headers: noStore });
   }
 
@@ -25,12 +26,14 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "نوع محتوا، شناسه یا فرمان انتشار معتبر نیست." }, { status: 400, headers: noStore });
   }
 
+  let admin: ReturnType<typeof createSupabaseAdminClient>;
+  try { admin = createSupabaseAdminClient(); } catch { return NextResponse.json({ error: "سرویس امن انتشار روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
   const table = input.type === "event" ? "sports_events" : "sports_results";
   const update = input.publish
     ? { is_public: true, published_at: new Date().toISOString(), published_by: context.user.id }
     : { is_public: false, published_at: null, published_by: null };
 
-  const { data, error } = await context.supabase
+  const { data, error } = await admin
     .from(table)
     .update(update)
     .eq("id", input.id)

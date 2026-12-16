@@ -13,6 +13,7 @@ function AcceptAthleteInvitationContent() {
   const [message, setMessage] = useState("در حال تأیید دعوت‌نامه…");
   const [tenantId, setTenantId] = useState("");
   const [verified, setVerified] = useState(false);
+  const [requiresPassword, setRequiresPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,8 @@ function AcceptAthleteInvitationContent() {
       if (active) {
         setTenantId(requestedTenantId);
         setVerified(true);
-        setMessage("ایمیل شما تأیید شد. برای تکمیل حساب، رمز عبور شخصی خود را تعیین کنید.");
+        setRequiresPassword(Boolean(tokenHash || fragmentType === "invite"));
+        setMessage(tokenHash || fragmentType === "invite" ? "ایمیل شما تأیید شد. برای تکمیل حساب، رمز عبور شخصی خود را تعیین کنید." : "وارد حساب کاربری هستید. برای پذیرش دعوت سازمانی ادامه دهید.");
       }
 
       // Remove one-time tokens from the address bar after verification.
@@ -62,13 +64,13 @@ function AcceptAthleteInvitationContent() {
     return () => { active = false; };
   }, [searchParams]);
 
-  async function completeInvitation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (password.length < 12) {
+  async function completeInvitation(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (requiresPassword && password.length < 12) {
       setMessage("رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.");
       return;
     }
-    if (password !== confirmPassword) {
+    if (requiresPassword && password !== confirmPassword) {
       setMessage("تکرار رمز عبور با رمز جدید یکسان نیست.");
       return;
     }
@@ -77,21 +79,23 @@ function AcceptAthleteInvitationContent() {
     setMessage("");
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error: passwordError } = await supabase.auth.updateUser({ password });
-      if (passwordError) throw new Error("ثبت رمز عبور انجام نشد؛ دوباره تلاش کنید.");
+      if (requiresPassword) {
+        const { error: passwordError } = await supabase.auth.updateUser({ password });
+        if (passwordError) throw new Error("ثبت رمز عبور انجام نشد؛ دوباره تلاش کنید.");
+      }
 
-      const response = await fetch("/api/sports/member-accounts/accept-invitation", {
+      const response = await fetch("/api/sports/tenant-users/accept", {
         method: "POST",
         headers: { "x-tenant-id": tenantId },
         cache: "no-store",
       });
-      const payload = await response.json().catch(() => ({})) as { error?: string };
+      const payload = await response.json().catch(() => ({})) as { error?: string; role?: string };
       if (!response.ok) throw new Error(payload.error || "فعال‌سازی عضویت انجام نشد.");
 
       setPassword("");
       setConfirmPassword("");
       setMessage("دعوت پذیرفته شد و عضویت شما فعال است؛ در حال ورود به پنل ورزشکار…");
-      router.replace("/portal/account");
+      router.replace(payload.role === "member" ? "/portal/account" : payload.role === "coach" || payload.role === "staff" ? "/coach-workspace" : "/admin");
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تکمیل دعوت‌نامه ناموفق بود.");
@@ -114,7 +118,7 @@ function AcceptAthleteInvitationContent() {
           <span className="public-eyebrow">ATHLETE INVITATION</span>
           <h1>پذیرش دعوت عضویت</h1>
           <p role="status" aria-live="polite">{message}</p>
-          {verified && (
+          {verified && requiresPassword && (
             <form className="form-grid" onSubmit={completeInvitation}>
               <label className="field field-wide">
                 <span>رمز عبور جدید (حداقل ۱۲ نویسه)</span>
@@ -128,14 +132,15 @@ function AcceptAthleteInvitationContent() {
               </label>
               <div className="form-actions">
                 <button className="button button-primary" type="submit"
-                  disabled={busy || password.length < 12 || password !== confirmPassword}>
+                  disabled={busy || (requiresPassword && (password.length < 12 || password !== confirmPassword))}>
                   {busy ? "در حال فعال‌سازی…" : "ثبت رمز و فعال‌سازی حساب"}
                 </button>
               </div>
             </form>
           )}
+          {verified && !requiresPassword && <button className="button button-primary" type="button" disabled={busy} onClick={() => void completeInvitation()}>{busy ? "در حال پذیرش…" : "پذیرش دعوت سازمانی"}</button>}
           <p className="module-note">رمز عبور را خودتان تعیین کنید و آن را در اختیار دیگران قرار ندهید. اگر خطایی مشاهده کردید، برای بررسی وضعیت دعوت با مدیر سازمان تماس بگیرید.</p>
-          <Link className="button button-secondary" href="/portal/login">ورود به پنل ورزشکار</Link>
+          <Link className="button button-secondary" href={requiresPassword ? "/portal/login" : "/login"}>ورود به حساب کاربری</Link>
         </div>
       </section>
     </main>

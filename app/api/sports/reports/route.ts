@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { isValidDateOnly } from "@/lib/sports/federation-directory";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { canReadReports } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
-const reportRoles = new Set(["owner", "admin", "staff"]);
 
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!reportRoles.has(context.role)) return NextResponse.json({ error: "دسترسی گزارش‌گیری برای نقش شما فعال نیست." }, { status: 403, headers: noStore });
+  if (!canReadReports(context.role)) return NextResponse.json({ error: "دسترسی گزارش‌گیری برای نقش شما فعال نیست." }, { status: 403, headers: noStore });
 
+  let reportDb: ReturnType<typeof createSupabaseAdminClient>;
+  try { reportDb = createSupabaseAdminClient(); } catch { return NextResponse.json({ error: "سرویس امن گزارش‌گیری روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
   const params = request.nextUrl.searchParams;
   const from = params.get("from");
   const to = params.get("to");
@@ -19,10 +22,10 @@ export async function GET(request: NextRequest) {
   const fromIso = from ? new Date(from + "T00:00:00.000Z").toISOString() : null;
   const toIso = to ? new Date(to + "T23:59:59.999Z").toISOString() : null;
 
-  let events = context.supabase.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
-  let results = context.supabase.from("sports_results").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
-  let memberQuery = context.supabase.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
-  let bookings = context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  let events = reportDb.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  let results = reportDb.from("sports_results").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  let memberQuery = reportDb.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
+  let bookings = reportDb.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId);
   if (fromIso) {
     events = events.gte("event_date", fromIso);
     results = results.gte("created_at", fromIso);
@@ -39,12 +42,12 @@ export async function GET(request: NextRequest) {
   const [memberCount, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled] = await Promise.all([
     memberQuery,
     events, results,
-    context.supabase.from("sports_facilities").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId),
+    reportDb.from("sports_facilities").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId),
     bookings,
-    context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "pending").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
-    context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "approved").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
-    context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "rejected").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
-    context.supabase.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "cancelled").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
+    reportDb.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "pending").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
+    reportDb.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "approved").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
+    reportDb.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "rejected").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
+    reportDb.from("sports_facility_bookings").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "cancelled").gte("starts_at", fromIso ?? "1900-01-01T00:00:00.000Z").lte("starts_at", toIso ?? "2999-12-31T23:59:59.999Z"),
   ]);
 
   const errors = [memberCount, eventCount, resultCount, facilities, bookingCount, pending, approved, rejected, cancelled].filter(item => item.error);

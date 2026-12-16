@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { canManageContent } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const categories = new Set(["news", "notice", "general"]);
@@ -9,7 +9,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 async function managerContext(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return { context: null, response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
-  if (!canManageMemberships(context.role)) return { context: null, response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مدیریت اطلاعیه‌ها را دارد." }, { status: 403, headers: noStore }) };
+  if (!canManageContent(context.role)) return { context: null, response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مدیریت اطلاعیه‌ها را دارد." }, { status: 403, headers: noStore }) };
   return { context, response: null };
 }
 
