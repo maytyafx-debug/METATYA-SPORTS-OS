@@ -92,12 +92,12 @@ revoke all on function public.manage_sports_tenant_membership(text,uuid,uuid,uui
 grant execute on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text,uuid) to service_role;
 
 -- Keep API capability checks and database RLS aligned for the new organization roles.
-create policy sports_members_select_registration_viewer
+create policy sports_members_select_registration_manager
  on public.sports_members for select
  using (exists (
   select 1 from public.sports_tenant_memberships m
   where m.tenant_id=sports_members.tenant_id and m.user_id=auth.uid()
-   and m.status='active' and m.role in ('registration_manager','viewer')
+   and m.status='active' and m.role='registration_manager'
  ));
 
 create policy sports_members_insert_registration_manager
