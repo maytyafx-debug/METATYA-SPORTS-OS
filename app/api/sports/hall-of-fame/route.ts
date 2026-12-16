@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { canManageContent } from "@/lib/tenancy/permissions";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { hasValidHallOfFameConsent, isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
 
@@ -64,7 +64,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return managerError(context.status, context.error);
-  if (!canManageMemberships(context.role)) return managerError(403, "فقط مدیر یا مالک سازمان می‌تواند افتخار ثبت کند.");
+  if (!canManageContent(context.role)) return managerError(403, "فقط مدیر یا مالک سازمان می‌تواند افتخار ثبت کند.");
 
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) return managerError(400, "ساختار اطلاعات معتبر نیست.");
