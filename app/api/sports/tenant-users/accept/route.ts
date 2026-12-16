@@ -7,7 +7,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 export async function POST(req:NextRequest){
  const tenantId=req.headers.get("x-tenant-id")?.trim()??"";
  if(!UUID.test(tenantId))return NextResponse.json({error:"شناسه سازمان معتبر نیست."},{status:400,headers});
- let sb,db;try{sb=await createSupabaseServerClient();db=createSupabaseAdminClient();}catch{return NextResponse.json({error:"سرویس امن پذیرش دعوت پیکربندی نشده است."},{status:503,headers});}
+ let sb:Awaited<ReturnType<typeof createSupabaseServerClient>>;\n let db:ReturnType<typeof createSupabaseAdminClient>;\n try{sb=await createSupabaseServerClient();db=createSupabaseAdminClient();}catch{return NextResponse.json({error:"سرویس امن پذیرش دعوت پیکربندی نشده است."},{status:503,headers});}
  const {data:{user},error:authError}=await sb.auth.getUser();
  if(authError||!user)return NextResponse.json({error:"ابتدا وارد حساب کاربری شوید."},{status:401,headers});
  if(!user.email_confirmed_at)return NextResponse.json({error:"ابتدا ایمیل حساب را تأیید کنید."},{status:403,headers});
