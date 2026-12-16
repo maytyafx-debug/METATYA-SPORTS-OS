@@ -85,8 +85,8 @@ begin
 end;
 $$;
 
-revoke all on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
-grant execute on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text) to service_role;
+revoke all on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text,uuid) from public,anon,authenticated;
+grant execute on function public.manage_sports_tenant_membership(text,uuid,uuid,uuid,uuid,text,text,uuid) to service_role;
 
 -- Keep API capability checks and database RLS aligned for the new organization roles.
 create policy sports_members_select_registration_viewer
