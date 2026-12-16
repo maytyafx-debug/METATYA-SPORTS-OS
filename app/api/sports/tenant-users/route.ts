@@ -12,10 +12,23 @@ function hasSameOrigin(request:NextRequest){
  if(!origin)return false;
  try{return new URL(origin).origin===request.nextUrl.origin;}catch{return false;}
 }
-function getSiteOrigin(){
- const raw=process.env.DEPLOY_PRIME_URL||process.env.URL||process.env.NEXT_PUBLIC_SITE_URL;
- if(!raw)return null;
- try{const url=new URL(raw);if(url.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(url.hostname))return null;return url.origin;}catch{return null;}
+function getSiteOrigin(request:NextRequest){
+ const deployPrime=process.env.DEPLOY_PRIME_URL;
+ if(deployPrime){
+  try{const url=new URL(deployPrime);if(url.protocol==="https:")return url.origin;}catch{}
+ }
+ try{
+  const current=new URL(request.nextUrl.origin);
+  const siteName=process.env.SITE_NAME?.trim().toLowerCase();
+  const primary=process.env.URL?new URL(process.env.URL):null;
+  const hostname=current.hostname.toLowerCase();
+  const isPrimary=primary?.hostname.toLowerCase()===hostname;
+  const isNetlifyDeployHost=Boolean(siteName)&&(hostname===`${siteName}.netlify.app`||hostname.endsWith(`--${siteName}.netlify.app`));
+  const isLocal=process.env.NODE_ENV!=="production"&&(hostname==="localhost"||hostname==="127.0.0.1");
+  if(!isPrimary&&!isNetlifyDeployHost&&!isLocal)return null;
+  if(process.env.NODE_ENV==="production"&&current.protocol!=="https:")return null;
+  return current.origin;
+ }catch{return null;}
 }
 async function contextFor(request:NextRequest){
  const c=await resolveTenant(request);
@@ -67,7 +80,7 @@ export async function POST(req:NextRequest){
  if((role==="member"&&!memberId)||(role!=="member"&&body.member_id!==undefined))return NextResponse.json({error:"برای نقش عضو، انتخاب پرونده فعال الزامی است؛ برای سایر نقش‌ها پرونده انتخاب نکنید."},{status:400,headers});
  if(!EMAIL.test(email)||email.length>254)return NextResponse.json({error:"ایمیل معتبر نیست."},{status:400,headers});
  if(email===a.c.user.email?.toLowerCase())return NextResponse.json({error:"حساب مالک فعلی از قبل عضو سازمان است."},{status:409,headers});
- const siteOrigin=getSiteOrigin();
+ const siteOrigin=getSiteOrigin(req);
  if(!siteOrigin)return NextResponse.json({error:"آدرس امن سایت در متغیر DEPLOY_PRIME_URL، URL یا NEXT_PUBLIC_SITE_URL تنظیم نشده است."},{status:503,headers});
  let user:Awaited<ReturnType<typeof authUser>>;
  try{user=await authUser(a.db,email);}catch{return NextResponse.json({error:"بررسی حساب کاربری ناموفق بود."},{status:503,headers});}
