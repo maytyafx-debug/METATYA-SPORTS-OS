@@ -89,13 +89,13 @@ function AcceptAthleteInvitationContent() {
         headers: { "x-tenant-id": tenantId },
         cache: "no-store",
       });
-      const payload = await response.json().catch(() => ({})) as { error?: string };
+      const payload = await response.json().catch(() => ({})) as { error?: string; role?: string };
       if (!response.ok) throw new Error(payload.error || "فعال‌سازی عضویت انجام نشد.");
 
       setPassword("");
       setConfirmPassword("");
       setMessage("دعوت پذیرفته شد و عضویت شما فعال است؛ در حال ورود به پنل ورزشکار…");
-      router.replace("/portal/account");
+      router.replace(payload.role === "member" ? "/portal/account" : payload.role === "coach" || payload.role === "staff" ? "/coach-workspace" : "/admin");
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تکمیل دعوت‌نامه ناموفق بود.");
