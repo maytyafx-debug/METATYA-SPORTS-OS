@@ -140,7 +140,7 @@ function AcceptAthleteInvitationContent() {
           )}
           {verified && !requiresPassword && <button className="button button-primary" type="button" disabled={busy} onClick={() => void completeInvitation()}>{busy ? "در حال پذیرش…" : "پذیرش دعوت سازمانی"}</button>}
           <p className="module-note">رمز عبور را خودتان تعیین کنید و آن را در اختیار دیگران قرار ندهید. اگر خطایی مشاهده کردید، برای بررسی وضعیت دعوت با مدیر سازمان تماس بگیرید.</p>
-          <Link className="button button-secondary" href="/portal/login">ورود به پنل ورزشکار</Link>
+          <Link className="button button-secondary" href={requiresPassword ? "/portal/login" : "/login"}>ورود به حساب کاربری</Link>
         </div>
       </section>
     </main>
