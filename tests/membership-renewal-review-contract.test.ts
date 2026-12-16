@@ -36,8 +36,9 @@ test("manager workspace supports review notes, explicit expiry and decision hist
   assert.match(dashboard, /\/membership-renewals/);
 });
 
-test("athlete self-service exposes renewal validity and review outcome", () => {
-  assert.match(selfService, /membership_expires_at/);
+test("athlete self-service exposes renewal review outcome without querying the unavailable expiry column", () => {
+  assert.doesNotMatch(selfService, /membership_expires_at/);
   assert.match(athleteAccount, /اعتبار عضویت/);
+  assert.match(athleteAccount, /در پرونده ثبت نشده/);
   assert.match(athleteAccount, /review_note/);
 });
