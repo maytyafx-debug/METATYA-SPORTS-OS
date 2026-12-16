@@ -34,7 +34,7 @@ begin
  if actor_role is distinct from 'owner' then raise exception 'owner_required'; end if;
 
  if p_action='invite' then
-  if p_target_user_id is null or p_role not in ('admin','registration_manager','content_manager','viewer','referee','coach','staff','member') then
+  if p_target_user_id is null or p_role is null or p_role not in ('admin','registration_manager','content_manager','viewer','referee','coach','staff','member') then
    raise exception 'invalid_invitation';
   end if;
   if exists(select 1 from public.sports_tenant_memberships where tenant_id=p_tenant_id and user_id=p_target_user_id) then
@@ -48,7 +48,7 @@ begin
  elsif p_action='update' then
   select * into target_row from public.sports_tenant_memberships
    where tenant_id=p_tenant_id and id=p_membership_id for update;
-  if not found or target_row.user_id=p_actor_user_id or target_row.role='owner' then raise exception 'protected_membership'; end if;
+  if not found or target_row.user_id=p_actor_user_id or target_row.role='owner' or target_row.status='left' then raise exception 'protected_membership'; end if;
   if p_role is not null and p_role not in ('admin','registration_manager','content_manager','viewer','referee','coach','staff','member') then
    raise exception 'invalid_role';
   end if;
