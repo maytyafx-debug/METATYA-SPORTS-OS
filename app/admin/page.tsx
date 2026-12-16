@@ -485,6 +485,7 @@ export default function DashboardPage() {
                 <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
                 <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
                 <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
+                <Link href="/admin/users" className="button button-quiet">کاربران و سطح دسترسی</Link>
                 <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
               </nav>
             </details>

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { isValidDateOnly } from "@/lib/sports/federation-directory";
+import { canReadReports } from "@/lib/tenancy/permissions";
 
 const noStore = { "Cache-Control": "private, no-store" };
-const reportRoles = new Set(["owner", "admin", "staff"]);
 
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!reportRoles.has(context.role)) return NextResponse.json({ error: "دسترسی گزارش‌گیری برای نقش شما فعال نیست." }, { status: 403, headers: noStore });
+  if (!canReadReports(context.role)) return NextResponse.json({ error: "دسترسی گزارش‌گیری برای نقش شما فعال نیست." }, { status: 403, headers: noStore });
 
   const params = request.nextUrl.searchParams;
   const from = params.get("from");
