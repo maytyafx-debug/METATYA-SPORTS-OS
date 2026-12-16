@@ -15,8 +15,7 @@ export async function POST(req:NextRequest){
  if(te||!tenant)return NextResponse.json({error:"سازمان فعال پیدا نشد."},{status:404,headers});
  const {data:m,error:me}=await db.from("sports_tenant_memberships").select("id,role,status").eq("tenant_id",tenantId).eq("user_id",user.id).maybeSingle();
  if(me)return NextResponse.json({error:"بررسی دعوت ناموفق بود."},{status:503,headers});
- if(!m||!["invited","active"].includes(m.status))return NextResponse.json({error:"دعوت معتبر برای این حساب پیدا نشد."},{status:403,headers});
- if(m.status==="active")return NextResponse.json({ok:true,already_active:true,role:m.role},{headers});
+ if(!m||m.status!=="invited")return NextResponse.json({error:"دعوت معتبر برای این حساب پیدا نشد."},{status:403,headers});
  if(m.role==="member"){
   const {data:link,error:le}=await db.from("sports_member_accounts").select("member_id").eq("tenant_id",tenantId).eq("user_id",user.id).maybeSingle();
   if(le)return NextResponse.json({error:"بررسی پرونده عضو ناموفق بود."},{status:503,headers});
@@ -24,8 +23,9 @@ export async function POST(req:NextRequest){
   const {data:member,error:memberError}=await db.from("sports_members").select("id").eq("id",link.member_id).eq("tenant_id",tenantId).eq("status","active").maybeSingle();
   if(memberError||!member)return NextResponse.json({error:"پرونده عضو فعال نیست."},{status:409,headers});
  }
- const {data:activated,error}=await db.from("sports_tenant_memberships").update({status:"active"}).eq("id",m.id).eq("tenant_id",tenantId).eq("user_id",user.id).eq("status","invited").select("id,role,status").maybeSingle();
- if(error||!activated)return NextResponse.json({error:"فعال‌سازی عضویت ناموفق بود."},{status:503,headers});
- const {error:auditError}=await db.from("sports_tenant_membership_audit").insert({tenant_id:tenantId,membership_id:m.id,actor_user_id:user.id,target_user_id:user.id,action:"reactivated",old_role:m.role,new_role:activated.role,old_status:"invited",new_status:"active"});
- return NextResponse.json({ok:true,role:activated.role,auditRecorded:!auditError},{headers});
+ const {data,error}=await db.rpc("manage_sports_tenant_membership",{
+  p_action:"accept",p_tenant_id:tenantId,p_actor_user_id:user.id
+ });
+ if(error)return NextResponse.json({error:"پذیرش و فعال‌سازی دعوت انجام نشد."},{status:409,headers});
+ return NextResponse.json({ok:true,role:data?.membership?.role??m.role},{headers});
 }

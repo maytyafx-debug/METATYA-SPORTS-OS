@@ -1,4 +1,9 @@
 export type TenantRole = "owner" | "admin" | "registration_manager" | "content_manager" | "viewer" | "referee" | "coach" | "staff" | "member";
+export const ASSIGNABLE_TENANT_ROLES = ["admin", "registration_manager", "content_manager", "viewer", "referee", "coach", "staff", "member"] as const;
+export type AssignableTenantRole = typeof ASSIGNABLE_TENANT_ROLES[number];
+export function isAssignableTenantRole(role: unknown): role is AssignableTenantRole {
+  return typeof role === "string" && (ASSIGNABLE_TENANT_ROLES as readonly string[]).includes(role);
+}
 const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
  owner:["members:read","members:create","members:update","members:archive","events:read","events:create","events:update","results:read","results:create","results:update","results:publish","memberships:manage","competitions:read","competitions:manage","competitions:review","reports:read","content:manage"],
  admin:["members:read","members:create","members:update","members:archive","events:read","events:create","events:update","results:read","results:create","results:update","results:publish","memberships:manage","competitions:read","competitions:manage","competitions:review","reports:read","content:manage"],
