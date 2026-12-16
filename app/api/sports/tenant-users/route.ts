@@ -4,7 +4,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isAssignableTenantRole, type AssignableTenantRole } from "@/lib/tenancy/permissions";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store"};
-const STATUSES=["invited","active","suspended","left"] as const;
+const STATUSES=["active","suspended","left"] as const;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function getSiteOrigin(){
  const raw=process.env.DEPLOY_PRIME_URL||process.env.URL||process.env.NEXT_PUBLIC_SITE_URL;
@@ -75,7 +76,7 @@ export async function POST(req:NextRequest){
 export async function PATCH(req:NextRequest){
  const a=await contextFor(req);if("response"in a)return a.response;
  const body=await req.json().catch(()=>null);
- if(!body||typeof body.id!=="string")return NextResponse.json({error:"شناسه عضویت الزامی است."},{status:400,headers});
+ if(!body||typeof body.id!=="string"||!UUID.test(body.id))return NextResponse.json({error:"شناسه عضویت الزامی است."},{status:400,headers});
  const roleProvided=body.role!==undefined;
  const statusProvided=body.status!==undefined;
  if(!roleProvided&&!statusProvided)return NextResponse.json({error:"تغییری ارسال نشده است."},{status:400,headers});
