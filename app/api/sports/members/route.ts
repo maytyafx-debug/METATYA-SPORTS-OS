@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select("id,full_name,sport_type,membership_number,category,status,created_at")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,created_at")
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false });
 
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       membership_number: typeof membershipNumber === "string" ? membershipNumber.trim() : null,
       category: typeof category === "string" ? category.trim() : null,
     })
-    .select("id,full_name,sport_type,membership_number,category,status")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
     .single();
 
   if (error) {
@@ -141,7 +141,7 @@ export async function PATCH(req: NextRequest) {
 
   const { data, error } = await context.supabase.from("sports_members").update(updates)
     .eq("id", input.id).eq("tenant_id", context.tenantId)
-    .select("id,full_name,sport_type,membership_number,category,status").maybeSingle();
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status").maybeSingle();
   if (error) return NextResponse.json({ error: "ویرایش پرونده انجام نشد." }, { status: 400 });
   if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
   return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
