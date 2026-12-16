@@ -50,7 +50,7 @@ export default function MembershipRenewalManagementPage() {
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
           .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
-          .eq("user_id", user.id).eq("status", "active");
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const managers = ((data ?? []) as unknown as Membership[])
           .filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
