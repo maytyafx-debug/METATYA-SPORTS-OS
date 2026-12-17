@@ -308,6 +308,7 @@ BEGIN
   END IF;
 END;
 $constraints$;
+GRANT SELECT (team_id), INSERT (team_id), UPDATE (team_id) ON public.sports_results TO authenticated;
 CREATE INDEX IF NOT EXISTS sports_results_team_tenant_event_idx
   ON public.sports_results(tenant_id,team_id,event_id) WHERE team_id IS NOT NULL;
 
