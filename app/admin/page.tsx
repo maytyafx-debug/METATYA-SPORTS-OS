@@ -365,20 +365,29 @@ export default function DashboardPage() {
     setBusy(true);
     setMessage("");
     try {
+      const changeReason = editingResultId
+        ? window.prompt("دلیل اصلاح نتیجه را وارد کنید (حداقل ۵ نویسه):")
+        : null;
+      if (editingResultId && (!changeReason || changeReason.trim().length < 5)) {
+        setMessage("اصلاح لغو شد؛ برای ذخیره تغییرات دلیل معتبر لازم است.");
+        return;
+      }
       await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
         member_id: resultMember,
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
         notes: resultNotes,
-        ...(editingResultId ? { change_reason: window.prompt("دلیل اصلاح نتیجه را وارد کنید (حداقل ۵ نویسه):") ?? "" } : {}),
+        ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
       setEditingResultId(null);
+      setResultMember("");
+      setResultEvent("");
       setResultScore("");
       setResultRank("");
       setResultNotes("");
       await loadData();
-      setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "نتیجه با موفقیت ثبت شد.");
+      setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "پیش‌نویس نتیجه با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
     } finally {
