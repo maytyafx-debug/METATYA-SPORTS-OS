@@ -9,6 +9,13 @@ const inquiryReviewMigration = readFileSync(
   "utf8",
 );
 const provisionApi = readFileSync("app/api/sports/member-accounts/provision/route.ts", "utf8");
+const registrationForm = readFileSync("app/portal/registration-form.tsx", "utf8");
+const publicInquiryApi = readFileSync("app/api/public/sports-inquiries/route.ts", "utf8");
+const publicInquiryManagerApi = readFileSync("app/api/sports/public-inquiries/route.ts", "utf8");
+const catalogueTransferMigration = readFileSync(
+  "supabase/migrations/20261217101500_sports_member_catalogue_transfer.sql",
+  "utf8",
+);
 
 test("approved public inquiries create an inactive member file pending controlled activation", () => {
   assert.match(inquiryReviewMigration, /p_status\s*=\s*'approved'[\s\S]*?INSERT INTO public\.sports_members/);
@@ -39,4 +46,20 @@ test("active approved files continue to the existing invitation and account-link
   assert.match(inquiryPage, /href="\/member-access"/);
   assert.match(provisionApi, /member\.status !== "active"/);
   assert.match(provisionApi, /sports_member_accounts/);
+});
+
+test("the fixed Ilam shooting application resolves its sport from the canonical public catalogue", () => {
+  assert.match(registrationForm, /fetch\("\/api\/public\/sports-catalogue"/);
+  assert.match(registrationForm, /item\.name_fa\.trim\(\) === fixedSportType\.trim\(\)/);
+  assert.match(registrationForm, /sportCatalogueId: fixedSport\.id/);
+  assert.match(registrationForm, /fixedSportType && !form\.sportCatalogueId/);
+  assert.match(publicInquiryApi, /p_sport_catalogue_id:\s*sportCatalogueId/);
+  assert.match(catalogueTransferMigration, /'shooting', 'تیراندازی', 'Shooting', 'sport'/);
+});
+
+test("the canonical sport reference survives inquiry review and is returned with the member record", () => {
+  assert.match(publicInquiryManagerApi, /sport_type,sport_catalogue_id,city/);
+  assert.match(catalogueTransferMigration, /sport_catalogue_id\s*\) VALUES \([\s\S]*?v_inquiry\.sport_catalogue_id/);
+  assert.match(catalogueTransferMigration, /GRANT INSERT \(tenant_id, full_name, sport_type, status, sport_catalogue_id\)/);
+  assert.match(memberApi, /sport_type,sport_catalogue_id,membership_number/);
 });
