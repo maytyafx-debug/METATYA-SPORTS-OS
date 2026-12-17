@@ -18,7 +18,6 @@ type NamedRow = {
   end_date?: string | null;
   title?: string | null;
   year?: number | null;
-  medal_type?: string | null;
   achievement_level?: string | null;
   competition_name?: string | null;
   honor_type?: string | null;
@@ -31,11 +30,11 @@ function csvCell(value: unknown): string {
 }
 
 function csvResponse(rows: NamedRow[]) {
-  const headers = ["شناسه", "نام", "رشته", "وضعیت", "کد", "درجه", "توضیحات", "سمت", "شروع مسئولیت", "پایان مسئولیت", "عنوان افتخار", "سال", "نوع افتخار", "مدال", "سطح", "نام مسابقه", "وضعیت رضایت"];
+  const headers = ["شناسه", "نام", "رشته", "وضعیت", "کد", "درجه", "توضیحات", "سمت", "شروع مسئولیت", "پایان مسئولیت", "عنوان افتخار", "سال", "نوع افتخار", "سطح", "نام مسابقه", "وضعیت رضایت"];
   const values = rows.map((row) => [
     row.id, row.name, row.sport_type, row.status, row.code, row.grade, row.detail,
     row.position, row.start_date, row.end_date, row.title, row.year, row.honor_type,
-    row.medal_type, row.achievement_level, row.competition_name, row.consent_status,
+    row.achievement_level, row.competition_name, row.consent_status,
   ]);
   const csv = "\uFEFF" + [headers, ...values].map((line) => line.map(csvCell).join(",")).join("\r\n");
   return new NextResponse(csv, {
@@ -132,7 +131,7 @@ export async function GET(request: NextRequest) {
   } else {
     if (status && !["published", "draft"].includes(status)) return NextResponse.json({ error: "وضعیت افتخار معتبر نیست." }, { status: 400, headers: noStore });
     let query = context.supabase.from("sports_honors")
-      .select("id,subject_name,recipient_display,title,honor_type,sport_type,achievement_year,achievement_level,competition_name,medal_type,consent_status,is_public")
+      .select("id,recipient_display,title,honor_type,sport_type,achievement_year,achievement_level,competition_name,consent_status,is_public")
       .eq("tenant_id", context.tenantId).order("achievement_year", { ascending: false }).limit(500);
     if (sport) query = query.eq("sport_type", sport);
     if (year) query = query.eq("achievement_year", year);
@@ -142,9 +141,9 @@ export async function GET(request: NextRequest) {
     const result = await query;
     if (result.error) return NextResponse.json({ error: "گزارش قهرمانان و مدال‌آوران تهیه نشد." }, { status: 500, headers: noStore });
     rows = (result.data ?? []).map((item) => ({
-      id: item.id, name: item.subject_name ?? item.recipient_display ?? null, sport_type: item.sport_type,
+      id: item.id, name: item.recipient_display ?? null, sport_type: item.sport_type,
       status: item.is_public ? "published" : "draft", title: item.title, year: item.achievement_year,
-      honor_type: item.honor_type, medal_type: item.medal_type, achievement_level: item.achievement_level,
+      honor_type: item.honor_type, achievement_level: item.achievement_level,
       competition_name: item.competition_name, consent_status: item.consent_status,
     }));
   }
