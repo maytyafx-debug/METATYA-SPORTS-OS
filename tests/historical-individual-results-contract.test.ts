@@ -10,6 +10,7 @@ const dashboard = readFileSync(new URL("app/admin/page.tsx", root), "utf8");
 test("member directory query stays within authenticated column grants", () => {
   assert.match(membersRoute, /select\("id,full_name,sport_type,membership_number,category,status"\)/);
   assert.doesNotMatch(membersRoute, /select\([^\n]*created_at/);
+  assert.doesNotMatch(membersRoute, /order\("created_at"/);
   assert.doesNotMatch(membersRoute, /select\([^\n]*(phone|birth_date)/);
 });
 
