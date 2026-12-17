@@ -17,10 +17,10 @@ export async function GET(req: NextRequest) {
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
   if (!canReadResults(context.role)) return NextResponse.json({ error: "اجازه مشاهده نتایج را ندارید." }, { status: 403 });
 
-  const { data, error } = await context.supabase.from("sports_results")
-    .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason")
+  const { data, error, count } = await context.supabase.from("sports_results")
+    .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason", { count: "exact" })
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
-  if (!error) return NextResponse.json({ results: data ?? [] }, { headers: NO_STORE });
+  if (!error) return NextResponse.json({ results: data ?? [], total: count ?? 0 }, { headers: NO_STORE });
   // Preview deployments may still point at the pre-migration database. Keep existing
   // records readable without pretending lifecycle operations are available.
   if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
     if (!legacy.error) {
       return NextResponse.json({
         results: (legacy.data ?? []).map((item) => ({ ...item, status: "active", change_reason: null, voided_at: null, void_reason: null })),
+        total: legacy.count ?? (legacy.data ?? []).length,
         lifecycleMigrationPending: true,
       }, { headers: NO_STORE });
     }
@@ -47,9 +48,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "ساختار اطلاعات نتیجه معتبر نیست." }, { status: 400 });
   }
   const input = body as Record<string, unknown>;
+  if ("team_id" in input) {
+    return NextResponse.json({ error: "ثبت نتیجه تیمی هنوز فعال نشده است؛ فعلاً فقط نتیجه انفرادی ثبت می‌شود." }, { status: 409 });
+  }
   if (typeof input.member_id !== "string" || !UUID.test(input.member_id) ||
       typeof input.event_id !== "string" || !UUID.test(input.event_id)) {
     return NextResponse.json({ error: "شناسه عضو و رویداد معتبر نیست." }, { status: 400 });
+  }
+
+  const [{ data: member, error: memberError }, { data: event, error: eventError }] = await Promise.all([
+    context.supabase.from("sports_members").select("id").eq("id", input.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
+    context.supabase.from("sports_events").select("id,event_date").eq("id", input.event_id).eq("tenant_id", context.tenantId).maybeSingle(),
+  ]);
+  if (memberError || eventError) return NextResponse.json({ error: "بررسی ارتباط عضو و مسابقه ناموفق بود." }, { status: 500 });
+  if (!member || !event) return NextResponse.json({ error: "عضو یا مسابقه در سازمان فعال پیدا نشد." }, { status: 404 });
+  if (Date.parse(event.event_date) > Date.now()) {
+    return NextResponse.json({ error: "ثبت نتیجه فقط برای مسابقه‌ای با تاریخ برگزاری گذشته مجاز است." }, { status: 409 });
   }
   const score = input.score == null || input.score === "" ? null : Number(input.score);
   const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
@@ -65,11 +79,13 @@ export async function POST(req: NextRequest) {
   }
   let { data, error } = await context.supabase.from("sports_results").insert({
     tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
-    score, rank, notes, change_reason: "ثبت اولیه نتیجه",
+    score, rank, notes, is_public: false, published_at: null, published_by: null,
+    change_reason: "ثبت اولیه نتیجه؛ پیش‌نویس داخلی",
   }).select("id,member_id,event_id,score,rank,notes,is_public,published_at,status").single();
   if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
     const legacy = await context.supabase.from("sports_results").insert({
-      tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id, score, rank, notes,
+      tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
+      score, rank, notes, is_public: false, published_at: null,
     }).select("id,member_id,event_id,score,rank,notes,is_public,published_at").single();
     data = legacy.data ? { ...legacy.data, status: "active" } : null;
     error = legacy.error;
@@ -91,6 +107,11 @@ export async function PATCH(req: NextRequest) {
   }
 
   const action = input.action;
+  if (action === "publish" || action === "unpublish" || action === "void") {
+    return NextResponse.json({
+      error: "گردش انتشار و ابطال در مرحله ثبت نتایج تاریخی غیرفعال است؛ سوابق فعلی بدون تغییر حفظ می‌شوند.",
+    }, { status: 409 });
+  }
   if (action === "publish" || action === "unpublish" || action === "void") {
     if (!canPublishResults(context.role)) {
       return NextResponse.json({ error: "فقط مدیر سازمان مجاز به انتشار یا ابطال نتیجه است." }, { status: 403 });
@@ -129,6 +150,30 @@ export async function PATCH(req: NextRequest) {
   }
   const reason = changeReason(input.change_reason);
   if (!reason) return NextResponse.json({ error: "برای اصلاح نتیجه، دلیل تغییر الزامی است." }, { status: 400 });
+  if ("member_id" in input && (typeof input.member_id !== "string" || !UUID.test(input.member_id))) {
+    return NextResponse.json({ error: "شناسه عضو برای اصلاح معتبر نیست." }, { status: 400 });
+  }
+  if ("event_id" in input && (typeof input.event_id !== "string" || !UUID.test(input.event_id))) {
+    return NextResponse.json({ error: "شناسه مسابقه برای اصلاح معتبر نیست." }, { status: 400 });
+  }
+  const { data: current, error: currentError } = await context.supabase.from("sports_results")
+    .select("id,event_id,status,is_public").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
+  if (currentError) return NextResponse.json({ error: "بررسی نتیجه پیش از اصلاح ناموفق بود." }, { status: 500 });
+  if (!current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404 });
+  if (current.status !== "active") return NextResponse.json({ error: "نتیجه باطل‌شده قابل اصلاح نیست." }, { status: 409 });
+  if (current.is_public) return NextResponse.json({ error: "نتیجه منتشرشده فقط پس از بازبینی و لغو انتشار قابل اصلاح است؛ این گردش فعلاً غیرفعال است." }, { status: 409 });
+
+  if (typeof input.member_id === "string") {
+    const { data: member, error } = await context.supabase.from("sports_members").select("id")
+      .eq("id", input.member_id).eq("tenant_id", context.tenantId).maybeSingle();
+    if (error || !member) return NextResponse.json({ error: "عضو انتخاب‌شده در سازمان فعال پیدا نشد." }, { status: 404 });
+  }
+  if (typeof input.event_id === "string") {
+    const { data: event, error } = await context.supabase.from("sports_events").select("id,event_date")
+      .eq("id", input.event_id).eq("tenant_id", context.tenantId).maybeSingle();
+    if (error || !event) return NextResponse.json({ error: "مسابقه انتخاب‌شده در سازمان فعال پیدا نشد." }, { status: 404 });
+    if (Date.parse(event.event_date) > Date.now()) return NextResponse.json({ error: "نتیجه فقط به مسابقه‌ای با تاریخ گذشته متصل می‌شود." }, { status: 409 });
+  }
   const score = input.score == null || input.score === "" ? null : Number(input.score);
   const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
   const notes = typeof input.notes === "string" ? input.notes.trim() : null;
@@ -136,8 +181,8 @@ export async function PATCH(req: NextRequest) {
   if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400 });
   if (notes !== null && notes.length > 2000) return NextResponse.json({ error: "توضیحات بیش از حد طولانی است." }, { status: 400 });
   const update: Record<string, unknown> = { score, rank, notes, change_reason: reason };
-  if (typeof input.member_id === "string" && UUID.test(input.member_id)) update.member_id = input.member_id;
-  if (typeof input.event_id === "string" && UUID.test(input.event_id)) update.event_id = input.event_id;
+  if (typeof input.member_id === "string") update.member_id = input.member_id;
+  if (typeof input.event_id === "string") update.event_id = input.event_id;
   const { data, error } = await context.supabase.from("sports_results").update(update)
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .select("id,member_id,event_id,score,rank,notes,status,is_public").maybeSingle();
