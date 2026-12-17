@@ -77,7 +77,6 @@ export async function PATCH(request: NextRequest) {
   const { data, error } = await result.context.supabase.from("sports_board_membership_terms")
     .update({ end_date: endDate })
     .eq("id", id).eq("tenant_id", result.context.tenantId).is("end_date", null)
-    .gte("start_date", "0001-01-01")
     .select("id,member_id,position_id,position_title_snapshot,start_date,end_date")
     .maybeSingle();
   if (error) return NextResponse.json({ error: "پایان دوره مسئولیت ثبت نشد؛ تاریخ باید بعد از شروع دوره باشد." }, { status: 400, headers: noStore });
