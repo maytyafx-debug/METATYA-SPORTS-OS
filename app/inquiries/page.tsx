@@ -8,10 +8,11 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type Membership = {
   tenant_id: string;
   role: string;
-  sports_tenants: { name: string } | null;
+  sports_tenants: { name: string; slug: string; status?: string } | null;
 };
 type Inquiry = {
   id: string;
+  created_member_status?: "active" | "inactive" | "suspended" | null;
   applicant_name: string;
   sport_type: string;
   city: string;
@@ -46,17 +47,26 @@ export default function PublicInquiryManagementPage() {
 
   const loadInquiries = useCallback(async (activeTenant: string) => {
     if (!activeTenant) return;
-    const response = await fetch("/api/sports/public-inquiries", {
-      headers: { "x-tenant-id": activeTenant },
-      cache: "no-store",
-    });
+    const headers = { "x-tenant-id": activeTenant };
+    const [response, membersResponse] = await Promise.all([
+      fetch("/api/sports/public-inquiries", { headers, cache: "no-store" }),
+      fetch("/api/sports/members", { headers, cache: "no-store" }),
+    ]);
     const payload = await response.json() as { inquiries?: Inquiry[]; error?: string };
-    if (response.status === 401) {
+    const membersPayload = await membersResponse.json() as { members?: Array<{ id: string; status: string }>; error?: string };
+    if (response.status === 401 || membersResponse.status === 401) {
       router.replace("/login");
       return;
     }
     if (!response.ok) throw new Error(payload.error || "دریافت درخواست‌ها ناموفق بود.");
-    setInquiries(payload.inquiries ?? []);
+    if (!membersResponse.ok) throw new Error(membersPayload.error || "دریافت وضعیت پرونده‌ها ناموفق بود.");
+    const memberStatusById = new Map((membersPayload.members ?? []).map((member) => [member.id, member.status]));
+    setInquiries((payload.inquiries ?? []).map((inquiry) => ({
+      ...inquiry,
+      created_member_status: inquiry.created_member_id
+        ? (memberStatusById.get(inquiry.created_member_id) as Inquiry["created_member_status"] ?? null)
+        : null,
+    })));
   }, [router]);
 
   useEffect(() => {
@@ -71,7 +81,7 @@ export default function PublicInquiryManagementPage() {
         }
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id)
           .eq("status", "active")
           .eq("sports_tenants.status", "active");
@@ -79,7 +89,7 @@ export default function PublicInquiryManagementPage() {
         const rows = (data ?? []) as unknown as Membership[];
         if (!active) return;
         setMemberships(rows);
-        const manageable = rows.filter((item) => item.role === "owner" || item.role === "admin");
+        const manageable = rows.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (manageable.length === 1) setTenantId(manageable[0].tenant_id);
         else if (manageable.length === 0) setMessage("برای بررسی درخواست‌ها به نقش مدیر یا مالک سازمان نیاز دارید.");
       } catch (error) {
@@ -103,6 +113,28 @@ export default function PublicInquiryManagementPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [tenantId, loadInquiries]);
+
+  async function activateApprovedMember(inquiry: Inquiry) {
+    if (!inquiry.created_member_id || inquiry.status !== "approved") return;
+    setBusyId(inquiry.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({ id: inquiry.created_member_id, status: "active" }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "فعال‌سازی پرونده انجام نشد.");
+      await loadInquiries(tenantId);
+      setMessage("پرونده ورزشکار فعال شد. گام بعدی: ارسال دعوت‌نامه و اتصال حساب از بخش «اتصال حساب ورزشکاران».");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "فعال‌سازی پرونده ناموفق بود.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function updateStatus(inquiry: Inquiry, status: Inquiry["status"]) {
     setBusyId(inquiry.id);
@@ -128,7 +160,7 @@ export default function PublicInquiryManagementPage() {
     }
   }
 
-  const manageable = memberships.filter((item) => item.role === "owner" || item.role === "admin");
+  const manageable = memberships.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
 
   return (
     <main className="inquiry-admin" dir="rtl">
@@ -151,7 +183,7 @@ export default function PublicInquiryManagementPage() {
                   <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
                   <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
                   <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
-                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل فرایند عضویت</p>}
+                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: {item.created_member_status === "active" ? "فعال" : item.created_member_status === "inactive" ? "غیرفعال" : item.created_member_status === "suspended" ? "تعلیق‌شده" : "نامشخص"}</p>}
                   {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
                   {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
                 </div>
@@ -163,6 +195,8 @@ export default function PublicInquiryManagementPage() {
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
                   </>}
+                  {isApproved && item.created_member_id && item.created_member_status === "inactive" && <button className="button button-primary" disabled={busyId === item.id} onClick={() => void activateApprovedMember(item)}>{busyId === item.id ? "در حال فعال‌سازی…" : "فعال‌سازی پرونده ورزشکار"}</button>}
+                  {isApproved && item.created_member_status === "active" && <Link className="button button-primary" href="/member-access">ارسال دعوت‌نامه و اتصال حساب</Link>}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>
               </article>

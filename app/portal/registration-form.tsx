@@ -32,13 +32,23 @@ export default function RegistrationForm({ fixedSportType }: { fixedSportType?: 
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    if (fixedSportType) return;
     let active = true;
     fetch("/api/public/sports-catalogue", { cache: "no-store" })
       .then(async response => {
         const payload = await response.json() as { catalogue?: SportOption[]; error?: string };
         if (!response.ok) throw new Error(payload.error || "دریافت فهرست رشته‌ها ناموفق بود.");
-        if (active) setSports(payload.catalogue ?? []);
+        if (!active) return;
+        const catalogue = payload.catalogue ?? [];
+        setSports(catalogue);
+        if (fixedSportType) {
+          const fixedSport = catalogue.find(item => item.name_fa.trim() === fixedSportType.trim());
+          if (fixedSport) {
+            setForm(current => ({ ...current, sportType: fixedSport.name_fa, sportCatalogueId: fixedSport.id }));
+            setCatalogueMessage("");
+          } else {
+            setCatalogueMessage("رشته ثابت این صفحه در فهرست مرجع فعال نیست؛ ثبت درخواست تا اصلاح فهرست ممکن نیست.");
+          }
+        }
       })
       .catch(error => { if (active) setCatalogueMessage(error instanceof Error ? error.message : "فهرست رشته‌ها در دسترس نیست."); });
     return () => { active = false; };
@@ -61,7 +71,9 @@ export default function RegistrationForm({ fixedSportType }: { fixedSportType?: 
       });
       const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(payload.error || "ارسال درخواست انجام نشد.");
-      setForm(initialState);
+      setForm(fixedSportType
+        ? { ...initialState, sportType: fixedSportType, sportCatalogueId: sports.find(item => item.name_fa.trim() === fixedSportType.trim())?.id ?? "" }
+        : initialState);
       setSuccess(true);
       setMessage(payload.message || "درخواست شما ثبت شد و پس از بررسی پیگیری می‌شود.");
     } catch (error) {
@@ -103,7 +115,7 @@ export default function RegistrationForm({ fixedSportType }: { fixedSportType?: 
       </>}
       <label className="public-check"><input required type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} /><span>با استفاده از اطلاعات تماس برای پیگیری همین درخواست موافقم.</span></label>
       <label className="public-honeypot" aria-hidden="true">وب‌سایت<input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => update("website", e.target.value)} /></label>
-      <button className="public-primary-action public-submit" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال درخواست"}</button>
+      <button className="public-primary-action public-submit" disabled={busy || Boolean(fixedSportType && !form.sportCatalogueId)}>{busy ? "در حال ارسال…" : "ارسال درخواست"}</button>
       {message && <p className={success ? "public-form-message success" : "public-form-message"} role="status">{message}</p>}
       <small className="public-form-privacy">اطلاعات تماس و جزئیات درخواست در صفحات عمومی نمایش داده نمی‌شود.</small>
     </form>
