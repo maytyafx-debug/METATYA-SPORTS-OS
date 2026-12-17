@@ -386,29 +386,6 @@ export default function DashboardPage() {
     }
   }
 
-  async function changeResultLifecycle(item: SportResult, action: "publish" | "unpublish" | "void") {
-    const labels = { publish: "انتشار عمومی", unpublish: "لغو انتشار", void: "ابطال نتیجه" };
-    const reason = window.prompt("دلیل «" + labels[action] + "» را وارد کنید (حداقل ۵ نویسه):");
-    if (!reason || reason.trim().length < 5) {
-      setMessage("برای این عملیات ثبت دلیل معتبر الزامی است.");
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    try {
-      await apiFetch("/api/sports/results", {
-        method: "PATCH",
-        body: JSON.stringify({ id: item.id, action, change_reason: reason.trim() }),
-      });
-      await loadData();
-      setMessage(labels[action] + " با موفقیت ثبت شد.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تغییر وضعیت نتیجه ناموفق بود.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function signOut() {
     await createSupabaseBrowserClient().auth.signOut();
     router.replace("/login");
