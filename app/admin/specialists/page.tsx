@@ -45,7 +45,7 @@ export default function SpecialistsPage() {
   const [grade, setGrade] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [permittedSports, setPermittedSports] = useState("");
-  const [status, setStatus] = useState("active");
+  const [status, setStatus] = useState("pending");
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (id: string, selectedKind: Kind) => {
@@ -102,7 +102,7 @@ export default function SpecialistsPage() {
 
   function resetForm() {
     setEditingId(null); setFullName(""); setSportType(""); setCode(""); setSpecialty("");
-    setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("active");
+    setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("pending");
   }
   function editSpecialist(item: Specialist) {
     setEditingId(item.id); setFullName(item.sports_members?.full_name ?? "");
