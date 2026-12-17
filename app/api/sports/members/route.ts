@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     .from("sports_members")
     .select("id,full_name,sport_type,membership_number,category,status")
     .eq("tenant_id", context.tenantId)
-    .order("created_at", { ascending: false });
+    .order("full_name", { ascending: true });
 
   if (error) {
     return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });
