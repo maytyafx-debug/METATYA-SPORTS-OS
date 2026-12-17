@@ -102,6 +102,9 @@ CREATE POLICY sports_board_terms_manage_admin
       AND m.role IN ('owner','admin')
   ));
 
+-- Remove inherited/default table privileges before granting the narrow API surface.
+REVOKE ALL ON TABLE public.sports_board_positions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.sports_board_membership_terms FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.sports_board_positions TO authenticated;
 GRANT UPDATE (is_active, updated_at) ON public.sports_board_positions TO authenticated;
 GRANT SELECT, INSERT ON public.sports_board_membership_terms TO authenticated;
