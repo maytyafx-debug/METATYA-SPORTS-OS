@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
     const result = await query;
     if (result.error) return NextResponse.json({ error: "گزارش ورزشکاران تهیه نشد." }, { status: 500, headers: noStore });
     rows = (result.data ?? []).map((item) => ({
-      id: item.id, name: item.sports_members?.full_name ?? null, sport_type: item.sports_members?.sport_type ?? null,
+      id: item.id, name: item.sports_members?.[0]?.full_name ?? null, sport_type: item.sports_members?.[0]?.sport_type ?? null,
       status: item.membership_status, code: item.athlete_code, detail: [item.county, item.gender].filter(Boolean).join(" · "),
     }));
   } else if (kind === "coaches") {
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
     const result = await query;
     if (result.error) return NextResponse.json({ error: "گزارش مربیان تهیه نشد." }, { status: 500, headers: noStore });
     rows = (result.data ?? []).map((item) => ({
-      id: item.id, name: item.sports_members?.full_name ?? null, sport_type: item.sports_members?.sport_type ?? null,
+      id: item.id, name: item.sports_members?.[0]?.full_name ?? null, sport_type: item.sports_members?.[0]?.sport_type ?? null,
       status: item.professional_status, code: item.coach_code, grade: item.coaching_grade, detail: item.specialty,
     }));
   } else if (kind === "referees") {
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     const result = await query;
     if (result.error) return NextResponse.json({ error: "گزارش داوران تهیه نشد." }, { status: 500, headers: noStore });
     rows = (result.data ?? []).map((item) => ({
-      id: item.id, name: item.sports_members?.full_name ?? null, sport_type: item.sports_members?.sport_type ?? null,
+      id: item.id, name: item.sports_members?.[0]?.full_name ?? null, sport_type: item.sports_members?.[0]?.sport_type ?? null,
       status: item.activity_status, code: item.referee_code, grade: item.referee_grade, detail: item.permitted_sports.join("، "),
     }));
   } else if (kind === "board") {
@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
     const result = await query;
     if (result.error) return NextResponse.json({ error: "گزارش هیئت‌رئیسه تهیه نشد." }, { status: 500, headers: noStore });
     rows = (result.data ?? []).map((item) => ({
-      id: item.id, name: item.sports_members?.full_name ?? null, sport_type: item.sports_members?.sport_type ?? null,
+      id: item.id, name: item.sports_members?.[0]?.full_name ?? null, sport_type: item.sports_members?.[0]?.sport_type ?? null,
       status: item.end_date ? "ended" : "active", position: item.position_title_snapshot,
       start_date: item.start_date, end_date: item.end_date, detail: item.notes,
     }));
