@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Renewal = {
   id: string; member_id: string; note: string | null; status: string; review_note: string | null;
   created_at: string; reviewed_at: string | null;
@@ -49,15 +49,15 @@ export default function MembershipRenewalManagementPage() {
           return;
         }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name)")
-          .eq("user_id", user.id).eq("status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const managers = ((data ?? []) as unknown as Membership[])
-          .filter((item) => item.role === "owner" || item.role === "admin");
+          .filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (managers.length === 0) setMessage("برای بررسی تمدید عضویت به نقش مدیر یا مالک سازمان نیاز دارید.");
+        if (managers.length === 0) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صف تمدید ناموفق بود.");
       } finally { if (active) setLoading(false); }

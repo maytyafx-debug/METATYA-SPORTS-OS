@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Report = {
   period: { from: string | null; to: string | null };
   generated_at: string;
@@ -32,18 +32,18 @@ export default function ReportsPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("sports_tenant_memberships")
-        .select("tenant_id,role,sports_tenants!inner(name,status)")
-        .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+        .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
+        .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active").eq("sports_tenants.slug", "ilam-shooting");
       if (error) { if (active) setMessage("دریافت عضویت سازمانی ناموفق بود."); return; }
-      const rows = (data ?? []) as unknown as Membership[];
-      if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); }
+      const rows = ((data ?? []) as unknown as Membership[]).filter((row) => row.sports_tenants?.slug === "ilam-shooting");
+      if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); if (!rows.length) setMessage("این حساب عضویت فعالی در هیئت تیراندازی استان ایلام ندارد."); }
     }
     void init();
     return () => { active = false; };
   }, [router]);
 
   async function fetchReport(format: "json" | "csv" = "json") {
-    if (!tenantId) throw new Error("ابتدا سازمان فعال را انتخاب کنید.");
+    if (!tenantId) throw new Error("ابتدا دسترسی فعال هیئت تیراندازی استان ایلام را بررسی کنید.");
     const query = new URLSearchParams({ format });
     if (from) query.set("from", from);
     if (to) query.set("to", to);

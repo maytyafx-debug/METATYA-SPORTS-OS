@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Entry = { id: string; sport_catalogue_id: string | null; entry_type: "club" | "facility"; name: string; sport_type: string | null; city: string; public_address: string | null; public_phone: string | null; website_url: string | null; description: string | null; is_public: boolean };
 export default function SportsDirectoryManagementPage() {
   const router = useRouter();
@@ -45,14 +45,14 @@ export default function SportsDirectoryManagementPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
-          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
+          .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active").eq("sports_tenants.slug", "ilam-shooting");
         if (error) throw error;
-        const managers = ((data ?? []) as unknown as Membership[]).filter((row) => row.role === "owner" || row.role === "admin");
+        const managers = ((data ?? []) as unknown as Membership[]).filter((row) => (row.role === "owner" || row.role === "admin") && row.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (managers.length === 0) setMessage("برای مدیریت فهرست عمومی به نقش مدیر یا مالک نیاز دارید.");
+        if (managers.length === 0) setMessage("این حساب عضویت فعال مدیریتی در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) { if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود."); }
       finally { if (active) setLoading(false); }
     }
@@ -132,7 +132,7 @@ export default function SportsDirectoryManagementPage() {
       <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>{editingId && <button type="button" disabled={saving} onClick={resetEntryForm}>انصراف</button>}
     </form>}
     <section className="admin-inquiry-section"><h2>فهرست ثبت‌شده</h2>
-      {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه یک سازمان انتخاب کنید.</p> : entries.length === 0 ? <p>موردی ثبت نشده است.</p> : entries.map((entry) => <article className="admin-inquiry-card" key={entry.id}>
+      {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>دسترسی مدیریتی فعال برای هیئت تیراندازی استان ایلام پیدا نشد.</p> : entries.length === 0 ? <p>موردی ثبت نشده است.</p> : entries.map((entry) => <article className="admin-inquiry-card" key={entry.id}>
         <div><strong>{entry.name}</strong><p>{entry.entry_type === "club" ? "باشگاه" : "مرکز ورزشی"} · {entry.city} · {entry.sport_type || "رشته نامشخص"}</p><small>{entry.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
         <button type="button" onClick={() => editEntry(entry)}>ویرایش</button><button disabled={busy === entry.id} onClick={() => void toggle(entry)}>{busy === entry.id ? "در حال ثبت…" : entry.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>{!entry.is_public && <button type="button" disabled={busy===entry.id} onClick={() => void removeDraft(entry)}>حذف پیش‌نویس</button>}
       </article>)}

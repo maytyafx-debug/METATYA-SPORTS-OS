@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Honor = {
   id: string; sport_catalogue_id: string | null; honor_type: "championship" | "cup" | "medal" | "title" | "achievement";
   title: string; competition_name: string | null; sport_type: string | null; achievement_year: number;
@@ -63,13 +63,13 @@ export default function HonorsManagementPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)").eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)").eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
-        const managers = ((data ?? []) as unknown as Membership[]).filter((m) => m.role === "owner" || m.role === "admin");
+        const managers = ((data ?? []) as unknown as Membership[]).filter((m) => (m.role === "owner" || m.role === "admin") && m.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (!managers.length) setMessage("برای مدیریت ویترین افتخارات به نقش مدیر یا مالک سازمان نیاز دارید.");
+        if (!managers.length) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) { if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود."); }
       finally { if (active) setLoading(false); }
     }
@@ -218,7 +218,7 @@ export default function HonorsManagementPage() {
       <small>تصویر و نام افراد بدون رضایت معتبر منتشر نمی‌شود. برای افراد زیر سن قانونی، تأیید سرپرست نیز الزامی است.</small>
     </form>}
     <section className="admin-inquiry-section"><h2>افتخارات ثبت‌شده</h2>
-      {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
+      {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>دسترسی مدیریتی فعال برای هیئت تیراندازی استان ایلام پیدا نشد.</p> : honors.length === 0 ? <p>هنوز افتخاری ثبت نشده است.</p> : honors.map((h) => <article className="admin-inquiry-card" key={h.id}>
         <div className="admin-honor-summary">{h.image_preview_url && <img src={h.image_preview_url} alt="" />}<div><strong>{h.title}</strong><p>{h.subject_name || h.recipient_display ? (h.subject_name || h.recipient_display) + " · " : ""}{typeLabels[h.honor_type]} · {h.sport_type || "رشته نامشخص"} · {h.achievement_date || h.achievement_year} · {h.medal_type ? ({ gold: "طلا", silver: "نقره", bronze: "برنز" }[h.medal_type]) : ""} · {h.achievement_level ? levelLabels[h.achievement_level] : ""}</p><small>{h.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}{h.consent_status === "revoked" ? " · رضایت لغوشده" : (h.subject_name || h.recipient_display) && h.consent_status === "pending" ? " · رضایت در انتظار تأیید" : ""}</small></div></div>
         <div className="admin-honor-actions">
           {h.document_preview_url && <a href={h.document_preview_url} target="_blank" rel="noreferrer" className="button button-quiet">مشاهده مدرک</a>}

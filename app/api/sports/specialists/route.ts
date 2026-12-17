@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
   if (validUntil !== null && !validDate(validUntil)) {
     return NextResponse.json({ error: "تاریخ اعتبار مدرک معتبر نیست." }, { status: 400 });
   }
-  const status = typeof input.status === "string" ? input.status : "active";
+  const status = typeof input.status === "string" ? input.status : "pending";
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) {
     return NextResponse.json({ error: "وضعیت پرونده معتبر نیست." }, { status: 400 });
   }

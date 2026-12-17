@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Kind = "coach" | "referee";
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string; status: string } | null };
 type Specialist = {
   id: string;
   member_id: string;
@@ -45,7 +45,7 @@ export default function SpecialistsPage() {
   const [grade, setGrade] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [permittedSports, setPermittedSports] = useState("");
-  const [status, setStatus] = useState("active");
+  const [status, setStatus] = useState("pending");
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async (id: string, selectedKind: Kind) => {
@@ -69,15 +69,15 @@ export default function SpecialistsPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.replace("/login"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
         const managers = ((data ?? []) as unknown as Membership[])
-          .filter((item) => item.role === "owner" || item.role === "admin");
+          .filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (!active) return;
         setMemberships(managers);
         if (managers.length === 1) setTenantId(managers[0].tenant_id);
-        if (!managers.length) setMessage("برای مدیریت بانک اطلاعات، عضویت فعال مدیر یا مالک لازم است.");
+        if (!managers.length) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "آماده‌سازی صفحه ناموفق بود.");
       } finally {
@@ -102,7 +102,7 @@ export default function SpecialistsPage() {
 
   function resetForm() {
     setEditingId(null); setFullName(""); setSportType(""); setCode(""); setSpecialty("");
-    setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("active");
+    setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("pending");
   }
   function editSpecialist(item: Specialist) {
     setEditingId(item.id); setFullName(item.sports_members?.full_name ?? "");

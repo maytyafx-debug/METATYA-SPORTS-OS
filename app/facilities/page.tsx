@@ -7,7 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import FacilityCalendarManager from "./calendar-manager";
 import { formatSportsDateTime, fromSportsDateTimeLocal } from "@/lib/sports/date-time";
 
-type Membership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; slug: string } | null };
 type Facility = { id: string; name: string; facility_type: string; capacity: number | null; status: string; is_public: boolean; public_booking_enabled: boolean };
 type PublicInquiry = { id: string; applicant_name: string; contact_phone: string; contact_email: string | null; requested_starts_at: string; requested_ends_at: string; attendee_count: number | null; purpose: string | null; status: string; review_note: string | null; sports_facilities?: { name: string } };
 type Booking = { id: string; facility_id: string; title: string; starts_at: string; ends_at: string; status: string; decision_note: string | null; sports_facilities?: { name: string } };
@@ -61,11 +61,11 @@ export default function FacilitiesPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("sports_tenant_memberships")
-        .select("tenant_id,role,sports_tenants!inner(name,status)")
+        .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
         .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
       if (error) { if (active) setMessage("دریافت عضویت سازمانی ناموفق بود."); return; }
-      const rows = (data ?? []) as unknown as Membership[];
-      if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); }
+      const rows = ((data ?? []) as unknown as Membership[]).filter((row) => row.sports_tenants?.slug === "ilam-shooting");
+      if (active) { setMemberships(rows); if (rows.length === 1) setTenantId(rows[0].tenant_id); if (!rows.length) setMessage("این حساب عضویت فعالی در هیئت تیراندازی استان ایلام ندارد."); }
     }
     void init();
     return () => { active = false; };

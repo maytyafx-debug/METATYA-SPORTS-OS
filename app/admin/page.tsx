@@ -190,17 +190,31 @@ export default function DashboardPage() {
           } catch {
             // Storage may be unavailable; organization selection remains usable for this session.
           }
-          const rememberedMembership = rows.find((item) => item.tenant_id === lastTenantId);
+          const shootingMembership = rows.find((item) => item.sports_tenants?.slug === "ilam-shooting");
+          const rememberedMembership = rows.find(
+            (item) => item.tenant_id === lastTenantId && item.sports_tenants?.slug === "ilam-shooting",
+          );
           if (rememberedMembership) {
             setTenantId(rememberedMembership.tenant_id);
-          } else if (lastTenantId) {
-            try {
-              window.localStorage.removeItem("metatya:sports-os:last-tenant:" + user.id);
-            } catch {
-              // Ignore unavailable browser storage.
+          } else if (shootingMembership) {
+            if (lastTenantId) {
+              try {
+                window.localStorage.removeItem("metatya:sports-os:last-tenant:" + user.id);
+              } catch {
+                // Ignore unavailable browser storage.
+              }
             }
+            setTenantId(shootingMembership.tenant_id);
+          } else {
+            if (lastTenantId) {
+              try {
+                window.localStorage.removeItem("metatya:sports-os:last-tenant:" + user.id);
+              } catch {
+                // Ignore unavailable browser storage.
+              }
+            }
+            setMessage("این حساب عضویت فعالی در هیئت تیراندازی استان ایلام ندارد.");
           }
-          if (!rememberedMembership && rows.length === 1) setTenantId(rows[0].tenant_id);
         }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : "خطای ارتباط با سرویس");
@@ -470,7 +484,7 @@ export default function DashboardPage() {
                 <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
               </nav>
             </details>
-            {memberships.length > 1 && (
+            {memberships.some((item) => item.sports_tenants?.slug === "ilam-shooting") && (
               <label className="tenant-picker">
                 <span>سازمان فعال</span>
                 <select value={tenantId} onChange={(event) => {
@@ -506,7 +520,7 @@ export default function DashboardPage() {
                   setMessage("");
                 }}>
                   <option value="">انتخاب سازمان</option>
-                  {memberships.map((item) => (
+                  {memberships.filter((item) => item.sports_tenants?.slug === "ilam-shooting").map((item) => (
                     <option key={item.tenant_id} value={item.tenant_id}>
                       {item.sports_tenants?.name ?? item.tenant_id} — {item.role}
                     </option>
