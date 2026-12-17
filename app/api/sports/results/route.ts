@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import {
-  canCreateResult, canReadResults, canUpdateResult, canPublishResults,
+  canCreateResult, canReadResults, canUpdateResult,
 } from "@/lib/tenancy/permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -112,39 +112,6 @@ export async function PATCH(req: NextRequest) {
       error: "گردش انتشار و ابطال در مرحله ثبت نتایج تاریخی غیرفعال است؛ سوابق فعلی بدون تغییر حفظ می‌شوند.",
     }, { status: 409 });
   }
-  if (action === "publish" || action === "unpublish" || action === "void") {
-    if (!canPublishResults(context.role)) {
-      return NextResponse.json({ error: "فقط مدیر سازمان مجاز به انتشار یا ابطال نتیجه است." }, { status: 403 });
-    }
-    const reason = changeReason(input.change_reason);
-    if (!reason) return NextResponse.json({ error: "ثبت دلیل تغییر (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
-
-    const { data: current, error: readError } = await context.supabase.from("sports_results")
-      .select("id,event_id,status,is_public").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
-    if (readError) return NextResponse.json({ error: "برای فعال‌سازی گردش انتشار، Migration جدید باید روی پایگاه داده محیط آزمایشی اعمال شود." }, { status: 503 });
-    if (!current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404 });
-    if (current.status !== "active") return NextResponse.json({ error: "نتیجه باطل‌شده قابل انتشار یا تغییر نیست." }, { status: 409 });
-
-    if (action === "publish") {
-      const { data: event, error: eventError } = await context.supabase.from("sports_events")
-        .select("status,is_public").eq("id", current.event_id).eq("tenant_id", context.tenantId).maybeSingle();
-      if (eventError || !event) return NextResponse.json({ error: "رویداد مرتبط پیدا نشد." }, { status: 409 });
-      if (event.status !== "completed" || event.is_public !== true) {
-        return NextResponse.json({ error: "انتشار نتیجه فقط برای رویداد تکمیل‌شده و عمومی مجاز است." }, { status: 409 });
-      }
-    }
-    const update = action === "void"
-      ? { status: "voided", voided_at: new Date().toISOString(), voided_by: context.user.id,
-          void_reason: reason, change_reason: reason, is_public: false, published_at: null, published_by: null }
-      : { is_public: action === "publish", published_at: action === "publish" ? new Date().toISOString() : null,
-          published_by: action === "publish" ? context.user.id : null, change_reason: reason };
-    const { data, error } = await context.supabase.from("sports_results").update(update)
-      .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
-      .select("id,status,is_public,published_at,voided_at,void_reason").maybeSingle();
-    if (error || !data) return NextResponse.json({ error: "تغییر وضعیت نتیجه انجام نشد." }, { status: 409 });
-    return NextResponse.json({ result: data }, { headers: NO_STORE });
-  }
-
   if (!canUpdateResult(context.role) || !isManager(context.role)) {
     return NextResponse.json({ error: "اجازه اصلاح نتیجه را ندارید." }, { status: 403 });
   }
