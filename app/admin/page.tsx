@@ -449,6 +449,7 @@ export default function DashboardPage() {
                 <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
                 <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
                 <Link href="/honors" className="button button-quiet">مدیریت افتخارات و تالار افتخارات</Link>
+                <Link href="/admin/board" className="button button-quiet">مدیریت هیئت‌رئیسه</Link>
                 <Link href="/admin#results" className="button button-quiet">مدیریت نتایج مسابقات</Link>
                 <Link href="/admin#athletes" className="button button-quiet">بانک اطلاعات ورزشکاران</Link>
                 <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
