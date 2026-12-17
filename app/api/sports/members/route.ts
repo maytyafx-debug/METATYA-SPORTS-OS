@@ -117,10 +117,16 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "نام معتبر الزامی است." }, { status: 400 });
     updates.full_name = input.full_name.trim();
   }
-  if ("sport_type" in input) {
-    if (input.sport_type !== null && (typeof input.sport_type !== "string" || input.sport_type.trim().length > 100))
+  if ("sport_type" in input || "sport_catalogue_id" in input) {
+    if (input.sport_type !== undefined && input.sport_type !== null && (typeof input.sport_type !== "string" || input.sport_type.trim().length > 100))
       return NextResponse.json({ error: "رشته معتبر نیست." }, { status: 400 });
-    updates.sport_type = typeof input.sport_type === "string" && input.sport_type.trim() ? input.sport_type.trim() : null;
+    const legacySportLabel = typeof input.sport_type === "string" && input.sport_type.trim()
+      ? input.sport_type.trim()
+      : null;
+    const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, legacySportLabel);
+    if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
+    updates.sport_type = catalogue.label;
+    updates.sport_catalogue_id = catalogue.id;
   }
   if ("membership_number" in input) {
     if (input.membership_number !== null && (typeof input.membership_number !== "string" || input.membership_number.trim().length > 50))
