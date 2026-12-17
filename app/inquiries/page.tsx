@@ -78,8 +78,8 @@ export default function PublicInquiryManagementPage() {
         if (error) throw error;
         const rows = (data ?? []) as unknown as Membership[];
         if (!active) return;
-        setMemberships(rows);
         const manageable = rows.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
+        setMemberships(manageable);
         if (manageable.length === 1) setTenantId(manageable[0].tenant_id);
         else if (manageable.length === 0) setMessage("این حساب عضویت فعال با نقش مدیر یا مالک در هیئت تیراندازی استان ایلام ندارد.");
       } catch (error) {
@@ -128,7 +128,7 @@ export default function PublicInquiryManagementPage() {
     }
   }
 
-  const manageable = memberships.filter((item) => item.role === "owner" || item.role === "admin");
+  const manageable = memberships.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
 
   return (
     <main className="inquiry-admin" dir="rtl">
