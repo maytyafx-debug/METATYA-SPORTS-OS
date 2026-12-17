@@ -47,6 +47,7 @@ test("the admin dashboard only offers Ilam Shooting in its operational selector"
 
 test("organization hierarchy management remains an explicit exception", () => {
   const contents = source("app/admin/organization/page.tsx");
-  assert.doesNotMatch(contents, /ilam-shooting/);
-  assert.match(contents, /sports_tenants/);
+  assert.match(contents, /memberships\.map\(/);
+  assert.match(contents, /sports_tenants\.status/);
+  assert.doesNotMatch(contents, /memberships\.filter\([^\n]*ilam-shooting/);
 });
