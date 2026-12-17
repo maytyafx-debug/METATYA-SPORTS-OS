@@ -50,6 +50,8 @@ jobs:
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Verify shared team and individual/team results schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
       - name: Verify isolated coach workspace session and attendance operations
         run: psql -v ON_ERROR_STOP=1 -f tests/coach-workspace-rls-integration.sql
       - name: Create synthetic specialist ACL fixture for source-recovery gap
