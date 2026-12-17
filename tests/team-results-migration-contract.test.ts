@@ -9,7 +9,7 @@ const migration = readFileSync(
 
 test("forward migration reconciles shared team tables and the API roster dependency", () => {
   for (const table of ["sports_teams", "sports_team_assignments", "sports_team_assignment_audit", "sports_team_members", "sports_team_member_audit"]) {
-    assert.match(migration, new RegExp("CREATE TABLE IF NOT EXISTS public\\." + table));
+    assert.match(migration, new RegExp("CREATE TABLE IF NOT EXISTS public\\\\." + table));
   }
   assert.match(migration, /sports_team_members_manager_read/);
   assert.match(migration, /sports_team_members_manager_insert/);
@@ -36,13 +36,13 @@ test("team results require the same configured sport and all team tables enforce
   assert.match(migration, /guard_sports_result_team_compatibility/);
   assert.match(migration, /v_team_sport IS DISTINCT FROM v_event_sport/);
   for (const table of ["sports_teams", "sports_team_assignments", "sports_team_assignment_audit", "sports_team_members", "sports_team_member_audit"]) {
-    assert.match(migration, new RegExp("ALTER TABLE public\\." + table + " FORCE ROW LEVEL SECURITY"));
+    assert.match(migration, new RegExp("ALTER TABLE public\\\\." + table + " FORCE ROW LEVEL SECURITY"));
   }
 });
 
 test("migration is additive and does not delete or rewrite existing individual results", () => {
-  assert.doesNotMatch(migration, /\\bDROP\\s+TABLE\\b/i);
-  assert.doesNotMatch(migration, /\\bDELETE\\s+FROM\\s+public\\.sports_results\\b/i);
-  assert.doesNotMatch(migration, /UPDATE\\s+public\\.sports_results\\s+SET\\s+member_id\\s*=\\s*NULL/i);
-  assert.match(migration, /Existing rows remain[\\s\\S]*?member_id populated, team_id NULL/);
+  assert.doesNotMatch(migration, /\bDROP\s+TABLE\b/i);
+  assert.doesNotMatch(migration, /\bDELETE\s+FROM\s+public\.sports_results\b/i);
+  assert.doesNotMatch(migration, /UPDATE\s+public\.sports_results\s+SET\s+member_id\s*=\s*NULL/i);
+  assert.match(migration, /Existing rows remain[\s\S]*?member_id populated, team_id NULL/);
 });
