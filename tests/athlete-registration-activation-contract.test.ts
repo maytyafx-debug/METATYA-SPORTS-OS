@@ -25,7 +25,7 @@ test("the inquiry review workspace reads tenant-scoped member status before offe
 
 test("only an approved inquiry with an inactive linked file can activate through the tenant-scoped member API", () => {
   assert.match(inquiryPage, /inquiry\.status !== "approved"/);
-  assert.match(inquiryPage, /inquiry\.created_member_status === "inactive"/);
+  assert.match(inquiryPage, /item\.created_member_status === "inactive"/);
   assert.match(inquiryPage, /method: "PATCH"/);
   assert.match(inquiryPage, /"x-tenant-id": tenantId/);
   assert.match(inquiryPage, /JSON\.stringify\(\{ id: inquiry\.created_member_id, status: "active" \}\)/);
