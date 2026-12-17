@@ -31,8 +31,28 @@ export async function GET(req: NextRequest) {
 
   // Older preview environments remain readable, but cannot use review/publication actions.
   if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
+    const legacyLifecycle = await context.supabase.from("sports_results")
+      .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason", { count: "exact" })
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    if (!legacyLifecycle.error) {
+      return NextResponse.json({
+        results: (legacyLifecycle.data ?? []).map((item) => ({
+          ...item,
+          status: item.status ?? "active",
+          change_reason: item.change_reason ?? null,
+          voided_at: item.voided_at ?? null,
+          void_reason: item.void_reason ?? null,
+          approval_status: item.is_public ? "approved" : "pending",
+          reviewed_at: item.published_at ?? null,
+          reviewed_by: null,
+          review_reason: null,
+        })),
+        total: legacyLifecycle.count ?? (legacyLifecycle.data ?? []).length,
+        lifecycleMigrationPending: true,
+      }, { headers: NO_STORE });
+    }
     const legacy = await context.supabase.from("sports_results")
-      .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at")
+      .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at", { count: "exact" })
       .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
     if (!legacy.error) {
       return NextResponse.json({
