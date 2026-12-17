@@ -130,9 +130,9 @@ export default function BoardManagementPage() {
   const selectedTenant = memberships.find((item) => item.tenant_id === tenantId);
 
   return (
-    <main className="admin-page">
-      <div className="admin-shell">
-        <header className="page-heading">
+    <main className="content-area">
+      <div className="board-management-shell">
+        <header className="section-heading">
           <div><span className="eyebrow">BOARD GOVERNANCE</span><h1>اعضای هیئت‌رئیسه</h1><p>ثبت سمت‌ها، دوره مسئولیت و تاریخچه اعضای هیئت‌رئیسه سازمان.</p></div>
           <Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link>
         </header>
