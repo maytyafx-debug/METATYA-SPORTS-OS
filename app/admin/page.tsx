@@ -42,6 +42,9 @@ type SportResult = {
   published_at?: string | null;
   status?: "active" | "voided";
   void_reason?: string | null;
+  approval_status?: "pending" | "approved" | "rejected";
+  reviewed_at?: string | null;
+  review_reason?: string | null;
 };
 type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
 type Payload = {
@@ -49,6 +52,7 @@ type Payload = {
   members?: Member[];
   events?: SportEvent[];
   results?: SportResult[];
+  lifecycleMigrationPending?: boolean;
   report?: { totals: DashboardTotals };
 };
 
@@ -87,6 +91,7 @@ export default function DashboardPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [results, setResults] = useState<SportResult[]>([]);
+  const [resultLifecyclePending, setResultLifecyclePending] = useState(false);
   const [stats, setStats] = useState<DashboardTotals | null>(null);
   const [statsError, setStatsError] = useState("");
   const [memberName, setMemberName] = useState("");
@@ -161,8 +166,10 @@ export default function DashboardPage() {
     else failures.push("دریافت اعضا ناموفق بود: " + (memberRequest.reason instanceof Error ? memberRequest.reason.message : "خطای نامشخص"));
     if (eventRequest.status === "fulfilled") setEvents(eventRequest.value.events ?? []);
     else failures.push("دریافت رویدادها ناموفق بود: " + (eventRequest.reason instanceof Error ? eventRequest.reason.message : "خطای نامشخص"));
-    if (resultRequest.status === "fulfilled") setResults(resultRequest.value.results ?? []);
-    else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
+    if (resultRequest.status === "fulfilled") {
+      setResults(resultRequest.value.results ?? []);
+      setResultLifecyclePending(resultRequest.value.lifecycleMigrationPending === true);
+    } else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
     if (failures.length) setMessage(failures.join("؛ "));
   }, [apiFetch, tenantId]);
 
@@ -396,6 +403,36 @@ export default function DashboardPage() {
     }
   }
 
+  async function changeResultWorkflow(item: SportResult, action: "approve" | "reject" | "publish" | "unpublish" | "void") {
+    const labels = {
+      approve: "تأیید نتیجه",
+      reject: "رد نتیجه",
+      publish: "انتشار عمومی نتیجه",
+      unpublish: "لغو انتشار نتیجه",
+      void: "ابطال نتیجه",
+    } as const;
+    if (!window.confirm(labels[action] + " برای «" + memberNameById(item.member_id) + "» انجام شود؟")) return;
+    const reason = window.prompt("دلیل این تصمیم را وارد کنید (حداقل ۵ نویسه):");
+    if (!reason || reason.trim().length < 5) {
+      setMessage("عملیات لغو شد؛ ثبت دلیل معتبر الزامی است.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      await apiFetch("/api/sports/results", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, action, change_reason: reason.trim() }),
+      });
+      await loadData();
+      setMessage(labels[action] + " با موفقیت ثبت شد؛ تاریخچه تغییرات نگهداری شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تغییر وضعیت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     await createSupabaseBrowserClient().auth.signOut();
     router.replace("/login");
@@ -593,7 +630,8 @@ export default function DashboardPage() {
                 <p className="module-note">
                   {results.length.toLocaleString("fa-IR")} نتیجه از API دریافت شده است.
                   {stats && stats.results !== results.length ? " شمارش گزارش و فهرست نتایج یکسان نیست؛ داده‌ها بدون تغییر نگه داشته شده‌اند." : ""}
-                  {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس داخلی انجام می‌شود.
+                  {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
+                  {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
                 {members.length === 0 || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه تاریخی، باید پرونده عضو و مسابقه‌ای با تاریخ گذشته در سازمان فعال موجود باشد.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
@@ -606,7 +644,39 @@ export default function DashboardPage() {
                   </form>
                 )}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button><span className="table-status">{item.is_public ? "انتشار قبلی حفظ شده" : item.status === "voided" ? "باطل‌شده" : "پیش‌نویس داخلی"}</span></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => {
+                    const isManager = selected?.role === "owner" || selected?.role === "admin";
+                    const statusLabel = item.status === "voided"
+                      ? "باطل‌شده"
+                      : item.is_public
+                        ? "منتشرشده"
+                        : item.approval_status === "approved"
+                          ? "تأییدشده؛ آماده انتشار"
+                          : item.approval_status === "rejected"
+                            ? "ردشده؛ نیازمند اصلاح"
+                            : "در انتظار تأیید";
+                    return (
+                      <article className="record-row" key={item.id}>
+                        <div>
+                          <strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong>
+                          <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
+                        </div>
+                        <span>{item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
+                        {isManager && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        {isManager && !resultLifecyclePending && item.status !== "voided" && (
+                          <div className="table-actions">
+                            {!item.is_public && item.approval_status === "pending" && <>
+                              <button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultWorkflow(item, "approve")}>تأیید</button>
+                              <button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultWorkflow(item, "reject")}>رد</button>
+                            </>}
+                            {!item.is_public && item.approval_status === "approved" && <button type="button" className="button button-primary" disabled={busy} onClick={() => void changeResultWorkflow(item, "publish")}>انتشار عمومی</button>}
+                            {item.is_public && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultWorkflow(item, "unpublish")}>لغو انتشار</button>}
+                            {!item.is_public && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultWorkflow(item, "void")}>ابطال</button>}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  }) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
