@@ -27,9 +27,9 @@ test("specialist records retain audit history and cannot be hard-deleted through
 });
 
 test("specialist creation uses only columns granted to authenticated managers", () => {
-  assert.match(grantFix, /insert into public\.sports_members \\(tenant_id, full_name, sport_type\\)/i);
-  assert.doesNotMatch(grantFix, /insert into public\.sports_members \\(tenant_id, full_name, phone, sport_type\\)/i);
+  assert.match(grantFix, /insert into public\.sports_members \(tenant_id, full_name, sport_type\)/i);
+  assert.doesNotMatch(grantFix, /insert into public\.sports_members \(tenant_id, full_name, phone, sport_type\)/i);
   assert.match(grantFix, /security invoker/i);
-  assert.match(grantFix, /tm\.role in \\('owner','admin'\\)/);
+  assert.match(grantFix, /tm\.role in \('owner','admin'\)/);
   assert.match(grantFix, /grant execute on function public\.create_sports_specialist/);
 });
