@@ -148,15 +148,21 @@ export default function DashboardPage() {
     if (!tenantId) return;
     const selectedTenantId = tenantId;
     const requestId = ++dataRequestRef.current;
-    const [memberPayload, eventPayload, resultPayload] = await Promise.all([
+    const [memberRequest, eventRequest, resultRequest] = await Promise.allSettled([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
     ]);
     if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
-    setMembers(memberPayload.members ?? []);
-    setEvents(eventPayload.events ?? []);
-    setResults(resultPayload.results ?? []);
+
+    const failures: string[] = [];
+    if (memberRequest.status === "fulfilled") setMembers(memberRequest.value.members ?? []);
+    else failures.push("دریافت اعضا ناموفق بود: " + (memberRequest.reason instanceof Error ? memberRequest.reason.message : "خطای نامشخص"));
+    if (eventRequest.status === "fulfilled") setEvents(eventRequest.value.events ?? []);
+    else failures.push("دریافت رویدادها ناموفق بود: " + (eventRequest.reason instanceof Error ? eventRequest.reason.message : "خطای نامشخص"));
+    if (resultRequest.status === "fulfilled") setResults(resultRequest.value.results ?? []);
+    else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
+    if (failures.length) setMessage(failures.join("؛ "));
   }, [apiFetch, tenantId]);
 
   useEffect(() => {
@@ -413,8 +419,9 @@ export default function DashboardPage() {
     return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
   }
 
-  const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "عضو";
-  const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "رویداد";
+  const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
+  const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
+  const pastEvents = events.filter((item) => Date.parse(item.event_date) <= Date.now());
 
   return (
     <div className="dashboard-layout">
@@ -594,18 +601,23 @@ export default function DashboardPage() {
                   <div><span className="eyebrow">PERFORMANCE RECORDS</span><h3>ثبت و مشاهده نتایج</h3></div>
                   <span className="status-chip status-live">اتصال به API موجود</span>
                 </div>
-                {members.length === 0 || events.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، ابتدا یک عضو و یک رویداد ثبت کنید.</p> : (
+                <p className="module-note">
+                  {results.length.toLocaleString("fa-IR")} نتیجه از API دریافت شده است.
+                  {stats && stats.results !== results.length ? " شمارش گزارش و فهرست نتایج یکسان نیست؛ داده‌ها بدون تغییر نگه داشته شده‌اند." : ""}
+                  {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس داخلی انجام می‌شود.
+                </p>
+                {members.length === 0 || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه تاریخی، باید پرونده عضو و مسابقه‌ای با تاریخ گذشته در سازمان فعال موجود باشد.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
                     <label className="field"><span>عضو</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
-                    <label className="field"><span>رویداد</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب رویداد</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                    <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{pastEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
-                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
+                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultMember(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
                 )}
                 <div className="record-list">
-                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "voided" && <><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, item.is_public ? "unpublish" : "publish")}>{item.is_public ? "لغو انتشار" : "انتشار عمومی"}</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void changeResultLifecycle(item, "void")}>ابطال</button></>}</article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
+                  {results.length ? results.map((item) => <article className="record-row" key={item.id}><div><strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong><small>{item.notes || "بدون توضیحات تکمیلی"} · {item.status === "voided" ? "باطل‌شده" : item.is_public ? "منتشرشده" : "پیش‌نویس داخلی"}</small></div><span>{item.rank ? `رتبه ${item.rank}` : item.score ?? "ثبت‌شده"}</span><button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button><span className="table-status">{item.is_public ? "انتشار قبلی حفظ شده" : item.status === "voided" ? "باطل‌شده" : "پیش‌نویس داخلی"}</span></article>) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
             </>
