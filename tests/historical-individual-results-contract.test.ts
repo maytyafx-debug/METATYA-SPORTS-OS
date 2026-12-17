@@ -33,7 +33,7 @@ test("results require approval before publication and every decision carries an 
   assert.match(resultsRoute, /current\.approval_status !== "approved"/);
   assert.match(resultsRoute, /action === "publish"/);
   assert.match(resultsRoute, /action === "unpublish"/);
-  assert.match(resultsRoute, /action === "void"/);
+  assert.match(resultsRoute, /status: "voided", voided_at:/);
   assert.match(resultsRoute, /change_reason: reason/);
   assert.match(resultsRoute, /reviewed_by: context\.user\.id/);
   assert.match(resultsRoute, /approval_status: "pending", reviewed_at: null/);
