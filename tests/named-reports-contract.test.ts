@@ -13,6 +13,11 @@ test("named reports use the five canonical tenant-scoped registries", () => {
   for (const kind of ["athletes", "coaches", "referees", "board", "champions"]) assert.ok(route.includes(`"${kind}"`));
 });
 
+test("champions report selects only columns present in the canonical honors schema", () => {
+  assert.match(route, /\.select\("id,recipient_display,title,honor_type,sport_type,achievement_year,achievement_level,competition_name,consent_status,is_public"\)/);
+  assert.doesNotMatch(route, /subject_name|medal_type/);
+});
+
 test("named reports are manager-only and exclude contact and birth-date fields", () => {
   assert.match(route, /context\.role !== "owner" && context\.role !== "admin"/);
   assert.doesNotMatch(route, /sports_members\([^)]*(phone|birth_date)/);
