@@ -662,7 +662,7 @@ export default function DashboardPage() {
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
                         <span>{item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
-                        {isManager && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
