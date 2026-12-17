@@ -99,7 +99,6 @@ export async function POST(req: NextRequest) {
   let { data, error } = await context.supabase.from("sports_results").insert({
     tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
     score, rank, notes, is_public: false, published_at: null, published_by: null,
-    approval_status: "pending",
     change_reason: "ثبت اولیه نتیجه؛ پیش‌نویس برای بررسی",
   }).select("id,member_id,event_id,score,rank,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
 
