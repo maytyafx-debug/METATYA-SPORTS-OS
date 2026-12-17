@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_public_inquiries")
-    .select("id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at")
+    .select("id,applicant_name,sport_type,sport_catalogue_id,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at")
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false })
     .limit(100);
