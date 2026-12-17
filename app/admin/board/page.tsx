@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
@@ -133,7 +134,7 @@ export default function BoardManagementPage() {
       <div className="admin-shell">
         <header className="page-heading">
           <div><span className="eyebrow">BOARD GOVERNANCE</span><h1>اعضای هیئت‌رئیسه</h1><p>ثبت سمت‌ها، دوره مسئولیت و تاریخچه اعضای هیئت‌رئیسه سازمان.</p></div>
-          <a className="button button-quiet" href="/admin">بازگشت به داشبورد</a>
+          <Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link>
         </header>
 
         {memberships.length > 1 && <section className="content-panel">
