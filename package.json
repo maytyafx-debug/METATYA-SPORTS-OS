@@ -14,7 +14,8 @@
     "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:hall-of-fame && npm run test:module-registry && npm run test:sports-datetime",
     "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
     "test:hall-of-fame": "node --experimental-strip-types --test tests/hall-of-fame-contract.test.ts",
-    "test:sports-datetime": "node --experimental-strip-types --test tests/sports-datetime.test.ts"
+    "test:sports-datetime": "node --experimental-strip-types --test tests/sports-datetime.test.ts",
+    "test:board-membership": "node --experimental-strip-types --test tests/board-membership-contract.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
