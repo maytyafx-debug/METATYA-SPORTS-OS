@@ -327,6 +327,24 @@ export default function DashboardPage() {
     finally { setBusy(false); }
   }
 
+  async function activateMember(item: Member) {
+    if (item.status !== "inactive") return;
+    if (!window.confirm("پرونده «" + item.full_name + "» فعال شود؟ پس از فعال‌سازی، امکان ارسال دعوت حساب ورزشکار فراهم می‌شود.")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members", {
+        method: "PATCH",
+        body: JSON.stringify({ id: item.id, status: "active" }),
+      });
+      await loadData();
+      setMessage("پرونده با موفقیت فعال شد؛ اکنون می‌توانید از بخش اتصال حساب ورزشکار دعوت‌نامه ارسال کنید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "فعال‌سازی پرونده ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function archiveMember(item: Member) {
     if (!window.confirm("پرونده «" + item.full_name + "» بایگانی شود؟ اطلاعات و سوابق حذف نمی‌شوند.")) return;
     setBusy(true); setMessage("");
@@ -598,7 +616,7 @@ export default function DashboardPage() {
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={5} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status === "inactive" && <button type="button" className="button button-primary" onClick={() => void activateMember(item)} disabled={busy}>فعال‌سازی</button>}<button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={5} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>
