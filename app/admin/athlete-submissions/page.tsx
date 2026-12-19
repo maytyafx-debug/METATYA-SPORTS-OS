@@ -25,7 +25,7 @@ export default function AthleteSubmissionsPage() {
       const response = await fetch("/api/sports/honors",{headers:{"x-tenant-id":tenantId},cache:"no-store"});
       const payload = await response.json() as Payload;
       if (!response.ok) throw new Error(payload.error || "دریافت سوابق ناموفق بود.");
-      setHonors((payload.honors ?? []).filter((row) => row.submission_status !== "approved" || !row.member_id));
+      setHonors((payload.honors ?? []).filter((row) => Boolean(row.member_id) && row.submission_status !== "approved"));
     } catch(error) { setMessage(error instanceof Error ? error.message : "دریافت سوابق ناموفق بود."); }
     finally { setLoading(false); }
   },[tenantId]);
