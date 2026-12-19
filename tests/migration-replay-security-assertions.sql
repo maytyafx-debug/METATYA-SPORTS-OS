@@ -141,6 +141,20 @@ begin
    perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','pending','activation must require verified state',true);
    raise exception 'activation without verified identity should be denied';
  exception when check_violation or invalid_parameter_value then null; end;
+ begin
+   perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','verified','must require approved identity document',true);
+   raise exception 'activation without approved identity document should be denied';
+ exception when invalid_parameter_value then null; end;
+ insert into public.sports_member_identity_documents
+   (id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name)
+ values
+   ('10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001',v_id,
+    auth.uid(),'national_id',
+    '10000000-0000-4000-8000-000000000001/'||v_id::text||'/10000000-0000-4000-8000-000000000040.pdf',
+    'application/pdf',123,'synthetic-identity.pdf');
+ perform public.review_sports_member_identity_document(
+   '10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001','approved','synthetic identity document approved'
+ );
  perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','verified','synthetic identity verified',true);
  select count(*) into n from public.sports_members where id=v_id and status='active';
  if n<>1 then raise exception 'verified identity did not activate member'; end if;
