@@ -212,10 +212,10 @@ BEGIN
       RAISE EXCEPTION 'honor submission must be approved before publication' USING ERRCODE='23514';
     END IF;
     IF NEW.consent_status = 'revoked'
-       OR (NEW.subject_kind <> 'team'
+       OR (NEW.subject_kind IS DISTINCT FROM 'team'
          AND (NEW.subject_name IS NOT NULL OR NEW.recipient_display IS NOT NULL)
-         AND NEW.consent_status <> 'approved')
-       OR (NEW.minor_subject AND NOT NEW.guardian_consent_confirmed) THEN
+         AND NEW.consent_status IS DISTINCT FROM 'approved')
+       OR (NEW.minor_subject IS TRUE AND NEW.guardian_consent_confirmed IS NOT TRUE) THEN
       RAISE EXCEPTION 'consent and guardian approval are required before publication' USING ERRCODE='23514';
     END IF;
   END IF;
