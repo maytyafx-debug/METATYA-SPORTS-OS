@@ -122,6 +122,7 @@ test("member identity documents stay private and manager-reviewed with an append
 
 test("athlete record submissions and correction requests stay in canonical records and require manager review", () => {
   assert.match(athleteRecordsMigration, /submission_status text NOT NULL DEFAULT 'approved'/);
+  assert.match(athleteRecordsMigration, /get_member_birth_date_for_owner/);
   assert.match(athleteRecordsMigration, /sports_honors_member_insert_pending/);
   assert.match(athleteRecordsMigration, /sports_honors_member_update_own_pending/);
   assert.match(athleteRecordsMigration, /sports_honor_review_decisions/);
@@ -129,6 +130,7 @@ test("athlete record submissions and correction requests stay in canonical recor
   assert.match(athleteRecordsMigration, /h\.submission_status = 'approved'/);
   assert.match(athleteRecordsMigration, /sports_member_record_change_requests/);
   assert.match(athleteRecordsMigration, /review_sports_member_record_change_request/);
+  assert.match(memberHonorsApi, /get_member_birth_date_for_owner/);
   assert.match(memberHonorsApi, /submission_status: "pending"/);
   assert.match(memberHonorsApi, /is_public: false/);
   assert.match(memberHonorsApi, /guardian_consent_confirmed: false/);
