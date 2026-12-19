@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const result = await manager(request);
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase.from("sports_honors")
-    .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,legacy_hall_of_fame_id,subject_kind,member_id,team_name,is_archived")
+    .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,legacy_hall_of_fame_id,subject_kind,member_id,team_name,is_archived,submission_status,review_note,reviewed_at,reviewed_by")
     .eq("tenant_id", result.context.tenantId).eq("is_archived", false).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
   const honors = await Promise.all((data ?? []).map(async (honor) => {
@@ -127,6 +127,20 @@ export async function PATCH(request: NextRequest) {
     .eq("id", input.id).eq("tenant_id", result.context.tenantId).maybeSingle();
   if (readError) return NextResponse.json({ error: "بررسی شرایط افتخار ناموفق بود." }, { status: 400, headers: noStore });
   if (!current) return NextResponse.json({ error: "افتخار در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+
+  if (input.action === "review") {
+    const reviewStatus = typeof input.submission_status === "string" ? input.submission_status : "";
+    const reviewNote = typeof input.review_note === "string" ? input.review_note.trim() : "";
+    if (!["approved", "rejected", "needs_info"].includes(reviewStatus) || reviewNote.length > 1000) {
+      return NextResponse.json({ error: "تصمیم یا یادداشت بررسی معتبر نیست." }, { status: 400, headers: noStore });
+    }
+    const { data, error } = await result.context.supabase.from("sports_honors")
+      .update({ submission_status: reviewStatus, review_note: reviewNote || null })
+      .eq("id", input.id).eq("tenant_id", result.context.tenantId)
+      .select("id,submission_status,review_note,reviewed_by,reviewed_at").maybeSingle();
+    if (error || !data) return NextResponse.json({ error: "ثبت نتیجه بررسی سابقه ناموفق بود." }, { status: 400, headers: noStore });
+    return NextResponse.json({ review: data }, { headers: noStore });
+  }
 
   if (input.action === "archive") {
     const { data, error } = await result.context.supabase.from("sports_honors")
