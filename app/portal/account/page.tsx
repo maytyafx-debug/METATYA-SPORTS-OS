@@ -14,7 +14,15 @@ type Payload = { error?: string; message?: string; linked?: boolean; member?: Me
 const statusLabel: Record<string, string> = {
   active: "فعال", inactive: "غیرفعال", suspended: "تعلیق‌شده",
   pending: "در انتظار بررسی", under_review: "در حال بررسی",
-  approved: "تأییدشده", rejected: "ردشده", closed: "بسته‌شده",
+  approved: "تأییدشده", rejected: "ردشده", closed: "بسته‌شده", needs_reupload: "نیازمند بارگذاری مجدد",
+};
+
+const documentTypeLabels: Record<string, string> = {
+  national_id: "کارت ملی",
+  birth_certificate: "شناسنامه",
+  guardian_consent: "رضایت سرپرست",
+  portrait: "عکس پرسنلی",
+  other: "سایر مدارک",
 };
 
 export default function AthleteAccountPage() {
@@ -216,7 +224,7 @@ export default function AthleteAccountPage() {
               <div className="form-actions"><button className="button button-primary" disabled={busy || !documentFile}>{busy ? "در حال ارسال…" : "بارگذاری مدرک خصوصی"}</button></div>
             </form>
             <div className="record-list">{identityDocuments.length ? identityDocuments.map((item) => <article className="record-row" key={item.id}>
-              <div><strong>{{national_id:"کارت ملی",birth_certificate:"شناسنامه",guardian_consent:"رضایت سرپرست",portrait:"عکس پرسنلی",other:"سایر مدارک"} as Record<string,string>}[item.document_type] ?? item.document_type}</strong>
+              <div><strong>{documentTypeLabels[item.document_type] ?? item.document_type}</strong>
                 <small>وضعیت: {statusLabel[item.review_status] ?? item.review_status}</small>
                 {item.review_note && <small>توضیح مدیر: {item.review_note}</small>}
                 {item.signed_url && <a href={item.signed_url} target="_blank" rel="noreferrer">مشاهده امن فایل</a>}
