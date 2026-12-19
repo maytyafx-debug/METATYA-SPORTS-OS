@@ -26,10 +26,16 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(migration, /p_review_status <> 'verified'/);
   assert.match(migration, /guardian_consent IS NOT TRUE/);
   assert.match(migration, /membership_activated_at/);
-  assert.ok(migration.includes("REVOKE UPDATE (status) ON TABLE public.sports_members FROM authenticated;"));
+  assert.ok(migration.includes("REVOKE INSERT (status), UPDATE (status) ON TABLE public.sports_members FROM PUBLIC, anon, authenticated;"));
+  assert.match(migration, /ALTER TABLE public\.sports_members ALTER COLUMN status SET DEFAULT 'inactive'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.set_sports_member_status/);
+  assert.match(migration, /from_member_status, to_member_status/);
   assert.ok(!migration.includes("membership_activated_by, status)"));
   const reviewFunction = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.review_sports_member_identity"));
   assert.match(reviewFunction, /SECURITY DEFINER/);
+  assert.match(reviewFunction, /SET search_path = pg_catalog/);
+  assert.match(membersApi, /set_sports_member_status/);
+  assert.match(membersApi, /status: "inactive"/);
   assert.match(membersApi, /review_sports_member_identity/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
   assert.match(adminPage, /تأیید هویت و فعال‌سازی/);
