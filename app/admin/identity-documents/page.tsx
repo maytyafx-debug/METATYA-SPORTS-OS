@@ -17,6 +17,7 @@ type IdentityDocument = {
   reviewed_at: string | null;
   created_at: string;
   signed_url: string | null;
+  decisions?: Array<{ id:string; from_status:string; to_status:string; note:string|null; created_at:string }>;
 };
 type Payload = { error?: string; documents?: IdentityDocument[] };
 
@@ -133,6 +134,7 @@ export default function IdentityDocumentsAdminPage() {
                 <small>وضعیت: {statusLabels[document.review_status] ?? document.review_status}</small>
                 <small>نام فایل: {document.original_file_name || "بدون نام"} · {(document.file_size / 1024).toFixed(0)} کیلوبایت</small>
                 {document.review_note && <small>یادداشت قبلی: {document.review_note}</small>}
+                {document.decisions?.map((decision)=><small key={decision.id}>تاریخچه: {statusLabels[decision.from_status] ?? decision.from_status} ← {statusLabels[decision.to_status] ?? decision.to_status} · {new Date(decision.created_at).toLocaleDateString("fa-IR")} {decision.note ? `· ${decision.note}` : ""}</small>)}
                 {document.signed_url && <a href={document.signed_url} target="_blank" rel="noreferrer">مشاهده امن مدرک (لینک موقت)</a>}
                 <div className="form-actions">
                   <button type="button" className="button button-primary" disabled={Boolean(busyId)} onClick={() => void review(document, "approved")}>{busyId === document.id ? "در حال ثبت…" : "تأیید مدرک"}</button>
