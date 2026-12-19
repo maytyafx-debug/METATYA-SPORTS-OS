@@ -118,7 +118,7 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-do $ declare v_id uuid;
+do $member_status_test$ declare v_id uuid;
 begin
  select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
  begin
