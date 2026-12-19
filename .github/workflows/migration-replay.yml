@@ -64,6 +64,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
       - name: Verify private member identity documents and review audit
         run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
+      - name: Verify athlete honor submissions and record correction workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/athlete-record-workflow-security.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
