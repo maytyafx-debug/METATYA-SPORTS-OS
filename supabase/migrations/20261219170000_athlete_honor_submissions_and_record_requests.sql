@@ -561,9 +561,17 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'an approved identity document is required before activation' USING ERRCODE='22023';
   END IF;
-  IF coalesce(p_activate,false) AND EXISTS (
-    SELECT 1 FROM public.sports_public_inquiries i
-    WHERE i.tenant_id=p_tenant_id AND i.created_member_id=p_member_id AND i.is_minor=true
+  IF coalesce(p_activate,false) AND (
+    EXISTS (
+      SELECT 1 FROM public.sports_public_inquiries i
+      WHERE i.tenant_id=p_tenant_id AND i.created_member_id=p_member_id AND i.is_minor=true
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.sports_member_private mp
+      WHERE mp.tenant_id=p_tenant_id AND mp.member_id=p_member_id
+        AND mp.birth_date IS NOT NULL
+        AND date_part('year', age(current_date, mp.birth_date)) < 18
+    )
   ) AND NOT EXISTS (
     SELECT 1 FROM public.sports_member_identity_documents d
     WHERE d.tenant_id=p_tenant_id AND d.member_id=p_member_id
