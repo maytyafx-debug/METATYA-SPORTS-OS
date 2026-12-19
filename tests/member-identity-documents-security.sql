@@ -102,7 +102,7 @@ BEGIN
     );
     RAISE EXCEPTION 'cross-tenant document review should be denied';
   EXCEPTION WHEN no_data_found THEN NULL; END;
-END $$;
+END $member_docs_manager$;
 RESET ROLE;
 
 \echo 'Private member identity document RLS, tenant isolation and audit assertions passed.'
