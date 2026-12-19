@@ -22,6 +22,9 @@ type Inquiry = {
   status: "pending" | "under_review" | "needs_info" | "approved" | "rejected" | "closed";
   review_note: string | null;
   created_member_id: string | null;
+  created_member_status: "inactive" | "active" | "suspended" | null;
+  identity_review_status: "not_started" | "pending" | "verified" | "needs_info" | "rejected" | null;
+  membership_activated_at: string | null;
   created_at: string;
 };
 
@@ -104,6 +107,42 @@ export default function PublicInquiryManagementPage() {
     return () => { active = false; };
   }, [tenantId, loadInquiries]);
 
+  async function reviewIdentityAndActivate(inquiry: Inquiry) {
+    if (!inquiry.created_member_id || inquiry.status !== "approved" || inquiry.created_member_status !== "inactive") return;
+    const note = window.prompt("پس از بررسی مدارک هویتی و رضایت سرپرست، دلیل تأیید را ثبت کنید:");
+    if (note === null) return;
+    if (note.trim().length < 5) {
+      setMessage("برای ثبت تصمیم هویتی، توضیح حداقل ۵ نویسه‌ای لازم است.");
+      return;
+    }
+    setBusyId(inquiry.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({
+          id: inquiry.created_member_id,
+          action: "identity_review",
+          review_status: "verified",
+          note: note.trim(),
+          activate: true,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; identity_review?: { status?: string; activated?: boolean } };
+      if (!response.ok) throw new Error(payload.error || "تأیید هویت و فعال‌سازی انجام نشد.");
+      await loadInquiries(tenantId);
+      setMessage(payload.identity_review?.activated
+        ? "بررسی هویت ثبت و عضویت از مسیر امن فعال شد."
+        : "تصمیم بررسی هویت ثبت شد؛ وضعیت عضویت را دوباره بررسی کنید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "بررسی هویت و فعال‌سازی ناموفق بود.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function updateStatus(inquiry: Inquiry, status: Inquiry["status"]) {
     setBusyId(inquiry.id);
     setMessage("");
@@ -151,7 +190,7 @@ export default function PublicInquiryManagementPage() {
                   <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
                   <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
                   <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
-                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل فرایند عضویت</p>}
+                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت عضویت: {item.created_member_status === "active" ? "فعال" : item.created_member_status === "suspended" ? "تعلیق‌شده" : "غیرفعال"} · بررسی هویت: {item.identity_review_status === "verified" ? "تأییدشده" : item.identity_review_status === "rejected" ? "ردشده" : item.identity_review_status === "needs_info" ? "نیازمند تکمیل" : "در انتظار بررسی"}</p>}
                   {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
                   {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
                 </div>
@@ -163,6 +202,8 @@ export default function PublicInquiryManagementPage() {
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
                   </>}
+                  {isApproved && item.created_member_id && item.created_member_status === "inactive" && <button className="button button-primary" disabled={busyId === item.id} onClick={() => void reviewIdentityAndActivate(item)}>{busyId === item.id ? "در حال ثبت تصمیم…" : "تأیید هویت و فعال‌سازی"}</button>}
+                  {isApproved && item.created_member_status === "active" && <Link className="button button-primary" href="/member-access">ارسال دعوت‌نامه و اتصال حساب</Link>}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>
               </article>
