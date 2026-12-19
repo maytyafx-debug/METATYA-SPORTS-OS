@@ -56,7 +56,7 @@ VALUES
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
-DO $$ DECLARE own_count integer; other_count integer;
+DO $member_docs_owner$ DECLARE own_count integer; other_count integer;
 BEGIN
   SELECT count(*) INTO own_count FROM public.sports_member_identity_documents
   WHERE tenant_id='10000000-0000-4000-8000-000000000001';
@@ -76,12 +76,12 @@ BEGIN
     );
     RAISE EXCEPTION 'athlete must not call manager document review';
   EXCEPTION WHEN no_data_found THEN NULL; END;
-END $;
+END $member_docs_owner$;
 RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-DO $$ DECLARE result jsonb; decision_count integer; visible_count integer;
+DO $member_docs_manager$ DECLARE result jsonb; decision_count integer; visible_count integer;
 BEGIN
   result := public.review_sports_member_identity_document(
     '40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','approved','synthetic document verified'
