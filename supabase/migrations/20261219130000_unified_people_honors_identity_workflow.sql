@@ -88,6 +88,13 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'member not found or access denied' USING ERRCODE='P0002'; END IF;
 
+  IF coalesce(p_activate,false) AND EXISTS (
+    SELECT 1 FROM public.sports_public_inquiries i
+    WHERE i.tenant_id = v_member.tenant_id AND i.created_member_id = p_member_id
+      AND i.is_minor = true AND i.guardian_consent IS NOT TRUE
+  ) THEN
+    RAISE EXCEPTION 'guardian consent is required before activation' USING ERRCODE='22023';
+  END IF;
   IF coalesce(p_activate,false) AND p_review_status <> 'verified' THEN
     RAISE EXCEPTION 'identity must be verified before activation' USING ERRCODE='22023';
   END IF;
@@ -331,5 +338,73 @@ END;
 $;
 REVOKE ALL ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) TO authenticated;
+
+
+-- Public Hall of Fame uses the same canonical source and exposes team names as the
+-- display label. Team records are not treated as personal identity consent.
+CREATE OR REPLACE FUNCTION public.get_public_sports_honors(p_tenant_slug text)
+RETURNS TABLE (
+  id uuid, honor_type text, title text, competition_name text, sport_type text,
+  achievement_year integer, achievement_level text, description text,
+  image_path text, recipient_display text
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+  SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
+         h.achievement_year, h.achievement_level, h.description,
+         h.image_path,
+         CASE WHEN h.subject_kind = 'team' THEN h.team_name ELSE h.recipient_display END
+  FROM public.sports_honors h
+  JOIN public.sports_tenants t ON t.id = h.tenant_id
+  WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
+    AND t.status = 'active' AND h.is_public = true AND h.is_archived = false
+    AND h.consent_status <> 'revoked'
+    AND (h.subject_kind = 'team' OR
+      ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
+    AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  ORDER BY h.achievement_year DESC, h.published_at DESC NULLS LAST
+  LIMIT 100;
+$;
+REVOKE ALL ON FUNCTION public.get_public_sports_honors(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_sports_honors(text) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor(p_honor_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.sports_honors h
+    JOIN public.sports_tenants t ON t.id = h.tenant_id
+    WHERE h.id = p_honor_id AND t.status = 'active'
+      AND h.is_public = true AND h.is_archived = false
+      AND h.consent_status <> 'revoked'
+      AND (h.subject_kind = 'team' OR
+        ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
+      AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  );
+$;
+REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor_image(p_path text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.sports_honors h
+    JOIN public.sports_tenants t ON t.id = h.tenant_id
+    WHERE h.image_path = p_path AND t.status = 'active'
+      AND h.is_public = true AND h.is_archived = false
+      AND h.consent_status <> 'revoked'
+      AND (h.subject_kind = 'team' OR
+        ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
+      AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  );
+$;
+REVOKE ALL ON FUNCTION public.can_read_public_sports_honor_image(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor_image(text) TO anon, authenticated;
 
 COMMIT;
