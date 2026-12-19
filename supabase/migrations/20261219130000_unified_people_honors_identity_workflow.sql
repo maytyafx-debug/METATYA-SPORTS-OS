@@ -80,7 +80,7 @@ DECLARE
   v_activated boolean := false;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'authentication required' USING ERRCODE='42501'; END IF;
-  IF p_review_status NOT IN ('pending','verified','needs_info','rejected') THEN
+  IF p_review_status IS NULL OR p_review_status NOT IN ('pending','verified','needs_info','rejected') THEN
     RAISE EXCEPTION 'invalid identity review status' USING ERRCODE='22023';
   END IF;
   IF char_length(coalesce(v_note,'')) > 1000 THEN RAISE EXCEPTION 'review note too long' USING ERRCODE='22023'; END IF;
@@ -161,7 +161,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE='42501';
   END IF;
-  IF p_status NOT IN ('inactive','suspended') THEN
+  IF p_status IS NULL OR p_status NOT IN ('inactive','suspended') THEN
     RAISE EXCEPTION 'status must be inactive or suspended; activation requires identity review' USING ERRCODE='22023';
   END IF;
   IF char_length(coalesce(v_note,'')) > 1000 THEN
