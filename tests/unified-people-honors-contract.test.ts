@@ -26,6 +26,10 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(migration, /p_review_status <> 'verified'/);
   assert.match(migration, /guardian_consent IS NOT TRUE/);
   assert.match(migration, /membership_activated_at/);
+  assert.match(migration, /REVOKE UPDATE \\(status\\) ON TABLE public\\.sports_members FROM authenticated/);
+  assert.doesNotMatch(migration, /GRANT UPDATE \\([^;]*\\bstatus\\b[^;]*\\) ON public\\.sports_members TO authenticated/);
+  const reviewFunction = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.review_sports_member_identity"));
+  assert.match(reviewFunction, /SECURITY DEFINER/);
   assert.match(membersApi, /review_sports_member_identity/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
   assert.match(adminPage, /تأیید هویت و فعال‌سازی/);
