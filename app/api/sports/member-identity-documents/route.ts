@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { canManageMemberships } from "@/lib/tenancy/permissions";
+
+export const runtime = "nodejs";
+const BUCKET = "sports-member-identity-documents";
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const noStore = { "Cache-Control": "private, no-store" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const documentTypes = new Set(["national_id", "birth_certificate", "guardian_consent", "portrait", "other"]);
+const extensions: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+const reviewStatuses = new Set(["approved", "rejected", "needs_reupload"]);
+type DocumentRow = {
+  id: string;
+  tenant_id: string;
+  member_id: string;
+  uploaded_by: string;
+  document_type: string;
+  storage_path: string;
+  mime_type: string;
+  file_size: number;
+  original_file_name: string | null;
+  review_status: string;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+async function linkedMember(context: Awaited<ReturnType<typeof resolveTenant>>) {
+  if (!context.ok || context.role !== "member") return null;
+  const { data } = await context.supabase.from("sports_member_accounts")
+    .select("member_id").eq("tenant_id", context.tenantId).eq("user_id", context.user.id).maybeSingle();
+  return data?.member_id ?? null;
+}
+
+export async function GET(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
+  const manager = canManageMemberships(context.role);
+  if (!manager && context.role !== "member") {
+    return NextResponse.json({ error: "اجازه مشاهده مدارک هویتی را ندارید." }, { status: 403, headers: noStore });
+  }
+  const memberId = manager ? null : await linkedMember(context);
+  if (!manager && !memberId) {
+    return NextResponse.json({ error: "پرونده ورزشکاری به حساب شما متصل نیست." }, { status: 403, headers: noStore });
+  }
+  let query = context.supabase.from("sports_member_identity_documents")
+    .select("id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name,review_status,review_note,reviewed_by,reviewed_at,created_at")
+    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(200);
+  if (memberId) query = query.eq("member_id", memberId);
+  const { data, error } = await query;
+  if (error) return NextResponse.json({ error: "دریافت مدارک هویتی ناموفق بود." }, { status: 500, headers: noStore });
+  const rows = (data ?? []) as DocumentRow[];
+  const documents = await Promise.all(rows.map(async (row) => {
+    const { data: signed, error: signedError } = await context.supabase.storage
+      .from(BUCKET).createSignedUrl(row.storage_path, 60);
+    if (signedError || !signed?.signedUrl) return { ...row, signed_url: null };
+    return { ...row, signed_url: signed.signedUrl };
+  }));
+  const memberIds = [...new Set(rows.map((row) => row.member_id))];
+  const namesResult = manager && memberIds.length
+    ? await context.supabase.from("sports_members").select("id,full_name").eq("tenant_id", context.tenantId).in("id", memberIds)
+    : { data: [], error: null };
+  if (namesResult.error) return NextResponse.json({ error: "دریافت نام صاحبان پرونده ناموفق بود." }, { status: 500, headers: noStore });
+  const names = new Map((namesResult.data ?? []).map((row) => [row.id, row.full_name]));
+  return NextResponse.json({ documents: documents.map((row) => ({ ...row, member_name: names.get(row.member_id) ?? null })) }, { headers: noStore });
+}
+
+export async function POST(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
+  const manager = canManageMemberships(context.role);
+  if (!manager && context.role !== "member") {
+    return NextResponse.json({ error: "اجازه بارگذاری مدرک هویتی را ندارید." }, { status: 403, headers: noStore });
+  }
+  const form = await request.formData().catch(() => null);
+  if (!form) return NextResponse.json({ error: "فرم بارگذاری معتبر نیست." }, { status: 400, headers: noStore });
+  const file = form.get("file");
+  const documentType = form.get("document_type");
+  if (!(file instanceof File) || typeof documentType !== "string" || !documentTypes.has(documentType)) {
+    return NextResponse.json({ error: "نوع مدرک یا فایل انتخاب‌شده معتبر نیست." }, { status: 400, headers: noStore });
+  }
+  if (!file.size || file.size > MAX_FILE_SIZE || !extensions[file.type]) {
+    return NextResponse.json({ error: "فایل باید PDF یا تصویر JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشد." }, { status: 400, headers: noStore });
+  }
+  let memberId: string | null = null;
+  if (manager) {
+    const requested = form.get("member_id");
+    if (typeof requested !== "string" || !UUID.test(requested)) {
+      return NextResponse.json({ error: "پرونده مقصد معتبر نیست." }, { status: 400, headers: noStore });
+    }
+    const { data: member, error } = await context.supabase.from("sports_members")
+      .select("id").eq("id", requested).eq("tenant_id", context.tenantId).maybeSingle();
+    if (error || !member) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+    memberId = member.id;
+  } else {
+    memberId = await linkedMember(context);
+    if (!memberId) return NextResponse.json({ error: "پرونده ورزشکاری به حساب شما متصل نیست." }, { status: 403, headers: noStore });
+  }
+  const id = randomUUID();
+  const storagePath = `${context.tenantId}/${memberId}/${id}.${extensions[file.type]}`;
+  const { error: uploadError } = await context.supabase.storage.from(BUCKET).upload(storagePath, file, {
+    contentType: file.type, upsert: false, cacheControl: "3600",
+  });
+  if (uploadError) return NextResponse.json({ error: "بارگذاری امن فایل انجام نشد." }, { status: 400, headers: noStore });
+  const { data, error } = await context.supabase.from("sports_member_identity_documents").insert({
+    id, tenant_id: context.tenantId, member_id: memberId, uploaded_by: context.user.id,
+    document_type: documentType, storage_path: storagePath, mime_type: file.type,
+    file_size: file.size, original_file_name: file.name.slice(0, 200),
+  }).select("id,member_id,document_type,review_status,review_note,created_at").single();
+  if (error || !data) {
+    await context.supabase.storage.from(BUCKET).remove([storagePath]);
+    return NextResponse.json({ error: "ثبت مشخصات مدرک ناموفق بود؛ فایل موقت پاک‌سازی شد." }, { status: 400, headers: noStore });
+  }
+  return NextResponse.json({ document: data, message: "مدرک بارگذاری شد و در انتظار بررسی مدیر مجاز است." }, { status: 201, headers: noStore });
+}
+
+export async function PATCH(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
+  if (!canManageMemberships(context.role)) {
+    return NextResponse.json({ error: "فقط مدیر مجاز سازمان می‌تواند نتیجه بررسی مدرک را ثبت کند." }, { status: 403, headers: noStore });
+  }
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "ساختار تصمیم بررسی معتبر نیست." }, { status: 400, headers: noStore });
+  }
+  const input = body as Record<string, unknown>;
+  if (typeof input.document_id !== "string" || !UUID.test(input.document_id)
+    || typeof input.review_status !== "string" || !reviewStatuses.has(input.review_status)
+    || (input.note !== undefined && input.note !== null && typeof input.note !== "string")) {
+    return NextResponse.json({ error: "شناسه مدرک یا تصمیم بررسی معتبر نیست." }, { status: 400, headers: noStore });
+  }
+  const note = typeof input.note === "string" ? input.note.trim() : "";
+  if (note.length > 1000) return NextResponse.json({ error: "توضیح بررسی نباید بیش از ۱۰۰۰ نویسه باشد." }, { status: 400, headers: noStore });
+  const { data, error } = await context.supabase.rpc("review_sports_member_identity_document", {
+    p_document_id: input.document_id, p_tenant_id: context.tenantId,
+    p_review_status: input.review_status, p_note: note || null,
+  });
+  if (error) {
+    const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+    return NextResponse.json({ error: status === 404 ? "مدرک در سازمان فعال پیدا نشد." : "ثبت نتیجه بررسی مدرک انجام نشد." }, { status, headers: noStore });
+  }
+  return NextResponse.json({ decision: data }, { headers: noStore });
+}
