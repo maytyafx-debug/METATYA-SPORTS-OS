@@ -27,6 +27,12 @@ const memberHonorsApi = readFileSync(new URL("../app/api/sports/member-honors/ro
 const memberRecordRequestsApi = readFileSync(new URL("../app/api/sports/member-record-requests/route.ts", import.meta.url), "utf8");
 const athleteSubmissionsPage = readFileSync(new URL("../app/admin/athlete-submissions/page.tsx", import.meta.url), "utf8");
 const memberRecordRequestsPage = readFileSync(new URL("../app/admin/member-record-requests/page.tsx", import.meta.url), "utf8");
+const resultsApi = readFileSync(new URL("../app/api/sports/results/route.ts", import.meta.url), "utf8");
+const teamResultsMigration = readFileSync(new URL("../supabase/migrations/20261217170000_complete_shared_team_results_foundation.sql", import.meta.url), "utf8");
+const inquiriesApi = readFileSync(new URL("../app/api/sports/public-inquiries/route.ts", import.meta.url), "utf8");
+const inquiriesPage = readFileSync(new URL("../app/inquiries/page.tsx", import.meta.url), "utf8");
+const boardApi = readFileSync(new URL("../app/api/sports/board/route.ts", import.meta.url), "utf8");
+const publicHallOfFameApi = readFileSync(new URL("../app/api/sports/hall-of-fame/route.ts", import.meta.url), "utf8");
 
 test("specialist roles can attach to an existing tenant-scoped person instead of creating a duplicate", () => {
   assert.match(migration, /p_member_id uuid/);
@@ -137,4 +143,39 @@ test("athlete record submissions and correction requests stay in canonical recor
   assert.match(memberRecordRequestsApi, /review_sports_member_record_change_request/);
   assert.match(athleteSubmissionsPage, /تأیید سابقه/);
   assert.match(memberRecordRequestsPage, /تأیید و اعمال اصلاح/);
+});
+
+
+test("team results use the existing canonical result row, tenant-scoped team, and rank-derived medals", () => {
+  assert.match(teamResultsMigration, /sports_results_exactly_one_participant_check/);
+  assert.match(teamResultsMigration, /sports_results_team_tenant_fk/);
+  assert.match(resultsApi, /function medalForRank/);
+  assert.match(resultsApi, /rank === 1 \? "gold" : rank === 2 \? "silver" : rank === 3 \? "bronze"/);
+  assert.match(resultsApi, /from\("sports_teams"\)[\s\S]*?\.eq\("tenant_id", context\.tenantId\)/);
+  assert.match(resultsApi, /team\.sport_catalogue_id !== event\.sport_catalogue_id/);
+  assert.match(resultsApi, /member_id: isTeamResult \? null : input\.member_id/);
+  assert.match(resultsApi, /team_id: isTeamResult \? input\.team_id : null/);
+  assert.match(resultsApi, /team_name: item\.team_id \? teamNames\.get\(item\.team_id\)/);
+  assert.match(resultsApi, /medal_type: medalForRank/);
+  assert.doesNotMatch(resultsApi, /ثبت نتیجه تیمی هنوز فعال نشده است/);
+});
+
+test("approved inquiry activation uses the audited identity-review RPC rather than direct status writes", () => {
+  assert.match(inquiriesApi, /identity_review_status/);
+  assert.match(inquiriesApi, /membership_activated_at/);
+  assert.match(inquiriesPage, /action: "identity_review"/);
+  assert.match(inquiriesPage, /review_status: "verified"/);
+  assert.match(inquiriesPage, /activate: true/);
+  assert.match(inquiriesPage, /reviewIdentityAndActivate/);
+  assert.doesNotMatch(inquiriesPage, /status:\s*"active"/);
+  assert.match(membersApi, /review_sports_member_identity/);
+});
+
+test("board terms and honors both reuse the canonical tenant member identity, and public team honors show the team name", () => {
+  assert.match(boardApi, /from\("sports_board_membership_terms"\)/);
+  assert.match(boardApi, /member_id/);
+  assert.match(honorsApi, /member_id: memberId/);
+  assert.match(honorsApi, /create_sports_team_honor/);
+  assert.match(publicHallOfFameApi, /subject_kind,team_name/);
+  assert.match(publicHallOfFameApi, /item\.subject_kind === "team" \? \(item\.team_name/);
 });
