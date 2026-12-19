@@ -37,9 +37,11 @@ ALTER TABLE public.sports_honors
   ADD CONSTRAINT sports_honors_document_path_check
   CHECK (document_path IS NULL OR document_path ~ (
     '^' || tenant_id::text || '/(' ||
-    '[A-Za-z0-9-]+\\.(pdf|jpg|png)|' ||
-    'hall-of-fame/[A-Za-z0-9-]+\\.(pdf|jpg|png)|' ||
-    '[A-Za-z0-9-]+/[A-Za-z0-9-]+\\.(pdf|jpg|png|webp))CREATE INDEX IF NOT EXISTS sports_honors_member_submission_idx
+    '[A-Za-z0-9-]+[.](pdf|jpg|png)|' ||
+    'hall-of-fame/[A-Za-z0-9-]+[.](pdf|jpg|png)|' ||
+    '[A-Za-z0-9-]+/[A-Za-z0-9-]+[.](pdf|jpg|png|webp))$'
+  ));
+CREATE INDEX IF NOT EXISTS sports_honors_member_submission_idx
   ON public.sports_honors(tenant_id, member_id, submission_status, created_at DESC)
   WHERE member_id IS NOT NULL;
 
