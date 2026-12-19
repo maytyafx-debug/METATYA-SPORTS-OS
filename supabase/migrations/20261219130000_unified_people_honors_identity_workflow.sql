@@ -153,7 +153,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog
-AS $
+AS $status_fn$
 DECLARE
   v_member public.sports_members%ROWTYPE;
   v_note text := nullif(trim(coalesce(p_note,'')), '');
@@ -200,7 +200,7 @@ BEGIN
 
   RETURN jsonb_build_object('member_id', p_member_id, 'status', p_status);
 END;
-$;
+$status_fn$;
 REVOKE ALL ON FUNCTION public.set_sports_member_status(uuid,uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_sports_member_status(uuid,uuid,text,text) TO authenticated;
 
