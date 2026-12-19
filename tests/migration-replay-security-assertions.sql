@@ -137,6 +137,16 @@ begin
  select count(*) into n from public.sports_member_identity_decisions
  where member_id=v_id and from_member_status='suspended' and to_member_status='inactive';
  if n<>1 then raise exception 'deactivation audit decision missing'; end if;
+ begin
+   perform public.review_sports_member_identity(v_id,'pending','activation must require verified state',true);
+   raise exception 'activation without verified identity should be denied';
+ exception when check_violation or invalid_parameter_value then null; end;
+ perform public.review_sports_member_identity(v_id,'verified','synthetic identity verified',true);
+ select count(*) into n from public.sports_members where id=v_id and status='active';
+ if n<>1 then raise exception 'verified identity did not activate member'; end if;
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='inactive' and to_member_status='active' and activated=true;
+ if n<>1 then raise exception 'activation audit decision missing'; end if;
  begin update public.sports_member_history set change_type='update';
  raise exception 'history update should be denied'; exception when insufficient_privilege then null; end;
 end $;
