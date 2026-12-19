@@ -173,6 +173,7 @@ BEGIN
   RETURN NEW;
 END;
 $honor_review_audit$;
+REVOKE ALL ON FUNCTION public.audit_sports_honor_submission_status() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS sports_honors_submission_review_audit ON public.sports_honors;
 CREATE TRIGGER sports_honors_submission_review_audit
   BEFORE UPDATE OF submission_status ON public.sports_honors
