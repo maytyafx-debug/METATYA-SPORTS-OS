@@ -127,8 +127,8 @@ begin
  exception when insufficient_privilege then null; end;
  perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','suspended','synthetic suspension check');
  perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','inactive','synthetic deactivation check');
-end $;
-do $ declare n integer; v_id uuid;
+end $member_status_test$;
+do $member_status_audit$ declare n integer; v_id uuid;
 begin
  select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
  select count(*) into n from public.sports_member_identity_decisions
@@ -149,7 +149,7 @@ begin
  if n<>1 then raise exception 'activation audit decision missing'; end if;
  begin update public.sports_member_history set change_type='update';
  raise exception 'history update should be denied'; exception when insufficient_privilege then null; end;
-end $;
+end $member_status_audit$;
 reset role;
 
 set role authenticated;
