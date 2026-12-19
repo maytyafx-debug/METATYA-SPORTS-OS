@@ -195,7 +195,10 @@ ALTER TABLE public.sports_honors
   ADD COLUMN IF NOT EXISTS subject_kind text NOT NULL DEFAULT 'person'
     CHECK (subject_kind IN ('person','team')),
   ADD COLUMN IF NOT EXISTS member_id uuid,
-  ADD COLUMN IF NOT EXISTS team_name text;
+  ADD COLUMN IF NOT EXISTS team_name text,
+  ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS archived_at timestamptz,
+  ADD COLUMN IF NOT EXISTS archived_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sports_honors_member_tenant_fk') THEN
@@ -248,5 +251,78 @@ CREATE POLICY sports_honor_team_members_manager_all
       AND tm.role IN ('owner','admin')
   ));
 GRANT SELECT, INSERT, DELETE ON public.sports_honor_team_members TO authenticated;
+
+
+-- Team honors are one canonical honor row, with optional member links; statistics
+-- count the honor row once, never once per linked athlete.
+CREATE OR REPLACE FUNCTION public.create_sports_team_honor(
+  p_tenant_id uuid,
+  p_team_name text,
+  p_title text,
+  p_honor_type text,
+  p_competition_name text,
+  p_sport_type text,
+  p_achievement_year integer,
+  p_achievement_date date,
+  p_achievement_level text,
+  p_medal_type text,
+  p_description text,
+  p_image_path text,
+  p_document_path text,
+  p_member_ids uuid[]
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_honor_id uuid;
+  v_user_id uuid := (SELECT auth.uid());
+  v_member_id uuid;
+BEGIN
+  IF v_user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = p_tenant_id AND tm.user_id = v_user_id
+      AND tm.status = 'active' AND tm.role IN ('owner','admin')
+  ) THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+  IF char_length(btrim(coalesce(p_team_name,''))) NOT BETWEEN 2 AND 160
+     OR char_length(btrim(coalesce(p_title,''))) NOT BETWEEN 2 AND 200
+     OR p_honor_type NOT IN ('championship','cup','medal','title','achievement')
+     OR p_achievement_year NOT BETWEEN 1900 AND 2200
+     OR (p_medal_type IS NOT NULL AND p_medal_type NOT IN ('gold','silver','bronze'))
+     OR (p_achievement_level IS NOT NULL AND p_achievement_level NOT IN ('local','provincial','national','international'))
+  THEN RAISE EXCEPTION 'Invalid team honor data' USING ERRCODE='22023'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM unnest(coalesce(p_member_ids,'{}'::uuid[])) AS requested(id)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.sports_members sm
+      WHERE sm.id = requested.id AND sm.tenant_id = p_tenant_id
+    )
+  ) THEN RAISE EXCEPTION 'Team member outside active organization' USING ERRCODE='23503'; END IF;
+
+  INSERT INTO public.sports_honors (
+    tenant_id, subject_kind, team_name, honor_type, title, competition_name,
+    sport_type, achievement_year, achievement_date, achievement_level, medal_type,
+    description, image_path, document_path, consent_status, is_public, created_by
+  ) VALUES (
+    p_tenant_id, 'team', trim(p_team_name), p_honor_type, trim(p_title),
+    nullif(trim(coalesce(p_competition_name,'')), ''),
+    nullif(trim(coalesce(p_sport_type,'')), ''), p_achievement_year,
+    coalesce(p_achievement_date, make_date(p_achievement_year,1,1)),
+    p_achievement_level, p_medal_type, p_description, p_image_path, p_document_path,
+    'not_required', false, v_user_id
+  ) RETURNING id INTO v_honor_id;
+
+  FOREACH v_member_id IN ARRAY coalesce(p_member_ids,'{}'::uuid[]) LOOP
+    INSERT INTO public.sports_honor_team_members(tenant_id,honor_id,member_id)
+    VALUES (p_tenant_id,v_honor_id,v_member_id);
+  END LOOP;
+  RETURN v_honor_id;
+END;
+$;
+REVOKE ALL ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) TO authenticated;
 
 COMMIT;
