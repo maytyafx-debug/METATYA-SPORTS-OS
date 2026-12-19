@@ -60,11 +60,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "نام رشته بیش از حد طولانی است." }, { status: 400 });
   }
 
-  const membershipNumber = input.membership_number == null || input.membership_number === ""
-    ? null
-    : input.membership_number;
-  if (membershipNumber !== null && (typeof membershipNumber !== "string" || membershipNumber.trim().length > 50)) {
-    return NextResponse.json({ error: "شماره عضویت معتبر نیست." }, { status: 400 });
+  if ("membership_number" in input) {
+    return NextResponse.json({ error: "شماره عضویت توسط سامانه تولید می‌شود و ورود دستی مجاز نیست." }, { status: 400 });
   }
 
   const category = input.category == null || input.category === "" ? null : input.category;
@@ -81,7 +78,6 @@ export async function POST(req: NextRequest) {
       full_name: fullName.trim(),
       sport_type: catalogue.label,
       sport_catalogue_id: catalogue.id,
-      membership_number: typeof membershipNumber === "string" ? membershipNumber.trim() : null,
       category: typeof category === "string" ? category.trim() : null,
     })
     .select("id,full_name,sport_type,membership_number,category,status")
@@ -143,9 +139,7 @@ export async function PATCH(req: NextRequest) {
     updates.sport_type = typeof input.sport_type === "string" && input.sport_type.trim() ? input.sport_type.trim() : null;
   }
   if ("membership_number" in input) {
-    if (input.membership_number !== null && (typeof input.membership_number !== "string" || input.membership_number.trim().length > 50))
-      return NextResponse.json({ error: "شماره عضویت معتبر نیست." }, { status: 400 });
-    updates.membership_number = typeof input.membership_number === "string" && input.membership_number.trim() ? input.membership_number.trim() : null;
+    return NextResponse.json({ error: "شماره عضویت سیستمی است و قابل ویرایش دستی نیست." }, { status: 409 });
   }
   if ("category" in input) {
     if (input.category !== null && (typeof input.category !== "string" || input.category.trim().length > 100))
