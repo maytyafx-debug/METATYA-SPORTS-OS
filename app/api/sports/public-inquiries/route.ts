@@ -21,7 +21,25 @@ export async function GET(request: NextRequest) {
     .limit(100);
 
   if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ inquiries: data ?? [] }, { headers: noStore });
+  const memberIds = [...new Set((data ?? []).map((item) => item.created_member_id).filter((id): id is string => typeof id === "string"))];
+  const { data: members, error: membersError } = memberIds.length
+    ? await context.supabase.from("sports_members")
+      .select("id,status,identity_review_status,membership_activated_at")
+      .eq("tenant_id", context.tenantId).in("id", memberIds)
+    : { data: [], error: null };
+  if (membersError) return NextResponse.json({ error: "دریافت وضعیت پرونده‌های ایجادشده ناموفق بود." }, { status: 500, headers: noStore });
+  const memberState = new Map((members ?? []).map((member) => [member.id, member]));
+  return NextResponse.json({
+    inquiries: (data ?? []).map((item) => {
+      const member = item.created_member_id ? memberState.get(item.created_member_id) : null;
+      return {
+        ...item,
+        created_member_status: member?.status ?? null,
+        identity_review_status: member?.identity_review_status ?? null,
+        membership_activated_at: member?.membership_activated_at ?? null,
+      };
+    }),
+  }, { headers: noStore });
 }
 
 export async function PATCH(request: NextRequest) {
