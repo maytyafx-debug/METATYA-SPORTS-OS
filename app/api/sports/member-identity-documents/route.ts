@@ -16,6 +16,16 @@ const extensions: Record<string, string> = {
   "image/webp": "webp",
 };
 const reviewStatuses = new Set(["approved", "rejected", "needs_reupload"]);
+
+async function hasValidFileSignature(file: File) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (file.type === "application/pdf") return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d;
+  if (file.type === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (file.type === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  if (file.type === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  return false;
+}
+
 type DocumentRow = {
   id: string;
   tenant_id: string;
@@ -60,7 +70,7 @@ export async function GET(request: NextRequest) {
   const rows = (data ?? []) as DocumentRow[];
   const documents = await Promise.all(rows.map(async (row) => {
     const { data: signed, error: signedError } = await context.supabase.storage
-      .from(BUCKET).createSignedUrl(row.storage_path, 60);
+      .from(BUCKET).createSignedUrl(row.storage_path, 300);
     if (signedError || !signed?.signedUrl) return { ...row, signed_url: null };
     return { ...row, signed_url: signed.signedUrl };
   }));
@@ -89,6 +99,9 @@ export async function POST(request: NextRequest) {
   }
   if (!file.size || file.size > MAX_FILE_SIZE || !extensions[file.type]) {
     return NextResponse.json({ error: "فایل باید PDF یا تصویر JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشد." }, { status: 400, headers: noStore });
+  }
+  if (!(await hasValidFileSignature(file))) {
+    return NextResponse.json({ error: "محتوای فایل با نوع اعلام‌شده آن مطابقت ندارد." }, { status: 400, headers: noStore });
   }
   let memberId: string | null = null;
   if (manager) {
