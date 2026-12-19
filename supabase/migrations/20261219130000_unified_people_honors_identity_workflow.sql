@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS public.sports_member_identity_decisions (
   member_id uuid NOT NULL,
   actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   from_review_status text NOT NULL,
-  to_review_status text NOT NULL CHECK (to_review_status IN ('pending','verified','needs_info','rejected')),
+  to_review_status text NOT NULL CHECK (to_review_status IN ('not_started','pending','verified','needs_info','rejected')),
+  from_member_status text NOT NULL,
+  to_member_status text NOT NULL CHECK (to_member_status IN ('inactive','active','suspended')),
   activated boolean NOT NULL DEFAULT false,
   note text CHECK (note IS NULL OR char_length(note) <= 1000),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -51,9 +53,10 @@ CREATE POLICY sports_member_identity_decisions_admin_insert
 GRANT SELECT, INSERT ON public.sports_member_identity_decisions TO authenticated;
 GRANT SELECT (identity_review_status, identity_review_note, identity_reviewed_at, membership_activated_at)
   ON public.sports_members TO authenticated;
--- Membership status is changed only inside the audited review RPC below.
--- Earlier migrations granted this column directly; revoke that privilege explicitly.
-REVOKE UPDATE (status) ON TABLE public.sports_members FROM authenticated;
+-- New records start inactive. Authenticated users cannot choose or directly mutate
+-- membership status; activation and deactivation go through audited SECURITY DEFINER RPCs.
+ALTER TABLE public.sports_members ALTER COLUMN status SET DEFAULT 'inactive';
+REVOKE INSERT (status), UPDATE (status) ON TABLE public.sports_members FROM PUBLIC, anon, authenticated;
 
 GRANT UPDATE (identity_review_status, identity_review_note, identity_reviewed_at, identity_reviewed_by,
   membership_activated_at, membership_activated_by)
@@ -68,7 +71,7 @@ CREATE OR REPLACE FUNCTION public.review_sports_member_identity(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_member public.sports_members%ROWTYPE;
@@ -118,10 +121,13 @@ BEGIN
 
   v_activated := coalesce(p_activate,false);
   INSERT INTO public.sports_member_identity_decisions
-    (tenant_id, member_id, actor_id, from_review_status, to_review_status, activated, note)
+    (tenant_id, member_id, actor_id, from_review_status, to_review_status,
+     from_member_status, to_member_status, activated, note)
   VALUES
     (v_member.tenant_id, p_member_id, auth.uid(), v_member.identity_review_status,
-     p_review_status, v_activated, v_note);
+     p_review_status, v_member.status,
+     CASE WHEN v_activated THEN 'active' ELSE v_member.status END,
+     v_activated, v_note);
 
   RETURN jsonb_build_object(
     'member_id', p_member_id,
@@ -133,6 +139,66 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.review_sports_member_identity(uuid,text,text,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_sports_member_identity(uuid,text,text,boolean) TO authenticated;
+
+-- Status changes other than activation are controlled and recorded as well.
+CREATE OR REPLACE FUNCTION public.set_sports_member_status(
+  p_member_id uuid,
+  p_status text,
+  p_note text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $
+DECLARE
+  v_member public.sports_members%ROWTYPE;
+  v_note text := nullif(trim(coalesce(p_note,'')), '');
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE='42501';
+  END IF;
+  IF p_status NOT IN ('inactive','suspended') THEN
+    RAISE EXCEPTION 'status must be inactive or suspended; activation requires identity review' USING ERRCODE='22023';
+  END IF;
+  IF char_length(coalesce(v_note,'')) > 1000 THEN
+    RAISE EXCEPTION 'status note too long' USING ERRCODE='22023';
+  END IF;
+
+  SELECT sm.* INTO v_member
+  FROM public.sports_members sm
+  WHERE sm.id = p_member_id
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id = sm.tenant_id
+        AND tm.user_id = auth.uid()
+        AND tm.status = 'active'
+        AND tm.role IN ('owner','admin')
+    )
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'member not found or access denied' USING ERRCODE='P0002';
+  END IF;
+
+  IF v_member.status <> p_status THEN
+    UPDATE public.sports_members
+    SET status = p_status
+    WHERE id = p_member_id AND tenant_id = v_member.tenant_id;
+
+    INSERT INTO public.sports_member_identity_decisions
+      (tenant_id, member_id, actor_id, from_review_status, to_review_status,
+       from_member_status, to_member_status, activated, note)
+    VALUES
+      (v_member.tenant_id, p_member_id, auth.uid(),
+       v_member.identity_review_status, v_member.identity_review_status,
+       v_member.status, p_status, false, v_note);
+  END IF;
+
+  RETURN jsonb_build_object('member_id', p_member_id, 'status', p_status);
+END;
+$;
+REVOKE ALL ON FUNCTION public.set_sports_member_status(uuid,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_sports_member_status(uuid,text,text) TO authenticated;
 
 -- A single canonical member can own one profile per specialist role; this overload
 -- allows attaching a new role to an existing member instead of inserting a duplicate person.
