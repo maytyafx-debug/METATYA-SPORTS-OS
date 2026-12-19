@@ -7,6 +7,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Kind = "coach" | "referee";
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
+type MemberOption = { id: string; full_name: string; sport_type: string | null; status: string };
 type Specialist = {
   id: string;
   member_id: string;
@@ -35,6 +36,8 @@ export default function SpecialistsPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [rows, setRows] = useState<Specialist[]>([]);
+  const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
+  const [memberId, setMemberId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -100,8 +103,21 @@ export default function SpecialistsPage() {
   }, [tenantId, kind, load]);
 
 
+  useEffect(() => {
+    if (!tenantId) { setMemberOptions([]); return; }
+    let active = true;
+    void fetch("/api/sports/members", { headers: { "x-tenant-id": tenantId }, cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "دریافت پرونده‌های هویتی ناموفق بود.");
+        if (active) setMemberOptions(payload.members ?? []);
+      })
+      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت پرونده‌های هویتی ناموفق بود."); });
+    return () => { active = false; };
+  }, [tenantId]);
+
   function resetForm() {
-    setEditingId(null); setFullName(""); setSportType(""); setCode(""); setSpecialty("");
+    setEditingId(null); setMemberId(""); setFullName(""); setSportType(""); setCode(""); setSpecialty("");
     setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("active");
   }
   function editSpecialist(item: Specialist) {
@@ -139,7 +155,7 @@ export default function SpecialistsPage() {
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
           ...(editingId ? { id: editingId } : {}),
-          kind, full_name: fullName, sport_type: sportType, code, specialty, grade,
+          kind, member_id: editingId ? null : (memberId || null), full_name: fullName, sport_type: sportType, code, specialty, grade,
           valid_until: validUntil || null,
           permitted_sports: permittedSports.split(/[،,]/).map((value) => value.trim()).filter(Boolean),
           status,
@@ -197,7 +213,13 @@ export default function SpecialistsPage() {
         <section className="admin-inquiry-section">
           <h2>{editingId ? "ویرایش پرونده" : isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
           <form className="form-grid" onSubmit={submit}>
-            <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>
+            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select value={memberId} onChange={(event) => {
+              const selected = memberOptions.find((item) => item.id === event.target.value);
+              setMemberId(event.target.value);
+              if (selected) { setFullName(selected.full_name); setSportType(selected.sport_type ?? ""); }
+              else { setFullName(""); setSportType(""); }
+            }}><option value="">ثبت شخص جدید / انتخاب نشده</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>اگر شخص قبلاً در بانک اعضا ثبت شده، او را انتخاب کنید تا نقش جدید به همان پرونده متصل شود.</small></label>}
+            <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} disabled={Boolean(memberId)} onChange={(event) => setFullName(event.target.value)} /></label>
             <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
             <label className="field"><span>کد پرونده</span><input maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} /></label>
             {isCoach && <label className="field"><span>تخصص مربی</span><input maxLength={120} value={specialty} onChange={(event) => setSpecialty(event.target.value)} /></label>}
