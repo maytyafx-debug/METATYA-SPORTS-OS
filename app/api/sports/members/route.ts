@@ -115,6 +115,7 @@ export async function PATCH(req: NextRequest) {
     if (note.length > 1000) return NextResponse.json({ error: "توضیح بررسی بیش از حد مجاز است." }, { status: 400 });
     const { data, error } = await context.supabase.rpc("review_sports_member_identity", {
       p_member_id: input.id,
+      p_tenant_id: context.tenantId,
       p_review_status: input.review_status,
       p_note: note || null,
       p_activate: input.activate === true,
@@ -154,6 +155,7 @@ export async function PATCH(req: NextRequest) {
     }
     const { data, error } = await context.supabase.rpc("set_sports_member_status", {
       p_member_id: input.id,
+      p_tenant_id: context.tenantId,
       p_status: input.status,
       p_note: typeof input.note === "string" ? input.note.trim().slice(0, 1000) : null,
     });
@@ -183,6 +185,7 @@ export async function DELETE(req: NextRequest) {
   // Archive through the audited status RPC; never update status directly from the API.
   const { data, error } = await context.supabase.rpc("set_sports_member_status", {
     p_member_id: id,
+    p_tenant_id: context.tenantId,
     p_status: "inactive",
     p_note: "بایگانی پرونده از پنل مدیریت",
   });
