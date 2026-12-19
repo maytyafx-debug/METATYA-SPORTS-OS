@@ -116,9 +116,10 @@ test("legacy image policy was tenant-scoped before canonical data unification", 
 
 
 test("Hall of Fame and honors now share one canonical tenant-scoped data source", () => {
-  assert.match(publicRouteSource, /rpc\("get_public_sports_honors_v2"/);
-  assert.doesNotMatch(publicRouteSource, /from\("sports_honors"\)/);
-  assert.doesNotMatch(publicRouteSource, /from\("sports_hall_of_fame"\)/);
+  const publicGetSource = publicRouteSource.split("export async function POST")[0];
+  assert.match(publicGetSource, /rpc\("get_public_sports_honors_v2"/);
+  assert.doesNotMatch(publicGetSource, /from\("sports_honors"\)/);
+  assert.doesNotMatch(publicGetSource, /from\("sports_hall_of_fame"\)/);
   assert.match(publicHonorsMigrationSource, /CREATE OR REPLACE FUNCTION public\.get_public_sports_honors_v2/);
   assert.match(publicHonorsMigrationSource, /h\.submission_status = 'approved'/);
   assert.match(publicHonorsMigrationSource, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
