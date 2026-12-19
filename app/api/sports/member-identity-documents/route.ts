@@ -26,6 +26,7 @@ async function hasValidFileSignature(file: File) {
   return false;
 }
 
+type IdentityDecision = { id: string; document_id: string; from_status: string; to_status: string; note: string | null; created_at: string };
 type DocumentRow = {
   id: string;
   tenant_id: string;
@@ -82,8 +83,9 @@ export async function GET(request: NextRequest) {
         .order("created_at", { ascending: false })
     : { data: [], error: null };
   if (decisionsResult.error) return NextResponse.json({ error: "دریافت تاریخچه بررسی مدارک ناموفق بود." }, { status: 500, headers: noStore });
-  const decisionsByDocument = new Map<string, NonNullable<typeof decisionsResult.data>>();
-  for (const decision of decisionsResult.data ?? []) {
+  const decisionRows = (decisionsResult.data ?? []) as IdentityDecision[];
+  const decisionsByDocument = new Map<string, IdentityDecision[]>();
+  for (const decision of decisionRows) {
     const existing = decisionsByDocument.get(decision.document_id) ?? [];
     existing.push(decision);
     decisionsByDocument.set(decision.document_id, existing);
