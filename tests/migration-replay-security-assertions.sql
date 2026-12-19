@@ -30,8 +30,8 @@ begin
  if has_column_privilege('authenticated','public.sports_members','status','INSERT')
  or has_column_privilege('authenticated','public.sports_members','status','UPDATE') then
    raise exception 'authenticated can directly set membership status'; end if;
- if not has_function_privilege('authenticated','public.set_sports_member_status(uuid,text,text)','EXECUTE')
- or has_function_privilege('anon','public.set_sports_member_status(uuid,text,text)','EXECUTE') then
+ if not has_function_privilege('authenticated','public.set_sports_member_status(uuid,uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','public.set_sports_member_status(uuid,uuid,text,text)','EXECUTE') then
    raise exception 'controlled member status RPC grants are incorrect'; end if;
  select relforcerowsecurity into v_force from pg_class where oid='public.sports_member_history'::regclass;
  if not coalesce(v_force,false) then raise exception 'member history FORCE RLS missing'; end if;
@@ -125,8 +125,8 @@ begin
    update public.sports_members set status='inactive' where id=v_id;
    raise exception 'direct status update should be denied';
  exception when insufficient_privilege then null; end;
- perform public.set_sports_member_status(v_id,'suspended','synthetic suspension check');
- perform public.set_sports_member_status(v_id,'inactive','synthetic deactivation check');
+ perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','suspended','synthetic suspension check');
+ perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','inactive','synthetic deactivation check');
 end $;
 do $ declare n integer; v_id uuid;
 begin
@@ -138,10 +138,10 @@ begin
  where member_id=v_id and from_member_status='suspended' and to_member_status='inactive';
  if n<>1 then raise exception 'deactivation audit decision missing'; end if;
  begin
-   perform public.review_sports_member_identity(v_id,'pending','activation must require verified state',true);
+   perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','pending','activation must require verified state',true);
    raise exception 'activation without verified identity should be denied';
  exception when check_violation or invalid_parameter_value then null; end;
- perform public.review_sports_member_identity(v_id,'verified','synthetic identity verified',true);
+ perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','verified','synthetic identity verified',true);
  select count(*) into n from public.sports_members where id=v_id and status='active';
  if n<>1 then raise exception 'verified identity did not activate member'; end if;
  select count(*) into n from public.sports_member_identity_decisions
