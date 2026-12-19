@@ -95,7 +95,7 @@ test("membership numbers are generated once per tenant and cannot be manually ch
 
 test("member identity documents stay private and manager-reviewed with an append-only decision audit", () => {
   assert.match(identityDocumentsMigration, /sports-member-identity-documents/);
-  assert.match(identityDocumentsMigration, /public\s*=\s*false/);
+  assert.ok(identityDocumentsMigration.includes("  'sports-member-identity-documents',\n  'sports-member-identity-documents',\n  false,"));
   assert.match(identityDocumentsMigration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(identityDocumentsMigration, /FORCE ROW LEVEL SECURITY/);
   assert.match(identityDocumentsMigration, /CREATE TABLE IF NOT EXISTS public\.sports_member_identity_document_decisions/);
@@ -107,7 +107,7 @@ test("member identity documents stay private and manager-reviewed with an append
   assert.match(identityDocumentsApi, /review_sports_member_identity_document/);
   assert.match(identityDocumentsApi, /upsert: false/);
   assert.match(athleteAccountPage, /بارگذاری مدرک خصوصی/);
-  assert.match(athleteAccountPage, /در انتظار بررسی مدیر مجاز است/);
+  assert.match(athleteAccountPage, /تأیید مدرک با مدیر هیئت است/);
   assert.match(identityDocumentsAdminPage, /تأیید مدرک/);
   assert.match(identityDocumentsAdminPage, /درخواست بارگذاری مجدد/);
 });
