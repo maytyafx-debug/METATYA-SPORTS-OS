@@ -5,8 +5,8 @@ begin
  if not has_column_privilege('authenticated','public.sports_members','tenant_id','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','full_name','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','sport_type','INSERT')
- or not has_column_privilege('authenticated','public.sports_members','status','INSERT')
- then raise exception 'minimal member creation column grants missing'; end if;
+ or has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ then raise exception 'minimal member creation grants missing or status insert remains'; end if;
  if has_column_privilege('authenticated','public.sports_members','phone','INSERT')
  or has_column_privilege('authenticated','public.sports_members','birth_date','INSERT')
  then raise exception 'sensitive member creation column grant remains'; end if;
@@ -27,6 +27,12 @@ begin
  or not has_table_privilege('service_role','public.sports_member_history','SELECT')
  then raise exception 'member history grants are not least privilege'; end if;
  if has_table_privilege('authenticated','public.sports_members','DELETE') then raise exception 'authenticated can hard-delete members'; end if;
+ if has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ or has_column_privilege('authenticated','public.sports_members','status','UPDATE') then
+   raise exception 'authenticated can directly set membership status'; end if;
+ if not has_function_privilege('authenticated','public.set_sports_member_status(uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','public.set_sports_member_status(uuid,text,text)','EXECUTE') then
+   raise exception 'controlled member status RPC grants are incorrect'; end if;
  select relforcerowsecurity into v_force from pg_class where oid='public.sports_member_history'::regclass;
  if not coalesce(v_force,false) then raise exception 'member history FORCE RLS missing'; end if;
  select phone,birth_date into v_phone,v_birth from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
@@ -112,15 +118,28 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-update public.sports_members set status='inactive' where full_name='Synthetic New Athlete';
-do $$ declare n integer;
+do $ declare v_id uuid;
 begin
- select count(*) into n from public.sports_member_history
- where member_id=(select id from public.sports_members where full_name='Synthetic New Athlete') and change_type='deactivate';
- if n<>1 then raise exception 'deactivation history missing'; end if;
+ select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
+ begin
+   update public.sports_members set status='inactive' where id=v_id;
+   raise exception 'direct status update should be denied';
+ exception when insufficient_privilege then null; end;
+ perform public.set_sports_member_status(v_id,'suspended','synthetic suspension check');
+ perform public.set_sports_member_status(v_id,'inactive','synthetic deactivation check');
+end $;
+do $ declare n integer; v_id uuid;
+begin
+ select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='inactive' and to_member_status='suspended';
+ if n<>1 then raise exception 'suspension audit decision missing'; end if;
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='suspended' and to_member_status='inactive';
+ if n<>1 then raise exception 'deactivation audit decision missing'; end if;
  begin update public.sports_member_history set change_type='update';
  raise exception 'history update should be denied'; exception when insufficient_privilege then null; end;
-end $$;
+end $;
 reset role;
 
 set role authenticated;
