@@ -22,7 +22,7 @@ export async function GET() {
     // RLS and column grants expose approved records and safe display fields only.
     const publicClient = createSupabasePublicClient();
     const { data, error } = await publicClient.from("sports_honors")
-      .select("id,tenant_id,title,sport_type,image_path,description,recipient_display,medal_type,achievement_date,achievement_year")
+      .select("id,tenant_id,title,sport_type,image_path,description,recipient_display,subject_kind,team_name,medal_type,achievement_date,achievement_year")
       .eq("tenant_id", tenantId)
       .order("achievement_date", { ascending: false, nullsFirst: false })
       .order("achievement_year", { ascending: false })
@@ -38,7 +38,7 @@ export async function GET() {
       const date = item.achievement_date || String(item.achievement_year) + "-01-01";
       return {
         id: item.id,
-        athlete_name: item.recipient_display || "قهرمان هیئت",
+        athlete_name: item.subject_kind === "team" ? (item.team_name || "تیم") : (item.recipient_display || "قهرمان هیئت"),
         display_title: item.title,
         discipline_name: item.sport_type || "رشته نامشخص",
         image_url: imageUrl,
