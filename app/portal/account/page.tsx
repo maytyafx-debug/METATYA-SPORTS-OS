@@ -179,7 +179,7 @@ export default function AthleteAccountPage() {
         <div className="public-tracking-actions"><button type="button" className="button button-quiet" onClick={async () => { await createSupabaseBrowserClient().auth.signOut(); window.location.assign("/portal/login"); }}>خروج از حساب</button><Link href="/portal" className="public-admin-link">بازگشت به درگاه عمومی</Link></div>
       </header>
       <section className="public-section">
-        <div className="public-section-heading"><span className="public-eyebrow">ATHLETE ACCOUNT</span><h1>پنل خدمات ورزشکار</h1><p>مشاهده اطلاعات پایه پرونده و پیگیری درخواست تمدید عضویت.</p></div>
+        <div className="public-section-heading"><span className="public-eyebrow">ATHLETE ACCOUNT</span><h1>پنل خدمات ورزشکار</h1><p>مشاهده پرونده، بارگذاری مدارک هویتی خصوصی و پیگیری درخواست‌های عضویت.</p></div>
         {managementAccess && memberships.length === 0 ? (
           <div className="notice" role="status">
             این حساب با نقش مدیریتی به سازمان متصل است و پنل خدمات ورزشکار برای حساب‌های دارای نقش «عضو ورزشکار» طراحی شده است.
