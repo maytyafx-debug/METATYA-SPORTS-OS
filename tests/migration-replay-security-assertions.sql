@@ -244,10 +244,10 @@ do $$
 declare first_result jsonb; second_result jsonb; v_member uuid; n integer;
 begin
   first_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   second_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   v_member := (first_result->>'member_id')::uuid;
   if v_member is null or (second_result->>'member_id')::uuid <> v_member
@@ -263,7 +263,7 @@ begin
   if n<>1 then raise exception 'approval decision audit missing or duplicated'; end if;
 
   perform public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000002', 'needs_info', 'Please complete the application'
+    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'needs_info', 'Please complete the application'
   );
   select count(*) into n from public.sports_public_inquiries
     where id='20000000-0000-4000-8000-000000000002'
@@ -273,7 +273,7 @@ begin
 
   begin
     perform public.review_sports_public_inquiry(
-      '20000000-0000-4000-8000-000000000003', 'approved', NULL
+      '20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'approved', NULL
     );
     raise exception 'cross-tenant inquiry review should be denied';
   exception when no_data_found then
@@ -295,7 +295,8 @@ begin
      or has_table_privilege('anon','public.sports_public_inquiry_decisions','SELECT') then
     raise exception 'inquiry decision audit privileges are too broad';
   end if;
-  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
+  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
     raise exception 'anonymous inquiry review execution must be denied';
   end if;
 end $$;
