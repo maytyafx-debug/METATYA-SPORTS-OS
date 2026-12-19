@@ -289,7 +289,7 @@ RETURNS uuid
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   v_honor_id uuid;
   v_user_id uuid := (SELECT auth.uid());
@@ -335,7 +335,7 @@ BEGIN
   END LOOP;
   RETURN v_honor_id;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_sports_team_honor(uuid,text,text,text,text,text,integer,date,text,text,text,text,text,uuid[]) TO authenticated;
 
@@ -350,7 +350,7 @@ RETURNS TABLE (
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT h.id, h.honor_type, h.title, h.competition_name, h.sport_type,
          h.achievement_year, h.achievement_level, h.description,
          h.image_path,
@@ -365,7 +365,7 @@ AS $
     AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   ORDER BY h.achievement_year DESC, h.published_at DESC NULLS LAST
   LIMIT 100;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_public_sports_honors(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_honors(text) TO anon, authenticated;
 
@@ -373,7 +373,7 @@ CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor(p_honor_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.sports_honors h
     JOIN public.sports_tenants t ON t.id = h.tenant_id
@@ -384,7 +384,7 @@ AS $
         ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon, authenticated;
 
@@ -392,7 +392,7 @@ CREATE OR REPLACE FUNCTION public.can_read_public_sports_honor_image(p_path text
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.sports_honors h
     JOIN public.sports_tenants t ON t.id = h.tenant_id
@@ -403,7 +403,7 @@ AS $
         ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.can_read_public_sports_honor_image(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor_image(text) TO anon, authenticated;
 
