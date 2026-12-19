@@ -4,7 +4,7 @@ BEGIN;
 
 -- Return only the athlete's own birth date for minor-consent classification;
 -- do not expose the rest of the private identity row to the browser.
-CREATE OR REPLACE FUNCTION private.get_member_birth_date_for_owner(
+CREATE OR REPLACE FUNCTION public.get_member_birth_date_for_owner(
   p_member_id uuid,
   p_tenant_id uuid
 )
@@ -31,8 +31,8 @@ BEGIN
   RETURN v_birth_date;
 END;
 $birth_date_owner$;
-REVOKE ALL ON FUNCTION private.get_member_birth_date_for_owner(uuid,uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.get_member_birth_date_for_owner(uuid,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.get_member_birth_date_for_owner(uuid,uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_member_birth_date_for_owner(uuid,uuid) TO authenticated;
 
 ALTER TABLE public.sports_honors
   ADD COLUMN IF NOT EXISTS submission_status text NOT NULL DEFAULT 'approved'
