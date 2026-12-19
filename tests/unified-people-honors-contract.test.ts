@@ -1,0 +1,58 @@
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const migration = readFileSync(
+  new URL("../supabase/migrations/20261219130000_unified_people_honors_identity_workflow.sql", import.meta.url),
+  "utf8",
+);
+const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
+const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
+const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
+const honorsApi = readFileSync(new URL("../app/api/sports/honors/route.ts", import.meta.url), "utf8");
+const honorsPage = readFileSync(new URL("../app/honors/page.tsx", import.meta.url), "utf8");
+const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+
+test("specialist roles can attach to an existing tenant-scoped person instead of creating a duplicate", () => {
+  assert.match(migration, /p_member_id uuid/);
+  assert.match(migration, /WHERE id = p_member_id AND tenant_id = p_tenant_id FOR UPDATE/);
+  assert.match(migration, /REFERENCES public\.sports_members\(id, tenant_id\)/);
+  assert.match(specialistsApi, /p_member_id: memberId/);
+  assert.match(specialistsPage, /اتصال به پرونده هویتی موجود/);
+});
+
+test("identity review is audited and activation is possible only after verified status", () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.sports_member_identity_decisions/);
+  assert.match(migration, /p_review_status <> 'verified'/);
+  assert.match(migration, /guardian_consent IS NOT TRUE/);
+  assert.match(migration, /membership_activated_at/);
+  assert.match(membersApi, /review_sports_member_identity/);
+  assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
+  assert.match(adminPage, /تأیید هویت و فعال‌سازی/);
+});
+
+test("team honors are one canonical honor row with separately linked members", () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.sports_honor_team_members/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_sports_team_honor/);
+  assert.match(migration, /FOREACH v_member_id IN ARRAY/);
+  assert.match(migration, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
+  assert.match(honorsApi, /create_sports_team_honor/);
+  assert.match(honorsPage, /یک رکورد برای کل تیم/);
+});
+
+test("honors support edit and archive without hard deletion", () => {
+  assert.match(honorsApi, /input\.action === "edit"/);
+  assert.match(honorsApi, /input\.action === "archive"/);
+  assert.match(honorsApi, /is_archived: true/);
+  assert.match(honorsPage, /function editHonor/);
+  assert.match(honorsPage, /function archiveHonor/);
+  assert.doesNotMatch(honorsApi, /\.delete\(\)/);
+});
+
+test("all new identity and honor operations remain tenant-scoped and manager-gated", () => {
+  assert.match(migration, /tm\.tenant_id = p_tenant_id/);
+  assert.match(migration, /tm\.role IN \('owner','admin'\)/);
+  assert.match(membersApi, /canUpdateMember\(context\.role\)/);
+  assert.match(specialistsApi, /isManager\(context\.role\)/);
+  assert.match(honorsApi, /canManageMemberships\(context\.role\)/);
+});
