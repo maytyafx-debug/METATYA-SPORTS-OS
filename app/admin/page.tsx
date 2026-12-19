@@ -607,7 +607,7 @@ export default function DashboardPage() {
               <section className="content-panel" id="athletes">
                 <div className="section-heading">
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
-                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link></div>
+                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
                 </div>
                 <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
