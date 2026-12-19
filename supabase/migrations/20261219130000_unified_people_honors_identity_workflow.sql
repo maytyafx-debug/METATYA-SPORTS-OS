@@ -64,6 +64,7 @@ GRANT UPDATE (identity_review_status, identity_review_note, identity_reviewed_at
 
 CREATE OR REPLACE FUNCTION public.review_sports_member_identity(
   p_member_id uuid,
+  p_tenant_id uuid,
   p_review_status text,
   p_note text DEFAULT NULL,
   p_activate boolean DEFAULT false
@@ -87,6 +88,7 @@ BEGIN
   SELECT sm.* INTO v_member
   FROM public.sports_members sm
   WHERE sm.id = p_member_id
+    AND sm.tenant_id = p_tenant_id
     AND EXISTS (
       SELECT 1 FROM public.sports_tenant_memberships tm
       WHERE tm.tenant_id = sm.tenant_id AND tm.user_id = auth.uid()
@@ -137,12 +139,13 @@ BEGIN
   );
 END;
 $$;
-REVOKE ALL ON FUNCTION public.review_sports_member_identity(uuid,text,text,boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.review_sports_member_identity(uuid,text,text,boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.review_sports_member_identity(uuid,uuid,text,text,boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.review_sports_member_identity(uuid,uuid,text,text,boolean) TO authenticated;
 
 -- Status changes other than activation are controlled and recorded as well.
 CREATE OR REPLACE FUNCTION public.set_sports_member_status(
   p_member_id uuid,
+  p_tenant_id uuid,
   p_status text,
   p_note text DEFAULT NULL
 )
@@ -168,6 +171,7 @@ BEGIN
   SELECT sm.* INTO v_member
   FROM public.sports_members sm
   WHERE sm.id = p_member_id
+    AND sm.tenant_id = p_tenant_id
     AND EXISTS (
       SELECT 1 FROM public.sports_tenant_memberships tm
       WHERE tm.tenant_id = sm.tenant_id
@@ -197,8 +201,8 @@ BEGIN
   RETURN jsonb_build_object('member_id', p_member_id, 'status', p_status);
 END;
 $;
-REVOKE ALL ON FUNCTION public.set_sports_member_status(uuid,text,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.set_sports_member_status(uuid,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.set_sports_member_status(uuid,uuid,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_sports_member_status(uuid,uuid,text,text) TO authenticated;
 
 -- A single canonical member can own one profile per specialist role; this overload
 -- allows attaching a new role to an existing member instead of inserting a duplicate person.
