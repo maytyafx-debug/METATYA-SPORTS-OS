@@ -89,9 +89,10 @@ export async function POST(request: NextRequest) {
   const { data: member, error: memberError } = await result.context.supabase.from("sports_members")
     .select("id,full_name,sport_type").eq("id", result.memberId).eq("tenant_id", result.context.tenantId).maybeSingle();
   if (memberError || !member) return NextResponse.json({ error: "پرونده ورزشکار پیدا نشد." }, { status: 404, headers: noStore });
-  const { data: privateInfo } = await result.context.supabase.from("sports_member_private")
-    .select("birth_date").eq("tenant_id", result.context.tenantId).eq("member_id", result.memberId).maybeSingle();
-  const age = ageFromBirthDate(privateInfo?.birth_date ?? null);
+  const { data: birthDate } = await result.context.supabase.rpc("get_member_birth_date_for_owner", {
+    p_member_id: result.memberId, p_tenant_id: result.context.tenantId,
+  });
+  const age = ageFromBirthDate(typeof birthDate === "string" ? birthDate : null);
   const minor = age === null || age < 18;
   const id = randomUUID();
   let documentPath: string | null = null;
