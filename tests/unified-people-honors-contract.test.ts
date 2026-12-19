@@ -63,15 +63,15 @@ test("membership numbers are generated once per tenant and cannot be manually ch
     new URL("../supabase/migrations/20261219143000_auto_membership_numbers.sql", import.meta.url),
     "utf8",
   );
-  assert.match(numberingMigration, /CREATE TABLE IF NOT EXISTS public\\.sports_membership_counters/);
-  assert.match(numberingMigration, /ON CONFLICT \\(tenant_id\\) DO UPDATE/);
-  assert.match(numberingMigration, /NEW\\.membership_number := v_prefix \\|\\|/);
-  assert.match(numberingMigration, /BEFORE INSERT ON public\\.sports_members/);
-  assert.match(numberingMigration, /BEFORE UPDATE OF membership_number ON public\\.sports_members/);
+  assert.match(numberingMigration, /CREATE TABLE IF NOT EXISTS public\.sports_membership_counters/);
+  assert.match(numberingMigration, /ON CONFLICT \(tenant_id\) DO UPDATE/);
+  assert.match(numberingMigration, /NEW\.membership_number := v_prefix \|\|/);
+  assert.match(numberingMigration, /BEFORE INSERT ON public\.sports_members/);
+  assert.match(numberingMigration, /BEFORE UPDATE OF membership_number ON public\.sports_members/);
   assert.match(numberingMigration, /Duplicate existing membership numbers detected/);
   assert.match(membersApi, /شماره عضویت توسط سامانه تولید می‌شود/);
   assert.match(membersApi, /شماره عضویت سیستمی است و قابل ویرایش دستی نیست/);
   assert.doesNotMatch(membersApi, /membership_number: typeof membershipNumber/);
-  assert.match(adminPage, /شناسه عضویت \\(تولید خودکار\\)/);
+  assert.match(adminPage, /شناسه عضویت \(تولید خودکار\)/);
   assert.match(adminPage, /readOnly aria-readonly="true"/);
 });
