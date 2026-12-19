@@ -49,6 +49,11 @@ CREATE POLICY sports_member_identity_decisions_admin_insert
     )
   );
 GRANT SELECT, INSERT ON public.sports_member_identity_decisions TO authenticated;
+GRANT SELECT (identity_review_status, identity_review_note, identity_reviewed_at, membership_activated_at)
+  ON public.sports_members TO authenticated;
+GRANT UPDATE (identity_review_status, identity_review_note, identity_reviewed_at, identity_reviewed_by,
+  membership_activated_at, membership_activated_by, status)
+  ON public.sports_members TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.review_sports_member_identity(
   p_member_id uuid,
@@ -251,6 +256,8 @@ CREATE POLICY sports_honor_team_members_manager_all
       AND tm.role IN ('owner','admin')
   ));
 GRANT SELECT, INSERT, DELETE ON public.sports_honor_team_members TO authenticated;
+GRANT SELECT (subject_kind, member_id, team_name, is_archived, archived_at, archived_by)
+  ON public.sports_honors TO authenticated;
 
 
 -- Team honors are one canonical honor row, with optional member links; statistics
