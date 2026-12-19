@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
       tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
       score, rank, notes, is_public: false, published_at: null,
     }).select("id,member_id,event_id,score,rank,notes,is_public,published_at").single();
-    data = legacy.data ? { ...legacy.data, status: "active", approval_status: "pending" } : null;
+    data = legacy.data ? { ...legacy.data, status: "active", approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null } : null;
     error = legacy.error;
   }
   if (error) return NextResponse.json({ error: "ثبت نتیجه ناموفق بود؛ ارتباط عضو و رویداد با سازمان را بررسی کنید." }, { status: 400, headers: NO_STORE });
