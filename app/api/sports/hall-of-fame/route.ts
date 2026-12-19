@@ -24,7 +24,18 @@ export async function GET() {
     });
     if (error) return NextResponse.json({ error: "تالار افتخارات هنوز به منبع تأییدشده متصل نیست." }, { status: 503, headers: noStore });
 
-    const champions = await Promise.all((data ?? []).map(async (item) => {
+    const rows = (data ?? []) as Array<{
+      id: string;
+      title: string;
+      sport_type: string | null;
+      description: string | null;
+      image_path: string | null;
+      recipient_display: string | null;
+      medal_type: "gold" | "silver" | "bronze" | null;
+      achievement_date: string | null;
+      achievement_year: number;
+    }>;
+    const champions = await Promise.all(rows.map(async (item) => {
       let imageUrl: string | null = null;
       if (item.image_path) {
         const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_path, 1800);
