@@ -263,6 +263,11 @@ export default function DashboardPage() {
   }, [tenantId, apiFetch]);
 
   useEffect(() => {
+    setResultParticipantKind("person");
+    setResultMember("");
+    setResultTeam("");
+    setResultEvent("");
+    setEditingResultId(null);
     if (!tenantId) {
       dataRequestRef.current += 1;
       setMembers([]);
@@ -674,7 +679,7 @@ export default function DashboardPage() {
                   {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
                   {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
-                {(members.length === 0 && (!isTenantManager || teams.length === 0)) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
+                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
                     {isTenantManager && <label className="field"><span>نوع نتیجه</span><select value={resultParticipantKind} onChange={(event) => { setResultParticipantKind(event.target.value as "person" | "team"); setResultMember(""); setResultTeam(""); }}><option value="person">انفرادی</option><option value="team">تیمی</option></select></label>}
                     {resultParticipantKind === "team" && isTenantManager
