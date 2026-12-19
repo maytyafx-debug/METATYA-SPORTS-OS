@@ -149,7 +149,19 @@ export async function PATCH(req: NextRequest) {
   if ("status" in input) {
     if (!["inactive", "suspended"].includes(String(input.status)))
       return NextResponse.json({ error: "فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است." }, { status: 409 });
-    updates.status = String(input.status);
+    if (Object.keys(updates).length > 0) {
+      return NextResponse.json({ error: "تغییر وضعیت عضویت باید جدا از ویرایش مشخصات انجام شود." }, { status: 400 });
+    }
+    const { data, error } = await context.supabase.rpc("set_sports_member_status", {
+      p_member_id: input.id,
+      p_status: input.status,
+      p_note: typeof input.note === "string" ? input.note.trim().slice(0, 1000) : null,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "تغییر وضعیت عضویت ثبت نشد." }, { status });
+    }
+    return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (!Object.keys(updates).length) return NextResponse.json({ error: "موردی برای ویرایش ارسال نشده است." }, { status: 400 });
 
@@ -168,11 +180,15 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
 
-  // Archive instead of hard-delete so competition results, history and linked profiles remain intact.
-  const { data, error } = await context.supabase.from("sports_members").update({ status: "inactive" })
-    .eq("id", id).eq("tenant_id", context.tenantId)
-    .select("id,status").maybeSingle();
-  if (error) return NextResponse.json({ error: "بایگانی پرونده انجام نشد." }, { status: 400 });
-  if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
+  // Archive through the audited status RPC; never update status directly from the API.
+  const { data, error } = await context.supabase.rpc("set_sports_member_status", {
+    p_member_id: id,
+    p_status: "inactive",
+    p_note: "بایگانی پرونده از پنل مدیریت",
+  });
+  if (error) {
+    const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+    return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "بایگانی پرونده انجام نشد." }, { status });
+  }
   return NextResponse.json({ archived: true, member: data }, { headers: { "Cache-Control": "private, no-store" } });
 }
