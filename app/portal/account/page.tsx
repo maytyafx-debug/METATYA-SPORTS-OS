@@ -8,7 +8,7 @@ type Membership = { tenant_id: string; role: string; sports_tenants?: { name: st
 type Member = { id: string; full_name: string; sport_type: string | null; membership_number: string | null; category: string | null; status: string; membership_expires_at: string | null };
 type Renewal = { id: string; status: string; note: string | null; review_note: string | null; created_at: string; reviewed_at: string | null };
 type CompetitionResult = { id: string; competitionName: string; competitionDate: string; score: number | null; rank: number | null };
-type IdentityDocument = { id: string; document_type: string; review_status: string; review_note: string | null; reviewed_at: string | null; created_at: string; signed_url: string | null };
+type IdentityDocument = { id: string; document_type: string; review_status: string; review_note: string | null; reviewed_at: string | null; created_at: string; signed_url: string | null; decisions?: Array<{from_status:string;to_status:string;note:string|null;created_at:string}> };
 type HonorRecord = { id: string; title: string; honor_type: string; competition_name: string | null; achievement_year: number; medal_type: string | null; submission_status: string; review_note: string | null; evidence_url: string | null; created_at: string };
 type RecordChangeRequest = { id: string; target_type: string; target_id: string; field_name: string; requested_value: { value: string | number | null }; reason: string; status: string; review_note: string | null; created_at: string };
 type Payload = { error?: string; message?: string; linked?: boolean; member?: Member; renewalRequests?: Renewal[]; competitionResults?: CompetitionResult[]; request?: Renewal };
@@ -370,6 +370,7 @@ export default function AthleteAccountPage() {
               <div><strong>{documentTypeLabels[item.document_type] ?? item.document_type}</strong>
                 <small>وضعیت: {statusLabel[item.review_status] ?? item.review_status}</small>
                 {item.review_note && <small>توضیح مدیر: {item.review_note}</small>}
+                {item.decisions?.map((decision,index)=><small key={`${item.id}-${index}`}>تاریخچه بررسی: {statusLabel[decision.from_status] ?? decision.from_status} ← {statusLabel[decision.to_status] ?? decision.to_status} · {new Date(decision.created_at).toLocaleDateString("fa-IR")} {decision.note ? `· ${decision.note}` : ""}</small>)}
                 {item.signed_url && <a href={item.signed_url} target="_blank" rel="noreferrer">مشاهده امن فایل</a>}
               </div><time>{new Date(item.created_at).toLocaleDateString("fa-IR")}</time>
             </article>) : <p className="empty-cell">هنوز مدرکی برای پرونده شما بارگذاری نشده است.</p>}</div>
