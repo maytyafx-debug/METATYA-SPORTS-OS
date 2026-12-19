@@ -12,6 +12,13 @@ const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx"
 const honorsApi = readFileSync(new URL("../app/api/sports/honors/route.ts", import.meta.url), "utf8");
 const honorsPage = readFileSync(new URL("../app/honors/page.tsx", import.meta.url), "utf8");
 const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+const identityDocumentsMigration = readFileSync(
+  new URL("../supabase/migrations/20261219160000_member_identity_documents_workflow.sql", import.meta.url),
+  "utf8",
+);
+const identityDocumentsApi = readFileSync(new URL("../app/api/sports/member-identity-documents/route.ts", import.meta.url), "utf8");
+const athleteAccountPage = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
+const identityDocumentsAdminPage = readFileSync(new URL("../app/admin/identity-documents/page.tsx", import.meta.url), "utf8");
 
 test("specialist roles can attach to an existing tenant-scoped person instead of creating a duplicate", () => {
   assert.match(migration, /p_member_id uuid/);
@@ -84,4 +91,23 @@ test("membership numbers are generated once per tenant and cannot be manually ch
   assert.doesNotMatch(membersApi, /membership_number: typeof membershipNumber/);
   assert.match(adminPage, /شناسه عضویت \(تولید خودکار\)/);
   assert.match(adminPage, /readOnly aria-readonly="true"/);
+});
+
+test("member identity documents stay private and manager-reviewed with an append-only decision audit", () => {
+  assert.match(identityDocumentsMigration, /sports-member-identity-documents/);
+  assert.match(identityDocumentsMigration, /public\s*=\s*false/);
+  assert.match(identityDocumentsMigration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(identityDocumentsMigration, /FORCE ROW LEVEL SECURITY/);
+  assert.match(identityDocumentsMigration, /CREATE TABLE IF NOT EXISTS public\.sports_member_identity_document_decisions/);
+  assert.match(identityDocumentsMigration, /CREATE OR REPLACE FUNCTION public\.review_sports_member_identity_document/);
+  assert.match(identityDocumentsMigration, /SECURITY DEFINER/);
+  assert.match(identityDocumentsMigration, /SET search_path = pg_catalog/);
+  assert.match(identityDocumentsMigration, /p_tenant_id/);
+  assert.match(identityDocumentsApi, /createSignedUrl\(row\.storage_path, 60\)/);
+  assert.match(identityDocumentsApi, /review_sports_member_identity_document/);
+  assert.match(identityDocumentsApi, /upsert: false/);
+  assert.match(athleteAccountPage, /بارگذاری مدرک خصوصی/);
+  assert.match(athleteAccountPage, /در انتظار بررسی مدیر مجاز است/);
+  assert.match(identityDocumentsAdminPage, /تأیید مدرک/);
+  assert.match(identityDocumentsAdminPage, /درخواست بارگذاری مجدد/);
 });
