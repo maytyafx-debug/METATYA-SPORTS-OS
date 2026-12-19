@@ -176,6 +176,11 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(boardApi, /member_id/);
   assert.match(honorsApi, /member_id: memberId/);
   assert.match(honorsApi, /create_sports_team_honor/);
-  assert.match(publicHallOfFameApi, /subject_kind,team_name/);
-  assert.match(publicHallOfFameApi, /item\.subject_kind === "team" \? \(item\.team_name/);
+  assert.match(athleteRecordsMigration, /get_public_sports_honors_v2/);
+  assert.match(athleteRecordsMigration, /h\.submission_status = 'approved'/);
+  assert.match(athleteRecordsMigration, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
+  assert.match(publicHallOfFameApi, /rpc\("get_public_sports_honors_v2"/);
+  assert.match(publicHallOfFameApi, /SPORTS_PUBLIC_TENANT_SLUG/);
+  assert.match(inquiriesPage, /sports_tenants\?\.slug === "ilam-shooting"/);
+  assert.match(resultsApi, /ثبت نتیجه تیمی فقط برای مدیر یا مالک سازمان مجاز است/);
 });
