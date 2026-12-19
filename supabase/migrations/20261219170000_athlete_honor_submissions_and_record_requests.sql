@@ -618,4 +618,41 @@ $member_identity_review$;
 REVOKE ALL ON FUNCTION public.review_sports_member_identity(uuid,uuid,text,text,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_sports_member_identity(uuid,uuid,text,text,boolean) TO authenticated;
 
+
+-- Public feed contract: return only approved/published honors, with team names
+-- normalized into the display field and the medal/date fields needed by the portal.
+CREATE OR REPLACE FUNCTION public.get_public_sports_honors_v2(p_tenant_slug text)
+RETURNS TABLE (
+  id uuid,
+  title text,
+  sport_type text,
+  description text,
+  image_path text,
+  recipient_display text,
+  medal_type text,
+  achievement_date date,
+  achievement_year integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $public_honors_v2$
+  SELECT h.id, h.title, h.sport_type, h.description, h.image_path,
+    CASE WHEN h.subject_kind = 'team' THEN h.team_name ELSE h.recipient_display END,
+    h.medal_type, h.achievement_date, h.achievement_year
+  FROM public.sports_honors h
+  JOIN public.sports_tenants t ON t.id = h.tenant_id
+  WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
+    AND t.status = 'active'
+    AND h.is_public = true AND h.is_archived = false
+    AND h.submission_status = 'approved'
+    AND h.consent_status <> 'revoked'
+    AND (h.subject_kind = 'team' OR
+      ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status = 'approved'))
+    AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+  ORDER BY h.achievement_year DESC, h.published_at DESC NULLS LAST
+  LIMIT 100;
+$public_honors_v2$;
+REVOKE ALL ON FUNCTION public.get_public_sports_honors_v2(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_sports_honors_v2(text) TO anon, authenticated;
+
 COMMIT;
