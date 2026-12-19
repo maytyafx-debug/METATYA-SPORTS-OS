@@ -46,6 +46,15 @@ CREATE POLICY sports_honors_member_insert_pending
     AND is_public = false AND published_at IS NULL AND published_by IS NULL
     AND consent_status = 'pending' AND guardian_consent_confirmed = false
     AND reviewed_by IS NULL AND reviewed_at IS NULL AND review_note IS NULL
+    AND recipient_display IS NULL AND image_path IS NULL
+    AND (document_path IS NULL OR document_path LIKE tenant_id::text || '/' || member_id::text || '/%')
+    AND subject_name = (SELECT sm.full_name FROM public.sports_members sm
+      WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
+    AND sport_type IS NOT DISTINCT FROM (SELECT sm.sport_type FROM public.sports_members sm
+      WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
+    AND minor_subject = coalesce((SELECT date_part('year', age(current_date, mp.birth_date)) < 18
+      FROM public.sports_member_private mp
+      WHERE mp.tenant_id = sports_honors.tenant_id AND mp.member_id = sports_honors.member_id), true)
     AND EXISTS (
       SELECT 1 FROM public.sports_member_accounts a
       JOIN public.sports_tenant_memberships tm
@@ -76,6 +85,15 @@ CREATE POLICY sports_honors_member_update_own_pending
     AND is_public = false AND published_at IS NULL AND published_by IS NULL
     AND consent_status = 'pending' AND guardian_consent_confirmed = false
     AND reviewed_by IS NULL AND reviewed_at IS NULL AND review_note IS NULL
+    AND recipient_display IS NULL AND image_path IS NULL
+    AND (document_path IS NULL OR document_path LIKE tenant_id::text || '/' || member_id::text || '/%')
+    AND subject_name = (SELECT sm.full_name FROM public.sports_members sm
+      WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
+    AND sport_type IS NOT DISTINCT FROM (SELECT sm.sport_type FROM public.sports_members sm
+      WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
+    AND minor_subject = coalesce((SELECT date_part('year', age(current_date, mp.birth_date)) < 18
+      FROM public.sports_member_private mp
+      WHERE mp.tenant_id = sports_honors.tenant_id AND mp.member_id = sports_honors.member_id), true)
     AND EXISTS (
       SELECT 1 FROM public.sports_member_accounts a
       JOIN public.sports_tenant_memberships tm
@@ -140,6 +158,33 @@ DROP TRIGGER IF EXISTS sports_honors_submission_review_audit ON public.sports_ho
 CREATE TRIGGER sports_honors_submission_review_audit
   BEFORE UPDATE OF submission_status ON public.sports_honors
   FOR EACH ROW EXECUTE FUNCTION public.audit_sports_honor_submission_status();
+
+CREATE OR REPLACE FUNCTION public.enforce_sports_honor_publication_gate()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $honor_publication_gate$
+BEGIN
+  IF NEW.is_public THEN
+    IF NEW.submission_status <> 'approved' THEN
+      RAISE EXCEPTION 'honor submission must be approved before publication' USING ERRCODE='23514';
+    END IF;
+    IF NEW.consent_status = 'revoked'
+       OR (NEW.subject_kind <> 'team'
+         AND (NEW.subject_name IS NOT NULL OR NEW.recipient_display IS NOT NULL)
+         AND NEW.consent_status <> 'approved')
+       OR (NEW.minor_subject AND NOT NEW.guardian_consent_confirmed) THEN
+      RAISE EXCEPTION 'consent and guardian approval are required before publication' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$honor_publication_gate$;
+DROP TRIGGER IF EXISTS sports_honors_publication_gate ON public.sports_honors;
+CREATE TRIGGER sports_honors_publication_gate
+  BEFORE INSERT OR UPDATE OF is_public, submission_status, consent_status, minor_subject, guardian_consent_confirmed
+  ON public.sports_honors
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_sports_honor_publication_gate();
 
 -- Only approved submissions can enter the public Hall of Fame.
 CREATE OR REPLACE FUNCTION public.get_public_sports_honors(p_tenant_slug text)
