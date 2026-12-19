@@ -105,4 +105,14 @@ BEGIN
 END $member_docs_manager$;
 RESET ROLE;
 
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+DO $member_docs_history_owner$ DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.sports_member_identity_document_decisions
+  WHERE document_id='40000000-0000-4000-8000-000000000021' AND to_status='approved';
+  IF n<>1 THEN RAISE EXCEPTION 'athlete cannot read own document review history'; END IF;
+END $member_docs_history_owner$;
+RESET ROLE;
+
 \echo 'Private member identity document RLS, tenant isolation and audit assertions passed.'
