@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
+import { isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
 const BUCKET = "sports-honors";
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "محتوای مدرک با نوع فایل اعلام‌شده مطابقت ندارد." }, { status: 400, headers: noStore });
   }
   const { data: member, error: memberError } = await result.context.supabase.from("sports_members")
-    .select("id,full_name,sport_type,sport_catalogue_id").eq("id", result.memberId).eq("tenant_id", result.context.tenantId).maybeSingle();
+    .select("id,full_name,sport_type").eq("id", result.memberId).eq("tenant_id", result.context.tenantId).maybeSingle();
   if (memberError || !member) return NextResponse.json({ error: "پرونده ورزشکار پیدا نشد." }, { status: 404, headers: noStore });
   const { data: privateInfo } = await result.context.supabase.from("sports_member_private")
     .select("birth_date").eq("tenant_id", result.context.tenantId).eq("member_id", result.memberId).maybeSingle();
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await result.context.supabase.from("sports_honors").insert({
     id, tenant_id: result.context.tenantId, member_id: result.memberId, subject_kind: "person",
     honor_type: honorType, title, achievement_year: year, achievement_date: achievementDate,
-    competition_name: competition || null, sport_type: member.sport_type, sport_catalogue_id: member.sport_catalogue_id,
+    competition_name: competition || null, sport_type: member.sport_type,
     achievement_level: levelValue || null, medal_type: medalValue || null, description: description || null,
     subject_name: member.full_name, recipient_display: null, consent_status: "pending",
     minor_subject: minor, guardian_consent_confirmed: false, is_public: false,
