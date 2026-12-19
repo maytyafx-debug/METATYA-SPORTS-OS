@@ -59,9 +59,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "نوع پرونده معتبر نیست." }, { status: 400 });
   }
 
-  const fullName = cleanText(input.full_name, 150);
-  const sportType = cleanText(input.sport_type, 100);
-  if (!fullName || fullName.length < 2) {
+  const memberId = input.member_id == null || input.member_id === "" ? null : input.member_id;
+  if (memberId !== null && (typeof memberId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(memberId))) {
+    return NextResponse.json({ error: "شناسه پرونده هویتی معتبر نیست." }, { status: 400 });
+  }
+  let fullName = cleanText(input.full_name, 150);
+  let sportType = cleanText(input.sport_type, 100);
+  if (memberId) {
+    const { data: existingMember, error: memberError } = await context.supabase
+      .from("sports_members").select("id,full_name,sport_type")
+      .eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
+    if (memberError) return NextResponse.json({ error: "بررسی پرونده هویتی ناموفق بود." }, { status: 400 });
+    if (!existingMember) return NextResponse.json({ error: "شخص انتخاب‌شده در سازمان فعال پیدا نشد." }, { status: 404 });
+    fullName = existingMember.full_name;
+    sportType = existingMember.sport_type;
+  }
+  if (!memberId && (!fullName || fullName.length < 2)) {
     return NextResponse.json({ error: "نام و نام خانوادگی معتبر الزامی است." }, { status: 400 });
   }
   const code = cleanText(input.code, 50);
@@ -100,6 +113,7 @@ export async function POST(request: NextRequest) {
     p_phone: null,
     p_sport_type: sportType,
     p_profile: profile,
+    p_member_id: memberId,
   });
   if (error) {
     const forbidden = /forbidden|permission|not authorized/i.test(error.message);
