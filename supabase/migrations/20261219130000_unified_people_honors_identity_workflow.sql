@@ -51,8 +51,12 @@ CREATE POLICY sports_member_identity_decisions_admin_insert
 GRANT SELECT, INSERT ON public.sports_member_identity_decisions TO authenticated;
 GRANT SELECT (identity_review_status, identity_review_note, identity_reviewed_at, membership_activated_at)
   ON public.sports_members TO authenticated;
+-- Membership status is changed only inside the audited review RPC below.
+-- Earlier migrations granted this column directly; revoke that privilege explicitly.
+REVOKE UPDATE (status) ON TABLE public.sports_members FROM authenticated;
+
 GRANT UPDATE (identity_review_status, identity_review_note, identity_reviewed_at, identity_reviewed_by,
-  membership_activated_at, membership_activated_by, status)
+  membership_activated_at, membership_activated_by)
   ON public.sports_members TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.review_sports_member_identity(
@@ -63,7 +67,7 @@ CREATE OR REPLACE FUNCTION public.review_sports_member_identity(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 DECLARE
