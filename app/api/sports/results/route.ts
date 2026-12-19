@@ -111,8 +111,8 @@ export async function POST(req: NextRequest) {
   }
   const input = body as Record<string, unknown>;
   const isTeamResult = typeof input.team_id === "string" && UUID.test(input.team_id);
-  if ((input.team_id !== undefined && !isTeamResult) ||
-      (isTeamResult && input.member_id !== undefined) ||
+  if ((input.team_id !== undefined && input.team_id !== null && !isTeamResult) ||
+      (isTeamResult && input.member_id !== undefined && input.member_id !== null) ||
       (!isTeamResult && (typeof input.member_id !== "string" || !UUID.test(input.member_id))) ||
       typeof input.event_id !== "string" || !UUID.test(input.event_id)) {
     return NextResponse.json({ error: "برای نتیجه، دقیقاً یک ورزشکار یا یک تیم معتبر و یک مسابقه لازم است." }, { status: 400, headers: NO_STORE });
@@ -299,7 +299,7 @@ export async function PATCH(req: NextRequest) {
   if (eventError || !event) return NextResponse.json({ error: "مسابقه انتخاب‌شده در سازمان فعال پیدا نشد." }, { status: 404, headers: NO_STORE });
   if (Date.parse(event.event_date) > Date.now()) return NextResponse.json({ error: "نتیجه فقط به مسابقه‌ای با تاریخ گذشته متصل می‌شود." }, { status: 409, headers: NO_STORE });
 
-  const effectiveTeamId = typeof input.team_id === "string" ? input.team_id : current.team_id;
+  const effectiveTeamId = typeof input.team_id === "string" ? input.team_id : ("member_id" in input ? null : current.team_id);
   if (effectiveTeamId) {
     const { data: team, error: teamError } = await context.supabase.from("sports_teams")
       .select("id,sport_catalogue_id,status").eq("id", effectiveTeamId).eq("tenant_id", context.tenantId).eq("status", "active").maybeSingle();
