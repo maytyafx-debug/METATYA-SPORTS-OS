@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
   if (!types.has(honorType) || title.length < 3 || title.length > 200 || !Number.isInteger(year) || year < 1900 || year > 2200
     || (levelValue && !levels.has(levelValue)) || (medalValue && !["gold", "silver", "bronze"].includes(medalValue))
     || (competition && competition.length > 200) || description.length > 3000
-    || !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) || new Date(`${achievementDate}T00:00:00Z`).toISOString().slice(0, 10) !== achievementDate) {
+    || !isValidHallOfFameDateOnly(achievementDate)) {
     return NextResponse.json({ error: "اطلاعات سابقه یا تاریخ آن معتبر نیست." }, { status: 400, headers: noStore });
   }
   if (file !== null && (!(file instanceof File) || !file.size || file.size > MAX_FILE_SIZE || !extensions[file.type])) {
