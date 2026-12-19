@@ -74,13 +74,27 @@ export async function GET(request: NextRequest) {
     if (signedError || !signed?.signedUrl) return { ...row, signed_url: null };
     return { ...row, signed_url: signed.signedUrl };
   }));
+  const documentIds = rows.map((row) => row.id);
+  const decisionsResult = documentIds.length
+    ? await context.supabase.from("sports_member_identity_document_decisions")
+        .select("id,document_id,from_status,to_status,note,created_at")
+        .eq("tenant_id", context.tenantId).in("document_id", documentIds)
+        .order("created_at", { ascending: false })
+    : { data: [], error: null };
+  if (decisionsResult.error) return NextResponse.json({ error: "دریافت تاریخچه بررسی مدارک ناموفق بود." }, { status: 500, headers: noStore });
+  const decisionsByDocument = new Map<string, NonNullable<typeof decisionsResult.data>>();
+  for (const decision of decisionsResult.data ?? []) {
+    const existing = decisionsByDocument.get(decision.document_id) ?? [];
+    existing.push(decision);
+    decisionsByDocument.set(decision.document_id, existing);
+  }
   const memberIds = [...new Set(rows.map((row) => row.member_id))];
   const namesResult = manager && memberIds.length
     ? await context.supabase.from("sports_members").select("id,full_name").eq("tenant_id", context.tenantId).in("id", memberIds)
     : { data: [], error: null };
   if (namesResult.error) return NextResponse.json({ error: "دریافت نام صاحبان پرونده ناموفق بود." }, { status: 500, headers: noStore });
   const names = new Map((namesResult.data ?? []).map((row) => [row.id, row.full_name]));
-  return NextResponse.json({ documents: documents.map((row) => ({ ...row, member_name: names.get(row.member_id) ?? null })) }, { headers: noStore });
+  return NextResponse.json({ documents: documents.map((row) => ({ ...row, member_name: names.get(row.member_id) ?? null, decisions: decisionsByDocument.get(row.id) ?? [] })) }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
