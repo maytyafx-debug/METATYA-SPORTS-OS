@@ -183,4 +183,9 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(publicHallOfFameApi, /SPORTS_PUBLIC_TENANT_SLUG/);
   assert.match(inquiriesPage, /sports_tenants\?\.slug === "ilam-shooting"/);
   assert.match(resultsApi, /ثبت نتیجه تیمی فقط برای مدیر یا مالک سازمان مجاز است/);
+  assert.match(adminPage, /api\/sports\/team-assignments/);
+  assert.match(adminPage, /resultParticipantKind/);
+  assert.match(adminPage, /team_id: resultTeam/);
+  assert.match(adminPage, /item\.team_name/);
+  assert.match(adminPage, /مدال طلا/);
 });
