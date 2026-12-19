@@ -103,7 +103,7 @@ test("member identity documents stay private and manager-reviewed with an append
   assert.match(identityDocumentsMigration, /SECURITY DEFINER/);
   assert.match(identityDocumentsMigration, /SET search_path = pg_catalog/);
   assert.match(identityDocumentsMigration, /p_tenant_id/);
-  assert.match(identityDocumentsApi, /createSignedUrl\(row\.storage_path, 60\)/);
+  assert.match(identityDocumentsApi, /createSignedUrl(row.storage_path, 300)/);
   assert.match(identityDocumentsApi, /review_sports_member_identity_document/);
   assert.match(identityDocumentsApi, /upsert: false/);
   assert.match(athleteAccountPage, /بارگذاری مدرک خصوصی/);
