@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type Membership = {
   tenant_id: string;
   role: string;
-  sports_tenants: { name: string } | null;
+  sports_tenants: { name: string; slug: string } | null;
 };
 type Inquiry = {
   id: string;
@@ -74,7 +74,7 @@ export default function PublicInquiryManagementPage() {
         }
         const { data, error } = await supabase
           .from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,slug,status)")
           .eq("user_id", user.id)
           .eq("status", "active")
           .eq("sports_tenants.status", "active");
@@ -82,7 +82,7 @@ export default function PublicInquiryManagementPage() {
         const rows = (data ?? []) as unknown as Membership[];
         if (!active) return;
         setMemberships(rows);
-        const manageable = rows.filter((item) => item.role === "owner" || item.role === "admin");
+        const manageable = rows.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
         if (manageable.length === 1) setTenantId(manageable[0].tenant_id);
         else if (manageable.length === 0) setMessage("برای بررسی درخواست‌ها به نقش مدیر یا مالک سازمان نیاز دارید.");
       } catch (error) {
@@ -167,7 +167,7 @@ export default function PublicInquiryManagementPage() {
     }
   }
 
-  const manageable = memberships.filter((item) => item.role === "owner" || item.role === "admin");
+  const manageable = memberships.filter((item) => (item.role === "owner" || item.role === "admin") && item.sports_tenants?.slug === "ilam-shooting");
 
   return (
     <main className="inquiry-admin" dir="rtl">
