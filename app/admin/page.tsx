@@ -34,9 +34,13 @@ type SportEvent = {
   status: string;
   is_public?: boolean;
 };
+type SportTeam = { id: string; name: string; sport_catalogue_id: string; status: string };
 type SportResult = {
   id: string;
-  member_id: string;
+  member_id: string | null;
+  team_id?: string | null;
+  team_name?: string | null;
+  medal_type?: "gold" | "silver" | "bronze" | null;
   event_id: string;
   score: number | null;
   rank: number | null;
@@ -56,6 +60,7 @@ type Payload = {
   members?: Member[];
   events?: SportEvent[];
   results?: SportResult[];
+  teams?: SportTeam[];
   lifecycleMigrationPending?: boolean;
   report?: { totals: DashboardTotals };
 };
@@ -95,6 +100,7 @@ export default function DashboardPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [results, setResults] = useState<SportResult[]>([]);
+  const [teams, setTeams] = useState<SportTeam[]>([]);
   const [resultLifecyclePending, setResultLifecyclePending] = useState(false);
   const [stats, setStats] = useState<DashboardTotals | null>(null);
   const [statsError, setStatsError] = useState("");
@@ -111,7 +117,9 @@ export default function DashboardPage() {
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
   const [eventIsPublic, setEventIsPublic] = useState(false);
+  const [resultParticipantKind, setResultParticipantKind] = useState<"person" | "team">("person");
   const [resultMember, setResultMember] = useState("");
+  const [resultTeam, setResultTeam] = useState("");
   const [resultEvent, setResultEvent] = useState("");
   const [resultScore, setResultScore] = useState("");
   const [resultRank, setResultRank] = useState("");
@@ -158,10 +166,12 @@ export default function DashboardPage() {
     if (!tenantId) return;
     const selectedTenantId = tenantId;
     const requestId = ++dataRequestRef.current;
-    const [memberRequest, eventRequest, resultRequest] = await Promise.allSettled([
+    const isManager = selected?.role === "owner" || selected?.role === "admin";
+    const [memberRequest, eventRequest, resultRequest, teamRequest] = await Promise.allSettled([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
+      isManager ? apiFetch("/api/sports/team-assignments") : Promise.resolve({ teams: [] } as Payload),
     ]);
     if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
 
@@ -174,8 +184,10 @@ export default function DashboardPage() {
       setResults(resultRequest.value.results ?? []);
       setResultLifecyclePending(resultRequest.value.lifecycleMigrationPending === true);
     } else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
+    if (teamRequest.status === "fulfilled") setTeams(teamRequest.value.teams ?? []);
+    else if (isManager) failures.push("دریافت تیم‌ها ناموفق بود: " + (teamRequest.reason instanceof Error ? teamRequest.reason.message : "خطای نامشخص"));
     if (failures.length) setMessage(failures.join("؛ "));
-  }, [apiFetch, tenantId]);
+  }, [apiFetch, tenantId, selected]);
 
   useEffect(() => {
     let active = true;
@@ -256,6 +268,10 @@ export default function DashboardPage() {
       setMembers([]);
       setEvents([]);
       setResults([]);
+      setTeams([]);
+      setResultParticipantKind("person");
+      setResultMember("");
+      setResultTeam("");
       return;
     }
     let active = true;
@@ -402,7 +418,7 @@ export default function DashboardPage() {
         return;
       }
       await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
-        member_id: resultMember,
+        ...(resultParticipantKind === "team" ? { team_id: resultTeam } : { member_id: resultMember }),
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
@@ -410,7 +426,9 @@ export default function DashboardPage() {
         ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
       setEditingResultId(null);
+      setResultParticipantKind("person");
       setResultMember("");
+      setResultTeam("");
       setResultEvent("");
       setResultScore("");
       setResultRank("");
@@ -432,7 +450,7 @@ export default function DashboardPage() {
       unpublish: "لغو انتشار نتیجه",
       void: "ابطال نتیجه",
     } as const;
-    if (!window.confirm(labels[action] + " برای «" + memberNameById(item.member_id) + "» انجام شود؟")) return;
+    if (!window.confirm(labels[action] + " برای «" + (item.team_name || (item.member_id ? memberNameById(item.member_id) : "تیم")) + "» انجام شود؟")) return;
     const reason = window.prompt("دلیل این تصمیم را وارد کنید (حداقل ۵ نویسه):");
     if (!reason || reason.trim().length < 5) {
       setMessage("عملیات لغو شد؛ ثبت دلیل معتبر الزامی است.");
@@ -465,7 +483,9 @@ export default function DashboardPage() {
   }
 
   const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
+  const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
   const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
+  const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
   const pastEvents = events.filter((item) => Date.parse(item.event_date) <= Date.now());
 
   return (
@@ -654,14 +674,17 @@ export default function DashboardPage() {
                   {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
                   {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
-                {members.length === 0 || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه تاریخی، باید پرونده عضو و مسابقه‌ای با تاریخ گذشته در سازمان فعال موجود باشد.</p> : (
+                {(members.length === 0 && (!isTenantManager || teams.length === 0)) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
-                    <label className="field"><span>عضو</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
+                    {isTenantManager && <label className="field"><span>نوع نتیجه</span><select value={resultParticipantKind} onChange={(event) => { setResultParticipantKind(event.target.value as "person" | "team"); setResultMember(""); setResultTeam(""); }}><option value="person">انفرادی</option><option value="team">تیمی</option></select></label>}
+                    {resultParticipantKind === "team" && isTenantManager
+                      ? <label className="field"><span>تیم</span><select required value={resultTeam} onChange={(event) => setResultTeam(event.target.value)}><option value="">انتخاب تیم فعال</option>{teams.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                      : <label className="field"><span>ورزشکار</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب ورزشکار</option>{members.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>}
                     <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{pastEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
-                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultMember(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
+                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultParticipantKind("person"); setResultMember(""); setResultTeam(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
                 )}
                 <div className="record-list">
@@ -679,11 +702,11 @@ export default function DashboardPage() {
                     return (
                       <article className="record-row" key={item.id}>
                         <div>
-                          <strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong>
+                          <strong>{item.team_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
-                        <span>{item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
-                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
