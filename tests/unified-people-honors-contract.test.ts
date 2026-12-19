@@ -19,6 +19,14 @@ const identityDocumentsMigration = readFileSync(
 const identityDocumentsApi = readFileSync(new URL("../app/api/sports/member-identity-documents/route.ts", import.meta.url), "utf8");
 const athleteAccountPage = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
 const identityDocumentsAdminPage = readFileSync(new URL("../app/admin/identity-documents/page.tsx", import.meta.url), "utf8");
+const athleteRecordsMigration = readFileSync(
+  new URL("../supabase/migrations/20261219170000_athlete_honor_submissions_and_record_requests.sql", import.meta.url),
+  "utf8",
+);
+const memberHonorsApi = readFileSync(new URL("../app/api/sports/member-honors/route.ts", import.meta.url), "utf8");
+const memberRecordRequestsApi = readFileSync(new URL("../app/api/sports/member-record-requests/route.ts", import.meta.url), "utf8");
+const athleteSubmissionsPage = readFileSync(new URL("../app/admin/athlete-submissions/page.tsx", import.meta.url), "utf8");
+const memberRecordRequestsPage = readFileSync(new URL("../app/admin/member-record-requests/page.tsx", import.meta.url), "utf8");
 
 test("specialist roles can attach to an existing tenant-scoped person instead of creating a duplicate", () => {
   assert.match(migration, /p_member_id uuid/);
@@ -110,4 +118,21 @@ test("member identity documents stay private and manager-reviewed with an append
   assert.match(athleteAccountPage, /تأیید مدرک با مدیر هیئت است/);
   assert.match(identityDocumentsAdminPage, /تأیید مدرک/);
   assert.match(identityDocumentsAdminPage, /درخواست بارگذاری مجدد/);
+});
+
+test("athlete record submissions and correction requests stay in canonical records and require manager review", () => {
+  assert.match(athleteRecordsMigration, /submission_status text NOT NULL DEFAULT 'approved'/);
+  assert.match(athleteRecordsMigration, /sports_honors_member_insert_pending/);
+  assert.match(athleteRecordsMigration, /sports_honors_member_update_own_pending/);
+  assert.match(athleteRecordsMigration, /sports_honor_review_decisions/);
+  assert.match(athleteRecordsMigration, /enforce_sports_honor_publication_gate/);
+  assert.match(athleteRecordsMigration, /h\.submission_status = 'approved'/);
+  assert.match(athleteRecordsMigration, /sports_member_record_change_requests/);
+  assert.match(athleteRecordsMigration, /review_sports_member_record_change_request/);
+  assert.match(memberHonorsApi, /submission_status: "pending"/);
+  assert.match(memberHonorsApi, /is_public: false/);
+  assert.match(memberHonorsApi, /guardian_consent_confirmed: false/);
+  assert.match(memberRecordRequestsApi, /review_sports_member_record_change_request/);
+  assert.match(athleteSubmissionsPage, /تأیید سابقه/);
+  assert.match(memberRecordRequestsPage, /تأیید و اعمال اصلاح/);
 });
