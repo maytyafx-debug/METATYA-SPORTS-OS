@@ -115,14 +115,27 @@ ALTER TABLE public.sports_member_identity_document_decisions ENABLE ROW LEVEL SE
 ALTER TABLE public.sports_member_identity_document_decisions FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.sports_member_identity_document_decisions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.sports_member_identity_document_decisions TO authenticated;
-CREATE POLICY sports_member_identity_document_decisions_manager_read
+CREATE POLICY sports_member_identity_document_decisions_owner_or_manager_read
   ON public.sports_member_identity_document_decisions FOR SELECT TO authenticated
-  USING (EXISTS (
-    SELECT 1 FROM public.sports_tenant_memberships tm
-    WHERE tm.tenant_id = sports_member_identity_document_decisions.tenant_id
-      AND tm.user_id = (SELECT auth.uid()) AND tm.status = 'active'
-      AND tm.role IN ('owner','admin')
-  ));
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id = sports_member_identity_document_decisions.tenant_id
+        AND tm.user_id = (SELECT auth.uid()) AND tm.status = 'active'
+        AND tm.role IN ('owner','admin')
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.sports_member_identity_documents d
+      JOIN public.sports_member_accounts a
+        ON a.tenant_id = d.tenant_id AND a.member_id = d.member_id
+      JOIN public.sports_tenant_memberships tm
+        ON tm.tenant_id = a.tenant_id AND tm.user_id = a.user_id
+      WHERE d.id = sports_member_identity_document_decisions.document_id
+        AND d.tenant_id = sports_member_identity_document_decisions.tenant_id
+        AND a.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role = 'member'
+    )
+  );
 
 -- Review decisions are append-only and manager-only; direct table UPDATE is never granted.
 CREATE OR REPLACE FUNCTION public.review_sports_member_identity_document(
