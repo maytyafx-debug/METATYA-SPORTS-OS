@@ -89,9 +89,11 @@ CREATE POLICY sports_honors_member_insert_pending
       WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
     AND sport_type IS NOT DISTINCT FROM (SELECT sm.sport_type FROM public.sports_members sm
       WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
-    AND minor_subject = coalesce((SELECT date_part('year', age(current_date, mp.birth_date)) < 18
-      FROM public.sports_member_private mp
-      WHERE mp.tenant_id = sports_honors.tenant_id AND mp.member_id = sports_honors.member_id), true)
+    AND minor_subject = coalesce(
+      date_part('year', age(current_date,
+        public.get_member_birth_date_for_owner(sports_honors.member_id, sports_honors.tenant_id))) < 18,
+      true
+    )
     AND EXISTS (
       SELECT 1 FROM public.sports_member_accounts a
       JOIN public.sports_tenant_memberships tm
@@ -128,9 +130,11 @@ CREATE POLICY sports_honors_member_update_own_pending
       WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
     AND sport_type IS NOT DISTINCT FROM (SELECT sm.sport_type FROM public.sports_members sm
       WHERE sm.id = sports_honors.member_id AND sm.tenant_id = sports_honors.tenant_id)
-    AND minor_subject = coalesce((SELECT date_part('year', age(current_date, mp.birth_date)) < 18
-      FROM public.sports_member_private mp
-      WHERE mp.tenant_id = sports_honors.tenant_id AND mp.member_id = sports_honors.member_id), true)
+    AND minor_subject = coalesce(
+      date_part('year', age(current_date,
+        public.get_member_birth_date_for_owner(sports_honors.member_id, sports_honors.tenant_id))) < 18,
+      true
+    )
     AND EXISTS (
       SELECT 1 FROM public.sports_member_accounts a
       JOIN public.sports_tenant_memberships tm
