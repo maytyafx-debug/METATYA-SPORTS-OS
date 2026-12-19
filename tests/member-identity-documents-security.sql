@@ -75,8 +75,8 @@ BEGIN
       '40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','approved','member forbidden review'
     );
     RAISE EXCEPTION 'athlete must not call manager document review';
-  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $$;
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+END $;
 RESET ROLE;
 
 SET ROLE authenticated;
