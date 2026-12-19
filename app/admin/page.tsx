@@ -281,7 +281,6 @@ export default function DashboardPage() {
         full_name: memberName,
         sport_type: memberSportType.trim() || null,
         sport_catalogue_id: memberSportCatalogueId || null,
-        membership_number: membershipNumber.trim() || null,
         category: category.trim() || null,
       });
       setMemberName("");
@@ -322,7 +321,7 @@ export default function DashboardPage() {
     try {
       await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
         id: editingMemberId, full_name: memberName, sport_type: memberSportType.trim() || null,
-        membership_number: membershipNumber.trim() || null, category: category.trim() || null,
+        category: category.trim() || null,
       }) });
       cancelMemberEdit();
       await loadData();
@@ -614,7 +613,7 @@ export default function DashboardPage() {
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
                   <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
                   {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
-                  <label className="field"><span>شماره عضویت</span><input maxLength={50} value={membershipNumber} onChange={(event) => setMembershipNumber(event.target.value)} /></label>
+                  <label className="field"><span>شناسه عضویت (تولید خودکار)</span><input value={membershipNumber || (editingMemberId ? "—" : "پس از ثبت پرونده تولید می‌شود")} readOnly aria-readonly="true" /><small>این شناسه یکتا هنگام ایجاد پرونده توسط سامانه ساخته می‌شود و قابل ورود یا ویرایش دستی نیست.</small></label>
                   <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
