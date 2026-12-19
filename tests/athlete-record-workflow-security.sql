@@ -8,6 +8,10 @@ BEGIN
   IF v_default IS NULL OR v_default NOT ILIKE '%approved%' THEN
     RAISE EXCEPTION 'manager-created honors must default to approved submission state';
   END IF;
+  IF NOT has_function_privilege('authenticated','public.get_member_birth_date_for_owner(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.get_member_birth_date_for_owner(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'owner birth-date lookup grants are incorrect';
+  END IF;
   IF NOT has_function_privilege('authenticated','public.review_sports_member_record_change_request(uuid,uuid,text,text)','EXECUTE')
      OR has_function_privilege('anon','public.review_sports_member_record_change_request(uuid,uuid,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'record correction review RPC grants are incorrect';
