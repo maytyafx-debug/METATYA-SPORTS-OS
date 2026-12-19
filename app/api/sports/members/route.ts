@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select("id,full_name,sport_type,membership_number,category,status")
+    .select("id,full_name,sport_type,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
     .order("full_name", { ascending: true });
 
@@ -109,6 +109,26 @@ export async function PATCH(req: NextRequest) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400 });
   const input = body as Record<string, unknown>;
   if (typeof input.id !== "string" || !MEMBER_UUID.test(input.id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+  if (input.action === "identity_review") {
+    if (!["pending", "verified", "needs_info", "rejected"].includes(String(input.review_status)) ||
+        (input.note !== undefined && input.note !== null && typeof input.note !== "string") ||
+        (input.activate !== undefined && typeof input.activate !== "boolean")) {
+      return NextResponse.json({ error: "وضعیت بررسی هویت یا فرمان فعال‌سازی معتبر نیست." }, { status: 400 });
+    }
+    const note = typeof input.note === "string" ? input.note.trim() : "";
+    if (note.length > 1000) return NextResponse.json({ error: "توضیح بررسی بیش از حد مجاز است." }, { status: 400 });
+    const { data, error } = await context.supabase.rpc("review_sports_member_identity", {
+      p_member_id: input.id,
+      p_review_status: input.review_status,
+      p_note: note || null,
+      p_activate: input.activate === true,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "ثبت بررسی هویت یا فعال‌سازی انجام نشد." }, { status });
+    }
+    return NextResponse.json({ identity_review: data }, { headers: { "Cache-Control": "private, no-store" } });
+  }
   if ("phone" in input || "birth_date" in input) return NextResponse.json({ error: "اطلاعات خصوصی از این مسیر پذیرفته نمی‌شود." }, { status: 400 });
 
   const updates: Record<string, string | null> = {};
@@ -133,8 +153,8 @@ export async function PATCH(req: NextRequest) {
     updates.category = typeof input.category === "string" && input.category.trim() ? input.category.trim() : null;
   }
   if ("status" in input) {
-    if (!["active", "inactive", "suspended"].includes(String(input.status)))
-      return NextResponse.json({ error: "وضعیت پرونده معتبر نیست." }, { status: 400 });
+    if (!["inactive", "suspended"].includes(String(input.status)))
+      return NextResponse.json({ error: "فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است." }, { status: 409 });
     updates.status = String(input.status);
   }
   if (!Object.keys(updates).length) return NextResponse.json({ error: "موردی برای ویرایش ارسال نشده است." }, { status: 400 });
