@@ -111,6 +111,9 @@ export async function POST(req: NextRequest) {
   }
   const input = body as Record<string, unknown>;
   const isTeamResult = typeof input.team_id === "string" && UUID.test(input.team_id);
+  if (isTeamResult && !isManager(context.role)) {
+    return NextResponse.json({ error: "ثبت نتیجه تیمی فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403, headers: NO_STORE });
+  }
   if ((input.team_id !== undefined && input.team_id !== null && !isTeamResult) ||
       (isTeamResult && input.member_id !== undefined && input.member_id !== null) ||
       (!isTeamResult && (typeof input.member_id !== "string" || !UUID.test(input.member_id))) ||
