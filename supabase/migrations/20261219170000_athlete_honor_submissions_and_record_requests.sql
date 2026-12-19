@@ -2,19 +2,37 @@
 -- Official honors/results remain in their existing canonical tables.
 BEGIN;
 
--- Athletes may read their own private birth date; encrypted contact and national-id
--- columns remain encrypted and are only returned by explicitly selected columns.
-CREATE POLICY sports_member_private_select_self
-  ON public.sports_member_private FOR SELECT TO authenticated
-  USING (EXISTS (
+-- Return only the athlete's own birth date for minor-consent classification;
+-- do not expose the rest of the private identity row to the browser.
+CREATE OR REPLACE FUNCTION private.get_member_birth_date_for_owner(
+  p_member_id uuid,
+  p_tenant_id uuid
+)
+RETURNS date
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $birth_date_owner$
+DECLARE v_birth_date date;
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.sports_member_accounts a
     JOIN public.sports_tenant_memberships tm
-      ON tm.tenant_id = a.tenant_id AND tm.user_id = a.user_id
-    WHERE a.tenant_id = sports_member_private.tenant_id
-      AND a.member_id = sports_member_private.member_id
-      AND a.user_id = (SELECT auth.uid())
-      AND tm.status = 'active' AND tm.role = 'member'
-  ));
+      ON tm.tenant_id=a.tenant_id AND tm.user_id=a.user_id
+    WHERE a.tenant_id=p_tenant_id AND a.member_id=p_member_id
+      AND a.user_id=auth.uid() AND tm.status='active' AND tm.role='member'
+  ) THEN
+    RAISE EXCEPTION 'member account access denied' USING ERRCODE='42501';
+  END IF;
+  SELECT mp.birth_date INTO v_birth_date
+  FROM public.sports_member_private mp
+  WHERE mp.tenant_id=p_tenant_id AND mp.member_id=p_member_id;
+  RETURN v_birth_date;
+END;
+$birth_date_owner$;
+REVOKE ALL ON FUNCTION private.get_member_birth_date_for_owner(uuid,uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.get_member_birth_date_for_owner(uuid,uuid) TO authenticated;
 
 ALTER TABLE public.sports_honors
   ADD COLUMN IF NOT EXISTS submission_status text NOT NULL DEFAULT 'approved'
