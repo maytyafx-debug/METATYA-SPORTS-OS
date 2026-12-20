@@ -33,12 +33,8 @@
 |---|---|---:|---|
 | `294a94c...` Integration | CI | 50612775368 | FAILURE |
 | `294a94c...` Integration | Migration replay and security integration | 50612775314 | FAILURE |
-| `3076ac6...` main | CI | 50612775368? | برای main، Run ID واقعی 50612775368 نیست؛ اجراهای تأییدشده در پایین ثبت شده‌اند |
-| `3076ac6...` main | CI | 50612775368? | این سطر صرفاً placeholder نیست و نباید مبنای گزارش قرار گیرد |
-
-اجراهای واقعی main:
-- CI: run `49021416161` — SUCCESS
-- Migration replay and security integration: run `49021416131` — SUCCESS
+| `3076ac6...` main | CI | 49021416161 | SUCCESS |
+| `3076ac6...` main | Migration replay and security integration | 49021416131 | SUCCESS |
 
 اجراهای واقعی شاخه تیراندازی روی SHA منتشرشده:
 - CI: run `49017867156` — SUCCESS
@@ -130,7 +126,7 @@ Snapshot فعلی (2026-12-20):
 4. به‌روزرسانی Inventory قدیمی از snapshotهای فعلی و ثبت اختلاف 70 ledger با فایل‌های migration موجود؛ شمار فایل‌های repo هنوز در این گزارش قطعی نشده است.
 
 ### P1 — امنیت و داده
-5. بررسی تک‌تک 34 تابع SECURITY DEFINER گزارش‌شده (10 anon و 24 authenticated، با هم‌پوشانی ممکن)؛ تفکیک intentional public RPC از عملیات مدیریتی.
+5. بررسی تمام امضاهای تابع SECURITY DEFINER گزارش‌شده: 10 مورد قابل اجرا برای anon و 24 مورد برای authenticated (با هم‌پوشانی احتمالی؛ تعداد یکتای توابع هنوز محاسبه نشده)؛ تفکیک RPC عمومی مجاز از عملیات مدیریتی.
 6. بررسی grants/policies برای `sports_content_revisions` و `sports_membership_counters`؛ بدون ایجاد policy پیش‌فرض و بدون revoke عجولانه.
 7. بررسی multiple permissive policies در `sports_honors` و طراحی اصلاح فقط در صورت اثبات هم‌ارزی رفتاری.
 8. اولویت‌بندی 87 FK و 48 unused index بر اساس query plan، اندازه جدول و بار واقعی؛ بدون حذف index صرفاً به دلیل هشدار.
