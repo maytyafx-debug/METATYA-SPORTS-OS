@@ -5,7 +5,8 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
     "members:read", "members:create", "members:update", "members:archive",
     "personnel:read", "personnel:create", "personnel:update", "personnel:archive",
     "events:read", "events:create", "events:update", "events:cancel",
-    "results:read", "results:create", "results:update", "results:void",
+    "results:read", "results:create", "results:update", "results:void", "results:publish",
+    "competitions:read", "competitions:manage", "competitions:review",
     "memberships:manage",
     "dues:manage",
     "organization:read", "organization:manage",
@@ -17,7 +18,8 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
     "members:read", "members:create", "members:update", "members:archive",
     "personnel:read", "personnel:create", "personnel:update", "personnel:archive",
     "events:read", "events:create", "events:update", "events:cancel",
-    "results:read", "results:create", "results:update",
+    "results:read", "results:create", "results:update", "results:publish",
+    "competitions:read", "competitions:manage", "competitions:review",
     "memberships:manage",
     "dues:manage",
     "organization:read", "organization:manage",
@@ -37,10 +39,11 @@ const ROLE_CAPABILITIES: Record<TenantRole, readonly string[]> = {
 };
 
 export type TenantCapability =
-  | "members:read" | "members:create" | "members:update" | "members:archive"
+  | "members:read" | "members:create" | "members:update" | "members:archive" | "members:delete"
   | "personnel:read" | "personnel:create" | "personnel:update" | "personnel:archive"
   | "events:read" | "events:create" | "events:update" | "events:cancel"
-  | "results:read" | "results:create" | "results:update" | "results:void"
+  | "results:read" | "results:create" | "results:update" | "results:void" | "results:publish"
+  | "competitions:read" | "competitions:manage" | "competitions:review" | "competitions:apply"
   | "memberships:manage" | "dues:manage"
   | "organization:read" | "organization:manage" | "documents:manage"
   | "assets:read" | "assets:create" | "assets:update" | "assets:archive"
@@ -78,3 +81,6 @@ export const canUpdateAssets = (role: string) => hasTenantCapability(role, "asse
 export const canArchiveAssets = (role: string) => hasTenantCapability(role, "assets:archive");
 export const canReadFinance = (role: string) => hasTenantCapability(role, "finance:read");
 export const canReadSettings = (role: string) => hasTenantCapability(role, "settings:read");
+
+export const canDeleteMember = (role: string) => hasTenantCapability(role, "members:delete") || canArchiveMember(role);
+export const canPublishResults = (role: string) => hasTenantCapability(role, "results:publish");
