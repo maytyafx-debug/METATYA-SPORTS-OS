@@ -279,7 +279,7 @@ export default function AthleteAccountPage() {
   return (
     <main className="public-portal" dir="rtl">
       <header className="public-header">
-        <Link href="/portal" className="public-brand"><span className="public-brand-mark">M</span><span><strong>METATYA</strong><small>ATHLETE SELF-SERVICE</small></span></Link>
+        <Link href="/portal" className="public-brand"><img className="public-brand-mark-image" src="/ilam-shooting-mark.svg" alt="" width="46" height="46" /><span><strong>هیئت تیراندازی ایلام</strong><small>ATHLETE SELF-SERVICE</small></span></Link>
         <div className="public-tracking-actions"><button type="button" className="button button-quiet" onClick={async () => { await createSupabaseBrowserClient().auth.signOut(); window.location.assign("/portal/login"); }}>خروج از حساب</button><Link href="/portal" className="public-admin-link">بازگشت به درگاه عمومی</Link></div>
       </header>
       <section className="public-section">
