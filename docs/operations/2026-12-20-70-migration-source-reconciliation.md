@@ -4,144 +4,137 @@
 پروژه Supabase: `megbqtoihsuouiaxpifl`  
 مخزن: `maytyafx-debug/METATYA-SPORTS-OS`
 
-## دامنه و روش
+## روش و کدها
 
-- مرجع ثبت‌شده: خروجی `supabase_migrations.schema_migrations` از Supabase.
-- تعداد رکوردهای ثبت‌شده: **70**.
-- شاخه‌های بررسی‌شده: `integration/sports-os-unified-v1`، `main` و `feat/ilam-shooting-reference-portal-v1`.
-- فقط فایل‌های مسیر `supabase/migrations/` بررسی شدند.
-- کد `E`: فایل با پیشوند نسخه ثبت‌شده در دفتر وجود دارد.
-- کد `N`: فایل با نام Migration متناظر پیدا شده، اما پیشوند نسخه فایل متفاوت است؛ این فقط تطبیق نام است، نه اثبات برابری محتوا.
-- کد `—`: فایل متناظر با نسخه/نام در آن شاخه پیدا نشد.
-- ستون‌های SHA، برابری یا تفاوت Git blob فایل کاندید در شاخه با فایل کاندید Integration را نشان می‌دهند؛ `?` یعنی مقایسه ممکن نبود.
-- وجود فایل در شاخه، به‌تنهایی اثبات اجرای آن در دیتابیس نیست. ثبت در دفتر Supabase نیز به‌تنهایی اثبات نمی‌کند فایل فعلی Git دقیقاً همان متن اصلی است.
+مرجع ثبت: `supabase_migrations.schema_migrations`. تعداد رکوردها: **70**. مسیر بررسی‌شده در Git: `supabase/migrations/`.
 
-## خلاصه
+- `E`: فایل با پیشوند نسخه ثبت‌شده در دفتر وجود دارد.
+- `N`: فایل با نام Migration متناظر، ولی پیشوند نسخه متفاوت پیدا شده؛ صرفاً تطبیق نام است.
+- `—`: فایل متناظر با نسخه یا نام در شاخه پیدا نشد.
+- `=` و `≠`: Git blob فایل کاندید با فایل کاندید Integration یکسان یا متفاوت است.
+- `?`: مقایسه blob ممکن نبود.
+
+وجود فایل در شاخه اثبات اجرای آن در دیتابیس نیست. وجود رکورد در دفتر Supabase نیز به‌تنهایی ثابت نمی‌کند فایل فعلی Git دقیقاً همان منبع تاریخی است.
+
+## خلاصه موجودی
 
 | شاخص | Integration | main | شاخه تیراندازی |
 |---|---:|---:|---:|
-| تعداد فایل‌های Migration | 73 | 40 | 42 |
-| تطبیق پیشوند نسخه (E) | 0 | 0 | 0 |
-| تطبیق نام با پیشوند متفاوت (N) | 0 | 0 | 0 |
-| بدون فایل متناظر در شاخه | 70 | 70 | 70 |
+| فایل‌های موجود | 73 | 40 | 42 |
+| تطبیق پیشوند نسخه (E) | 50 | 12 | 12 |
+| تطبیق نام با پیشوند متفاوت (N) | 9 | 17 | 17 |
+| بدون فایل متناظر | 11 | 41 | 41 |
 
-تطبیق blob میان فایل‌های کاندید Integration و main: **0 یکسان، 0 متفاوت**.  
-تطبیق blob میان فایل‌های کاندید Integration و شاخه تیراندازی: **0 یکسان، 0 متفاوت**.
+Blob comparison در موارد قابل تطبیق: Integration↔main برابر 23 یکسان و 5 متفاوت؛ Integration↔شاخه تیراندازی برابر 23 یکسان و 5 متفاوت.
 
-## نتیجه مهم: Migration شماره 20261219193339
+## تطبیق قطعی Migration شماره 20261219193339
 
-دفتر Supabase ثبت کرده است:
+دفتر Supabase: version `20261219193339`، name `complete_shared_team_results_foundation`، یک statement در ستون `statements`، `created_by=maytyafx@gmail.com`، بدون idempotency_key و بدون rollback.
 
-- Version: `20261219193339`
-- Name: `complete_shared_team_results_foundation`
-- یک statement ذخیره‌شده در ستون `statements`
-- `created_by` برابر `maytyafx@gmail.com`
-- `idempotency_key` تهی و rollback ثبت نشده است.
-
-فایل کاندید در Integration:
-`supabase/migrations/20261217170000_complete_shared_team_results_foundation.sql`
-
+فایل کاندید Integration:
+`supabase/migrations/20261217170000_complete_shared_team_results_foundation.sql`  
 Git blob SHA: `731a7639c68cddb3e6bc7aa320cf76bc76c6de4e`.
 
-متن statement ذخیره‌شده در Supabase با محتوای فایل مقایسه شد. پس از حذف کامنت‌های SQL و یکسان‌سازی فاصله‌ها، متن اجرایی دقیقاً برابر است؛ طول متن خام به دلیل کامنت‌ها/فاصله‌ها متفاوت است (۲۱۲۹۸ در برابر ۲۱۸۲۵ نویسه). بنابراین **تطبیق محتوای اجرایی این Migration تأیید شده است**، با این تفاوت که پیشوند فایل Git و نسخه ثبت‌شده در دفتر یکی نیستند. این تطبیق، منشأ محتوای SQL را مشخص می‌کند؛ تاریخچه ثبت نسخه تغییر داده نشده است.
+Statement ذخیره‌شده در Supabase مستقیماً با فایل مقایسه شد. پس از حذف کامنت‌های SQL و یکسان‌سازی whitespace، متن اجرایی دقیقاً برابر است. طول خام: ۲۱۲۹۸ در برابر ۲۱۸۲۵ نویسه. بنابراین محتوای اجرایی Migration بازیابی و تأیید شد؛ پیشوند فایل Git و version دفتر متفاوت‌اند، اما محتوای اجرایی یکسان است.
 
-همچنین Migration قدیمی PR65 با نام `sports_shared_teams_assignments` و پیشوند `20261203140000` فایل جداگانه‌ای است و نباید با Migration شماره `20261219193339` یکی فرض شود.
+Migration قدیمی PR65 با نام `sports_shared_teams_assignments` و پیشوند `20261203140000` فایل دیگری است و با این Migration یکی نیست.
 
-## یافته‌های اختلاف شاخه‌ها
+## یافته‌های مهم
 
-1. Integration دارای ۷۳ فایل است؛ ۵۰ مورد با پیشوند نسخه دفتر و ۹ مورد با تطبیق نام ولی پیشوند متفاوت پیدا شدند. ۱۱ رکورد دفتر در این شاخه فایل متناظر ندارند.
-2. main دارای ۴۰ فایل است؛ ۱۲ مورد با پیشوند نسخه و ۱۷ مورد با تطبیق نام پیدا شدند. ۴۱ رکورد دفتر در این شاخه فایل متناظر ندارند.
-3. شاخه تیراندازی دارای ۴۲ فایل است؛ ۱۲ مورد با پیشوند نسخه و ۱۷ مورد با تطبیق نام پیدا شدند. ۴۱ رکورد دفتر در این شاخه فایل متناظر ندارند.
-4. در پنج مورد از فایل‌هایی که بر اساس نام میان Integration و دو شاخه دیگر متناظر تشخیص داده شدند، Git blob متفاوت است؛ بنابراین این موارد صرفاً به دلیل نام مشترک، معادل محسوب نمی‌شوند.
-5. ۹ Migration ثبت‌شده در دفتر در هیچ‌یک از سه شاخه فعلی با تطبیق نسخه یا نام پیدا نشدند:
-   - `20261128051545 sports_member_history_acl_and_private_member_table`
-   - `20261213213916 add_sports_content_revisions_and_update_fn`
-   - `20261213215822 revoke_truncate_and_anon_dml_on_sensitive_tables`
-   - `20261213215953 revoke_anon_select_competition_registrations`
-   - `20261213220211 set_sports_facility_weekly_hours_owner_admin_only`
-   - `20261215220653 sports_result_publication_lifecycle_unified`
-   - `20261215220712 reconcile_sports_members_manager_scoped_grants`
-   - `20261215220728 lock_down_result_lifecycle_trigger_function`
-   - `20261217124350 fix_specialist_create_member_column_grants`
+- در ۵ مورد، فایل‌های کاندید با نام متناظر میان Integration و دو شاخه دیگر Git blob متفاوت دارند؛ برابری محتوایی آن‌ها فرض نمی‌شود.
+- ۹ رکورد در هیچ‌یک از سه شاخه با نسخه یا نام متناظر پیدا نشدند:
+- `20261128051545 sports_member_history_acl_and_private_member_table`
+- `20261213213916 add_sports_content_revisions_and_update_fn`
+- `20261213215822 revoke_truncate_and_anon_dml_on_sensitive_tables`
+- `20261213215953 revoke_anon_select_competition_registrations`
+- `20261213220211 set_sports_facility_weekly_hours_owner_admin_only`
+- `20261215220653 sports_result_publication_lifecycle_unified`
+- `20261215220712 reconcile_sports_members_manager_scoped_grants`
+- `20261215220728 lock_down_result_lifecycle_trigger_function`
+- `20261217124350 fix_specialist_create_member_column_grants`
+- فایل‌های دارای تطبیق نام ولی پیشوند متفاوت، نیازمند بازیابی PR/Commit و مقایسه SQL هستند.
+- برای ۶۹ Migration دیگر، تطبیق مستقیم متن statement ثبت‌شده در Supabase با فایل منبع انجام نشده است.
 
 ## دفتر ۷۰ رکورد
 
-| نسخه ثبت‌شده | نام ثبت‌شده در Supabase | Integration | main | شاخه تیراندازی | SHA در main نسبت به Integration | SHA در تیراندازی نسبت به Integration |
+کدهای E/N/— فقط وضعیت فایل در شاخه را نشان می‌دهند؛ ستون SHA مقایسه Git blob است و جایگزین تطبیق SQL با دفتر Supabase نیست.
+
+| Version | Supabase name | Integration | main | Shooting | main SHA vs I | Shooting SHA vs I |
 |---|---|:---:|:---:|:---:|:---:|:---:|
-| `20260930180707` | `metatya_initial_schema` | — | — | — | ? | ? |
-| `20261003040647` | `revoke_rls_auto_enable_execute` | — | — | — | ? | ? |
-| `20261004030939` | `create_leads_table` | — | — | — | ? | ? |
-| `20261007033631` | `create_data_bank` | — | — | — | ? | ? |
-| `20261027090025` | `create_orders_fallback` | — | — | — | ? | ? |
-| `20261029043344` | `create_private_paid_packs_bucket` | — | — | — | ? | ? |
-| `20261117090249` | `sports_multitenancy_core` | — | — | — | ? | ? |
-| `20261117090346` | `sports_foreign_key_indexes` | — | — | — | ? | ? |
-| `20261117120859` | `007_public_sports_rbac_hardening` | — | — | — | ? | ? |
-| `20261117120934` | `008_public_sports_rbac_policy_cleanup` | — | — | — | ? | ? |
-| `20261118232655` | `009_sports_member_history` | — | — | — | ? | ? |
-| `20261119105357` | `009_sports_member_history_repair` | — | — | — | ? | ? |
-| `20261122121039` | `specialist_information_banks` | — | — | — | ? | ? |
-| `20261122121217` | `specialist_bank_privilege_hardening` | — | — | — | ? | ? |
-| `20261122121406` | `backfill_existing_athlete_profiles` | — | — | — | ? | ? |
-| `20261122121506` | `specialist_audit_after_write` | — | — | — | ? | ? |
-| `20261122170424` | `sports_sensitive_fields_phase1_copy` | — | — | — | ? | ? |
-| `20261124140607` | `sports_member_self_service_foundation` | — | — | — | ? | ? |
-| `20261124140612` | `sports_athlete_self_rls` | — | — | — | ? | ? |
-| `20261124140728` | `sports_member_self_service_force_rls` | — | — | — | ? | ? |
-| `20261124141100` | `sports_member_account_server_only_writes` | — | — | — | ? | ? |
-| `20261125092812` | `sports_hall_of_fame` | — | — | — | ? | ? |
-| `20261125092820` | `sports_tenant_hierarchy` | — | — | — | ? | ? |
-| `20261125092825` | `sports_fk_covering_indexes` | — | — | — | ? | ? |
-| `20261125092839` | `sports_fk_remaining_indexes` | — | — | — | ? | ? |
-| `20261125093003` | `public_sports_publication` | — | — | — | ? | ? |
-| `20261125093012` | `public_announcements` | — | — | — | ? | ? |
-| `20261125093020` | `public_sports_directory` | — | — | — | ? | ? |
-| `20261125093106` | `public_sports_inquiries` | — | — | — | ? | ? |
-| `20261125093114` | `sports_catalogue_foundation` | — | — | — | ? | ? |
-| `20261125093134` | `sports_honors_gallery` | — | — | — | ? | ? |
-| `20261125093142` | `sports_catalogue_nullable_references` | — | — | — | ? | ? |
-| `20261125093149` | `sports_catalogue_public_submission_rpc` | — | — | — | ? | ? |
-| `20261125093159` | `sports_honors_storage` | — | — | — | ? | ? |
-| `20261125093205` | `sports_honors_active_tenant_publication` | — | — | — | ? | ? |
-| `20261125093315` | `sports_honors_catalogue_column_access` | — | — | — | ? | ? |
-| `20261125093551` | `sports_inquiry_membership_review` | — | — | — | ? | ? |
-| `20261125093725` | `sports_rbac_api_contract_alignment` | — | — | — | ? | ? |
-| `20261125093740` | `sports_facility_booking_and_reporting` | — | — | — | ? | ? |
-| `20261125093753` | `federation_directory_and_booking_audit` | — | — | — | ? | ? |
-| `20261125093837` | `sports_public_facility_intake` | — | — | — | ? | ? |
-| `20261125093927` | `sports_facility_hours_and_blocks` | — | — | — | ? | ? |
-| `20261125094128` | `sports_hall_of_fame_authenticated_access` | — | — | — | ? | ? |
-| `20261125094212` | `sports_hall_of_fame_public_authenticated_read` | — | — | — | ? | ? |
-| `20261125094246` | `sports_hall_of_fame_public_anon_only` | — | — | — | ? | ? |
-| `20261125094601` | `sports_hall_of_fame_public_tenant_guard` | — | — | — | ? | ? |
-| `20261125094832` | `sports_security_lint_hardening` | — | — | — | ? | ? |
-| `20261125095034` | `sports_tenant_role_helper_grant_reconcile` | — | — | — | ? | ? |
+| `20260930180707` | `metatya_initial_schema` | E | E | E | = | = |
+| `20261003040647` | `revoke_rls_auto_enable_execute` | E | E | E | = | = |
+| `20261004030939` | `create_leads_table` | E | E | E | = | = |
+| `20261007033631` | `create_data_bank` | E | E | E | = | = |
+| `20261027090025` | `create_orders_fallback` | E | E | E | = | = |
+| `20261029043344` | `create_private_paid_packs_bucket` | E | E | E | = | = |
+| `20261117090249` | `sports_multitenancy_core` | E | E | E | = | = |
+| `20261117090346` | `sports_foreign_key_indexes` | E | E | E | = | = |
+| `20261117120859` | `007_public_sports_rbac_hardening` | E | E | E | = | = |
+| `20261117120934` | `008_public_sports_rbac_policy_cleanup` | E | E | E | = | = |
+| `20261118232655` | `009_sports_member_history` | E | E | E | = | = |
+| `20261119105357` | `009_sports_member_history_repair` | E | E | E | = | = |
+| `20261122121039` | `specialist_information_banks` | E | — | — | ? | ? |
+| `20261122121217` | `specialist_bank_privilege_hardening` | E | — | — | ? | ? |
+| `20261122121406` | `backfill_existing_athlete_profiles` | E | — | — | ? | ? |
+| `20261122121506` | `specialist_audit_after_write` | E | — | — | ? | ? |
+| `20261122170424` | `sports_sensitive_fields_phase1_copy` | E | — | — | ? | ? |
+| `20261124140607` | `sports_member_self_service_foundation` | E | — | — | ? | ? |
+| `20261124140612` | `sports_athlete_self_rls` | E | N | N | ≠ | ≠ |
+| `20261124140728` | `sports_member_self_service_force_rls` | E | — | — | ? | ? |
+| `20261124141100` | `sports_member_account_server_only_writes` | E | — | — | ? | ? |
+| `20261125092812` | `sports_hall_of_fame` | E | — | — | ? | ? |
+| `20261125092820` | `sports_tenant_hierarchy` | E | — | — | ? | ? |
+| `20261125092825` | `sports_fk_covering_indexes` | E | — | — | ? | ? |
+| `20261125092839` | `sports_fk_remaining_indexes` | E | — | — | ? | ? |
+| `20261125093003` | `public_sports_publication` | E | N | N | = | = |
+| `20261125093012` | `public_announcements` | E | N | N | = | = |
+| `20261125093020` | `public_sports_directory` | E | N | N | = | = |
+| `20261125093106` | `public_sports_inquiries` | E | N | N | = | = |
+| `20261125093114` | `sports_catalogue_foundation` | E | N | N | = | = |
+| `20261125093134` | `sports_honors_gallery` | E | N | N | ≠ | ≠ |
+| `20261125093142` | `sports_catalogue_nullable_references` | E | N | N | = | = |
+| `20261125093149` | `sports_catalogue_public_submission_rpc` | E | — | — | ? | ? |
+| `20261125093159` | `sports_honors_storage` | E | N | N | ≠ | ≠ |
+| `20261125093205` | `sports_honors_active_tenant_publication` | E | N | N | = | = |
+| `20261125093315` | `sports_honors_catalogue_column_access` | E | — | — | ? | ? |
+| `20261125093551` | `sports_inquiry_membership_review` | E | N | N | = | = |
+| `20261125093725` | `sports_rbac_api_contract_alignment` | E | N | N | = | = |
+| `20261125093740` | `sports_facility_booking_and_reporting` | E | N | N | = | = |
+| `20261125093753` | `federation_directory_and_booking_audit` | E | N | N | = | = |
+| `20261125093837` | `sports_public_facility_intake` | E | N | N | ≠ | ≠ |
+| `20261125093927` | `sports_facility_hours_and_blocks` | E | N | N | ≠ | ≠ |
+| `20261125094128` | `sports_hall_of_fame_authenticated_access` | E | — | — | ? | ? |
+| `20261125094212` | `sports_hall_of_fame_public_authenticated_read` | E | — | — | ? | ? |
+| `20261125094246` | `sports_hall_of_fame_public_anon_only` | E | — | — | ? | ? |
+| `20261125094601` | `sports_hall_of_fame_public_tenant_guard` | E | — | — | ? | ? |
+| `20261125094832` | `sports_security_lint_hardening` | E | — | — | ? | ? |
+| `20261125095034` | `sports_tenant_role_helper_grant_reconcile` | E | — | — | ? | ? |
 | `20261128051545` | `sports_member_history_acl_and_private_member_table` | — | — | — | ? | ? |
-| `20261202095331` | `sports_tenant_module_controls` | — | — | — | ? | ? |
-| `20261202095335` | `sports_competition_registration_workflow` | — | — | — | ? | ? |
-| `20261211183646` | `sports_tenant_module_rls_reconciliation` | — | — | — | ? | ? |
-| `20261212191241` | `sports_admin_support_modules` | — | — | — | ? | ? |
+| `20261202095331` | `sports_tenant_module_controls` | E | — | — | ? | ? |
+| `20261202095335` | `sports_competition_registration_workflow` | E | — | — | ? | ? |
+| `20261211183646` | `sports_tenant_module_rls_reconciliation` | — | N | — | ? | ? |
+| `20261212191241` | `sports_admin_support_modules` | — | — | N | ? | ? |
 | `20261213213916` | `add_sports_content_revisions_and_update_fn` | — | — | — | ? | ? |
 | `20261213215822` | `revoke_truncate_and_anon_dml_on_sensitive_tables` | — | — | — | ? | ? |
 | `20261213215953` | `revoke_anon_select_competition_registrations` | — | — | — | ? | ? |
 | `20261213220211` | `set_sports_facility_weekly_hours_owner_admin_only` | — | — | — | ? | ? |
-| `20261215145028` | `sports_public_announcements_manager_write_policies` | — | — | — | ? | ? |
-| `20261215145030` | `sports_members_manager_scoped_api_grants` | — | — | — | ? | ? |
+| `20261215145028` | `sports_public_announcements_manager_write_policies` | N | — | — | ? | ? |
+| `20261215145030` | `sports_members_manager_scoped_api_grants` | N | — | — | ? | ? |
 | `20261215220653` | `sports_result_publication_lifecycle_unified` | — | — | — | ? | ? |
-| `20261215220703` | `unify_sports_honors_hall_of_fame` | — | — | — | ? | ? |
+| `20261215220703` | `unify_sports_honors_hall_of_fame` | N | — | — | ? | ? |
 | `20261215220712` | `reconcile_sports_members_manager_scoped_grants` | — | — | — | ? | ? |
 | `20261215220728` | `lock_down_result_lifecycle_trigger_function` | — | — | — | ? | ? |
-| `20261216211426` | `sports_organization_management` | — | — | — | ? | ? |
+| `20261216211426` | `sports_organization_management` | N | — | — | ? | ? |
 | `20261217124350` | `fix_specialist_create_member_column_grants` | — | — | — | ? | ? |
-| `20261219193339` | `complete_shared_team_results_foundation` | — | — | — | ? | ? |
-| `20261220095836` | `20261219130000_unified_people_honors_identity_workflow` | — | — | — | ? | ? |
-| `20261220095839` | `20261219143000_auto_membership_numbers` | — | — | — | ? | ? |
-| `20261220095842` | `20261219160000_member_identity_documents_workflow` | — | — | — | ? | ? |
-| `20261220095844` | `20261219170000_athlete_honor_submissions_and_record_requests` | — | — | — | ? | ? |
+| `20261219193339` | `complete_shared_team_results_foundation` | N | — | — | ? | ? |
+| `20261220095836` | `20261219130000_unified_people_honors_identity_workflow` | N | — | — | ? | ? |
+| `20261220095839` | `20261219143000_auto_membership_numbers` | N | — | — | ? | ? |
+| `20261220095842` | `20261219160000_member_identity_documents_workflow` | N | — | — | ? | ? |
+| `20261220095844` | `20261219170000_athlete_honor_submissions_and_record_requests` | N | — | — | ? | ? |
 
-## فایل‌های موجود ولی خارج از تطبیق نام/نسخه با دفتر
+## فایل‌های موجود خارج از تطبیق نسخه/نام با دفتر
 
-### فایل‌های خارج از تطبیق دفتر در integration/sports-os-unified-v1
+### integration/sports-os-unified-v1
 - `20261119120000_sports_tenant_security_alignment.sql`
 - `20261119150000_sports_member_history_hardening.sql`
 - `20261119180000_010_volleyball_operational_module.sql`
@@ -157,7 +150,7 @@ Git blob SHA: `731a7639c68cddb3e6bc7aa320cf76bc76c6de4e`.
 - `20261217160000_sports_board_membership_terms.sql`
 - `20261217180000_sports_results_review_and_retention.sql`
 
-### فایل‌های خارج از تطبیق دفتر در main
+### main
 - `20261119120000_sports_tenant_security_alignment.sql`
 - `20261119150000_sports_member_history_hardening.sql`
 - `20261119180000_010_volleyball_operational_module.sql`
@@ -170,7 +163,7 @@ Git blob SHA: `731a7639c68cddb3e6bc7aa320cf76bc76c6de4e`.
 - `20261210170000_sports_tenant_module_registry.sql`
 - `20261212120000_sports_event_result_publication_permissions.sql`
 
-### فایل‌های خارج از تطبیق دفتر در feat/ilam-shooting-reference-portal-v1
+### feat/ilam-shooting-reference-portal-v1
 - `20261119120000_sports_tenant_security_alignment.sql`
 - `20261119150000_sports_member_history_hardening.sql`
 - `20261119180000_010_volleyball_operational_module.sql`
@@ -185,11 +178,12 @@ Git blob SHA: `731a7639c68cddb3e6bc7aa320cf76bc76c6de4e`.
 - `20261202172000_sports_announcements_publish_rpc.sql`
 - `20261202173000_sports_dues_management.sql`
 
-## محدودیت و اقدام بعدی
+## اقدام بعدی
 
-- این دفتر، موجودی و تطبیق فایل‌ها و شناسه‌ها را ثبت می‌کند؛ **برابری محتوای SQL با دفتر برای ۶۹ Migration دیگر هنوز بررسی نشده است**.
-- موارد `N` نیازمند بازیابی PR/Commit و مقایسه SQL هستند؛ تغییر پیشوند فایل یا بازنویسی تاریخچه توصیه نمی‌شود.
-- ۹ مورد فاقد منبع در سه شاخه باید از تاریخچه PR/Commit و artifactهای CI بازیابی شوند؛ فایل جایگزین ساخته نشود.
-- پنج مورد با Git blob متفاوت باید Diff محتوایی جداگانه بگیرند.
-- فایل‌های اضافی هر شاخه نیز باید از نظر تاریخچه، اجرا و نیاز عملیاتی بررسی شوند؛ حذف یا انتقال انجام نشود.
-- هیچ Migration، داده، سیاست RLS، شاخه، PR یا Deploy در این بررسی تغییر نکرده است.
+1. بازیابی PR/Commit برای ۹ رکورد فاقد منبع در سه شاخه.
+2. بررسی Diff محتوایی پنج مورد دارای Git blob متفاوت.
+3. بازیابی و تطبیق فایل‌های دارای پیشوند متفاوت با متن statement ثبت‌شده در Supabase.
+4. بررسی ۶۹ رکورد باقی‌مانده برای تطبیق متن SQL؛ هیچ پیشوند یا تاریخچه‌ای بازنویسی نشود.
+5. بررسی فایل‌های اضافی شاخه‌ها پیش از هر تصمیم ادغام یا حذف.
+
+**هیچ Migration، داده، سیاست RLS، شاخه اصلی، PR یا Deploy در این ممیزی تغییر نکرده است.** این commit صرفاً مستندات ممیزی را در شاخه governance به‌روزرسانی می‌کند.
