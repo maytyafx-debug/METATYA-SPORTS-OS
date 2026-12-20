@@ -52,10 +52,10 @@ export default function LoginPage() {
       <div className="login-shell">
         <section className="login-visual" aria-label="معرفی سامانه">
           <Link className="login-brand" href="/portal" aria-label="صفحه اصلی سامانه">
-            <span className="login-brand-mark">M</span>
+            <img className="login-brand-mark" src="/ilam-shooting-mark.svg" alt="" width="48" height="48" />
             <span>
-              <strong>METATYA</strong>
-              <small>SPORT OS · ILAM</small>
+              <strong>هیئت تیراندازی ایلام</strong>
+              <small>ILAM SHOOTING FEDERATION</small>
             </span>
           </Link>
           <div className="login-visual-copy">
@@ -72,7 +72,7 @@ export default function LoginPage() {
 
         <section className="login-form-side">
           <div className="login-form-top">
-            <span className="login-mobile-brand"><b>M</b> METATYA SPORT OS</span>
+            <span className="login-mobile-brand"><img src="/ilam-shooting-mark.svg" alt="" width="32" height="32" /> هیئت تیراندازی ایلام</span>
             <Link href="/portal" className="login-public-link">بازگشت به وب‌سایت عمومی <span aria-hidden="true">←</span></Link>
           </div>
 
