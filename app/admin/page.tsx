@@ -518,8 +518,7 @@ export default function DashboardPage() {
       <div className="main-column">
         <header className="topbar">
           <div>
-            <span className="topbar-kicker">ILAM PROVINCIAL SPORTS BOARD</span>
-            <h1>سامانه مدیریت هیئت ورزشی استان ایلام</h1>
+            <div className="ilam-admin-brand"><img src="/ilam-shooting-mark.svg" alt="" width="46" height="46" /><div><span className="topbar-kicker">ILAM SHOOTING FEDERATION</span><h1>سامانه مدیریت هیئت تیراندازی استان ایلام</h1></div></div>
           </div>
           <div className="topbar-actions"> 
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
