@@ -16,9 +16,11 @@ test("member directory query stays within authenticated column grants", () => {
 });
 
 test("historical individual results are tenant-validated and inserted as unpublished drafts", () => {
-  assert.match(resultsRoute, /"team_id" in input/);
+  assert.match(resultsRoute, /isTeamResult/);
+  assert.match(resultsRoute, /team_id: isTeamResult \? input\.team_id : null/);
+  assert.match(resultsRoute, /medalForRank/);
   assert.match(resultsRoute, /sports_members"\)\.select\("id"\)[\s\S]*?\.eq\("tenant_id", context\.tenantId\)/);
-  assert.match(resultsRoute, /sports_events"\)\.select\("id,event_date"\)[\s\S]*?\.eq\("tenant_id", context\.tenantId\)/);
+  assert.match(resultsRoute, /sports_events"\)\.select\("id,event_date,sport_catalogue_id"\)[\s\S]*?\.eq\("tenant_id", context\.tenantId\)/);
   assert.match(resultsRoute, /Date\.parse\(event\.event_date\) > Date\.now\(\)/);
   assert.match(resultsRoute, /is_public: false, published_at: null, published_by: null/);
   assert.match(resultsRoute, /ثبت اولیه نتیجه؛ پیش‌نویس برای بررسی/);

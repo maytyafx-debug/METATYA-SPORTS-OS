@@ -5,8 +5,8 @@ begin
  if not has_column_privilege('authenticated','public.sports_members','tenant_id','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','full_name','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','sport_type','INSERT')
- or not has_column_privilege('authenticated','public.sports_members','status','INSERT')
- then raise exception 'minimal member creation column grants missing'; end if;
+ or has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ then raise exception 'minimal member creation grants missing or status insert remains'; end if;
  if has_column_privilege('authenticated','public.sports_members','phone','INSERT')
  or has_column_privilege('authenticated','public.sports_members','birth_date','INSERT')
  then raise exception 'sensitive member creation column grant remains'; end if;
@@ -27,6 +27,12 @@ begin
  or not has_table_privilege('service_role','public.sports_member_history','SELECT')
  then raise exception 'member history grants are not least privilege'; end if;
  if has_table_privilege('authenticated','public.sports_members','DELETE') then raise exception 'authenticated can hard-delete members'; end if;
+ if has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ or has_column_privilege('authenticated','public.sports_members','status','UPDATE') then
+   raise exception 'authenticated can directly set membership status'; end if;
+ if not has_function_privilege('authenticated','public.set_sports_member_status(uuid,uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','public.set_sports_member_status(uuid,uuid,text,text)','EXECUTE') then
+   raise exception 'controlled member status RPC grants are incorrect'; end if;
  select relforcerowsecurity into v_force from pg_class where oid='public.sports_member_history'::regclass;
  if not coalesce(v_force,false) then raise exception 'member history FORCE RLS missing'; end if;
  select phone,birth_date into v_phone,v_birth from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
@@ -112,15 +118,52 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-update public.sports_members set status='inactive' where full_name='Synthetic New Athlete';
-do $$ declare n integer;
+do $member_status_test$ declare v_id uuid;
 begin
- select count(*) into n from public.sports_member_history
- where member_id=(select id from public.sports_members where full_name='Synthetic New Athlete') and change_type='deactivate';
- if n<>1 then raise exception 'deactivation history missing'; end if;
+ select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
+ begin
+   update public.sports_members set status='inactive' where id=v_id;
+   raise exception 'direct status update should be denied';
+ exception when insufficient_privilege then null; end;
+ perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','suspended','synthetic suspension check');
+ perform public.set_sports_member_status(v_id,'10000000-0000-4000-8000-000000000001','inactive','synthetic deactivation check');
+end $member_status_test$;
+do $member_status_audit$ declare n integer; v_id uuid;
+begin
+ select id into v_id from public.sports_members where full_name='Synthetic New Athlete';
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='inactive' and to_member_status='suspended';
+ if n<>1 then raise exception 'suspension audit decision missing'; end if;
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='suspended' and to_member_status='inactive';
+ if n<>1 then raise exception 'deactivation audit decision missing'; end if;
+ begin
+   perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','pending','activation must require verified state',true);
+   raise exception 'activation without verified identity should be denied';
+ exception when check_violation or invalid_parameter_value then null; end;
+ begin
+   perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','verified','must require approved identity document',true);
+   raise exception 'activation without approved identity document should be denied';
+ exception when invalid_parameter_value then null; end;
+ insert into public.sports_member_identity_documents
+   (id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name)
+ values
+   ('10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001',v_id,
+    auth.uid(),'national_id',
+    '10000000-0000-4000-8000-000000000001/'||v_id::text||'/10000000-0000-4000-8000-000000000040.pdf',
+    'application/pdf',123,'synthetic-identity.pdf');
+ perform public.review_sports_member_identity_document(
+   '10000000-0000-4000-8000-000000000040','10000000-0000-4000-8000-000000000001','approved','synthetic identity document approved'
+ );
+ perform public.review_sports_member_identity(v_id,'10000000-0000-4000-8000-000000000001','verified','synthetic identity verified',true);
+ select count(*) into n from public.sports_members where id=v_id and status='active';
+ if n<>1 then raise exception 'verified identity did not activate member'; end if;
+ select count(*) into n from public.sports_member_identity_decisions
+ where member_id=v_id and from_member_status='inactive' and to_member_status='active' and activated=true;
+ if n<>1 then raise exception 'activation audit decision missing'; end if;
  begin update public.sports_member_history set change_type='update';
  raise exception 'history update should be denied'; exception when insufficient_privilege then null; end;
-end $$;
+end $member_status_audit$;
 reset role;
 
 set role authenticated;
@@ -215,10 +258,10 @@ do $$
 declare first_result jsonb; second_result jsonb; v_member uuid; n integer;
 begin
   first_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   second_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   v_member := (first_result->>'member_id')::uuid;
   if v_member is null or (second_result->>'member_id')::uuid <> v_member
@@ -234,7 +277,7 @@ begin
   if n<>1 then raise exception 'approval decision audit missing or duplicated'; end if;
 
   perform public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000002', 'needs_info', 'Please complete the application'
+    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'needs_info', 'Please complete the application'
   );
   select count(*) into n from public.sports_public_inquiries
     where id='20000000-0000-4000-8000-000000000002'
@@ -244,7 +287,7 @@ begin
 
   begin
     perform public.review_sports_public_inquiry(
-      '20000000-0000-4000-8000-000000000003', 'approved', NULL
+      '20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'approved', NULL
     );
     raise exception 'cross-tenant inquiry review should be denied';
   exception when no_data_found then
@@ -266,7 +309,8 @@ begin
      or has_table_privilege('anon','public.sports_public_inquiry_decisions','SELECT') then
     raise exception 'inquiry decision audit privileges are too broad';
   end if;
-  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
+  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
     raise exception 'anonymous inquiry review execution must be denied';
   end if;
 end $$;

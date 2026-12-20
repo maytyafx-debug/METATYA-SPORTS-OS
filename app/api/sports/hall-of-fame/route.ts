@@ -13,29 +13,34 @@ function managerError(status: number, error: string) {
 }
 
 export async function GET() {
-  const tenantId = process.env.SPORTS_PUBLIC_TENANT_ID?.trim();
-  if (!tenantId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
-    return NextResponse.json({ error: "شناسه سازمان عمومی برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+  if (!tenantSlug) {
+    return NextResponse.json({ error: "شناسه عمومی سازمان برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
-    // The public Hall of Fame reads only the canonical honors table.
-    // RLS and column grants expose approved records and safe display fields only.
     const publicClient = createSupabasePublicClient();
-    const { data, error } = await publicClient.from("sports_honors")
-      .select("id,tenant_id,title,sport_type,image_path,description,recipient_display,medal_type,achievement_date,achievement_year")
-      .eq("tenant_id", tenantId)
-      .order("achievement_date", { ascending: false, nullsFirst: false })
-      .order("achievement_year", { ascending: false })
-      .limit(200);
-    if (error) return NextResponse.json({ error: "تالار افتخارات هنوز به منبع داده متصل نیست." }, { status: 503, headers: noStore });
+    const { data, error } = await publicClient.rpc("get_public_sports_honors_v2", {
+      p_tenant_slug: tenantSlug,
+    });
+    if (error) return NextResponse.json({ error: "تالار افتخارات هنوز به منبع تأییدشده متصل نیست." }, { status: 503, headers: noStore });
 
-    const champions = await Promise.all((data ?? []).map(async (item) => {
+    const rows = (data ?? []) as Array<{
+      id: string;
+      title: string;
+      sport_type: string | null;
+      description: string | null;
+      image_path: string | null;
+      recipient_display: string | null;
+      medal_type: "gold" | "silver" | "bronze" | null;
+      achievement_date: string | null;
+      achievement_year: number;
+    }>;
+    const champions = await Promise.all(rows.map(async (item) => {
       let imageUrl: string | null = null;
       if (item.image_path) {
         const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_path, 1800);
         imageUrl = signed?.signedUrl ?? null;
       }
-      const date = item.achievement_date || String(item.achievement_year) + "-01-01";
       return {
         id: item.id,
         athlete_name: item.recipient_display || "قهرمان هیئت",
@@ -44,7 +49,7 @@ export async function GET() {
         image_url: imageUrl,
         biography: item.description,
         medal_type: item.medal_type,
-        achievement_date: date,
+        achievement_date: item.achievement_date || String(item.achievement_year) + "-01-01",
       };
     }));
 

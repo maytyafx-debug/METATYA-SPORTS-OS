@@ -57,6 +57,10 @@ const unifiedMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261215140000_unify_sports_honors_hall_of_fame.sql", import.meta.url),
   "utf8",
 );
+const publicHonorsMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261219170000_athlete_honor_submissions_and_record_requests.sql", import.meta.url),
+  "utf8",
+);
 const unifiedAdminRouteSource = readFileSync(
   new URL("../app/admin/hall-of-fame/page.tsx", import.meta.url),
   "utf8",
@@ -68,7 +72,7 @@ const unifiedHonorsPageSource = readFileSync(
 
 test("Hall of Fame APIs use public RLS and authenticated tenant-scoped RLS without service-role access", () => {
   assert.match(publicRouteSource, /createSupabasePublicClient/);
-  assert.match(publicRouteSource, /SPORTS_PUBLIC_TENANT_ID/);
+  assert.match(publicRouteSource, /SPORTS_PUBLIC_TENANT_SLUG/);
   assert.doesNotMatch(publicRouteSource, /createSupabaseAdminClient/);
   for (const source of [managerRouteSource, approvalRouteSource]) {
     assert.match(source, /context\.supabase/);
@@ -112,8 +116,13 @@ test("legacy image policy was tenant-scoped before canonical data unification", 
 
 
 test("Hall of Fame and honors now share one canonical tenant-scoped data source", () => {
-  assert.match(publicRouteSource, /from\("sports_honors"\)/);
-  assert.doesNotMatch(publicRouteSource, /from\("sports_hall_of_fame"\)/);
+  const publicGetSource = publicRouteSource.split("export async function POST")[0];
+  assert.match(publicGetSource, /rpc\("get_public_sports_honors_v2"/);
+  assert.doesNotMatch(publicGetSource, /from\("sports_honors"\)/);
+  assert.doesNotMatch(publicGetSource, /from\("sports_hall_of_fame"\)/);
+  assert.match(publicHonorsMigrationSource, /CREATE OR REPLACE FUNCTION public\.get_public_sports_honors_v2/);
+  assert.match(publicHonorsMigrationSource, /h\.submission_status = 'approved'/);
+  assert.match(publicHonorsMigrationSource, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
   assert.match(managerRouteSource, /from\("sports_honors"\)/);
   assert.match(approvalRouteSource, /from\("sports_honors"\)/);
   assert.match(unifiedAdminRouteSource, /redirect\("\/honors"\)/);

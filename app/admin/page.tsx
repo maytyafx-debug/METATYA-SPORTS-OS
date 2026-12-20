@@ -20,6 +20,10 @@ type Member = {
   membership_number: string | null;
   category: string | null;
   status: string;
+  identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected";
+  identity_review_note?: string | null;
+  identity_reviewed_at?: string | null;
+  membership_activated_at?: string | null;
 };
 type SportEvent = {
   id: string;
@@ -30,9 +34,13 @@ type SportEvent = {
   status: string;
   is_public?: boolean;
 };
+type SportTeam = { id: string; name: string; sport_catalogue_id: string; status: string };
 type SportResult = {
   id: string;
-  member_id: string;
+  member_id: string | null;
+  team_id?: string | null;
+  team_name?: string | null;
+  medal_type?: "gold" | "silver" | "bronze" | null;
   event_id: string;
   score: number | null;
   rank: number | null;
@@ -52,6 +60,7 @@ type Payload = {
   members?: Member[];
   events?: SportEvent[];
   results?: SportResult[];
+  teams?: SportTeam[];
   lifecycleMigrationPending?: boolean;
   report?: { totals: DashboardTotals };
 };
@@ -91,6 +100,7 @@ export default function DashboardPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [events, setEvents] = useState<SportEvent[]>([]);
   const [results, setResults] = useState<SportResult[]>([]);
+  const [teams, setTeams] = useState<SportTeam[]>([]);
   const [resultLifecyclePending, setResultLifecyclePending] = useState(false);
   const [stats, setStats] = useState<DashboardTotals | null>(null);
   const [statsError, setStatsError] = useState("");
@@ -107,7 +117,9 @@ export default function DashboardPage() {
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
   const [eventIsPublic, setEventIsPublic] = useState(false);
+  const [resultParticipantKind, setResultParticipantKind] = useState<"person" | "team">("person");
   const [resultMember, setResultMember] = useState("");
+  const [resultTeam, setResultTeam] = useState("");
   const [resultEvent, setResultEvent] = useState("");
   const [resultScore, setResultScore] = useState("");
   const [resultRank, setResultRank] = useState("");
@@ -154,10 +166,12 @@ export default function DashboardPage() {
     if (!tenantId) return;
     const selectedTenantId = tenantId;
     const requestId = ++dataRequestRef.current;
-    const [memberRequest, eventRequest, resultRequest] = await Promise.allSettled([
+    const isManager = selected?.role === "owner" || selected?.role === "admin";
+    const [memberRequest, eventRequest, resultRequest, teamRequest] = await Promise.allSettled([
       apiFetch("/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
+      isManager ? apiFetch("/api/sports/team-assignments") : Promise.resolve({ teams: [] } as Payload),
     ]);
     if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
 
@@ -170,8 +184,10 @@ export default function DashboardPage() {
       setResults(resultRequest.value.results ?? []);
       setResultLifecyclePending(resultRequest.value.lifecycleMigrationPending === true);
     } else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
+    if (teamRequest.status === "fulfilled") setTeams(teamRequest.value.teams ?? []);
+    else if (isManager) failures.push("دریافت تیم‌ها ناموفق بود: " + (teamRequest.reason instanceof Error ? teamRequest.reason.message : "خطای نامشخص"));
     if (failures.length) setMessage(failures.join("؛ "));
-  }, [apiFetch, tenantId]);
+  }, [apiFetch, tenantId, selected]);
 
   useEffect(() => {
     let active = true;
@@ -247,11 +263,20 @@ export default function DashboardPage() {
   }, [tenantId, apiFetch]);
 
   useEffect(() => {
+    setResultParticipantKind("person");
+    setResultMember("");
+    setResultTeam("");
+    setResultEvent("");
+    setEditingResultId(null);
     if (!tenantId) {
       dataRequestRef.current += 1;
       setMembers([]);
       setEvents([]);
       setResults([]);
+      setTeams([]);
+      setResultParticipantKind("person");
+      setResultMember("");
+      setResultTeam("");
       return;
     }
     let active = true;
@@ -277,7 +302,6 @@ export default function DashboardPage() {
         full_name: memberName,
         sport_type: memberSportType.trim() || null,
         sport_catalogue_id: memberSportCatalogueId || null,
-        membership_number: membershipNumber.trim() || null,
         category: category.trim() || null,
       });
       setMemberName("");
@@ -318,12 +342,30 @@ export default function DashboardPage() {
     try {
       await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
         id: editingMemberId, full_name: memberName, sport_type: memberSportType.trim() || null,
-        membership_number: membershipNumber.trim() || null, category: category.trim() || null,
+        category: category.trim() || null,
       }) });
       cancelMemberEdit();
       await loadData();
       setMessage("ویرایش پرونده با موفقیت ذخیره شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ویرایش ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewMemberIdentity(item: Member, reviewStatus: "verified" | "needs_info", activate: boolean) {
+    const note = window.prompt(activate
+      ? "پس از بررسی هویت و مدارک خارج از سامانه، توضیح یا مرجع بررسی را ثبت کنید:"
+      : "چه اطلاعاتی برای تکمیل پرونده لازم است؟");
+    if (note === null) return;
+    if (note.trim().length < 3) { setMessage("برای ثبت تصمیم، توضیح کوتاه و معتبر لازم است."); return; }
+    if (activate && !window.confirm("تأیید می‌کنید هویت و مدارک این عضو را بررسی کرده‌اید و عضویت او باید فعال شود؟")) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
+        id: item.id, action: "identity_review", review_status: reviewStatus, note: note.trim(), activate,
+      }) });
+      await loadData();
+      setMessage(activate ? "بررسی هویت ثبت شد و عضویت فعال گردید." : "درخواست تکمیل اطلاعات ثبت شد؛ وضعیت عضویت تغییر نکرد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت بررسی هویت ناموفق بود."); }
     finally { setBusy(false); }
   }
 
@@ -381,7 +423,7 @@ export default function DashboardPage() {
         return;
       }
       await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
-        member_id: resultMember,
+        ...(resultParticipantKind === "team" ? { team_id: resultTeam } : { member_id: resultMember }),
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
@@ -389,7 +431,9 @@ export default function DashboardPage() {
         ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
       setEditingResultId(null);
+      setResultParticipantKind("person");
       setResultMember("");
+      setResultTeam("");
       setResultEvent("");
       setResultScore("");
       setResultRank("");
@@ -411,7 +455,7 @@ export default function DashboardPage() {
       unpublish: "لغو انتشار نتیجه",
       void: "ابطال نتیجه",
     } as const;
-    if (!window.confirm(labels[action] + " برای «" + memberNameById(item.member_id) + "» انجام شود؟")) return;
+    if (!window.confirm(labels[action] + " برای «" + (item.team_name || (item.member_id ? memberNameById(item.member_id) : "تیم")) + "» انجام شود؟")) return;
     const reason = window.prompt("دلیل این تصمیم را وارد کنید (حداقل ۵ نویسه):");
     if (!reason || reason.trim().length < 5) {
       setMessage("عملیات لغو شد؛ ثبت دلیل معتبر الزامی است.");
@@ -444,7 +488,9 @@ export default function DashboardPage() {
   }
 
   const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
+  const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
   const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
+  const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
   const pastEvents = events.filter((item) => Date.parse(item.event_date) <= Date.now());
 
   return (
@@ -586,19 +632,19 @@ export default function DashboardPage() {
               <section className="content-panel" id="athletes">
                 <div className="section-heading">
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
-                  <span className="status-chip status-live">اتصال به API موجود</span>
+                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
                 </div>
                 <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
                   <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
                   {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
-                  <label className="field"><span>شماره عضویت</span><input maxLength={50} value={membershipNumber} onChange={(event) => setMembershipNumber(event.target.value)} /></label>
+                  <label className="field"><span>شناسه عضویت (تولید خودکار)</span><input value={membershipNumber || (editingMemberId ? "—" : "پس از ثبت پرونده تولید می‌شود")} readOnly aria-readonly="true" /><small>این شناسه یکتا هنگام ایجاد پرونده توسط سامانه ساخته می‌شود و قابل ورود یا ویرایش دستی نیست.</small></label>
                   <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
-                  <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={5} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                  <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status !== "active" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>تأیید هویت و فعال‌سازی</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>
@@ -633,14 +679,17 @@ export default function DashboardPage() {
                   {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
                   {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
-                {members.length === 0 || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه تاریخی، باید پرونده عضو و مسابقه‌ای با تاریخ گذشته در سازمان فعال موجود باشد.</p> : (
+                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
-                    <label className="field"><span>عضو</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
+                    {isTenantManager && <label className="field"><span>نوع نتیجه</span><select value={resultParticipantKind} onChange={(event) => { setResultParticipantKind(event.target.value as "person" | "team"); setResultMember(""); setResultTeam(""); }}><option value="person">انفرادی</option><option value="team">تیمی</option></select></label>}
+                    {resultParticipantKind === "team" && isTenantManager
+                      ? <label className="field"><span>تیم</span><select required value={resultTeam} onChange={(event) => setResultTeam(event.target.value)}><option value="">انتخاب تیم فعال</option>{teams.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                      : <label className="field"><span>ورزشکار</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب ورزشکار</option>{members.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>}
                     <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{pastEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
-                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultMember(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
+                    <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultParticipantKind("person"); setResultMember(""); setResultTeam(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
                 )}
                 <div className="record-list">
@@ -658,11 +707,11 @@ export default function DashboardPage() {
                     return (
                       <article className="record-row" key={item.id}>
                         <div>
-                          <strong>{memberNameById(item.member_id)} — {eventTitleById(item.event_id)}</strong>
+                          <strong>{item.team_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
-                        <span>{item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
-                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultMember(item.member_id); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
