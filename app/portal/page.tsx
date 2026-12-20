@@ -34,7 +34,7 @@ export default function PublicSportsPortalPage() {
             <strong>هیئت تیراندازی استان ایلام</strong>
             <small>ILAM SHOOTING FEDERATION</small>
           </div>
-          <span className="shooting-logo" aria-hidden="true">♙<b>◉</b></span>
+          <img className="shooting-logo-image" src="/ilam-shooting-mark.svg" alt="نشان هیئت تیراندازی استان ایلام" width="68" height="68" />
         </div>
       </div>
 
