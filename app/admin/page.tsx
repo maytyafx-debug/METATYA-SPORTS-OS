@@ -68,7 +68,7 @@ const navigation = [
   { id: "settings", title: "تنظیمات سامانه", group: "مدیریت" },
 ] as const;
 
-const moduleRoutes: Record<string, string> = { organization: "/admin/organization", coaches: "/admin/coaches", referees: "/admin/referees", honors: "/honors", "hall-of-fame": "/admin/hall-of-fame", "talent-development": "/talent-development", facilities: "/facilities", fees: "/admin/dues", documents: "/admin/documents", finance: "/admin/finance", assets: "/admin/assets", reports: "/reports", "global-sites": "/global-sites", settings: "/admin/settings" };
+const moduleRoutes: Record<string, string> = { organization: "/admin/organization", coaches: "/admin/coaches", referees: "/admin/referees", honors: "/honors", "hall-of-fame": "/admin/hall-of-fame", "talent-development": "/talent-development", facilities: "/facilities", fees: "/admin/dues", documents: "/admin/documents", finance: "/admin/finance", assets: "/admin/assets", reports: "/admin/reports", "global-sites": "/global-sites", settings: "/admin/settings" };
 const sourceOnlyModules = new Set(["organization", "fees", "finance", "documents", "assets", "settings"]);
 
 const plannedModules: Record<string, { description: string; status: string }> = {
