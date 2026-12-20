@@ -1,16 +1,16 @@
 {
   "id": "/",
-  "name": "METATYA Sports Management OS",
-  "short_name": "METATYA SPORT",
-  "description": "سامانه مدیریت هیئت ورزشی استان ایلام",
+  "name": "Ilam Shooting Federation",
+  "short_name": "Ilam Shooting",
+  "description": "درگاه رسمی هیئت تیراندازی استان ایلام",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/portal",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#06110e",
-  "theme_color": "#06110e",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
   "icons": [
     { "src": "/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" }

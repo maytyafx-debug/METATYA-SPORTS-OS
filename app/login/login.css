@@ -63,3 +63,7 @@
 @media(max-width:800px){.login-page{padding:14px;place-items:start center}.login-shell{width:min(560px,100%);min-height:calc(100svh - 28px);grid-template-columns:1fr;border-radius:20px}.login-visual{display:none}.login-form-side{min-height:calc(100svh - 30px);padding:22px clamp(18px,6vw,34px)}.login-mobile-brand{display:inline-flex}.login-form-card{margin:clamp(45px,12vh,100px) auto}.login-form-heading h2{font-size:27px}}
 @media(max-width:420px){.login-form-top{align-items:flex-start;flex-direction:column}.login-form-card{margin:42px auto}.login-form-footer{flex-direction:column;gap:6px}.login-field input{height:50px}.login-submit{min-height:51px}.login-recovery-card{padding:23px 18px;border-radius:18px}.login-recovery-brand{margin-bottom:30px}}
 @media(prefers-reduced-motion:reduce){.login-page *, .login-page *:before, .login-page *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Federation logo sizing */
+.login-brand-mark{display:block;object-fit:contain;padding:0;border:0;background:transparent;box-shadow:none}
+.login-mobile-brand img{display:block;flex:0 0 auto;object-fit:contain;border-radius:8px}
