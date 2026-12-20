@@ -1,53 +1,55 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { hasValidHallOfFameConsent, isValidHallOfFameDateOnly } from "@/lib/sports/hall-of-fame";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 const MEDALS = new Set(["gold", "silver", "bronze"]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function managerError(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
 export async function GET() {
-  const publicTenantId = process.env.SPORTS_PUBLIC_TENANT_ID?.trim();
-  if (!publicTenantId || !UUID.test(publicTenantId)) {
-    return NextResponse.json({ error: "شناسه سازمان عمومی پیکربندی نشده است." }, { status: 503, headers: noStore });
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+  if (!tenantSlug) {
+    return NextResponse.json({ error: "شناسه عمومی سازمان برای تالار افتخارات پیکربندی نشده است." }, { status: 503, headers: noStore });
   }
   try {
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin.from("sports_hall_of_fame")
-      .select("id,tenant_id,athlete_name,display_title,discipline_name,image_url,biography,status,medal_type,achievement_date,created_at")
-      .eq("tenant_id", publicTenantId)
-      .eq("status", "approved")
-      .order("achievement_date", { ascending: false })
-      .limit(200);
-    if (error) {
-      return NextResponse.json({ error: "تالار افتخارات هنوز به منبع داده متصل نیست." }, { status: 503, headers: noStore });
-    }
+    const publicClient = createSupabasePublicClient();
+    const { data, error } = await publicClient.rpc("get_public_sports_honors_v2", {
+      p_tenant_slug: tenantSlug,
+    });
+    if (error) return NextResponse.json({ error: "تالار افتخارات هنوز به منبع تأییدشده متصل نیست." }, { status: 503, headers: noStore });
 
-    const champions = await Promise.all((data ?? []).map(async (item) => {
+    const rows = (data ?? []) as Array<{
+      id: string;
+      title: string;
+      sport_type: string | null;
+      description: string | null;
+      image_path: string | null;
+      recipient_display: string | null;
+      medal_type: "gold" | "silver" | "bronze" | null;
+      achievement_date: string | null;
+      achievement_year: number;
+    }>;
+    const champions = await Promise.all(rows.map(async (item) => {
       let imageUrl: string | null = null;
-      if (item.image_url) {
-        if (/^https:\/\//i.test(item.image_url)) {
-          imageUrl = item.image_url;
-        } else {
-          const { data: signed } = await admin.storage.from("sports-honors").createSignedUrl(item.image_url, 1800);
-          imageUrl = signed?.signedUrl ?? null;
-        }
+      if (item.image_path) {
+        const { data: signed } = await publicClient.storage.from("sports-honors").createSignedUrl(item.image_path, 1800);
+        imageUrl = signed?.signedUrl ?? null;
       }
       return {
         id: item.id,
-        athlete_name: item.athlete_name,
-        display_title: item.display_title,
-        discipline_name: item.discipline_name,
+        athlete_name: item.recipient_display || "قهرمان هیئت",
+        display_title: item.title,
+        discipline_name: item.sport_type || "رشته نامشخص",
         image_url: imageUrl,
-        biography: item.biography,
+        biography: item.description,
         medal_type: item.medal_type,
-        achievement_date: item.achievement_date,
+        achievement_date: item.achievement_date || String(item.achievement_year) + "-01-01",
       };
     }));
 
@@ -80,35 +82,45 @@ export async function POST(request: NextRequest) {
   const medalType = input.medal_type == null || input.medal_type === "" ? null : String(input.medal_type);
   const imagePath = input.image_url == null || input.image_url === "" ? null : String(input.image_url);
   const documentPath = input.document_url == null || input.document_url === "" ? null : String(input.document_url);
-  const pathAllowed = (path: string | null) => path === null || path.startsWith(context.tenantId + "/hall-of-fame/");
+  const consentConfirmed = input.consent_confirmed === true;
+  const minorSubject = input.minor_subject === true;
+  const guardianConsentConfirmed = input.guardian_consent_confirmed === true;
+  const imagePattern = new RegExp("^" + context.tenantId + "/(?:[A-Za-z0-9-]+\\.(jpg|png|webp|avif)|hall-of-fame/[A-Za-z0-9-]+\\.(jpg|png|webp|avif))$", "i");
+  const documentPattern = new RegExp("^" + context.tenantId + "/(?:[A-Za-z0-9-]+\\.(pdf|jpg|png)|hall-of-fame/[A-Za-z0-9-]+\\.(pdf|jpg|png))$", "i");
 
   if (athleteName.length < 2 || athleteName.length > 160 ||
       displayTitle.length < 2 || displayTitle.length > 200 ||
       disciplineName.length < 2 || disciplineName.length > 120 ||
-      (biography !== null && biography.length > 2000) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(achievementDate) ||
-      Number.isNaN(Date.parse(achievementDate)) ||
+      (biography !== null && biography.length > 3000) ||
+      !isValidHallOfFameDateOnly(achievementDate) ||
       (medalType !== null && !MEDALS.has(medalType)) ||
-      !pathAllowed(imagePath) || !pathAllowed(documentPath)) {
-    return managerError(400, "اطلاعات قهرمان یا مسیر فایل معتبر نیست.");
+      !hasValidHallOfFameConsent(consentConfirmed, minorSubject, guardianConsentConfirmed) ||
+      (imagePath !== null && !imagePattern.test(imagePath)) ||
+      (documentPath !== null && !documentPattern.test(documentPath))) {
+    return managerError(400, "اطلاعات قهرمان، رضایت یا مسیر فایل معتبر نیست.");
   }
 
   try {
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin.from("sports_hall_of_fame").insert({
+    const { data, error } = await context.supabase.from("sports_honors").insert({
       tenant_id: context.tenantId,
-      athlete_name: athleteName,
-      display_title: displayTitle,
-      discipline_name: disciplineName,
-      image_url: imagePath,
-      biography,
-      medal_type: medalType,
+      honor_type: medalType ? "medal" : "achievement",
+      title: displayTitle,
+      sport_type: disciplineName,
+      achievement_year: Number(achievementDate.slice(0, 4)),
       achievement_date: achievementDate,
-      document_url: documentPath,
-      status: "pending",
+      description: biography,
+      image_path: imagePath,
+      document_path: documentPath,
+      subject_name: athleteName,
+      recipient_display: athleteName,
+      medal_type: medalType,
+      consent_status: "approved",
+      minor_subject: minorSubject,
+      guardian_consent_confirmed: minorSubject && guardianConsentConfirmed,
+      is_public: false,
       created_by: context.user.id,
-    }).select("id,athlete_name,display_title,status,created_at").single();
-    if (error) return managerError(503, "ثبت افتخار انجام نشد؛ ساختار داده هنوز فعال نشده است.");
+    }).select("id,title,is_public,achievement_date,medal_type").single();
+    if (error) return managerError(503, "ثبت افتخار در مخزن یکپارچه انجام نشد.");
     return NextResponse.json({ champion: data }, { status: 201, headers: noStore });
   } catch {
     return managerError(503, "سرویس ثبت افتخار در دسترس نیست.");
