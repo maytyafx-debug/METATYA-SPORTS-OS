@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatSportsDateTime, fromSportsDateTimeLocal } from "@/lib/sports/date-time";
 
 type Facility = { id: string; name: string; facility_type: string; address: string | null; capacity: number | null; description: string | null; public_booking_enabled: boolean };
 type Occupied = { starts_at: string; ends_at: string };
@@ -22,8 +23,9 @@ export default function PublicFacilitiesPage() {
 
   useEffect(() => {
     if (!facilityId || !form.starts_at || !form.ends_at) { setOccupied([]); return; }
-    const from = new Date(form.starts_at).toISOString();
-    const to = new Date(form.ends_at).toISOString();
+    const from = fromSportsDateTimeLocal(form.starts_at);
+    const to = fromSportsDateTimeLocal(form.ends_at);
+    if (!from || !to) { setOccupied([]); return; }
     const query = "?facility_id=" + encodeURIComponent(facilityId) + "&from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to);
     fetch("/api/public/sports-facilities" + query, { cache: "no-store" })
       .then(async r => { if (!r.ok) throw new Error("تقویم ظرفیت در دسترس نیست."); return r.json(); })
@@ -34,9 +36,12 @@ export default function PublicFacilitiesPage() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
+      const startsAtIso = fromSportsDateTimeLocal(form.starts_at);
+      const endsAtIso = fromSportsDateTimeLocal(form.ends_at);
+      if (!startsAtIso || !endsAtIso) throw new Error("بازه زمانی درخواست معتبر نیست.");
       const response = await fetch("/api/public/sports-facilities", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, facility_id: facilityId, starts_at: new Date(form.starts_at).toISOString(), ends_at: new Date(form.ends_at).toISOString(), attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
+        body: JSON.stringify({ ...form, facility_id: facilityId, starts_at: startsAtIso, ends_at: endsAtIso, attendee_count: form.attendee_count ? Number(form.attendee_count) : null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت درخواست ناموفق بود.");
@@ -54,7 +59,7 @@ export default function PublicFacilitiesPage() {
     </section>
     <section className="public-registration">
       <div className="public-registration-copy"><span className="public-eyebrow">NON-BINDING REQUEST</span><h2>ارسال درخواست استفاده از مکان</h2><p>بازه‌های رزرو قطعی، تعمیرات و تعطیلی به‌صورت خلاصه نمایش داده می‌شوند؛ علت داخلی و اطلاعات درخواست‌دهندگان دیگر در تقویم عمومی دیده نمی‌شود.</p>
-        {occupied.length > 0 && <div className="public-feed-card"><strong>بازه‌های غیرقابل رزرو</strong>{occupied.map((slot,i)=><p key={i}>{new Date(slot.starts_at).toLocaleString("fa-IR")} تا {new Date(slot.ends_at).toLocaleString("fa-IR")}</p>)}</div>}
+        {occupied.length > 0 && <div className="public-feed-card"><strong>بازه‌های غیرقابل رزرو</strong>{occupied.map((slot,i)=><p key={i}>{formatSportsDateTime(slot.starts_at)} تا {formatSportsDateTime(slot.ends_at)}</p>)}</div>}
       </div>
       <form className="public-registration-form" onSubmit={submit}>
         <label>مکان ورزشی<select required value={facilityId} onChange={e=>setFacilityId(e.target.value)}><option value="">انتخاب مکان</option>{facilities.filter(f=>f.public_booking_enabled).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = {
@@ -27,13 +27,13 @@ export default function MemberAccessPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [links, setLinks] = useState<AccountLink[]>([]);
   const [memberId, setMemberId] = useState("");
+  const [invitationMemberId, setInvitationMemberId] = useState("");
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [initialPassword, setInitialPassword] = useState("");
-  const [emailOwnershipConfirmed, setEmailOwnershipConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const dataRequestRef = useRef(0);
 
   const apiFetch = useCallback(async (method = "GET", body?: unknown): Promise<Payload> => {
     if (!tenantId) throw new Error("ابتدا سازمان فعال را انتخاب کنید.");
@@ -48,11 +48,15 @@ export default function MemberAccessPage() {
   }, [tenantId]);
 
   const load = useCallback(async () => {
+    if (!tenantId) return;
+    const selectedTenantId = tenantId;
+    const requestId = ++dataRequestRef.current;
     const payload = await apiFetch();
+    if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
     setMembers(payload.members ?? []);
     setCandidates(payload.candidates ?? []);
     setLinks(payload.links ?? []);
-  }, [apiFetch]);
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -87,12 +91,19 @@ export default function MemberAccessPage() {
   }, []);
 
   useEffect(() => {
-    if (!tenantId) return;
+    setMembers([]); setCandidates([]); setLinks([]); setMemberId(""); setInvitationMemberId(""); setUserId("");
+    if (!tenantId) {
+      dataRequestRef.current += 1;
+      return;
+    }
     let active = true;
     void load().catch((error) => {
       if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      dataRequestRef.current += 1;
+    };
   }, [tenantId, load]);
 
   async function provisionAccount(event: React.FormEvent<HTMLFormElement>) {
@@ -104,21 +115,22 @@ export default function MemberAccessPage() {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
-          member_id: memberId,
+          member_id: invitationMemberId,
           email: newEmail,
-          password: initialPassword,
-          email_ownership_confirmed: emailOwnershipConfirmed,
         }),
         cache: "no-store",
       });
-      const payload = await response.json() as { error?: string; user_id?: string; message?: string };
+      const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string };
       if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
       setNewEmail("");
-      setInitialPassword("");
-      setMemberId("");
-      setEmailOwnershipConfirmed(false);
-      await load();
-      setMessage(payload.message || "حساب ساخته و به پرونده ورزشکار متصل شد.");
+      setInvitationMemberId("");
+      const resultMessage = payload.error || payload.message || "دعوت‌نامه ارسال شد؛ پس از تأیید ایمیل و پذیرش دعوت، دسترسی ورزشکار فعال می‌شود.";
+      setMessage(resultMessage);
+      try {
+        await load();
+      } catch {
+        setMessage(resultMessage + " فهرست اتصال‌ها تازه نشد؛ برای مشاهده وضعیت، صفحه را دوباره بارگذاری کنید و دعوت دیگری ارسال نکنید.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ساخت حساب ورزشکار ناموفق بود.");
     } finally {
@@ -134,8 +146,12 @@ export default function MemberAccessPage() {
       await apiFetch("POST", { member_id: memberId, user_id: userId });
       setMemberId("");
       setUserId("");
-      await load();
       setMessage("اتصال پرونده به حساب با موفقیت ثبت شد.");
+      try {
+        await load();
+      } catch {
+        setMessage("اتصال پرونده به حساب ثبت شد، اما فهرست تازه نشد؛ صفحه را دوباره بارگذاری کنید.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "اتصال پرونده انجام نشد.");
     } finally {
@@ -145,7 +161,7 @@ export default function MemberAccessPage() {
 
   const linkedMembers = new Set(links.map((item) => item.member_id));
   const linkedUsers = new Set(links.map((item) => item.user_id));
-  const availableMembers = members.filter((item) => !linkedMembers.has(item.id));
+  const availableMembers = members.filter((item) => item.status === "active" && !linkedMembers.has(item.id));
   const availableCandidates = candidates.filter((item) => !linkedUsers.has(item.user_id));
 
   if (!ready) return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی…</div></main>;
@@ -154,12 +170,12 @@ export default function MemberAccessPage() {
     <main className="content-area" dir="rtl">
       <header className="topbar">
         <div><span className="topbar-kicker">ATHLETE ACCOUNT ACCESS</span><h1>اتصال حساب ورزشکاران</h1></div>
-        <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+        <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
       </header>
       {memberships.length > 1 && (
         <label className="tenant-picker">
           <span>سازمان فعال</span>
-          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMessage(""); }}>
+          <select value={tenantId} onChange={(event) => { setTenantId(event.target.value); setMemberId(""); setInvitationMemberId(""); setUserId(""); setNewEmail(""); setMessage(""); }}>
             <option value="">انتخاب سازمان</option>
             {memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}
           </select>
@@ -169,13 +185,11 @@ export default function MemberAccessPage() {
         <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">ACCOUNT PROVISIONING</span><h3>ساخت حساب ورود ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
-            <p className="module-note">حساب با نقش عضو ساخته می‌شود و به پرونده انتخابی همین سازمان متصل خواهد شد. ایمیل باید متعلق به ورزشکار یا سرپرست مجاز باشد؛ پس از ساخت، رمز اولیه را از مسیر امن در اختیار فرد قرار دهید و از ثبت یا ارسال آن در پیام‌رسان‌ها خودداری کنید.</p>
+            <p className="module-note">برای ایمیل ورزشکار یا سرپرست مجاز دعوت‌نامه ارسال می‌شود و پرونده در همین سازمان به آن متصل خواهد شد. دسترسی فقط پس از تأیید ایمیل و پذیرش دعوت فعال می‌شود؛ مدیر برای ورزشکار رمز تعیین نمی‌کند. اگر ایمیل از قبل حساب داشته باشد، از بخش اتصال حساب موجود استفاده کنید.</p>
             <form className="form-grid" onSubmit={provisionAccount}>
-              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
+              <label className="field"><span>پرونده ورزشکار</span><select required value={invitationMemberId} onChange={(event) => setInvitationMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
               <label className="field"><span>ایمیل ورود</span><input type="email" required autoComplete="off" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
-              <label className="field"><span>رمز اولیه (حداقل ۱۲ نویسه)</span><input type="password" required minLength={12} maxLength={72} autoComplete="new-password" value={initialPassword} onChange={(event) => setInitialPassword(event.target.value)} /></label>
-              <label className="field field-wide"><span><input type="checkbox" required checked={emailOwnershipConfirmed} onChange={(event) => setEmailOwnershipConfirmed(event.target.checked)} /> مالکیت ایمیل و مجوز ایجاد حساب برای این ورزشکار را بررسی کرده‌ام.</span></label>
-              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail || initialPassword.length < 12 || !emailOwnershipConfirmed}>{busy ? "در حال ساخت حساب…" : "ساخت حساب و اتصال پرونده"}</button></div>
+              <div className="form-actions"><button className="button button-primary" disabled={busy || !invitationMemberId || !newEmail}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
             </form>
           </section>
           <section className="content-panel">

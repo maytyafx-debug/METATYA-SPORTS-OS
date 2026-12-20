@@ -41,13 +41,13 @@
 
 1. فایل `.env.example` را به `.env.local` کپی کنید.
 2. `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` را تنظیم کنید. اپلیکیشن فعلی از کلید عمومی Publishable استفاده می‌کند؛ متغیر قدیمی `NEXT_PUBLIC_SUPABASE_ANON_KEY` دیگر توسط کد runtime خوانده نمی‌شود.
-3. برای APIهای درگاه عمومی، `SPORTS_PUBLIC_TENANT_SLUG` را فقط پس از تعیین و تأیید سازمان عمومی تنظیم کنید.
-4. فقط اگر قابلیت ساخت حساب Auth ورزشکار فعال می‌شود، `SUPABASE_SERVICE_ROLE_KEY` را به‌صورت Secret و فقط در محیط server/Functions قرار دهید؛ این مقدار هرگز نباید به مرورگر برسد.
+3. برای API عمومی تالار افتخارات، `SPORTS_PUBLIC_TENANT_ID` را با شناسه UUID سازمان فعال تنظیم کنید. خواندن عمومی و عملیات مدیر با RLS و کلید عمومی/نشست احراز‌شده انجام می‌شود؛ این ماژول به service-role key نیاز ندارد.
+4. `SUPABASE_SERVICE_ROLE_KEY` فقط برای قابلیت‌های جداگانه‌ای مانند ساخت حساب Auth ورزشکار در صورت استفاده لازم است؛ آن را فقط به‌صورت Secret در محیط server/Functions قرار دهید و هرگز به مرورگر نرسانید.
 5. وابستگی‌ها را نصب کنید: `npm install`
 6. کنترل‌ها را اجرا کنید: `npm run typecheck`، `npm run lint` و `npm run build`
 7. برای اجرای توسعه: `npm run dev`
 
-هرگز کلید `service_role` یا کلید secret را در متغیرهای `NEXT_PUBLIC_*` قرار ندهید و فایل `.env.local` را commit نکنید. پیکربندی متغیرهای Netlify در این مرحله انجام نشده است.
+هرگز کلید `service_role` یا کلید secret را در متغیرهای `NEXT_PUBLIC_*` قرار ندهید و فایل `.env.local` را commit نکنید. برای آزمون تالار افتخارات، `SPORTS_PUBLIC_TENANT_ID` باید در Deploy Preview تنظیم شود؛ مقدار Production فقط پس از تأیید جداگانه انتشار تنظیم خواهد شد.
 
 ## وضعیت دیتابیس و اجرای Migration
 
@@ -100,6 +100,7 @@ Node.js: نسخه 22
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | آدرس پروژه Supabase |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | کلید عمومی Publishable همان پروژه |
+| `SPORTS_PUBLIC_TENANT_ID` | UUID سازمان عمومی فعال؛ برای Deploy Preview و Production متناسب با محیط |
 
 هر دو متغیر باید برای **Production** و **Deploy Previews** موجود باشند و Scope آن‌ها دست‌کم شامل **Builds** و **Functions** باشد (All scopes نیز مناسب است). چون پیشوند `NEXT_PUBLIC_` دارند، مقدارشان در bundle مرورگر قرار می‌گیرد؛ گزینه **Contains secret values** را برایشان فعال نکنید. هرگز `service_role`، Secret API Key، رمز دیتابیس یا JWT secret را در متغیرهای عمومی وارد نکنید.
 

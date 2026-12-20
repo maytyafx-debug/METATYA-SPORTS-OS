@@ -91,7 +91,7 @@ export default function PublicationManagementPage() {
     <main className="admin-inquiries" dir="rtl">
       <header className="admin-inquiries-header">
         <div><span className="public-eyebrow">PUBLICATION CONTROL</span><h1>مدیریت انتشار عمومی</h1><p>رویدادها و نتایج فقط با تأیید مدیر سازمان در درگاه عمومی نمایش داده می‌شوند.</p></div>
-        <Link href="/" className="button button-quiet">بازگشت به داشبورد</Link>
+        <Link href="/admin" className="button button-quiet">بازگشت به داشبورد</Link>
       </header>
       {memberships.length > 1 && <label className="field inquiry-tenant"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{item.sports_tenants?.name ?? item.tenant_id}</option>)}</select></label>}
       {message && <p className="admin-inquiry-feedback" role="status">{message}</p>}

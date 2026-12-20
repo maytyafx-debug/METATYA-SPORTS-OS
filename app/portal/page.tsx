@@ -1,165 +1,212 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
 
 export const metadata = {
-  title: "درگاه عمومی ورزش استان ایلام | METATYA SPORT OS",
-  description: "درگاه رسمی اخبار، تقویم مسابقات، نتایج تأییدشده و خدمات ورزشکاران استان ایلام",
+  title: "هیئت تیراندازی استان ایلام | پورتال رسمی",
+  description: "پایگاه رسمی اطلاع‌رسانی، مسابقات، نتایج و خدمات ورزشکاران هیئت تیراندازی استان ایلام",
 };
 
-const services = [
-  { number: "01", title: "اخبار و اطلاعیه‌ها", detail: "دریافت تازه‌ترین خبرها و اطلاعیه‌های رسمی هیئت.", href: "#news" },
-  { number: "02", title: "تقویم مسابقات", detail: "برنامه رویدادها و زمان‌بندی مسابقات منتشرشده.", href: "#calendar" },
-  { number: "03", title: "نتایج تأییدشده", detail: "مشاهده نتایج رسمی پس از تأیید و انتشار.", href: "#results" },
-  { number: "04", title: "قهرمانان و افتخارات", detail: "معرفی افتخارات ثبت‌شده و مجاز برای انتشار عمومی.", href: "#honors" },
-  { number: "05", title: "ثبت‌نام و تمدید", detail: "ارسال درخواست عضویت و پیگیری فرآیند بررسی.", href: "#registration" },
-  { number: "06", title: "پیگیری درخواست", detail: "مشاهده وضعیت درخواست از پنل شخصی ورزشکار.", href: "#tracking" },
-  { number: "07", title: "باشگاه‌ها و مراکز", detail: "یافتن مراکز و باشگاه‌های منتشرشده توسط هیئت.", href: "#directory" },
-  { number: "08", title: "اماکن و درخواست رزرو", detail: "مشاهده اماکن منتشرشده و ارسال درخواست غیرقطعی.", href: "/portal/facilities" },
+const shortcuts: Array<[string, string, string]> = [
+  ["◎", "ثبت‌نام و عضویت", "#registration"],
+  ["⌂", "معرفی هیئت", "#about"],
+  ["▤", "اخبار و اطلاعیه‌ها", "#news"],
+  ["♙", "پنل ورزشکاران", "/portal/athlete"],
+  ["▦", "مسابقات", "/portal/competitions"],
+  ["⌖", "اماکن ورزشی", "/portal/facilities"],
+  ["♜", "تالار افتخارات", "/hall-of-fame"],
 ];
+
+function Icon({ children }: { children: ReactNode }) {
+  return <span className="shoot-icon" aria-hidden="true">{children}</span>;
+}
 
 export default function PublicSportsPortalPage() {
   return (
-    <main className="public-portal" dir="rtl">
-      <header className="public-header">
-        <Link href="/portal" className="public-brand" aria-label="درگاه عمومی ورزش استان ایلام">
-          <span className="public-brand-mark">M</span>
-          <span><strong>METATYA</strong><small>SPORTS PUBLIC PORTAL</small></span>
-        </Link>
-        <nav className="public-nav" aria-label="ناوبری درگاه عمومی">
-          <a href="#news">اخبار</a>
-          <a href="#calendar">تقویم مسابقات</a>
+    <main className="public-portal shooting-portal" dir="rtl">
+      <a className="public-skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+
+      <div className="shooting-topline">
+        <div className="shooting-topline-date"><Icon>▦</Icon><i /><b>ورزش، نشاط، افتخار</b></div>
+        <div className="shooting-identity">
+          <div>
+            <strong>هیئت تیراندازی استان ایلام</strong>
+            <small>ILAM SHOOTING FEDERATION</small>
+          </div>
+          <span className="shooting-logo" aria-hidden="true">♙<b>◉</b></span>
+        </div>
+      </div>
+
+      <header className="shooting-header">
+        <a className="shooting-search" href="#news" aria-label="رفتن به اخبار و اطلاعیه‌ها">
+          <span>⌕</span><span>جستجو در اخبار و اطلاعیه‌ها</span>
+        </a>
+        <nav className="shooting-nav" aria-label="ناوبری اصلی هیئت تیراندازی">
+          <a href="#home">صفحه اصلی</a>
+          <a href="#news">اخبار و اطلاعیه‌ها</a>
+          <a href="#calendar">مسابقات</a>
           <a href="#results">نتایج</a>
-          <Link href="/portal/facilities">اماکن ورزشی</Link>
-          <a href="#registration">عضویت</a>
-          <Link href="/portal/athlete" className="public-admin-link">پنل اختصاصی ورزشکار</Link>
-          <Link href="/login" className="public-admin-link">مدیریت</Link>
+          <Link href="/hall-of-fame">تالار افتخارات</Link>
+          <Link href="/portal/athlete">ورزشکاران</Link>
+          <Link href="/login">ورود مدیران</Link>
         </nav>
       </header>
 
-      <section className="public-hero">
-        <div className="public-hero-copy">
-          <span className="public-eyebrow">ILAM PROVINCIAL SPORTS BOARD</span>
-          <h1>همراه ورزش استان ایلام؛ از خبر و مسابقه تا خدمات ورزشکاران</h1>
-          <p>درگاه رسمی دسترسی ورزشکاران، خانواده‌ها، مربیان و علاقه‌مندان به اخبار، برنامه مسابقات، نتایج تأییدشده و خدمات ورزشی استان.</p>
-          <div className="public-hero-actions">
-            <a className="public-primary-action" href="#registration">شروع ثبت درخواست</a>
-            <a className="public-secondary-action" href="#calendar">مشاهده تقویم مسابقات</a>
+      <section className="shooting-hero" id="home" aria-labelledby="shooting-title">
+        <div className="shooting-hero-photo" role="img" aria-label="نمای مفهومی هدف تیراندازی">
+          <div className="shooting-photo-glow" />
+          <div className="shooting-target-mark"><span /><span /><span /></div>
+        </div>
+        <div className="shooting-hero-copy">
+          <span className="shooting-kicker">ILAM PROVINCIAL SHOOTING FEDERATION</span>
+          <h1 id="shooting-title">تیراندازی؛ <em>دقت، تمرکز، قهرمانی</em></h1>
+          <p>درگاه رسمی اطلاع‌رسانی، مدیریت مسابقات، انتشار نتایج تأییدشده و ارائه خدمات ورزشکاران هیئت تیراندازی استان ایلام.</p>
+          <a className="shooting-more" href="#about">آشنایی با هیئت <b>←</b></a>
+        </div>
+        <a className="shooting-home-pill" href="#home"><Icon>⌂</Icon> صفحه اصلی</a>
+        <div className="shooting-slider-dots" aria-hidden="true"><i /><i /><i /></div>
+      </section>
+
+      <nav className="shooting-shortcuts" aria-label="دسترسی سریع">
+        {shortcuts.map(([icon, title, href]) => (
+          <a className="shooting-shortcut" href={href} key={title}>
+            <Icon>{icon}</Icon><strong>{title}</strong>
+          </a>
+        ))}
+      </nav>
+
+      <div id="main-content" tabIndex={-1}>
+        <section className="shooting-content-grid" aria-label="رویدادها و خدمات">
+          <aside className="shooting-events">
+            <h2><Icon>▦</Icon> رویدادهای منتشرشده</h2>
+            <PublicSportsFeed section="calendar" />
+            <a href="#calendar" className="shooting-all-link">مشاهده تقویم کامل ←</a>
+          </aside>
+
+          <div className="shooting-featured">
+            <article className="shooting-feature-card">
+              <span className="shooting-label">نتایج رسمی</span>
+              <div className="shooting-feature-inner">
+                <div className="shooting-trophy-art" aria-hidden="true">🏆<small>نتایج</small></div>
+                <div>
+                  <h3>نتایج مسابقات تیراندازی</h3>
+                  <p>نتایج پس از تکمیل رویداد و انتشار رسمی هیئت در دسترس قرار می‌گیرند.</p>
+                  <a href="#results">مشاهده نتایج ←</a>
+                </div>
+              </div>
+            </article>
+            <article className="shooting-feature-card">
+              <span className="shooting-label">اطلاع‌رسانی رسمی</span>
+              <div className="shooting-feature-inner">
+                <div className="shooting-target-art" aria-hidden="true">◎</div>
+                <div>
+                  <h3>اخبار هیئت تیراندازی</h3>
+                  <p>خبرها و اطلاعیه‌های تأییدشده در این بخش نمایش داده می‌شوند.</p>
+                  <a href="#news">مشاهده اخبار ←</a>
+                </div>
+              </div>
+            </article>
           </div>
-          <div className="public-hero-proof"><span>اطلاعات منتشرشده با تأیید هیئت</span><span>دسترسی امن و یکپارچه</span></div>
-        </div>
-        <div className="public-hero-panel" aria-label="درگاه عمومی ورزش استان ایلام">
-          <span className="public-panel-kicker">ILAM PROVINCIAL SPORTS</span>
-          <div className="public-orbit"><span>SPORTS</span><strong>ILAM</strong><small>PUBLIC PORTAL</small></div>
-          <div className="public-panel-foot"><span>اخبار رسمی</span><span>خدمات ورزشکاران</span></div>
-        </div>
-      </section>
 
-      <section className="public-trust-row" aria-label="اصول درگاه عمومی">
-        <div><strong>اطلاعات معتبر</strong><span>نمایش محتوای تأییدشده و منتشرشده</span></div>
-        <div><strong>حریم خصوصی</strong><span>عدم انتشار اطلاعات پرونده‌های شخصی</span></div>
-        <div><strong>فرآیند شفاف</strong><span>امکان پیگیری درخواست از پنل شخصی</span></div>
-      </section>
+          <aside className="shooting-services">
+            <h2><Icon>★</Icon> خدمات عمومی</h2>
+            <Link href="/portal/competitions">▦　 ثبت‌نام مسابقات</Link>
+            <Link href="/portal/facilities">⌖　 اماکن و رزرو</Link>
+            <Link href="/portal/login">♙　 پنل ورزشکاران</Link>
+            <Link href="#registration">♧　 درخواست عضویت</Link>
+            <div className="shooting-motto">با قانون معامله کن، نه با هیجان</div>
+          </aside>
+        </section>
 
-      <section className="public-section" id="services">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">PUBLIC SERVICES</span>
-          <h2>همه خدمات در یک درگاه</h2>
-          <p>ساختار مشترک است و اطلاعات و فرآیندهای هر رشته ورزشی متناسب با مقررات همان رشته ارائه می‌شود.</p>
-        </div>
-        <div className="public-service-grid">
-          {services.map((service) => (
-            <a className="public-service-card public-service-link" href={service.href} key={service.number}>
-              <span>{service.number}</span><h3>{service.title}</h3><p>{service.detail}</p><small>مشاهده بخش ←</small>
-            </a>
-          ))}
-        </div>
-      </section>
+        <section className="shooting-stats" aria-label="آمار رسمی">
+          <div><Icon>♧</Icon><strong>—</strong><span>ورزشکار عضو</span></div>
+          <div><Icon>🏆</Icon><strong>—</strong><span>مسابقه برگزارشده</span></div>
+          <div><Icon>▥</Icon><strong>—</strong><span>باشگاه فعال</span></div>
+          <div className="shooting-stats-name">
+            <strong>هیئت تیراندازی استان ایلام</strong>
+            <span>همراه ورزشکاران برای آینده‌ای روشن‌تر</span>
+          </div>
+        </section>
 
-      <section className="public-updates public-updates-wide" id="news">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">NEWS & ANNOUNCEMENTS</span>
-          <h2>اخبار و اطلاعیه‌های رسمی</h2>
-          <p>خبرها و اطلاعیه‌هایی که توسط مدیران مجاز تأیید و منتشر شده‌اند.</p>
-        </div>
-        <PublicSportsFeed section="news" />
-      </section>
+        <section className="shooting-lower-section" id="about">
+          <span className="shooting-kicker">ABOUT THE FEDERATION</span>
+          <h2>معرفی هیئت تیراندازی استان ایلام</h2>
+          <p>این درگاه مرجع اطلاع‌رسانی و خدمات عمومی هیئت است. اطلاعات سازمانی و تماس پس از ثبت و تأیید مسئول مجاز منتشر می‌شوند.</p>
+        </section>
 
-      <section className="public-updates public-updates-wide" id="calendar">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">COMPETITION CALENDAR</span>
-          <h2>تقویم و برنامه مسابقات</h2>
-          <p>زمان و محل رویدادهای رسمی منتشرشده؛ برنامه‌های تأییدنشده در این تقویم نمایش داده نمی‌شوند.</p>
-        </div>
-        <PublicSportsFeed section="calendar" />
-      </section>
+        <section className="shooting-lower-section" id="news">
+          <span className="shooting-kicker">LATEST NEWS</span>
+          <h2>اخبار و اطلاعیه‌ها</h2>
+          <PublicSportsFeed section="news" />
+        </section>
 
-      <section className="public-updates public-updates-wide" id="results">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">OFFICIAL RESULTS</span>
-          <h2>نتایج تأییدشده مسابقات</h2>
-          <p>نتایج عمومی پس از تأیید و انتشار مسئول مربوط نمایش داده می‌شوند؛ اطلاعات خصوصی ورزشکاران در این بخش قرار نمی‌گیرد.</p>
-        </div>
-        <PublicSportsFeed section="results" />
-      </section>
+        <section className="shooting-lower-section" id="calendar">
+          <span className="shooting-kicker">COMPETITION CALENDAR</span>
+          <h2>مسابقات و تقویم</h2>
+          <PublicSportsFeed section="calendar" />
+          <p><Link href="/portal/competitions">مشاهده مسابقات و شرایط ثبت درخواست شرکت ←</Link></p>
+        </section>
 
-      <section className="public-updates public-updates-wide" id="honors">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">CHAMPIONS & HONORS</span>
-          <h2>قهرمانان و افتخارات</h2>
-          <p>این بخش برای معرفی افتخارات تأییدشده با رعایت رضایت و حریم خصوصی ورزشکاران در نظر گرفته شده است.</p>
-        </div>
-        <PublicSportsFeed section="honors" />
-      </section>
+        <section className="shooting-lower-section" id="results">
+          <span className="shooting-kicker">OFFICIAL RESULTS</span>
+          <h2>نتایج رسمی مسابقات</h2>
+          <PublicSportsFeed section="results" />
+        </section>
 
-      <section className="public-section" id="directory">
-        <div className="public-section-heading">
-          <span className="public-eyebrow">SPORTS DIRECTORY</span>
-          <h2>باشگاه‌ها و مراکز ورزشی</h2>
-          <p>اطلاعات تماس عمومی فقط برای مراکزی نمایش داده می‌شود که توسط هیئت منتشر شده باشند.</p>
-        </div>
-        <PublicSportsFeed section="directory" />
-      </section>
+        <section className="shooting-lower-section" id="honors">
+          <span className="shooting-kicker">CHAMPIONS & HONORS</span>
+          <h2>افتخارات هیئت</h2>
+          <PublicSportsFeed section="honors" />
+          <p><Link href="/hall-of-fame">ورود به تالار افتخارات ←</Link></p>
+        </section>
 
-      <section className="public-registration" id="registration">
-        <div className="public-registration-copy">
-          <span className="public-eyebrow">MEMBERSHIP SERVICES</span>
-          <h2>ثبت درخواست عضویت ورزشی</h2>
-          <p>فرم زیر برای ارسال درخواست اولیه است. عضویت فقط پس از بررسی و تأیید مرجع مجاز معتبر خواهد شد.</p>
-          <ul><li>ثبت درخواست اولیه عضویت</li><li>بررسی توسط مسئول مجاز سازمان</li><li>اطلاع‌رسانی نتیجه از مسیر تماس ثبت‌شده</li></ul>
-        </div>
-        <RegistrationForm />
-      </section>
+        <section className="shooting-lower-section" id="directory">
+          <span className="shooting-kicker">CLUBS & CENTERS</span>
+          <h2>باشگاه‌ها و مراکز تیراندازی</h2>
+          <PublicSportsFeed section="directory" />
+        </section>
 
-      <section className="public-tracking" id="tracking">
-        <div>
-          <span className="public-eyebrow">ATHLETE SELF-SERVICE</span>
-          <h2>پیگیری درخواست و تمدید عضویت</h2>
-          <p>برای مشاهده وضعیت پرونده، پیگیری درخواست‌های ثبت‌شده و ارسال درخواست تمدید، وارد پنل شخصی ورزشکار شوید.</p>
-        </div>
-        <div className="public-tracking-actions">
-          <Link href="/portal/account" className="public-primary-action">ورود به پنل ورزشکار</Link>
-          <span>اطلاعات پرونده فقط پس از ورود و احراز دسترسی نمایش داده می‌شود.</span>
-        </div>
-      </section>
+        <section className="shooting-lower-section" id="gallery">
+          <span className="shooting-kicker">GALLERY</span>
+          <h2>گالری تصاویر</h2>
+          <p>تصاویر فقط پس از بارگذاری و تأیید انتشار در این بخش قرار می‌گیرند.</p>
+        </section>
 
-      <section className="public-tracking public-payment" id="payment">
-        <div>
-          <span className="public-eyebrow">PAYMENTS & RECEIPTS</span>
-          <h2>پرداخت و پیگیری مالی</h2>
-          <p>بخش پرداخت پس از اتصال درگاه معتبر، ثبت تراکنش، تطبیق مالی و صدور رسید فعال خواهد شد. در حال حاضر پرداخت آنلاین از این صفحه انجام نمی‌شود.</p>
-        </div>
-        <div className="public-tracking-actions">
-          <span className="public-payment-status">درگاه پرداخت هنوز فعال نشده است</span>
-          <span>برای پیگیری درخواست‌های قبلی، از پنل شخصی استفاده کنید.</span>
-          <Link href="/portal/account" className="public-secondary-action">مشاهده پنل شخصی</Link>
-        </div>
-      </section>
+        <section className="public-registration shooting-registration" id="registration">
+          <div className="public-registration-copy">
+            <span className="shooting-kicker">MEMBERSHIP SERVICES</span>
+            <h2>ثبت‌نام و درخواست عضویت</h2>
+            <p>ارسال درخواست اولیه؛ عضویت نهایی پس از بررسی و تأیید مسئول مجاز انجام می‌شود.</p>
+          </div>
+          <RegistrationForm fixedSportType="تیراندازی" />
+        </section>
 
-      <footer className="public-footer">
-        <Link href="/portal" className="public-brand"><span className="public-brand-mark">M</span><span><strong>METATYA SPORT OS</strong><small>ILAM PROVINCIAL SPORTS BOARD</small></span></Link>
-        <span>درگاه عمومی خدمات و اطلاع‌رسانی ورزشی استان ایلام</span>
-        <Link href="/login">ورود به مدیریت داخلی</Link>
+        <section className="shooting-lower-section" id="renewal">
+          <span className="shooting-kicker">MEMBERSHIP RENEWAL</span>
+          <h2>تمدید عضویت و پیگیری پرونده</h2>
+          <p>برای مشاهده وضعیت پرونده، پیگیری درخواست‌ها و ارسال درخواست تمدید، وارد پنل شخصی ورزشکار شوید.</p>
+          <Link href="/portal/login">ورود به پنل ورزشکاران ←</Link>
+        </section>
+
+        <section className="shooting-lower-section" id="payment">
+          <span className="shooting-kicker">PAYMENTS & RECEIPTS</span>
+          <h2>شهریه و هزینه خدمات</h2>
+          <p>پرداخت آنلاین در این نسخه فعال نشده است؛ هیچ پرداختی از این صفحه دریافت نمی‌شود. وضعیت هزینه‌ها پس از اتصال و تأیید درگاه پرداخت معتبر اعلام خواهد شد.</p>
+        </section>
+
+        <section className="shooting-lower-section" id="contact">
+          <span className="shooting-kicker">CONTACT</span>
+          <h2>ارتباط با هیئت</h2>
+          <p>نشانی، شماره تماس و ساعات پاسخ‌گویی پس از ثبت و تأیید اطلاعات رسمی در همین بخش منتشر می‌شوند.</p>
+          <Link href="/portal/login">پیگیری از پنل ورزشکاران ←</Link>
+        </section>
+      </div>
+
+      <footer className="shooting-footer">
+        <strong>هیئت تیراندازی استان ایلام</strong>
+        <span>ILAM SHOOTING FEDERATION · POWERED BY METATYA SPORTS OS</span>
+        <Link href="/login?next=%2Fadmin">ورود مدیران</Link>
       </footer>
     </main>
   );

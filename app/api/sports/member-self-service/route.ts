@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
 
   const [{ data: member, error: memberError }, { data: requests, error: requestsError }, { data: resultRows, error: resultsError }] = await Promise.all([
     context.supabase.from("sports_members")
-      .select("id,full_name,sport_type,membership_number,category,status")
+      .select("id,full_name,sport_type,membership_number,category,status,membership_expires_at")
       .eq("id", account.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
     context.supabase.from("sports_membership_renewal_requests")
-      .select("id,status,note,created_at,reviewed_at")
+      .select("id,status,note,review_note,created_at,reviewed_at")
       .eq("tenant_id", context.tenantId).eq("member_id", account.member_id)
       .eq("requested_by", context.user.id).order("created_at", { ascending: false }).limit(10),
     context.supabase.from("sports_results")

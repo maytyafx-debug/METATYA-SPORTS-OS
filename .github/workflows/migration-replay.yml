@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, fix/hall-of-fame-rls-no-service-key-v1, fix/coach-workspace-scoped-operations-rebased-v1, feat/results-controlled-publication-v1]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: sports_replay
@@ -50,9 +50,39 @@ jobs:
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Verify shared team and individual/team results schema
+        run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
+      - name: Verify isolated coach workspace session and attendance operations
+        run: psql -v ON_ERROR_STOP=1 -f tests/coach-workspace-rls-integration.sql
+      - name: Create synthetic specialist ACL fixture for source-recovery gap
+        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-fixture.sql
+      - name: Apply isolated specialist privilege hardening proposal
+        run: psql -v ON_ERROR_STOP=1 -f supabase/proposals/security_privilege_hardening_v1.sql
+      - name: Verify specialist privilege boundaries
+        run: psql -v ON_ERROR_STOP=1 -f tests/security-privilege-hardening-assertions.sql
       - name: Verify privacy, tenant isolation and member history
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
+      - name: Verify private member identity documents and review audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
+      - name: Verify athlete honor submissions and record correction workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/athlete-record-workflow-security.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify volleyball RLS, scoring RPCs and immutable result audit
         run: psql -v ON_ERROR_STOP=1 -f tests/volleyball-db-integration.sql
+      - name: Verify controlled result publication lifecycle and audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-result-publication-assertions.sql
+      - name: Verify Hall of Fame schema access controls
+        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-schema-assertions.sql
+      - name: Verify Hall of Fame behavioral RLS and approval workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/hall-of-fame-rls-integration.sql
+      - name: Verify tenant-scoped module controls
+        run: psql -v ON_ERROR_STOP=1 -f tests/module-controls-assertions.sql
+      - name: Verify tenant hierarchy and cycle prevention
+        run: psql -v ON_ERROR_STOP=1 -f tests/tenant-hierarchy-assertions.sql
+      - name: Verify organization RPC security contracts
+        run: psql -v ON_ERROR_STOP=1 -f tests/organization-rpc-security-assertions.sql
+      - name: Verify organization RPC behavior and membership isolation
+        run: psql -v ON_ERROR_STOP=1 -f tests/organization-rpc-behavior-integration.sql
+      - name: Verify foreign-key covering indexes
+        run: psql -v ON_ERROR_STOP=1 -f tests/foreign-key-index-assertions.sql

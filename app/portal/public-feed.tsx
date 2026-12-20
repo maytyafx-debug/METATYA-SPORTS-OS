@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatSportsDate, formatSportsDateTime } from "@/lib/sports/date-time";
 
 type FeedItem = {
   item_type: "event" | "result"; item_id: string; title: string;
@@ -30,6 +31,38 @@ const levelLabels: Record<string, string> = {
   local: "شهرستانی", provincial: "استانی", national: "کشوری", international: "بین‌المللی",
 };
 
+type PublicFeedPayload = {
+  items?: FeedItem[];
+  announcements?: Announcement[];
+  directory?: DirectoryEntry[];
+  honors?: Honor[];
+};
+
+// All public sections share one feed response; deduplicate requests across component instances.
+let cachedPublicFeed: { expiresAt: number; payload: PublicFeedPayload } | null = null;
+let publicFeedRequest: Promise<PublicFeedPayload> | null = null;
+
+function loadPublicSportsFeed(): Promise<PublicFeedPayload> {
+  if (cachedPublicFeed && cachedPublicFeed.expiresAt > Date.now()) {
+    return Promise.resolve(cachedPublicFeed.payload);
+  }
+  if (!publicFeedRequest) {
+    publicFeedRequest = fetch("/api/public/sports-feed", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("feed unavailable");
+        return await response.json() as PublicFeedPayload;
+      })
+      .then((payload) => {
+        cachedPublicFeed = { expiresAt: Date.now() + 30_000, payload };
+        return payload;
+      })
+      .finally(() => {
+        publicFeedRequest = null;
+      });
+  }
+  return publicFeedRequest;
+}
+
 export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -40,12 +73,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   useEffect(() => {
     let active = true;
-    fetch("/api/public/sports-feed", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed unavailable");
-        return response.json();
-      })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+    loadPublicSportsFeed()
+      .then((payload) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
@@ -88,7 +117,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         <article className="public-feed-card" key={item.id}>
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
           <strong>{item.title}</strong><p>{item.summary}</p>
-          {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+          {item.starts_at && <small>زمان اجرا/نمایش: {formatSportsDateTime(item.starts_at)}</small>}
         </article>
       ))}
     </div>
@@ -99,7 +128,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {events.length === 0 ? <p className="public-feed-muted">در حال حاضر رویداد یا مسابقه منتشرشده‌ای در تقویم وجود ندارد.</p> : (
         <div className="public-table-wrap"><table className="public-data-table">
           <thead><tr><th>رویداد / مسابقه</th><th>رشته</th><th>تاریخ</th><th>محل برگزاری</th></tr></thead>
-          <tbody>{events.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.location || "اعلام نشده"}</td></tr>)}</tbody>
+          <tbody>{events.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{formatSportsDate(item.event_date)}</td><td>{item.location || "اعلام نشده"}</td></tr>)}</tbody>
         </table></div>
       )}
     </div>
@@ -110,7 +139,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {results.length === 0 ? <p className="public-feed-muted">هنوز نتیجه‌ای برای انتشار عمومی تأیید نشده است.</p> : (
         <div className="public-table-wrap"><table className="public-data-table">
           <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>امتیاز</th><th>رتبه</th></tr></thead>
-          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
+          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{formatSportsDate(item.event_date)}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
         </table></div>
       )}
       <small className="public-data-note">نتایج فقط پس از انتشار رسمی نمایش داده می‌شوند؛ اطلاعات هویتی ورزشکاران در این جدول ارائه نمی‌شود.</small>
@@ -136,6 +165,6 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   return <div className="public-feed-list">
     <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong>{item.title}</strong><p>{item.summary}</p></article>)}</section>
-    <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
+    <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {formatSportsDate(item.event_date)} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
   </div>;
 }

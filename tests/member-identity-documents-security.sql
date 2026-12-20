@@ -1,0 +1,118 @@
+\set ON_ERROR_STOP on
+
+DO $$
+DECLARE v_public boolean; v_size bigint; v_policies integer;
+BEGIN
+  SELECT public,file_size_limit INTO v_public,v_size
+  FROM storage.buckets WHERE id='sports-member-identity-documents';
+  IF v_public IS DISTINCT FROM false OR v_size <> 10485760 THEN
+    RAISE EXCEPTION 'member identity document bucket must be private and size-limited';
+  END IF;
+  SELECT count(*) INTO v_policies FROM pg_policies
+  WHERE schemaname='storage' AND tablename='objects'
+    AND policyname IN (
+      'sports_member_identity_documents_storage_select',
+      'sports_member_identity_documents_storage_insert',
+      'sports_member_identity_documents_storage_delete_orphan'
+    );
+  IF v_policies <> 3 THEN RAISE EXCEPTION 'member identity storage policies are incomplete'; END IF;
+  IF has_table_privilege('anon','public.sports_member_identity_documents','SELECT')
+     OR has_table_privilege('authenticated','public.sports_member_identity_documents','UPDATE')
+     OR has_table_privilege('authenticated','public.sports_member_identity_documents','DELETE') THEN
+    RAISE EXCEPTION 'identity document table grants are too broad';
+  END IF;
+  IF has_table_privilege('anon','public.sports_member_identity_document_decisions','SELECT')
+     OR has_table_privilege('authenticated','public.sports_member_identity_document_decisions','INSERT')
+     OR has_table_privilege('authenticated','public.sports_member_identity_document_decisions','UPDATE')
+     OR has_table_privilege('authenticated','public.sports_member_identity_document_decisions','DELETE') THEN
+    RAISE EXCEPTION 'identity document audit grants are too broad';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.review_sports_member_identity_document(uuid,uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.review_sports_member_identity_document(uuid,uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'document review RPC grants are incorrect';
+  END IF;
+END $$;
+
+INSERT INTO auth.users(id) VALUES ('40000000-0000-4000-8000-000000000001');
+INSERT INTO auth.users(id) VALUES ('40000000-0000-4000-8000-000000000002');
+INSERT INTO public.sports_tenant_memberships(tenant_id,user_id,role,status)
+VALUES
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','member','active'),
+ ('10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','member','active');
+INSERT INTO public.sports_members(id,tenant_id,full_name,sport_type,status)
+VALUES
+ ('40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001','Synthetic Identity Doc Athlete','volleyball','inactive'),
+ ('40000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000002','Synthetic Other Tenant Athlete','volleyball','inactive');
+INSERT INTO public.sports_member_accounts(tenant_id,member_id,user_id,linked_by)
+VALUES
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000011','40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010'),
+ ('10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000012','40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000020');
+
+INSERT INTO public.sports_member_identity_documents
+ (id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name)
+VALUES
+ ('40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000011','40000000-0000-4000-8000-000000000001','national_id','10000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000011/40000000-0000-4000-8000-000000000021.pdf','application/pdf',1234,'synthetic-id.pdf'),
+ ('40000000-0000-4000-8000-000000000022','10000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000012','40000000-0000-4000-8000-000000000002','birth_certificate','10000000-0000-4000-8000-000000000002/40000000-0000-4000-8000-000000000012/40000000-0000-4000-8000-000000000022.pdf','application/pdf',1234,'synthetic-birth.pdf');
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+DO $member_docs_owner$ DECLARE own_count integer; other_count integer;
+BEGIN
+  SELECT count(*) INTO own_count FROM public.sports_member_identity_documents
+  WHERE tenant_id='10000000-0000-4000-8000-000000000001';
+  SELECT count(*) INTO other_count FROM public.sports_member_identity_documents
+  WHERE id='40000000-0000-4000-8000-000000000022';
+  IF own_count <> 1 OR other_count <> 0 THEN
+    RAISE EXCEPTION 'athlete identity document RLS isolation failed';
+  END IF;
+  BEGIN
+    UPDATE public.sports_member_identity_documents
+    SET review_status='approved' WHERE id='40000000-0000-4000-8000-000000000021';
+    RAISE EXCEPTION 'athlete must not review identity documents';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.review_sports_member_identity_document(
+      '40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','approved','member forbidden review'
+    );
+    RAISE EXCEPTION 'athlete must not call manager document review';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+END $member_docs_owner$;
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+DO $member_docs_manager$ DECLARE result jsonb; decision_count integer; visible_count integer;
+BEGIN
+  result := public.review_sports_member_identity_document(
+    '40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','approved','synthetic document verified'
+  );
+  IF result->>'review_status' <> 'approved' THEN RAISE EXCEPTION 'manager document review result incorrect'; END IF;
+  SELECT count(*) INTO decision_count FROM public.sports_member_identity_document_decisions
+  WHERE document_id='40000000-0000-4000-8000-000000000021'
+    AND actor_id='10000000-0000-4000-8000-000000000010'
+    AND from_status='pending' AND to_status='approved';
+  IF decision_count <> 1 THEN RAISE EXCEPTION 'document review audit row missing'; END IF;
+  SELECT count(*) INTO visible_count FROM public.sports_member_identity_documents
+  WHERE id='40000000-0000-4000-8000-000000000021' AND review_status='approved'
+    AND reviewed_by='10000000-0000-4000-8000-000000000010' AND reviewed_at IS NOT NULL;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'manager document review not persisted'; END IF;
+  BEGIN
+    PERFORM public.review_sports_member_identity_document(
+      '40000000-0000-4000-8000-000000000022','10000000-0000-4000-8000-000000000001','approved',NULL
+    );
+    RAISE EXCEPTION 'cross-tenant document review should be denied';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+END $member_docs_manager$;
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+DO $member_docs_history_owner$ DECLARE n integer;
+BEGIN
+  SELECT count(*) INTO n FROM public.sports_member_identity_document_decisions
+  WHERE document_id='40000000-0000-4000-8000-000000000021' AND to_status='approved';
+  IF n<>1 THEN RAISE EXCEPTION 'athlete cannot read own document review history'; END IF;
+END $member_docs_history_owner$;
+RESET ROLE;
+
+\echo 'Private member identity document RLS, tenant isolation and audit assertions passed.'
