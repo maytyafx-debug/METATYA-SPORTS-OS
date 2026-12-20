@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -19,18 +18,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const status = (body as Record<string, unknown>).status;
   if (status !== "approved" && status !== "pending") return NextResponse.json({ error: "وضعیت درخواستی معتبر نیست." }, { status: 400, headers: noStore });
 
-  try {
-    const admin = createSupabaseAdminClient();
-    const update = status === "approved"
-      ? { status, approved_by: context.user.id, approved_at: new Date().toISOString() }
-      : { status, approved_by: null, approved_at: null };
-    const { data, error } = await admin.from("sports_hall_of_fame").update(update)
-      .eq("id", id).eq("tenant_id", context.tenantId)
-      .select("id,status,approved_at").maybeSingle();
-    if (error) return NextResponse.json({ error: "تغییر وضعیت انجام نشد؛ ساختار داده هنوز فعال نشده است." }, { status: 503, headers: noStore });
-    if (!data) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
-    return NextResponse.json({ champion: data }, { headers: noStore });
-  } catch {
-    return NextResponse.json({ error: "سرویس تأیید افتخار در دسترس نیست." }, { status: 503, headers: noStore });
+  const { data: current, error: readError } = await context.supabase.from("sports_honors")
+    .select("id,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed")
+    .eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
+  if (readError) return NextResponse.json({ error: "بررسی رضایت و پرونده ناموفق بود." }, { status: 503, headers: noStore });
+  if (!current) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+  if (status === "approved" && (current.consent_status === "revoked" || (Boolean(current.subject_name || current.recipient_display) && current.consent_status !== "approved") ||
+      (current.minor_subject && !current.guardian_consent_confirmed))) {
+    return NextResponse.json({ error: "بدون رضایت معتبر و تأیید سرپرست برای افراد زیر ۱۸ سال، انتشار مجاز نیست." }, { status: 409, headers: noStore });
   }
+  const update = status === "approved"
+    ? { is_public: true, published_at: new Date().toISOString(), published_by: context.user.id }
+    : { is_public: false, published_at: null, published_by: null };
+  const { data, error } = await context.supabase.from("sports_honors").update(update)
+    .eq("id", id).eq("tenant_id", context.tenantId)
+    .select("id,is_public,published_at").maybeSingle();
+  if (error) return NextResponse.json({ error: "تغییر وضعیت در مخزن یکپارچه انجام نشد." }, { status: 503, headers: noStore });
+  if (!data) return NextResponse.json({ error: "رکورد در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+  return NextResponse.json({ champion: data }, { headers: noStore });
 }
