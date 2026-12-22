@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Invoice = {
   id: string;
@@ -34,7 +34,7 @@ export default function DuesReceiptUpload({ tenantId }: { tenantId: string }) {
   const [message, setMessage] = useState("");
   const [loaded, setLoaded] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     const response = await fetch("/api/sports/member-dues-receipts", {
       headers: { "x-tenant-id": tenantId }, cache: "no-store",
     });
@@ -49,7 +49,7 @@ export default function DuesReceiptUpload({ tenantId }: { tenantId: string }) {
     setInvoiceId((current) => rows.some((item) => item.id === current && item.status === "issued" && !item.receipt_storage_path)
       ? current
       : rows.find((item) => item.status === "issued" && !item.receipt_storage_path)?.id ?? "");
-  }
+  }, [tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +57,7 @@ export default function DuesReceiptUpload({ tenantId }: { tenantId: string }) {
       if (active) setMessage(error instanceof Error ? error.message : "دریافت صورتحساب‌ها ناموفق بود.");
     }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [tenantId]);
+  }, [load]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
