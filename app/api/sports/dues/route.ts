@@ -61,8 +61,9 @@ export async function GET(request: NextRequest) {
       .select("id,member_id,tariff_id,period_label,amount,currency,due_date,status,issued_at,paid_at,receipt_reference,receipt_note,resolution_note")
       .eq("tenant_id", context.tenantId).order("issued_at", { ascending: false }).limit(500),
     context.supabase.from("sports_members")
-      .select("id,full_name,membership_number,status")
-      .eq("tenant_id", context.tenantId).eq("status", "active")
+      .select("id,full_name,membership_number,status,identity_review_status")
+      .eq("tenant_id", context.tenantId)
+      .or("status.eq.active,and(status.eq.inactive,identity_review_status.eq.verified)")
       .order("full_name", { ascending: true }).limit(1000),
   ]);
   if (tariffResult.error || invoiceResult.error || memberResult.error) {
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
       p_period_label: input.period_label.trim(),
       p_due_date: dueDate,
     });
-    if (error) return NextResponse.json({ error: "صدور صورتحساب ناموفق بود؛ تعرفه باید فعال و عضو در همین سازمان فعال باشد." }, { status: databaseStatus(error.code), headers: noStore });
+    if (error) return NextResponse.json({ error: "صدور صورتحساب ناموفق بود؛ تعرفه باید فعال و پرونده عضو فعال یا دارای هویت و مدارک تأییدشده باشد." }, { status: databaseStatus(error.code), headers: noStore });
     const invoice = Array.isArray(data) ? data[0] : data;
     if (!invoice) return NextResponse.json({ error: "صورتحساب ایجاد نشد." }, { status: 400, headers: noStore });
     return NextResponse.json({ invoice }, { status: 201, headers: noStore });
