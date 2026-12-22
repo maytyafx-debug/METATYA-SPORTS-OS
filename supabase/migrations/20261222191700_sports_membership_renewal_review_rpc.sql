@@ -31,6 +31,25 @@ REVOKE UPDATE ON TABLE public.sports_membership_renewal_requests
 REVOKE UPDATE (membership_expires_at) ON TABLE public.sports_members
   FROM PUBLIC, anon, authenticated;
 
+-- Linked members may create pending requests only; review metadata is server-owned.
+DROP POLICY IF EXISTS sports_renewals_insert_linked_member
+  ON public.sports_membership_renewal_requests;
+CREATE POLICY sports_renewals_insert_linked_member
+ON public.sports_membership_renewal_requests FOR INSERT TO authenticated
+WITH CHECK (
+  requested_by = (SELECT auth.uid())
+  AND status = 'pending'
+  AND reviewed_at IS NULL
+  AND reviewed_by IS NULL
+  AND review_note IS NULL
+  AND EXISTS (
+    SELECT 1 FROM public.sports_member_accounts a
+    WHERE a.tenant_id = sports_membership_renewal_requests.tenant_id
+      AND a.member_id = sports_membership_renewal_requests.member_id
+      AND a.user_id = (SELECT auth.uid())
+  )
+);
+
 CREATE OR REPLACE FUNCTION public.review_sports_membership_renewal(
   p_tenant_id uuid,
   p_request_id uuid,
@@ -52,7 +71,7 @@ BEGIN
   END IF;
 
   IF p_tenant_id IS NULL OR p_request_id IS NULL
-     OR p_decision NOT IN ('approved', 'rejected') THEN
+     OR p_decision IS NULL OR p_decision NOT IN ('approved', 'rejected') THEN
     RAISE EXCEPTION 'invalid renewal decision or tenant' USING ERRCODE = '22023';
   END IF;
 
