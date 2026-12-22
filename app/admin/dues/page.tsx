@@ -45,7 +45,7 @@ type Invoice = {
   receipt_note: string | null;
   resolution_note: string | null;
 };
-type Member = { id: string; full_name: string; membership_number: string | null; status: string };
+type Member = { id: string; full_name: string; membership_number: string | null; status: string; identity_review_status?: string | null };
 type Payload = {
   error?: string;
   tariffs?: Tariff[];
@@ -334,14 +334,14 @@ export default function DuesManagementPage() {
           <div className="section-heading"><div><span className="eyebrow">MANUAL INVOICE ISSUE</span><h2>صدور صورتحساب</h2></div><span className="status-chip">نیازمند اقدام صریح مدیر</span></div>
           <p className="module-note">دورهٔ صورتحساب از مدیر گرفته می‌شود و هیچ بازه‌ای حدس زده نمی‌شود. صدور فقط برای عضو فعال همین سازمان و تعرفهٔ فعال انجام می‌شود.</p>
           <form className="form-grid" onSubmit={issueInvoice}>
-            <label className="field"><span>عضو فعال</span><select required value={invoiceMember} onChange={(event) => setInvoiceMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.membership_number ? ` — ${item.membership_number}` : ""}</option>)}</select></label>
+            <label className="field"><span>عضو واجد شرایط صدور صورتحساب</span><select required value={invoiceMember} onChange={(event) => setInvoiceMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.membership_number ? ` — ${item.membership_number}` : ""}{item.status !== "active" ? " · پرونده غیرفعال، هویت تأییدشده" : ""}</option>)}</select></label>
             <label className="field"><span>تعرفهٔ فعال</span><select required value={invoiceTariff} onChange={(event) => setInvoiceTariff(event.target.value)}><option value="">انتخاب تعرفه</option>{activeTariffs.map((item) => <option key={item.id} value={item.id}>{item.name} — {amountLabel(item.amount, item.currency)}</option>)}</select></label>
             <label className="field"><span>دورهٔ صورتحساب (ورودی مدیر)</span><input required minLength={1} maxLength={80} value={periodLabel} onChange={(event) => setPeriodLabel(event.target.value)} placeholder="برچسب دقیق دوره را وارد کنید" /></label>
             <label className="field"><span>تاریخ سررسید (اختیاری)</span><input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
             <div className="form-actions"><button className="button button-primary" disabled={busy || !activeTariffs.length || !members.length}>صدور صورتحساب برای عضو انتخاب‌شده</button></div>
           </form>
           {activeTariffs.length === 0 && <p className="empty-cell">برای صدور، ابتدا یک تعرفهٔ پیکربندی‌شده را صریحاً فعال کنید.</p>}
-          {members.length === 0 && <p className="empty-cell">در این سازمان عضو فعالی برای انتخاب وجود ندارد.</p>}
+          {members.length === 0 && <p className="empty-cell">عضو فعالی یا پرونده غیرفعالِ دارای هویت تأییدشده برای صدور صورتحساب وجود ندارد.</p>}
         </section>
 
         <section className="inquiry-list">
