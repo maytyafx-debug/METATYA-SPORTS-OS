@@ -1,7 +1,219 @@
-/* Hero banner: empty shooting hall (conceptual image, no athletes). Loaded by app/portal/page.tsx and overrides .shooting-hero-photo from globals.css. */
+/* Public portal visual refresh — presentation only. No data or workflow changes. */
 .shooting-hero-photo{
-  background-image:url('/images/shooting-hall-empty.jpg');
+  background-image:
+    radial-gradient(circle at 52% 48%,rgba(119,180,145,.28) 0 8%,transparent 9%),
+    radial-gradient(ellipse at 52% 48%,#294c3a 0%,#172c22 43%,#0b1711 78%);
   background-size:cover;
   background-position:center;
   background-repeat:no-repeat;
+}
+.shooting-portal{
+  --sg:#8ed8ad;
+  --sg2:#4d9d73;
+  --gold:#d8c18a;
+  background:#0a100d;
+  color:#eef4ef;
+  overflow-x:clip;
+}
+.shooting-topline{
+  min-height:56px;
+  padding:8px clamp(16px,4vw,64px);
+  grid-template-columns:1fr auto;
+  gap:12px;
+  background:#0d1711;
+  border-bottom:1px solid rgba(177,211,188,.13);
+}
+.shooting-topline:before,.shooting-topline:after{display:none}
+.shooting-topline-date{color:#a9b9ae}
+.shooting-topline-date i{border-color:#5f9c78}
+.shooting-topline-date b{color:#a6d7b7}
+.shooting-identity{gap:12px}
+.shooting-identity strong{font-size:15px;letter-spacing:0}
+.shooting-identity small{color:#a6cbb2;font-size:9px}
+.shooting-logo{
+  width:46px;height:46px;border:1px solid #789d83;
+  background:#17281d;box-shadow:none;font-size:25px
+}
+.shooting-header{
+  position:relative;
+  min-height:58px;
+  padding:8px clamp(16px,4vw,64px);
+  gap:16px;
+  background:#0b130e;
+  border-bottom:1px solid rgba(177,211,188,.13);
+  backdrop-filter:none;
+}
+.shooting-search{
+  width:210px;min-width:160px;
+  padding:9px 13px;border-color:#34483a;
+  background:#101b14;color:#b7c6bb;
+}
+.shooting-search span:first-child{color:#9dceb0}
+.shooting-nav{
+  min-width:0;justify-content:flex-start;gap:clamp(12px,2vw,25px);
+  padding:10px 14px;border:0;border-radius:10px;
+  background:transparent;box-shadow:none;
+}
+.shooting-nav a{color:#d5dfd7;font-size:11px;font-weight:600}
+.shooting-nav a:hover{color:#a6d7b7}
+.shooting-hero{
+  min-height:340px;
+  grid-template-columns:minmax(0,1fr) minmax(280px,.82fr);
+  gap:clamp(24px,5vw,68px);
+  padding:42px clamp(22px,7vw,108px);
+  border-bottom:1px solid rgba(177,211,188,.14);
+  background:linear-gradient(115deg,#111e16 0%,#0d1711 54%,#101d15 100%);
+}
+.shooting-hero:before{display:none}
+.shooting-hero-photo{
+  min-height:260px;max-height:300px;
+  border-radius:18px;
+  box-shadow:0 16px 38px rgba(0,0,0,.22);
+}
+.shooting-photo-glow{filter:none;opacity:.55}
+.shooting-target-mark{
+  border-color:#c4d5c9;
+  box-shadow:0 0 0 12px #17251c,0 0 0 14px #8fa997;
+}
+.shooting-hero h1{
+  margin:12px 0;font-size:clamp(28px,3.4vw,46px);
+  line-height:1.55;letter-spacing:-.025em;
+}
+.shooting-hero h1 em{color:#a6d7b7}
+.shooting-kicker{color:#a6d7b7;letter-spacing:.08em}
+.shooting-hero-copy p{
+  color:#c0ccc3;font-size:14px;font-weight:400;line-height:2;
+}
+.shooting-more{
+  min-width:155px;margin-top:20px;padding:10px 16px;
+  border:1px solid #739c80;border-radius:9px;
+  box-shadow:none;background:#17271d;color:#edf5ef;
+}
+.shooting-more b{color:#a6d7b7}
+.shooting-home-pill{
+  right:clamp(22px,5vw,75px);
+  padding:10px 17px;border-radius:9px;
+  background:#a6d7b7;color:#102016;box-shadow:none;
+}
+.shooting-slider-dots{display:none}
+.shooting-shortcuts{
+  max-width:1320px;margin:22px auto 26px;
+  padding:0 clamp(16px,3vw,40px);
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+}
+.shooting-shortcut{
+  min-height:72px;padding:12px;
+  display:flex;justify-content:flex-start;align-items:center;gap:12px;
+  border:1px solid rgba(177,211,188,.15);border-radius:12px;
+  background:#101a14;color:#e7eee9;box-shadow:none;
+}
+.shooting-shortcut:first-child{
+  background:#17271d;border-color:#668d73;color:#edf5ef;
+}
+.shooting-shortcut .shoot-icon,.shooting-shortcut:first-child .shoot-icon{
+  color:#a6d7b7;font-size:20px;
+}
+.shooting-shortcut strong{font-size:12px;font-weight:600}
+.shooting-content-grid{
+  max-width:1320px;gap:14px;
+  padding:0 clamp(16px,3vw,40px) 26px;
+}
+.shooting-events,.shooting-services,.shooting-feature-card{
+  border:1px solid rgba(177,211,188,.15);
+  border-radius:13px;background:#101a14;box-shadow:none;
+}
+.shooting-events,.shooting-services{padding:16px}
+.shooting-events h2,.shooting-services h2{
+  color:#b5d9bf;border-bottom-color:rgba(177,211,188,.14);
+  font-size:14px;
+}
+.shooting-feature-card{padding:16px}
+.shooting-label{background:#1d3425;color:#c4e4ce}
+.shooting-trophy-art,.shooting-target-art{
+  border-radius:11px;background:#17251c;
+}
+.shooting-feature-inner h3{font-size:13px}
+.shooting-feature-inner p{color:#b7c4ba;font-size:11px}
+.shooting-feature-inner a{
+  padding:8px 12px;border-radius:8px;
+  background:#a6d7b7;color:#102016;
+}
+.shooting-services>a{border-bottom-color:rgba(177,211,188,.12);color:#dce6de}
+.shooting-services>a:hover{color:#a6d7b7}
+.shooting-motto{
+  border-color:#587b63;border-radius:10px;
+  background:#17271d;color:#c3e2cc;box-shadow:none;
+}
+.shooting-stats{
+  background:#101a14;border-top:1px solid rgba(177,211,188,.18);
+  border-bottom:1px solid rgba(177,211,188,.14);
+}
+.shooting-stats>div{border-left-color:rgba(177,211,188,.2)}
+.shooting-stats .shoot-icon{color:#a6d7b7}
+.shooting-stats-name span{color:#a6d7b7}
+.shooting-lower-section{
+  max-width:1180px;padding:42px 22px;
+  border-bottom-color:rgba(177,211,188,.12);
+  content-visibility:auto;contain-intrinsic-size:1px 420px;
+}
+.shooting-lower-section h2{font-size:22px;letter-spacing:-.02em}
+.shooting-lower-section>p{color:#b7c4ba;font-size:13px}
+.shooting-registration{content-visibility:visible;contain-intrinsic-size:auto}
+.shooting-registration .public-form{
+  border-color:rgba(177,211,188,.2);
+  background:#101a14;
+}
+.shooting-footer{
+  border-top:1px solid rgba(177,211,188,.16);
+  background:#0d1711;color:#aebdb2;
+}
+.shooting-footer strong{color:#edf4ee}
+.shooting-footer a{color:#a6d7b7}
+.shooting-portal a:focus-visible,
+.shooting-portal button:focus-visible{
+  outline:2px solid #b7e1c3;outline-offset:3px;
+}
+@media(max-width:1050px){
+  .shooting-header{gap:8px}
+  .shooting-nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
+  .shooting-content-grid{grid-template-columns:1fr 1.6fr}
+  .shooting-services{grid-column:1/-1}
+  .shooting-services>a{width:32%}
+}
+@media(max-width:700px){
+  .shooting-topline{grid-template-columns:1fr;padding:9px 15px}
+  .shooting-identity{justify-content:flex-start}
+  .shooting-header{padding:8px 12px}
+  .shooting-search{width:100%;min-width:0}
+  .shooting-nav{width:100%;gap:18px;padding:9px 2px}
+  .shooting-hero{grid-template-columns:1fr;padding:26px 17px 34px;gap:16px}
+  .shooting-hero-copy{grid-row:1}
+  .shooting-hero-photo{grid-row:2;min-height:175px;max-height:185px}
+  .shooting-target-mark{width:120px;height:120px;left:32%;top:15%}
+  .shooting-hero h1{font-size:clamp(25px,7vw,31px)}
+  .shooting-hero-copy p{font-size:12px}
+  .shooting-home-pill{right:17px;bottom:0}
+  .shooting-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px auto 20px;padding:0 12px}
+  .shooting-shortcut{min-height:66px;padding:10px;gap:9px}
+  .shooting-shortcut strong{font-size:11px}
+  .shooting-content-grid{grid-template-columns:1fr;padding:0 12px 18px}
+  .shooting-featured{grid-template-columns:1fr}
+  .shooting-services{grid-column:auto}
+  .shooting-services>a{width:100%;display:block}
+  .shooting-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 12px}
+  .shooting-stats>div{border-left:0}
+  .shooting-lower-section{padding:32px 15px}
+  .shooting-registration{padding:32px 15px}
+  .shooting-footer{align-items:flex-start;flex-direction:column}
+  .shooting-feature-inner{grid-template-columns:34% 1fr}
+}
+@media(max-width:380px){
+  .shooting-topline-date{display:none}
+  .shooting-identity strong{font-size:13px}
+  .shooting-hero h1{font-size:24px}
+  .shooting-shortcut{gap:7px;padding:9px}
+  .shooting-shortcut strong{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .shooting-portal *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
