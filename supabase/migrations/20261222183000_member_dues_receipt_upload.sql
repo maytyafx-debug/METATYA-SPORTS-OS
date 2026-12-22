@@ -40,7 +40,9 @@ BEGIN
         (
           receipt_storage_path IS NOT NULL AND receipt_uploaded_at IS NOT NULL
           AND receipt_uploaded_by IS NOT NULL
+          AND receipt_mime_type IS NOT NULL
           AND receipt_mime_type IN ('application/pdf','image/jpeg','image/png','image/webp')
+          AND receipt_file_size IS NOT NULL
           AND receipt_file_size BETWEEN 1 AND 10485760
           AND char_length(coalesce(receipt_original_file_name,'')) <= 200
           AND receipt_storage_path LIKE tenant_id::text || '/' || member_id::text || '/' || id::text || '/%'
