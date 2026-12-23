@@ -13,17 +13,21 @@ function parseEvent(input:Record<string,unknown>) {
  const closes=typeof input.registration_closes_at==="string"&&input.registration_closes_at?input.registration_closes_at:null;
  const capacity=input.registration_capacity==null||input.registration_capacity===""?null:Number(input.registration_capacity);
  const instructions=typeof input.registration_instructions==="string"?input.registration_instructions.trim():null;
+ const feeAmount=input.registration_fee_amount==null||input.registration_fee_amount===""?null:Number(input.registration_fee_amount);
+ const feeCurrency=typeof input.registration_fee_currency==="string"&&input.registration_fee_currency.trim()?input.registration_fee_currency.trim().slice(0,12):null;
  if(title.length<2||title.length>200||!eventDate||Number.isNaN(Date.parse(eventDate))) return {error:"عنوان و تاریخ معتبر رویداد الزامی است."};
  if(location&&location.length>200||sportType&&sportType.length>100||instructions&&instructions.length>4000) return {error:"طول یکی از اطلاعات از حد مجاز بیشتر است."};
  if(capacity!==null&&(!Number.isInteger(capacity)||capacity<1||capacity>100000)) return {error:"ظرفیت ثبت‌نام معتبر نیست."};
+ if(feeAmount!==null&&(!Number.isInteger(feeAmount)||feeAmount<1||feeAmount>1000000000000)) return {error:"هزینه ثبت‌نام معتبر نیست."};
+ if((feeAmount===null)!==(feeCurrency===null)) return {error:"مبلغ و واحد پول هزینه ثبت‌نام باید همزمان وارد شوند."};
  if(opens&&Number.isNaN(Date.parse(opens))||closes&&Number.isNaN(Date.parse(closes))) return {error:"بازه ثبت‌نام معتبر نیست."};
  if(opens&&closes&&Date.parse(opens)>Date.parse(closes)) return {error:"زمان شروع ثبت‌نام باید قبل از پایان آن باشد."};
- return {value:{title,sportType,location,eventDate,opens,closes,capacity,instructions,isPublic:input.is_public===true}};
+ return {value:{title,sportType,location,eventDate,opens,closes,capacity,instructions,feeAmount,feeCurrency,isPublic:input.is_public===true}};
 }
 export async function GET(req:NextRequest) {
  const c=await resolveTenant(req); if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(!canReadEvents(c.role))return NextResponse.json({error:"اجازه مشاهده رویدادها را ندارید."},{status:403});
- const {data,error}=await c.supabase.from("sports_events").select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions").eq("tenant_id",c.tenantId).order("event_date");
+ const {data,error}=await c.supabase.from("sports_events").select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions,registration_fee_amount,registration_fee_currency").eq("tenant_id",c.tenantId).order("event_date");
  if(error)return NextResponse.json({error:"دریافت رویدادها ناموفق بود."},{status:500});
  return NextResponse.json({events:data??[]},{headers:{"Cache-Control":"private, no-store"}});
 }
@@ -34,7 +38,7 @@ export async function POST(req:NextRequest) {
  const input=body as Record<string,unknown>, parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
- const {data,error}=await c.supabase.from("sports_events").insert({tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).select("*").single();
+ const {data,error}=await c.supabase.from("sports_events").insert({tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).select("*").single();
  if(error)return NextResponse.json({error:"ثبت رویداد ناموفق بود."},{status:400});
  return NextResponse.json({event:data},{status:201,headers:{"Cache-Control":"private, no-store"}});
 }
@@ -48,7 +52,7 @@ export async function PATCH(req:NextRequest) {
  const parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
- const {data,error}=await c.supabase.from("sports_events").update({title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
+ const {data,error}=await c.supabase.from("sports_events").update({title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
  if(error||!data)return NextResponse.json({error:"ویرایش رویداد ناموفق بود."},{status:400});
  return NextResponse.json({event:data},{headers:{"Cache-Control":"private, no-store"}});
 }
