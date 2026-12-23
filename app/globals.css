@@ -401,3 +401,4 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal-card{background:#fff;color:#111;max-width:520px;width:100%;border-radius:16px;padding:20px;max-height:90vh;overflow:auto}
 .modal-card:focus{outline:none}
+.shooting-nav-admin{padding:7px 14px;border:1px solid #00e995;border-radius:18px;color:#00f0a0!important;white-space:nowrap}
