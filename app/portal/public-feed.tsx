@@ -23,6 +23,7 @@ type Honor = {
   achievement_year: number; achievement_level: string | null; description: string | null;
   image_url: string | null; recipient_display: string | null;
 };
+type BoardMember = { position_title: string; full_name: string; position_rank: number };
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
 const honorLabels: Record<Honor["honor_type"], string> = {
@@ -32,11 +33,12 @@ const levelLabels: Record<string, string> = {
   local: "شهرستانی", provincial: "استانی", national: "کشوری", international: "بین‌المللی",
 };
 
-export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" | "disciplines" }) {
+export default function PublicSportsFeed({ section = "all" }: { section?: "all" | "news" | "calendar" | "results" | "directory" | "honors" | "disciplines" | "board" }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
   const [honors, setHonors] = useState<Honor[]>([]);
+  const [board, setBoard] = useState<BoardMember[]>([]);
   const [sports, setSports] = useState<SportOption[]>([]);
   const [catalogueUnavailable, setCatalogueUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -60,12 +62,13 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         if (!response.ok) throw new Error("feed unavailable");
         return response.json();
       })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[]; board?: BoardMember[] }) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
           setDirectory(payload.directory ?? []);
           setHonors(payload.honors ?? []);
+          setBoard(payload.board ?? []);
         }
       })
       .catch(() => { if (active) setUnavailable(true); })
@@ -86,6 +89,17 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   const events = items.filter((item) => item.item_type === "event");
   const results = items.filter((item) => item.item_type === "result");
+
+  if (section === "board") return (
+    <div className="public-board-grid">
+      {board.length === 0 ? <p className="public-feed-muted">اعضای هیئت رئیسه هنوز برای نمایش عمومی منتشر نشده‌اند.</p> : board.map((member, index) => (
+        <article className="public-board-card" key={`${member.position_title}-${index}`}>
+          <span className="public-eyebrow">{member.position_title}</span>
+          <strong>{member.full_name}</strong>
+        </article>
+      ))}
+    </div>
+  );
 
   if (section === "honors") return (
     <div className="public-honors-grid">
