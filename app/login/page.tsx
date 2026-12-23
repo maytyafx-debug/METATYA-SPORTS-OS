@@ -6,7 +6,7 @@ import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function safeDestination(value: string | null): string {
-  if (value === "/portal/account" || value === "/portal/athlete") return value;
+  if (value === "/portal/account" || value === "/portal/athlete" || value === "/coach-workspace") return value;
   return "/admin";
 }
 
