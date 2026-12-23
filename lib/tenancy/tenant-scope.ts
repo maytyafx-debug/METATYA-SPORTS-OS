@@ -4,7 +4,7 @@ export const DEFAULT_TENANT_SLUG_BY_EMAIL: Readonly<Record<string, string>> = {
   "maytyafx@gmail.com": "ilam-shooting",
 };
 
-type ScopedMembership = { sports_tenants: { slug: string } | null };
+type ScopedMembership = { sports_tenants?: { slug: string } | null };
 
 // Returns only the memberships that match the account's default organization.
 // Accounts without a default keep all their memberships.
