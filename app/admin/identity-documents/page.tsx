@@ -1,10 +1,11 @@
 "use client";
 
+import { scopeMembershipsForUser } from "@/lib/tenancy/tenant-scope";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string } | null };
+type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string; slug: string } | null };
 type IdentityDocument = {
   id: string;
   member_id: string;
@@ -69,10 +70,10 @@ export default function IdentityDocumentsAdminPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { window.location.assign("/login?next=%2Fadmin%2Fidentity-documents"); return; }
         const { data, error } = await supabase.from("sports_tenant_memberships")
-          .select("tenant_id,role,sports_tenants!inner(name,status)")
+          .select("tenant_id,role,sports_tenants!inner(name,status,slug)")
           .eq("user_id", user.id).eq("status", "active").eq("sports_tenants.status", "active");
         if (error) throw error;
-        const managers = ((data ?? []) as unknown as Membership[])
+        const managers = scopeMembershipsForUser(user.email, (data ?? []) as unknown as Membership[])
           .filter((row) => ["owner", "admin"].includes(row.role));
         if (active) {
           setMemberships(managers);
