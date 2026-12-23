@@ -54,5 +54,5 @@ test("owner/admin can securely invite an athlete account linked to an existing r
   assert.match(inviteApi, /sports_member_accounts/);
   assert.match(inviteApi, /role: "member"/);
   assert.match(inviteApi, /status: "invited"/);
-  assert.match(page, /ایجاد دسترسی پنل ورزشکار/);
+  assert.match(identityAdmin, /ایجاد دسترسی پنل ورزشکار/);
 });
