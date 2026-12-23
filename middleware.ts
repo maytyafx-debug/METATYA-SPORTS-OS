@@ -26,7 +26,7 @@ function isApiPath(path: string): boolean {
 }
 
 function safeDestination(value: string | null): string {
-  if (value === "/portal/account" || value === "/portal/athlete") return value;
+  if (value === "/portal/account" || value === "/portal/athlete" || value === "/coach-workspace") return value;
   return "/admin";
 }
 
@@ -76,7 +76,7 @@ export async function middleware(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
-    loginUrl.searchParams.set("next", "/admin");
+    loginUrl.searchParams.set("next", path === "/coach-workspace" ? "/coach-workspace" : "/admin");
     return NextResponse.redirect(loginUrl);
   }
 
