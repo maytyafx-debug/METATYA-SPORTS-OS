@@ -1,5 +1,5 @@
--- Membership activation requires verified identity documents and a paid dues invoice.
--- Inactive, identity-verified members may receive an invoice so payment can precede activation.
+-- Membership activation requires approved identity documents and, for minors, guardian consent.
+-- Dues are invoiced and tracked separately; payment does not gate membership activation.
 -- Source migration only: do not apply to the primary database without separate approval.
 BEGIN;
 
