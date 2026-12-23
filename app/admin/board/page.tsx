@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -10,7 +10,7 @@ type Member = { id: string; full_name: string; sport_type: string | null; status
 type Position = { id: string; title: string; is_active: boolean };
 type BoardTerm = {
   id: string; member_id: string; position_id: string; position_title_snapshot: string;
-  start_date: string; end_date: string | null; notes: string | null;
+  start_date: string; end_date: string | null; notes: string | null; is_public?: boolean;
   sports_members: { full_name: string; sport_type: string | null; status: string } | null;
 };
 type ApiPayload = { error?: string; members?: Member[]; positions?: Position[]; terms?: BoardTerm[]; position?: Position; term?: BoardTerm };
@@ -106,6 +106,43 @@ export default function BoardManagementPage() {
     finally { setBusy(false); }
   }
 
+  async function uploadMemberPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !memberId || !tenantId) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setMessage("تصویر باید JPG، PNG، WebP یا AVIF و حداکثر ۵ مگابایت باشد.");
+      event.target.value = "";
+      return;
+    }
+    setBusy(true); setMessage("");
+    try {
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = `${tenantId}/${memberId}/${crypto.randomUUID()}.${extension}`;
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.storage.from("sports-member-profiles")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      await apiFetch("/api/sports/board/profile-photo", {
+        method: "POST", body: JSON.stringify({ member_id: memberId, path }),
+      });
+      setMessage("تصویر پروفایل و تأیید مجوز انتشار ثبت شد؛ با انتشار مسئولیت، تصویر در سایت عمومی نمایش داده می‌شود.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "بارگذاری تصویر ناموفق بود.");
+    } finally { setBusy(false); event.target.value = ""; }
+  }
+
+  async function togglePublic(term: BoardTerm) {
+    setBusy(true); setMessage("");
+    try {
+      await apiFetch("/api/sports/board", {
+        method: "PATCH", body: JSON.stringify({ id: term.id, is_public: !term.is_public }),
+      });
+      await load();
+      setMessage(term.is_public ? "نمایش عمومی این مسئولیت غیرفعال شد." : "این مسئولیت برای نمایش عمومی تأیید شد.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "تغییر نمایش عمومی ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
   async function closeTerm(term: BoardTerm) {
     const endDate = window.prompt("تاریخ پایان مسئولیت را به صورت میلادی وارد کنید (YYYY-MM-DD):");
     if (!endDate) return;
@@ -159,6 +196,7 @@ export default function BoardManagementPage() {
               ? <p className="empty-cell">برای ثبت مسئولیت، ابتدا باید عضو فعال و عنوان سمت فعال در همین سازمان وجود داشته باشد.</p>
               : <form className="form-grid" onSubmit={assignPosition}>
                 <label className="field"><span>عضو سازمان</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " — " + item.sport_type : ""}</option>)}</select></label>
+                <label className="field"><span>تصویر پرسنلی (با تأیید دریافت مجوز انتشار عمومی، حداکثر ۵ مگابایت)</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={!memberId || busy} onChange={(event) => void uploadMemberPhoto(event)} /></label>
                 <label className="field"><span>سمت</span><select required value={positionId} onChange={(event) => setPositionId(event.target.value)}><option value="">انتخاب سمت</option>{positions.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                 <label className="field"><span>تاریخ شروع مسئولیت (میلادی)</span><input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
                 <label className="field field-wide"><span>توضیحات (اختیاری)</span><input maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -168,7 +206,7 @@ export default function BoardManagementPage() {
 
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">BOARD ROSTER & HISTORY</span><h2>فهرست و تاریخچه هیئت‌رئیسه</h2></div><span className="status-chip">{activeTerms.length.toLocaleString("fa-IR")} مسئولیت فعال</span></div>
-            <div className="record-list">{terms.map((term) => <article className="record-row" key={term.id}><div><strong>{term.sports_members?.full_name ?? "عضو ثبت‌شده"} — {term.position_title_snapshot}</strong><small>شروع: {term.start_date}{term.end_date ? " · پایان: " + term.end_date : " · در حال مسئولیت"}{term.notes ? " · " + term.notes : ""}</small></div>{!term.end_date && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void closeTerm(term)}>ثبت پایان مسئولیت</button>}</article>)}{terms.length === 0 && <p className="empty-cell">هنوز دوره‌ای برای هیئت‌رئیسه ثبت نشده است.</p>}</div>
+            <div className="record-list">{terms.map((term) => <article className="record-row" key={term.id}><div><strong>{term.sports_members?.full_name ?? "عضو ثبت‌شده"} — {term.position_title_snapshot}</strong><small>شروع: {term.start_date}{term.end_date ? " · پایان: " + term.end_date : " · در حال مسئولیت"}{term.notes ? " · " + term.notes : ""}{!term.end_date ? (term.is_public ? " · نمایش عمومی فعال" : " · فقط پنل مدیریت") : ""}</small></div>{!term.end_date && <div className="form-actions"><button type="button" className="button button-quiet" disabled={busy} onClick={() => void togglePublic(term)}>{term.is_public ? "لغو نمایش عمومی" : "نمایش در سایت عمومی"}</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void closeTerm(term)}>ثبت پایان مسئولیت</button></div>}</article>)}{terms.length === 0 && <p className="empty-cell">هنوز دوره‌ای برای هیئت‌رئیسه ثبت نشده است.</p>}</div>
           </section>
         </> : <section className="content-panel"><p className="empty-cell">{memberships.length ? "سازمان فعال را انتخاب کنید." : "دسترسی مدیریت هیئت‌رئیسه برای حساب شما تأیید نشد."}</p></section>}
         {message && <div className="notice" role="status" aria-live="polite">{message}</div>}
