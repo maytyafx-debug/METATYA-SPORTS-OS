@@ -9,7 +9,7 @@ type GalleryItem = {
   event: { title: string; event_date: string; location: string | null };
 };
 
-export default function PublicSportsGallery() {
+export default function PublicSportsGallery({ limit }: { limit?: number }) {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -31,7 +31,7 @@ export default function PublicSportsGallery() {
   if (!items.length) return <div className="public-empty-state"><strong>هنوز تصویری از رویدادهای تکمیل‌شده منتشر نشده است.</strong><small>مدیران می‌توانند تصاویر رسمی هر مسابقه را از پنل مدیریت بارگذاری و پس از بررسی منتشر کنند.</small></div>;
 
   return <div className="public-gallery-grid">
-    {items.map(item => <article className="public-gallery-card" key={item.id}>
+    {items.slice(0, limit ?? items.length).map(item => <article className="public-gallery-card" key={item.id}>
       <a href={item.image_url} target="_blank" rel="noreferrer" aria-label={item.alt_text}>
         <Image src={item.image_url} alt={item.alt_text} width={900} height={620} unoptimized loading="lazy" />
       </a>
