@@ -51,10 +51,10 @@ export default function SpecialistsPage() {
   const [status, setStatus] = useState("active");
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const load = useCallback(async (id: string, selectedKind: Kind) => {
+  const load = useCallback(async (id: string, selectedKind: Kind, signal?: AbortSignal) => {
     if (!id) return;
     const response = await fetch("/api/sports/specialists?kind=" + selectedKind, {
-      headers: { "x-tenant-id": id }, cache: "no-store",
+      headers: { "x-tenant-id": id }, cache: "no-store", signal,
     });
     const payload = await response.json();
     if (response.status === 401) { router.replace("/login"); return; }
@@ -94,12 +94,17 @@ export default function SpecialistsPage() {
   useEffect(() => {
     if (!tenantId) { setRows([]); return; }
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setRows([]);
-    void load(tenantId, kind)
-      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود."); })
+    void load(tenantId, kind, controller.signal)
+      .catch((error) => {
+        if (active && !controller.signal.aborted) {
+          setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+        }
+      })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [tenantId, kind, load]);
 
 
