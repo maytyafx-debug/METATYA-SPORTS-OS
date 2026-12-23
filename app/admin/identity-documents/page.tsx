@@ -38,6 +38,11 @@ export default function IdentityDocumentsAdminPage() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
+  const [memberFilter, setMemberFilter] = useState("");
+
+  useEffect(() => {
+    setMemberFilter(new URLSearchParams(window.location.search).get("member") ?? "");
+  }, []);
 
   const loadDocuments = useCallback(async () => {
     if (!tenantId) return;
@@ -116,6 +121,8 @@ export default function IdentityDocumentsAdminPage() {
 
   if (!ready) return <main className="loading-screen"><div className="loading-card">در حال بررسی دسترسی…</div></main>;
 
+  const visibleDocuments = documents.filter((item) => !memberFilter || item.member_id === memberFilter);
+
   return (
     <main className="public-portal" dir="rtl">
       <header className="public-header">
@@ -126,9 +133,10 @@ export default function IdentityDocumentsAdminPage() {
         <div className="public-section-heading"><span className="public-eyebrow">MEMBERSHIP VERIFICATION</span><h1>بررسی مدارک هویتی ورزشکاران</h1><p>مدارک در مخزن خصوصی نگهداری می‌شوند؛ تصمیم هر مدرک با نام مدیر و زمان بررسی ثبت می‌شود.</p></div>
         {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((row) => <option key={row.tenant_id} value={row.tenant_id}>{row.sports_tenants?.name ?? row.tenant_id}</option>)}</select></label>}
         {tenantId && <section className="content-panel">
-          <div className="section-heading"><div><span className="eyebrow">PRIVATE DOCUMENT QUEUE</span><h2>صف مدارک</h2></div><span className="status-chip">{documents.length} مدرک</span></div>
-          {loading ? <p className="empty-cell">در حال دریافت مدارک…</p> : documents.length ? <div className="record-list">
-            {documents.map((document) => <article className="record-row" key={document.id}>
+          <div className="section-heading"><div><span className="eyebrow">PRIVATE DOCUMENT QUEUE</span><h2>صف مدارک</h2></div><span className="status-chip">{visibleDocuments.length} مدرک</span></div>
+          {memberFilter && <p className="module-note">نمایش مدارک یک ورزشکار · <a href="/admin/identity-documents">نمایش همه مدارک</a></p>}
+          {loading ? <p className="empty-cell">در حال دریافت مدارک…</p> : visibleDocuments.length ? <div className="record-list">
+            {visibleDocuments.map((document) => <article className="record-row" key={document.id}>
               <div>
                 <strong>{document.member_name || "پرونده عضو"} — {documentLabels[document.document_type] ?? document.document_type}</strong>
                 <small>وضعیت: {statusLabels[document.review_status] ?? document.review_status}</small>
