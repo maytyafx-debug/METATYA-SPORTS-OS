@@ -6,6 +6,9 @@ const admin = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "u
 const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
 const identityAdmin = readFileSync(new URL("../app/admin/identity-documents/page.tsx", import.meta.url), "utf8");
 const identityApi = readFileSync(new URL("../app/api/sports/member-identity-documents/route.ts", import.meta.url), "utf8");
+const invitationApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
+const athleteAccountPage = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
+const inviteApi = readFileSync(new URL("../app/api/sports/member-accounts/invite/route.ts", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../supabase/migrations/20261222170000_membership_payment_activation_gate.sql", import.meta.url), "utf8");
 
 test("member activation UI separates identity verification from dues billing", () => {
