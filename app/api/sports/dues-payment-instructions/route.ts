@@ -14,7 +14,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
   const tenant = await resolveTenant(request);
-  if (!tenant.ok) return NextResponse.json({ error: "دسترسی مجاز نیست." }, { status: 401, headers: noStore });
+  if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
 
   const { data, error } = await tenant.supabase.rpc("get_sports_payment_instructions", {
     p_tenant_id: tenant.tenantId,
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   const tenant = await resolveTenant(request);
-  if (!tenant.ok) return NextResponse.json({ error: "دسترسی مجاز نیست." }, { status: 401, headers: noStore });
+  if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
   if (!canManageDues(tenant.role)) {
     return NextResponse.json({ error: "فقط مالک یا مدیر می‌تواند اطلاعات پرداخت را تغییر دهد." }, { status: 403, headers: noStore });
   }
