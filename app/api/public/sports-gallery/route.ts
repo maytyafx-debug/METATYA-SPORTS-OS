@@ -6,21 +6,20 @@ export async function GET() {
   if (!tenantSlug) return NextResponse.json({ error: "سازمان عمومی پیکربندی نشده است." }, { status: 503 });
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: tenant, error: tenantError } = await supabase
-      .from("sports_tenants").select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
-    if (tenantError || !tenant) return NextResponse.json({ error: "سازمان فعال پیدا نشد." }, { status: 503 });
-    const { data, error } = await supabase.from("sports_event_media")
-      .select("id,storage_path,caption,alt_text,created_at,event_id,sports_events!inner(title,event_date,location)")
-      .eq("tenant_id", tenant.id).eq("is_public", true)
-      .order("created_at", { ascending: false }).limit(60);
+    const { data, error } = await supabase.rpc("get_public_sports_event_gallery", { p_tenant_slug: tenantSlug });
     if (error) return NextResponse.json({ error: "دریافت تصاویر رسمی ناموفق بود." }, { status: 503 });
-    const items = await Promise.all((data ?? []).map(async (item) => {
+    const items = await Promise.all((data ?? []).map(async (item: {
+      id: string; event_id: string; storage_path: string; caption: string | null;
+      alt_text: string; created_at: string; event_title: string;
+      event_date: string; event_location: string | null;
+    }) => {
       const { data: signed, error: signedError } = await supabase.storage
         .from("sports-event-gallery").createSignedUrl(item.storage_path, 1800);
       return {
         id: item.id, caption: item.caption, alt_text: item.alt_text,
         created_at: item.created_at, event_id: item.event_id,
-        event: item.sports_events, image_url: signedError ? null : signed?.signedUrl ?? null,
+        event: { title: item.event_title, event_date: item.event_date, location: item.event_location },
+        image_url: signedError ? null : signed?.signedUrl ?? null,
       };
     }));
     return NextResponse.json({ items: items.filter(item => item.image_url) }, {
