@@ -14,7 +14,7 @@ AS $$
     (SELECT count(*) FROM public.sports_events e
       WHERE e.tenant_id = t.id AND e.status = 'completed' AND e.is_public = true),
     (SELECT count(*) FROM public.sports_public_directory d
-      WHERE d.tenant_id = t.id AND d.entry_type = 'club' AND d.is_public = true)
+      WHERE d.tenant_id = t.id AND d.entry_type IN ('club', 'facility') AND d.is_public = true)
   FROM public.sports_tenants t
   WHERE t.slug = trim(coalesce(p_tenant_slug, ''))
     AND t.status = 'active'
