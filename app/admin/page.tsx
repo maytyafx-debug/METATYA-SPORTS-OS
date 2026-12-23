@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { scopeMembershipsForUser } from "@/lib/tenancy/tenant-scope";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
 import AthleteIdentityUpload from "./athlete-identity-upload";
 import { SPORTS_MODULES } from "@/lib/platform/module-registry";
@@ -222,7 +223,11 @@ export default function DashboardPage() {
           if (active) setMessage("حساب شما هنوز به هیچ سازمان فعالی متصل نشده است.");
           return;
         }
-        const rows = data as unknown as Membership[];
+        const rows = scopeMembershipsForUser(user.email, data as unknown as Membership[]);
+        if (!rows.length) {
+          if (active) setMessage("سازمان پیش‌فرض این حساب فعال نیست یا عضویت فعال ندارد.");
+          return;
+        }
         if (active) {
           setMemberships(rows);
           let lastTenantId = "";
