@@ -113,6 +113,10 @@ export async function PATCH(req: NextRequest) {
     }
     const note = typeof input.note === "string" ? input.note.trim() : "";
     if (note.length > 1000) return NextResponse.json({ error: "توضیح بررسی بیش از حد مجاز است." }, { status: 400 });
+
+    // Dues billing is independent of identity review and sports membership activation.
+    // The database RPC enforces verified identity, guardian consent, and owner/admin authorization.
+
     const { data, error } = await context.supabase.rpc("review_sports_member_identity", {
       p_member_id: input.id,
       p_tenant_id: context.tenantId,

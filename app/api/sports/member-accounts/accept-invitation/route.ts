@@ -56,17 +56,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پرونده ورزشکاری به این دعوت متصل نیست؛ مدیر سازمان باید وضعیت را بررسی کند." }, { status: 409, headers: noStore });
   }
 
+  // The athlete account must be usable to upload identity documents even while
+  // the sports membership itself is inactive. Account activation and athlete
+  // membership activation are separate states.
   const { data: member, error: memberError } = await admin.from("sports_members")
-    .select("id").eq("id", link.member_id).eq("tenant_id", tenantId).eq("status", "active").maybeSingle();
+    .select("id,status").eq("id", link.member_id).eq("tenant_id", tenantId).maybeSingle();
   if (memberError) {
-    return NextResponse.json({ error: "بررسی وضعیت پرونده ورزشکار ناموفق بود." }, { status: 503, headers: noStore });
+    return NextResponse.json({ error: "بررسی پرونده ورزشکار ناموفق بود." }, { status: 503, headers: noStore });
   }
   if (!member) {
-    return NextResponse.json({ error: "پرونده ورزشکار فعال نیست؛ فعال‌سازی عضویت انجام نشد." }, { status: 409, headers: noStore });
+    return NextResponse.json({ error: "پرونده متصل به دعوت در سازمان پیدا نشد." }, { status: 404, headers: noStore });
   }
 
   if (membership.status === "active") {
-    return NextResponse.json({ ok: true, already_active: true }, { headers: noStore });
+    return NextResponse.json({ ok: true, already_active: true, member_status: member.status }, { headers: noStore });
   }
 
   const { data: activated, error: activationError } = await admin.from("sports_tenant_memberships")
@@ -86,5 +89,5 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, already_active: false }, { headers: noStore });
+  return NextResponse.json({ ok: true, already_active: false, member_status: member.status }, { headers: noStore });
 }

@@ -1,5 +1,5 @@
--- Membership activation requires verified identity documents and a paid dues invoice.
--- Inactive, identity-verified members may receive an invoice so payment can precede activation.
+-- Membership activation requires approved identity documents and, for minors, guardian consent.
+-- Dues are invoiced and tracked separately; payment does not gate membership activation.
 -- Source migration only: do not apply to the primary database without separate approval.
 BEGIN;
 
@@ -200,14 +200,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'guardian consent is required before activation' USING ERRCODE='22023';
   END IF;
-  IF coalesce(p_activate,false) AND NOT EXISTS (
-    SELECT 1 FROM public.sports_member_dues_invoices i
-    WHERE i.tenant_id=p_tenant_id AND i.member_id=p_member_id AND i.status='paid'
-      AND i.paid_at IS NOT NULL AND nullif(btrim(i.receipt_reference),'') IS NOT NULL
-  ) THEN
-    RAISE EXCEPTION 'verified membership dues payment and receipt are required before activation'
-      USING ERRCODE='22023';
-  END IF;
+  -- Dues billing is tracked separately and does not block identity approval
+  -- or sports membership activation. Identity and guardian checks remain mandatory.
 
   UPDATE public.sports_members
   SET identity_review_status=p_review_status,
