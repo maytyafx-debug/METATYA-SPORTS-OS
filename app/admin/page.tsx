@@ -512,9 +512,7 @@ export default function DashboardPage() {
         <nav className="side-nav" aria-label="منوی اصلی">
           {[
             { id: "overview", title: "نمای کلی" },
-            { id: "athletes", title: "اعضا و ورزشکاران" },
-            { id: "events-calendar", title: "رویدادها" },
-            { id: "results", title: "نتایج مسابقات" },
+            { id: "daily-operations", title: "عملیات روزانه" },
             { id: "module-directory", title: "همه ماژول‌ها" },
           ].map((item, index) => (
             <a key={item.id} className={index === 0 ? "nav-link active" : "nav-link"} href={`#${item.id}`}>
