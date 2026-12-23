@@ -75,18 +75,22 @@ export default function PublicContactSettingsPage() {
     setBusy(true);setMessage("");
     try{
       const s=createSupabaseBrowserClient();
-      const payload={
-        tenant_id:tenantId,
+      const values={
         president_phone:form.president_phone?.trim()||null,
         secretary_phone:form.secretary_phone?.trim()||null,
         telegram_url:form.telegram_url?.trim()||null,
         instagram_url:form.instagram_url?.trim()||null,
         bale_url:form.bale_url?.trim()||null,
         is_public:form.is_public,
-        created_by:userId,updated_by:userId,updated_at:new Date().toISOString(),
+        updated_by:userId,updated_at:new Date().toISOString(),
       };
-      const {error}=await s.from("sports_tenant_public_contacts").upsert(payload,{onConflict:"tenant_id"});
-      if(error)throw error;
+      const {data:existing,error:lookupError}=await s.from("sports_tenant_public_contacts")
+        .select("id").eq("tenant_id",tenantId).maybeSingle();
+      if(lookupError)throw lookupError;
+      const result=existing
+        ? await s.from("sports_tenant_public_contacts").update(values).eq("tenant_id",tenantId)
+        : await s.from("sports_tenant_public_contacts").insert({...values,tenant_id:tenantId,created_by:userId});
+      if(result.error)throw result.error;
       setMessage("اطلاعات تماس ذخیره شد. فقط در صورت فعال بودن انتشار عمومی در سایت نمایش داده می‌شود.");
     }catch(e){setMessage(e instanceof Error?e.message:"ذخیره اطلاعات ناموفق بود.");}
     finally{setBusy(false);}
