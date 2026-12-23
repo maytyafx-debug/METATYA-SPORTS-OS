@@ -35,3 +35,24 @@ test("database activation rule requires a verified paid invoice", () => {
   assert.match(activationMigration, /paid_at IS NOT NULL/);
   assert.match(activationMigration, /receipt_reference/);
 });
+
+const invitationApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
+const inviteApi = readFileSync(new URL("../app/api/sports/member-accounts/invite/route.ts", import.meta.url), "utf8");
+const athleteAccountPage = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
+
+test("inactive athletes can accept account invitations to access their ID card and upload identity documents", () => {
+  assert.match(invitationApi, /select\("id,status"\)/);
+  assert.doesNotMatch(invitationApi, /eq\("status", "active"\)\.maybeSingle\(\);\s*\n\s*if \(memberError\)/);
+  assert.match(invitationApi, /member_status: member\.status/);
+  assert.match(athleteAccountPage, /کارت دیجیتال ورزشکار/);
+  assert.match(athleteAccountPage, /uploadIdentityDocument/);
+});
+
+test("owner/admin can securely invite an athlete account linked to an existing record", () => {
+  assert.match(inviteApi, /canManageMemberships\(context\.role\)/);
+  assert.match(inviteApi, /inviteUserByEmail/);
+  assert.match(inviteApi, /sports_member_accounts/);
+  assert.match(inviteApi, /role: "member"/);
+  assert.match(inviteApi, /status: "invited"/);
+  assert.match(page, /ایجاد دسترسی پنل ورزشکار/);
+});

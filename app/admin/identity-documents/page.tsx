@@ -39,6 +39,8 @@ export default function IdentityDocumentsAdminPage() {
   const [uploadMemberId, setUploadMemberId] = useState("");
   const [uploadType, setUploadType] = useState("national_id");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteEmailConfirmed, setInviteEmailConfirmed] = useState(false);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -101,6 +103,38 @@ export default function IdentityDocumentsAdminPage() {
   }, []);
 
   useEffect(() => { void loadDocuments(); }, [loadDocuments]);
+
+  async function inviteAthleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenantId || !uploadMemberId || !inviteEmailConfirmed || !inviteEmail.trim()) {
+      setMessage("پرونده، ایمیل و تأیید تعلق ایمیل به ورزشکار الزامی است.");
+      return;
+    }
+    setBusyId("invite");
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/member-accounts/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({
+          member_id: uploadMemberId,
+          email: inviteEmail.trim(),
+          email_ownership_confirmed: inviteEmailConfirmed,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; message?: string };
+      if (!response.ok) throw new Error(payload.error || "دعوت حساب ورزشکار ارسال نشد.");
+      setInviteEmail("");
+      setInviteEmailConfirmed(false);
+      setMessage(payload.message || "دعوت حساب ورزشکار ارسال شد. پس از پذیرش دعوت، کارت و بارگذاری مدرک در پنل او فعال می‌شود.");
+      await loadDocuments();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "ایجاد دسترسی ورزشکار ناموفق بود.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function uploadDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -182,6 +216,16 @@ export default function IdentityDocumentsAdminPage() {
             <label className="field"><span>نوع مدرک</span><select value={uploadType} onChange={(event) => setUploadType(event.target.value)}><option value="national_id">کارت ملی</option><option value="birth_certificate">شناسنامه</option><option value="guardian_consent">رضایت سرپرست</option><option value="portrait">عکس پرسنلی</option><option value="other">سایر مدارک</option></select></label>
             <label className="field"><span>فایل مدرک (PDF یا تصویر، حداکثر ۱۰ مگابایت)</span><input required type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)} /></label>
             <div className="form-actions"><button className="button button-primary" type="submit" disabled={Boolean(busyId) || !members.length}>{busyId === "upload" ? "در حال بارگذاری…" : "بارگذاری در پرونده عضو"}</button></div>
+          </form>
+        </section>}
+        {tenantId && <section className="content-panel">
+          <div className="section-heading"><div><span className="eyebrow">ATHLETE ACCOUNT ACCESS</span><h2>ایجاد دسترسی پنل ورزشکار</h2></div><span className="status-chip">دعوت امن</span></div>
+          <p className="module-note">برای پرونده موجود، ایمیل خود ورزشکار را ثبت کنید. سامانه حساب جدید را با دعوت ایمیلی ایجاد و به همان پرونده متصل می‌کند؛ ورزشکار خودش دعوت را می‌پذیرد و رمز شخصی‌اش را تعیین می‌کند. پس از ورود، کارت دیجیتال و فرم بارگذاری کارت ملی برای او نمایش داده می‌شود.</p>
+          <form className="form-grid" onSubmit={inviteAthleteAccount}>
+            <label className="field"><span>پرونده ورزشکار</span><select required value={uploadMemberId} onChange={(event) => setUploadMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name} · {member.membership_number || "بدون شماره"} · {member.status === "active" ? "فعال" : "غیرفعال"}</option>)}</select></label>
+            <label className="field"><span>ایمیل شخصی ورزشکار</span><input required type="email" maxLength={254} autoComplete="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} /></label>
+            <label className="public-check"><input type="checkbox" checked={inviteEmailConfirmed} onChange={(event) => setInviteEmailConfirmed(event.target.checked)} /><span>تأیید می‌کنم این ایمیل متعلق به همین ورزشکار است و برای دریافت دعوت در اختیار او قرار دارد.</span></label>
+            <div className="form-actions"><button className="button button-primary" type="submit" disabled={Boolean(busyId) || !members.length || !inviteEmailConfirmed || !inviteEmail.trim()}>{busyId === "invite" ? "در حال ارسال دعوت…" : "ارسال دعوت و اتصال پرونده"}</button></div>
           </form>
         </section>}
         {tenantId && <section className="content-panel">
