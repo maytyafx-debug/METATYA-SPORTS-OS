@@ -17,8 +17,9 @@ function cleanText(value: unknown, max: number): string | null {
   return cleaned ? cleaned.slice(0, max) : null;
 }
 function validDate(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export async function GET(request: NextRequest) {
@@ -156,15 +157,19 @@ export async function PATCH(request: NextRequest) {
   const status = typeof input.status === "string" ? input.status : "active";
   if (!fullName || fullName.length < 2 || (validUntil !== null && !validDate(validUntil)) || !STATUSES.includes(status as (typeof STATUSES)[number]))
     return NextResponse.json({ error: "اطلاعات پرونده معتبر نیست." }, { status: 400 });
-  const memberUpdate = await context.supabase.from("sports_members").update({full_name:fullName,sport_type:sportType}).eq("id",current.data.member_id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
-  if (memberUpdate.error || !memberUpdate.data) return NextResponse.json({ error: "اصلاح مشخصات پایه ناموفق بود." }, { status: 400 });
+  // Validate the complete payload before the first write. Invalid referee-sport
+  // input must never leave the linked member's name or sport partially updated.
   const profile: Record<string, unknown> = {[codeColumn]:code,[gradeColumn]:grade,[expiryColumn]:validUntil,[statusColumn]:status};
   if (kind === "coach") profile.specialty = cleanText(input.specialty,120);
   else {
     const sports = Array.isArray(input.permitted_sports) ? input.permitted_sports : [];
-    if (sports.length > 30 || sports.some((v)=>typeof v!=="string" || v.trim().length>100)) return NextResponse.json({error:"فهرست رشته‌های مجاز معتبر نیست."},{status:400});
+    if (sports.length > 30 || sports.some((v)=>typeof v!=="string" || v.trim().length>100))
+      return NextResponse.json({error:"فهرست رشته‌های مجاز معتبر نیست."},{status:400});
     profile.permitted_sports = [...new Set(sports.map((v)=>(v as string).trim()).filter(Boolean))];
   }
+
+  const memberUpdate = await context.supabase.from("sports_members").update({full_name:fullName,sport_type:sportType}).eq("id",current.data.member_id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
+  if (memberUpdate.error || !memberUpdate.data) return NextResponse.json({ error: "اصلاح مشخصات پایه ناموفق بود." }, { status: 400 });
   const {data,error}=await context.supabase.from(table).update(profile).eq("id",input.id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
   if(error || !data) return NextResponse.json({error:"ذخیره اصلاحات پرونده ناموفق بود."},{status:400});
   return NextResponse.json({updated:true},{headers:{"Cache-Control":"private, no-store"}});
