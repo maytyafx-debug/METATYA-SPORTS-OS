@@ -82,7 +82,24 @@ CREATE POLICY sports_event_media_manager_delete ON public.sports_event_media
       AND m.status = 'active' AND m.role IN ('owner','admin')
   ));
 
+
+DROP POLICY IF EXISTS sports_event_media_public_select ON public.sports_event_media;
+CREATE POLICY sports_event_media_public_select ON public.sports_event_media
+  FOR SELECT TO anon, authenticated
+  USING (
+    is_public = true
+    AND EXISTS (
+      SELECT 1 FROM public.sports_events e
+      JOIN public.sports_tenants t ON t.id = e.tenant_id
+      WHERE e.id = sports_event_media.event_id
+        AND e.tenant_id = sports_event_media.tenant_id
+        AND e.is_public = true AND e.status = 'completed'
+        AND t.status = 'active'
+    )
+  );
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.sports_event_media TO authenticated;
+GRANT SELECT ON public.sports_event_media TO anon;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('sports-event-gallery', 'sports-event-gallery', false, 8388608,
