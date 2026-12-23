@@ -51,6 +51,9 @@ test("inactive athletes can accept account invitations to access their ID card a
 test("owner/admin can securely invite an athlete account linked to an existing record", () => {
   assert.match(inviteApi, /canManageMemberships\(context\.role\)/);
   assert.match(inviteApi, /inviteUserByEmail/);
+  assert.match(inviteApi, /listUsers\(\{ page, perPage: 1000 \}\)/);
+  assert.match(inviteApi, /email_confirmed_at/);
+  assert.match(inviteApi, /linked_existing_account: true/);
   assert.match(inviteApi, /sports_member_accounts/);
   assert.match(inviteApi, /role: "member"/);
   assert.match(inviteApi, /status: "invited"/);
