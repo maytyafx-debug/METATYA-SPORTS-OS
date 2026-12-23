@@ -18,6 +18,10 @@ export async function GET() {
     if (feedResult.error || announcementResult.error || directoryResult.error || honorsResult.error) {
       return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
     }
+    // Board members are loaded separately so a missing migration never breaks the rest of the feed.
+    const board = await supabase.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug })
+      .then(({ data, error }) => (error ? [] : data ?? []))
+      .catch(() => []);
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
@@ -29,6 +33,7 @@ export async function GET() {
       announcements: announcementResult.data ?? [],
       directory: directoryResult.data ?? [],
       honors,
+      board,
     }, { headers });
   } catch {
     return NextResponse.json({ error: "سرویس محتوای عمومی پیکربندی نشده است." }, { status: 503, headers });

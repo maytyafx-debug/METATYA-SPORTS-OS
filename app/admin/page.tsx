@@ -4,7 +4,9 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { scopeMembershipsForUser } from "@/lib/tenancy/tenant-scope";
 import SportCatalogueField from "@/components/sports/sport-catalogue-field";
+import AthleteIdentityUpload from "./athlete-identity-upload";
 import { SPORTS_MODULES } from "@/lib/platform/module-registry";
 import { formatSportsDate, fromSportsDateTimeLocal, toSportsDateTimeLocal } from "@/lib/sports/date-time";
 
@@ -125,6 +127,8 @@ export default function DashboardPage() {
   const [resultRank, setResultRank] = useState("");
   const [resultNotes, setResultNotes] = useState("");
   const [message, setMessage] = useState("");
+  const [uploadMember, setUploadMember] = useState<Member | null>(null);
+  const [docMemberIds, setDocMemberIds] = useState<Set<string>>(new Set());
   const [moduleSearch, setModuleSearch] = useState("");
   const dataRequestRef = useRef(0);
 
@@ -186,6 +190,14 @@ export default function DashboardPage() {
     } else failures.push("دریافت نتایج ناموفق بود: " + (resultRequest.reason instanceof Error ? resultRequest.reason.message : "خطای نامشخص"));
     if (teamRequest.status === "fulfilled") setTeams(teamRequest.value.teams ?? []);
     else if (isManager) failures.push("دریافت تیم‌ها ناموفق بود: " + (teamRequest.reason instanceof Error ? teamRequest.reason.message : "خطای نامشخص"));
+    try {
+      const docPayload = (await apiFetch("/api/sports/member-identity-documents")) as unknown as {
+        documents?: { member_id: string }[];
+      };
+      setDocMemberIds(new Set((docPayload.documents ?? []).map((doc) => doc.member_id)));
+    } catch {
+      setDocMemberIds(new Set());
+    }
     if (failures.length) setMessage(failures.join("؛ "));
   }, [apiFetch, tenantId, selected]);
 
@@ -211,7 +223,11 @@ export default function DashboardPage() {
           if (active) setMessage("حساب شما هنوز به هیچ سازمان فعالی متصل نشده است.");
           return;
         }
-        const rows = data as unknown as Membership[];
+        const rows = scopeMembershipsForUser(user.email, data as unknown as Membership[]);
+        if (!rows.length) {
+          if (active) setMessage("سازمان پیش‌فرض این حساب فعال نیست یا عضویت فعال ندارد.");
+          return;
+        }
         if (active) {
           setMemberships(rows);
           let lastTenantId = "";
@@ -644,8 +660,9 @@ export default function DashboardPage() {
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status !== "active" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>تأیید هویت و فعال‌سازی پس از پرداخت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button><button type="button" className="button button-primary" onClick={() => setUploadMember(item)} disabled={busy}>بارگذاری مدرک (کارت ملی / شناسنامه)</button><Link className="button button-quiet" href={`/admin/identity-documents?member=${item.id}`}>مدارک هویتی</Link>{item.status !== "active" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>تأیید هویت و فعال‌سازی پس از پرداخت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy || !docMemberIds.has(item.id) || item.identity_review_status === "verified"}>تأیید هویت (بدون فعال‌سازی)</button><button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
+                  {message && <p className="notice" role="status" aria-live="polite">{message}</p>}
                 </div>
               </section>
 
@@ -767,6 +784,18 @@ export default function DashboardPage() {
             <p className="module-note">اطلاعات این پنل بر اساس عضویت معتبر حساب و سازمان انتخاب‌شده بارگذاری می‌شود. مدیریت کامل ساختار سازمانی در مرحله توسعه بعدی قرار دارد.</p>
           </section>
 
+          {uploadMember && (
+            <AthleteIdentityUpload
+              tenantId={tenantId}
+              member={uploadMember}
+              onClose={() => setUploadMember(null)}
+              onUploaded={async () => {
+                setUploadMember(null);
+                await loadData();
+                setMessage("مدرک بارگذاری شد؛ برای تأیید، آن را در صف مدارک بررسی کنید.");
+              }}
+            />
+          )}
           {message && <div className="notice" role="status" aria-live="polite">{message}</div>}
           <footer className="page-footer"><span>METATYA SPORTS MANAGEMENT OS</span><span>سامانه مدیریت هیئت ورزشی استان ایلام</span></footer>
         </main>
