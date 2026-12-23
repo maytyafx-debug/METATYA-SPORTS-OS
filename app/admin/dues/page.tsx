@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { purposeLabel, type InvoicePurpose } from "@/lib/dues/purpose";
 
 type Membership = {
   tenant_id: string;
@@ -39,6 +40,9 @@ type Invoice = {
   currency: string;
   due_date: string | null;
   status: "issued" | "paid" | "waived" | "void";
+  purpose?: InvoicePurpose | null;
+  renewal_request_id?: string | null;
+  competition_registration_id?: string | null;
   issued_at: string;
   paid_at: string | null;
   receipt_reference: string | null;
@@ -352,6 +356,7 @@ export default function DuesManagementPage() {
           <div className="section-heading"><div><span className="eyebrow">AUDITABLE INVOICES</span><h2>صورتحساب‌ها</h2></div><span className="status-chip">{invoices.length.toLocaleString("fa-IR")} رکورد</span></div>
           <div className="record-list">{invoices.length ? invoices.map((item) => <article className="record-row" key={item.id}>
             <div><strong>{memberName(item.member_id)} — {tariffName(item.tariff_id)}</strong><small>{item.period_label} · {amountLabel(item.amount, item.currency)} · وضعیت: {invoiceStatusLabel[item.status]} · سررسید: {dateLabel(item.due_date)}</small>
+              {item.purpose && <small>نوع پرداخت: {purposeLabel(item.purpose)}</small>}
               {item.receipt_reference && <small>شناسه رسید تطبیق‌شده: {item.receipt_reference}</small>}
               {item.receipt_storage_path && <small>فایل رسید متقاضی: {item.receipt_original_file_name || "رسید بارگذاری‌شده"} · {item.receipt_uploaded_at ? new Date(item.receipt_uploaded_at).toLocaleDateString("fa-IR") : ""}</small>}
               {item.receipt_signed_url && <a href={item.receipt_signed_url} target="_blank" rel="noreferrer">مشاهده امن رسید متقاضی</a>}
