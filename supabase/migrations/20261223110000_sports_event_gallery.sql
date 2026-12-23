@@ -111,6 +111,156 @@ CREATE POLICY sports_event_gallery_manager_select ON storage.objects
   FOR SELECT TO authenticated
   USING (
     bucket_id = 'sports-event-gallery'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_manager_insert ON storage.objects;
+CREATE POLICY sports_event_gallery_manager_insert ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'sports-event-gallery'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
+    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.sports_events e
+      WHERE e.id = split_part(name, '/', 2)::uuid
+        AND e.tenant_id = split_part(name, '/', 1)::uuid
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_manager_delete ON storage.objects;
+CREATE POLICY sports_event_gallery_manager_delete ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'sports-event-gallery'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_public_select ON storage.objects;
+CREATE POLICY sports_event_gallery_public_select ON storage.objects
+  FOR SELECT TO anon, authenticated
+  USING (
+    bucket_id = 'sports-event-gallery'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_event_media media
+      JOIN public.sports_events e
+        ON e.id = media.event_id AND e.tenant_id = media.tenant_id
+      JOIN public.sports_tenants t ON t.id = media.tenant_id
+      WHERE media.storage_path = name
+        AND media.is_public = true
+        AND e.is_public = true
+        AND e.status = 'completed'
+        AND t.status = 'active'
+    )
+  );
+
+COMMIT;
+
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_manager_insert ON storage.objects;
+CREATE POLICY sports_event_gallery_manager_insert ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'sports-event-gallery'
+    AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
+    AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.sports_events e
+      WHERE e.id = split_part(name, '/', 2)::uuid
+        AND e.tenant_id = split_part(name, '/', 1)::uuid
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_manager_delete ON storage.objects;
+CREATE POLICY sports_event_gallery_manager_delete ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'sports-event-gallery'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_public_select ON storage.objects;
+CREATE POLICY sports_event_gallery_public_select ON storage.objects
+  FOR SELECT TO anon, authenticated
+  USING (
+    bucket_id = 'sports-event-gallery'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_event_media media
+      JOIN public.sports_events e
+        ON e.id = media.event_id AND e.tenant_id = media.tenant_id
+      JOIN public.sports_tenants t ON t.id = media.tenant_id
+      WHERE media.storage_path = name
+        AND media.is_public = true
+        AND e.is_public = true
+        AND e.status = 'completed'
+        AND t.status = 'active'
+    )
+  );
+
+COMMIT;
+
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+  );
+
+DROP POLICY IF EXISTS sports_event_gallery_public_select ON storage.objects;
+CREATE POLICY sports_event_gallery_public_select ON storage.objects
+  FOR SELECT TO anon, authenticated
+  USING (
+    bucket_id = 'sports-event-gallery'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_event_media media
+      JOIN public.sports_events e
+        ON e.id = media.event_id AND e.tenant_id = media.tenant_id
+      JOIN public.sports_tenants t ON t.id = media.tenant_id
+      WHERE media.storage_path = name
+        AND media.is_public = true
+        AND e.is_public = true
+        AND e.status = 'completed'
+        AND t.status = 'active'
+    )
+  );
+
+COMMIT;
+
     AND EXISTS (
       SELECT 1 FROM public.sports_tenant_memberships m
       WHERE m.tenant_id = split_part(name, '/', 1)::uuid
