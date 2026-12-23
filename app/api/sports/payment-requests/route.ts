@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   const tenant = await resolveTenant(request);
-  if (!tenant.ok) return NextResponse.json({ error: "دسترسی مجاز نیست." }, { status: 401, headers: noStore });
+  if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
   if (!canManageDues(tenant.role)) {
     return NextResponse.json({ error: "فقط مالک یا مدیر می‌تواند درخواست پرداخت ایجاد کند." }, { status: 403, headers: noStore });
   }
