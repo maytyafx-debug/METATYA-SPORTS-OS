@@ -39,11 +39,11 @@ export default function SiteSearch() {
         aria-controls="shooting-site-search-panel"
         onClick={() => { setOpen((value) => !value); setQuery(""); }}
       >
-        <span aria-hidden="true">⌕</span><span>جستجو در سایت</span>
+        <span aria-hidden="true">⌕</span><span>جستجو در بخش‌ها</span>
       </button>
       {open && (
         <div className="shooting-search-panel" id="shooting-site-search-panel">
-          <label htmlFor="shooting-site-search-input">عبارت موردنظر را بنویسید</label>
+          <label htmlFor="shooting-site-search-input">نام بخش یا خدمت را بنویسید</label>
           <input
             id="shooting-site-search-input"
             type="search"
