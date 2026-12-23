@@ -6,7 +6,6 @@ import PublicSportsGallery from "./gallery-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 export const metadata={title:"هیئت تیراندازی استان ایلام | پورتال رسمی",description:"پایگاه رسمی اطلاع‌رسانی هیئت تیراندازی استان ایلام"};
-const shortcuts=[["◎","ثبت نام و عضویت","#registration"],["⌂","معرفی هیئت","#about"],["▤","اخبار و اطلاعیه‌ها","#news"],["♙","ورزشکاران","/portal/athlete"],["▦","مسابقات و تقویم","#calendar"],["▧","گالری تصاویر","#gallery"],["♜","تالار افتخارات","#honors"]];
 const Icon=({children}:{children:React.ReactNode})=><span className="shoot-icon" aria-hidden="true">{children}</span>;
 export default async function PublicSportsPortalPage(){
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
@@ -43,7 +42,6 @@ export default async function PublicSportsPortalPage(){
 <div className="shooting-topline"><div className="shooting-topline-date"><Icon>▦</Icon> <i/><b>ورزش، نشاط، افتخار</b></div><div className="shooting-social"><a href="#contact">➤</a><a href="#contact">◎</a><a href="#contact">▶</a><a href="#contact">◎</a></div><div className="shooting-identity"><div><strong>هیئت تیراندازی استان ایلام</strong><small>ILAM SHOOTING FEDERATION</small></div><span className="shooting-logo">♙<b>◉</b></span></div></div>
 <header className="shooting-header"><SiteSearch /><nav className="shooting-nav"><a href="#home">صفحه اصلی</a><a href="#news">اخبار و اطلاعیه‌ها</a><a href="#calendar">مسابقات</a><a href="/portal/athlete">ورزشکاران</a><a href="#education">آموزش و توسعه</a><a href="#gallery">گالری تصاویر</a><a href="#contact">تماس با ما</a></nav><a className="shooting-admin-entry" href="/login?next=%2Fadmin">ورود مدیران</a></header>
 <section className="shooting-hero" id="home"><div className="shooting-hero-photo" role="img" aria-label="تصویر مفهومی سالن تیراندازی"><div className="shooting-photo-glow"/><div className="shooting-target-mark"><span/><span/><span/></div></div><div className="shooting-hero-copy"><span className="shooting-kicker">ILAM PROVINCIAL SHOOTING FEDERATION</span><h1>تیراندازی؛ <em>دقت، تمرکز، قهرمانی</em></h1><p>پایگاه جامع اطلاع‌رسانی، مدیریت مسابقات، معرفی قهرمانان و توسعه ورزش تیراندازی استان ایلام</p><a className="shooting-more" href="#about">اطلاعات بیشتر <b>←</b></a></div><a className="shooting-home-pill" href="#home"><Icon>⌂</Icon> صفحه اصلی</a><div className="shooting-slider-dots"><i/><i/><i/></div></section>
-<section className="shooting-shortcuts">{shortcuts.map(([icon,title,href])=><a className="shooting-shortcut" href={href} key={title}><Icon>{icon}</Icon><strong>{title}</strong></a>)}</section>
 <section className="shooting-audience-access" aria-label="دسترسی گروه‌های کاربری">
   <a href="/portal/login" className="shooting-audience-card">
     <strong>ورزشکاران</strong><span>ورود به پنل شخصی، مشاهده پرونده و پیگیری درخواست‌ها</span><small>ورود ورزشکاران ←</small>
