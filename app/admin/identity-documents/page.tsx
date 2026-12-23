@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants?: { name: string; status: string } | null };
@@ -19,7 +19,8 @@ type IdentityDocument = {
   signed_url: string | null;
   decisions?: Array<{ id:string; from_status:string; to_status:string; note:string|null; created_at:string }>;
 };
-type Payload = { error?: string; documents?: IdentityDocument[] };
+type MemberOption = { id: string; full_name: string; membership_number: string | null; status: string };
+type Payload = { error?: string; documents?: IdentityDocument[]; members?: MemberOption[] };
 
 const documentLabels: Record<string, string> = {
   national_id: "کارت ملی", birth_certificate: "شناسنامه",
@@ -34,6 +35,10 @@ export default function IdentityDocumentsAdminPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [documents, setDocuments] = useState<IdentityDocument[]>([]);
+  const [members, setMembers] = useState<MemberOption[]>([]);
+  const [uploadMemberId, setUploadMemberId] = useState("");
+  const [uploadType, setUploadType] = useState("national_id");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -43,12 +48,23 @@ export default function IdentityDocumentsAdminPage() {
     if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch("/api/sports/member-identity-documents", {
-        headers: { "x-tenant-id": tenantId }, cache: "no-store",
-      });
-      const payload = await response.json() as Payload;
-      if (!response.ok) throw new Error(payload.error || "دریافت مدارک ناموفق بود.");
-      setDocuments(payload.documents ?? []);
+      const [documentsResponse, membersResponse] = await Promise.all([
+        fetch("/api/sports/member-identity-documents", {
+          headers: { "x-tenant-id": tenantId }, cache: "no-store",
+        }),
+        fetch("/api/sports/members", {
+          headers: { "x-tenant-id": tenantId }, cache: "no-store",
+        }),
+      ]);
+      const documentsPayload = await documentsResponse.json() as Payload;
+      const membersPayload = await membersResponse.json() as Payload;
+      if (!documentsResponse.ok) throw new Error(documentsPayload.error || "دریافت مدارک ناموفق بود.");
+      if (!membersResponse.ok) throw new Error(membersPayload.error || "دریافت فهرست اعضا ناموفق بود.");
+      setDocuments(documentsPayload.documents ?? []);
+      const memberRows = membersPayload.members ?? [];
+      setMembers(memberRows);
+      setUploadMemberId((current) => memberRows.some((member) => member.id === current)
+        ? current : memberRows.find((member) => member.status !== "active")?.id ?? memberRows[0]?.id ?? "");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "دریافت مدارک ناموفق بود.");
     } finally {
@@ -85,6 +101,39 @@ export default function IdentityDocumentsAdminPage() {
   }, []);
 
   useEffect(() => { void loadDocuments(); }, [loadDocuments]);
+
+  async function uploadDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    if (!tenantId || !uploadMemberId || !uploadFile) {
+      setMessage("پرونده عضو، نوع مدرک و فایل را انتخاب کنید.");
+      return;
+    }
+    setBusyId("upload");
+    setMessage("");
+    try {
+      const form = new FormData();
+      form.set("member_id", uploadMemberId);
+      form.set("document_type", uploadType);
+      form.set("file", uploadFile);
+      const response = await fetch("/api/sports/member-identity-documents", {
+        method: "POST",
+        headers: { "x-tenant-id": tenantId },
+        body: form,
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; message?: string };
+      if (!response.ok) throw new Error(payload.error || "بارگذاری مدرک ناموفق بود.");
+      setUploadFile(null);
+      formElement.reset();
+      await loadDocuments();
+      setMessage(payload.message || "مدرک بارگذاری شد و در صف بررسی قرار گرفت.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "بارگذاری مدرک ناموفق بود.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function review(document: IdentityDocument, status: "approved" | "rejected" | "needs_reupload") {
     const promptText = status === "approved" ? "یادداشت تأیید (اختیاری):" : "علت رد یا درخواست بارگذاری مجدد را وارد کنید:";
@@ -125,6 +174,16 @@ export default function IdentityDocumentsAdminPage() {
       <section className="public-section">
         <div className="public-section-heading"><span className="public-eyebrow">MEMBERSHIP VERIFICATION</span><h1>بررسی مدارک هویتی ورزشکاران</h1><p>مدارک در مخزن خصوصی نگهداری می‌شوند؛ تصمیم هر مدرک با نام مدیر و زمان بررسی ثبت می‌شود.</p></div>
         {memberships.length > 1 && <label className="field"><span>سازمان فعال</span><select value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">انتخاب سازمان</option>{memberships.map((row) => <option key={row.tenant_id} value={row.tenant_id}>{row.sports_tenants?.name ?? row.tenant_id}</option>)}</select></label>}
+        {tenantId && <section className="content-panel">
+          <div className="section-heading"><div><span className="eyebrow">MANAGER DOCUMENT INTAKE</span><h2>بارگذاری مدرک برای عضو</h2></div><span className="status-chip">مخزن خصوصی</span></div>
+          <p className="module-note">مدیر مجاز می‌تواند مدارک تحویل‌شده را مستقیماً به پرونده موجود متصل کند؛ این کار حساب کاربری یا پرونده تکراری نمی‌سازد. هر مدرک پس از بارگذاری باید جداگانه بررسی و تأیید شود.</p>
+          <form className="form-grid" onSubmit={uploadDocument}>
+            <label className="field"><span>پرونده عضو</span><select required value={uploadMemberId} onChange={(event) => setUploadMemberId(event.target.value)}><option value="">انتخاب عضو</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name} · {member.membership_number || "بدون شماره"} · {member.status === "active" ? "فعال" : "غیرفعال"}</option>)}</select></label>
+            <label className="field"><span>نوع مدرک</span><select value={uploadType} onChange={(event) => setUploadType(event.target.value)}><option value="national_id">کارت ملی</option><option value="birth_certificate">شناسنامه</option><option value="guardian_consent">رضایت سرپرست</option><option value="portrait">عکس پرسنلی</option><option value="other">سایر مدارک</option></select></label>
+            <label className="field"><span>فایل مدرک (PDF یا تصویر، حداکثر ۱۰ مگابایت)</span><input required type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)} /></label>
+            <div className="form-actions"><button className="button button-primary" type="submit" disabled={Boolean(busyId) || !members.length}>{busyId === "upload" ? "در حال بارگذاری…" : "بارگذاری در پرونده عضو"}</button></div>
+          </form>
+        </section>}
         {tenantId && <section className="content-panel">
           <div className="section-heading"><div><span className="eyebrow">PRIVATE DOCUMENT QUEUE</span><h2>صف مدارک</h2></div><span className="status-chip">{documents.length} مدرک</span></div>
           {loading ? <p className="empty-cell">در حال دریافت مدارک…</p> : documents.length ? <div className="record-list">

@@ -352,19 +352,27 @@ export default function DashboardPage() {
   }
 
   async function reviewMemberIdentity(item: Member, reviewStatus: "verified" | "needs_info", activate: boolean) {
-    const note = window.prompt(activate
-      ? "پس از بررسی هویت و مدارک خارج از سامانه، توضیح یا مرجع بررسی را ثبت کنید:"
-      : "چه اطلاعاتی برای تکمیل پرونده لازم است؟");
+    const note = window.prompt(
+      reviewStatus === "needs_info"
+        ? "چه اطلاعاتی برای تکمیل پرونده لازم است؟"
+        : activate
+          ? "یادداشت نهایی فعال‌سازی پس از بررسی مدارک و تطبیق پرداخت را وارد کنید:"
+          : "یادداشت تأیید هویت و مرجع بررسی مدارک را وارد کنید:",
+    );
     if (note === null) return;
     if (note.trim().length < 3) { setMessage("برای ثبت تصمیم، توضیح کوتاه و معتبر لازم است."); return; }
-    if (activate && !window.confirm("تأیید می‌کنید هویت و مدارک بررسی شده و صورتحساب عضویت نیز با رسید معتبر پرداخت‌شده ثبت شده است؟ بدون پرداخت تأییدشده، سامانه فعال‌سازی را رد می‌کند.")) return;
+    if (activate && !window.confirm("فقط پس از تأیید مدارک، صدور صورتحساب و تطبیق واقعی رسید پرداخت ادامه دهید. سامانه وجود صورتحساب پرداخت‌شده را کنترل می‌کند. ادامه می‌دهید؟")) return;
     setBusy(true); setMessage("");
     try {
       await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
         id: item.id, action: "identity_review", review_status: reviewStatus, note: note.trim(), activate,
       }) });
       await loadData();
-      setMessage(activate ? "بررسی هویت ثبت شد؛ فعال‌سازی فقط در صورت وجود پرداخت تأییدشده انجام می‌شود." : "درخواست تکمیل اطلاعات ثبت شد؛ وضعیت عضویت تغییر نکرد.");
+      setMessage(activate
+        ? "فعال‌سازی پس از کنترل پرداخت و مدارک انجام شد."
+        : reviewStatus === "verified"
+          ? "هویت عضو تأیید شد؛ وضعیت عضویت همچنان غیرفعال است. اکنون می‌توانید صورتحساب صادر کنید."
+          : "درخواست تکمیل اطلاعات ثبت شد؛ وضعیت عضویت تغییر نکرد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ثبت بررسی هویت ناموفق بود."); }
     finally { setBusy(false); }
   }
@@ -644,7 +652,7 @@ export default function DashboardPage() {
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status !== "active" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>تأیید هویت و فعال‌سازی پس از پرداخت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.status !== "active" && item.identity_review_status !== "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>تأیید هویت (بدون فعال‌سازی)</button>}{item.status !== "active" && item.identity_review_status === "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تطبیق پرداخت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>
