@@ -8,18 +8,15 @@ const identityAdmin = readFileSync(new URL("../app/admin/identity-documents/page
 const identityApi = readFileSync(new URL("../app/api/sports/member-identity-documents/route.ts", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../supabase/migrations/20261222170000_membership_payment_activation_gate.sql", import.meta.url), "utf8");
 
-test("member activation UI separates identity verification from paid activation", () => {
+test("member activation UI separates identity verification from dues billing", () => {
   assert.match(admin, /reviewMemberIdentity\(item,"verified",false\)/);
   assert.match(admin, /reviewMemberIdentity\(item,"verified",true\)/);
   assert.match(admin, /item\.identity_review_status === "verified"/);
 });
 
-test("activation API fails closed unless a paid invoice with receipt reference exists", () => {
-  assert.match(membersApi, /sports_member_dues_invoices/);
-  assert.match(membersApi, /\.eq\("status", "paid"\)/);
-  assert.match(membersApi, /\.not\("paid_at", "is", null\)/);
-  assert.match(membersApi, /\.neq\("receipt_reference", ""\)/);
-  assert.match(membersApi, /status: 503/);
+test("activation API does not depend on the dues invoice table", () => {
+  assert.doesNotMatch(membersApi, /sports_member_dues_invoices/);
+  assert.match(membersApi, /review_sports_member_identity/);
 });
 
 test("manager can upload identity documents for existing member records", () => {
@@ -30,15 +27,12 @@ test("manager can upload identity documents for existing member records", () => 
   assert.match(identityApi, /if \(manager\)/);
 });
 
-test("database activation rule requires a verified paid invoice", () => {
-  assert.match(activationMigration, /status='paid'/);
-  assert.match(activationMigration, /paid_at IS NOT NULL/);
-  assert.match(activationMigration, /receipt_reference/);
+test("database activation rule does not require dues payment", () => {
+  assert.doesNotMatch(activationMigration, /verified membership dues payment and receipt are required/);
+  assert.doesNotMatch(activationMigration, /sports_member_dues_invoices i/);
+  assert.match(activationMigration, /an approved identity document is required before activation/);
+  assert.match(activationMigration, /approved guardian consent document is required for a minor/);
 });
-
-const invitationApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
-const inviteApi = readFileSync(new URL("../app/api/sports/member-accounts/invite/route.ts", import.meta.url), "utf8");
-const athleteAccountPage = readFileSync(new URL("../app/portal/account/page.tsx", import.meta.url), "utf8");
 
 test("inactive athletes can accept account invitations to access their ID card and upload identity documents", () => {
   assert.match(invitationApi, /select\("id,status"\)/);
