@@ -233,3 +233,5 @@
 .public-gallery-caption span,.public-gallery-caption small{font-size:12px;color:#aebdb2}
 @media(max-width:850px){.public-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.public-gallery-grid{grid-template-columns:1fr;gap:13px}.public-gallery-card>a{aspect-ratio:16/10}}
+
+.public-gallery-results-heading{margin:26px 0 8px;color:#edf4ee;font-size:18px}
