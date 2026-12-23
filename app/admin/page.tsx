@@ -510,7 +510,13 @@ export default function DashboardPage() {
         </Link>
         <div className="sidebar-caption">منوی سامانه</div>
         <nav className="side-nav" aria-label="منوی اصلی">
-          {navigation.map((item, index) => (
+          {[
+            { id: "overview", title: "نمای کلی" },
+            { id: "athletes", title: "اعضا و ورزشکاران" },
+            { id: "events-calendar", title: "رویدادها" },
+            { id: "results", title: "نتایج مسابقات" },
+            { id: "module-directory", title: "همه ماژول‌ها" },
+          ].map((item, index) => (
             <a key={item.id} className={index === 0 ? "nav-link active" : "nav-link"} href={`#${item.id}`}>
               <span className="nav-number">{String(index + 1).padStart(2, "0")}</span>
               <span>{item.title}</span>
@@ -533,7 +539,7 @@ export default function DashboardPage() {
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
             <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <details className="topbar-menu">
-              <summary className="button button-quiet">دسترسی‌های مدیریتی</summary>
+              <summary className="button button-quiet">میان‌برها</summary>
               <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
                 <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
                 <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
@@ -639,7 +645,9 @@ export default function DashboardPage() {
               </section>
               {statsError && <p className="module-note" role="status">{statsError}</p>}
 
-              <section className="content-panel" id="athletes">
+              <details className="dashboard-accordion" id="daily-operations">
+                <summary><span><strong>عملیات روزانه</strong><small>پرونده اعضا، رویدادها و نتایج مسابقات</small></span><span className="accordion-action">باز کردن بخش‌ها</span></summary>
+                <section className="content-panel" id="athletes">
                 <div className="section-heading">
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
                   <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
@@ -738,9 +746,12 @@ export default function DashboardPage() {
                   }) : <p className="empty-cell">نتیجه‌ای ثبت نشده است.</p>}
                 </div>
               </section>
+              </details>
             </>
           )}
 
+          <details className="dashboard-accordion module-accordion" id="module-directory">
+            <summary><span><strong>فهرست ماژول‌های سامانه</strong><small>دسترسی دسته‌بندی‌شده به قابلیت‌های مدیریتی</small></span><span className="accordion-action">نمایش ماژول‌ها</span></summary>
           <section className="module-section" aria-label="ماژول‌های مدیریتی">
             <div className="section-heading">
               <div><span className="eyebrow">UNIFIED ADMINISTRATION</span><h3>ماژول‌های مدیریتی سامانه</h3></div>
@@ -771,6 +782,7 @@ export default function DashboardPage() {
               {filteredModules.length === 0 && <p className="empty-cell">ماژولی با این عبارت پیدا نشد.</p>}
             </div>
           </section>
+          </details>
 
           <section className="content-panel" id="organization-context">
             <div className="section-heading"><div><span className="eyebrow">ORGANIZATION CONTEXT</span><h3>ساختار و محدوده سازمانی</h3></div><span className="status-chip status-live">انتخاب سازمان فعال</span></div>
