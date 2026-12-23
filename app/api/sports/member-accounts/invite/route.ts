@@ -50,11 +50,74 @@ export async function POST(request: NextRequest) {
   });
   if (inviteError || !invited.user) {
     const duplicate = /already|registered|exists/i.test(inviteError?.message ?? "");
+    if (!duplicate) {
+      return NextResponse.json({
+        error: "ارسال دعوت‌نامه ایمیلی انجام نشد؛ تنظیمات ایمیل یا نشانی مجاز بازگشت را بررسی کنید.",
+      }, { status: 502, headers: noStore });
+    }
+
+    // Reuse an existing verified Auth account instead of creating a duplicate.
+    let existingUser: { id: string; email_confirmed_at?: string | null } | null = null;
+    for (let page = 1; page <= 10 && !existingUser; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return NextResponse.json({ error: "جست‌وجوی حساب موجود ناموفق بود." }, { status: 503, headers: noStore });
+      existingUser = data.users.find((user) => user.email?.toLowerCase() === email) ?? null;
+      if (data.users.length < 1000) break;
+    }
+    if (!existingUser) {
+      return NextResponse.json({ error: "این ایمیل قبلاً ثبت شده، اما حساب قابل بازیابی نیست؛ از همان ایمیل ورود و سپس اتصال را از مسیر پشتیبانی پیگیری کنید." }, { status: 409, headers: noStore });
+    }
+    if (!existingUser.email_confirmed_at) {
+      return NextResponse.json({ error: "این حساب قبلاً ایجاد شده اما ایمیل آن تأیید نشده است؛ ابتدا مالک حساب باید ایمیل را تأیید کند." }, { status: 409, headers: noStore });
+    }
+
+    const { data: userLink, error: userLinkError } = await admin.from("sports_member_accounts")
+      .select("member_id").eq("tenant_id", context.tenantId).eq("user_id", existingUser.id).maybeSingle();
+    if (userLinkError) return NextResponse.json({ error: "بررسی اتصال حساب موجود ناموفق بود." }, { status: 503, headers: noStore });
+    if (userLink) {
+      return NextResponse.json({
+        error: userLink.member_id === memberId
+          ? "این حساب از قبل به همین پرونده متصل است."
+          : "این حساب قبلاً به پرونده دیگری متصل شده است؛ اتصال خودکار مجاز نیست.",
+      }, { status: 409, headers: noStore });
+    }
+
+    const { data: membership, error: membershipLookupError } = await admin.from("sports_tenant_memberships")
+      .select("id,role,status").eq("tenant_id", context.tenantId).eq("user_id", existingUser.id).maybeSingle();
+    if (membershipLookupError) return NextResponse.json({ error: "بررسی عضویت حساب موجود ناموفق بود." }, { status: 503, headers: noStore });
+    if (membership && (membership.role !== "member" || !["active", "invited"].includes(membership.status))) {
+      return NextResponse.json({ error: "حساب موجود در این سازمان نقش یا وضعیت قابل‌اتصال ندارد." }, { status: 409, headers: noStore });
+    }
+
+    let createdMembership = false;
+    let activatedInvitation = false;
+    if (!membership) {
+      const { error } = await admin.from("sports_tenant_memberships").insert({
+        tenant_id: context.tenantId, user_id: existingUser.id, role: "member", status: "active",
+      });
+      if (error) return NextResponse.json({ error: "ثبت دسترسی حساب موجود در سازمان ناموفق بود." }, { status: 409, headers: noStore });
+      createdMembership = true;
+    } else if (membership.status === "invited") {
+      const { error } = await admin.from("sports_tenant_memberships").update({ status: "active" })
+        .eq("id", membership.id).eq("tenant_id", context.tenantId).eq("user_id", existingUser.id).eq("status", "invited");
+      if (error) return NextResponse.json({ error: "تکمیل عضویت حساب موجود ناموفق بود." }, { status: 409, headers: noStore });
+      activatedInvitation = true;
+    }
+
+    const { error: linkError } = await admin.from("sports_member_accounts").insert({
+      tenant_id: context.tenantId, member_id: memberId, user_id: existingUser.id, linked_by: context.user.id,
+    });
+    if (linkError) {
+      if (createdMembership) await admin.from("sports_tenant_memberships").delete().eq("tenant_id", context.tenantId).eq("user_id", existingUser.id);
+      if (activatedInvitation && membership) await admin.from("sports_tenant_memberships").update({ status: "invited" }).eq("id", membership.id);
+      return NextResponse.json({ error: "اتصال حساب موجود به پرونده انجام نشد؛ وضعیت قبلی عضویت حفظ شد." }, { status: 409, headers: noStore });
+    }
+
     return NextResponse.json({
-      error: duplicate
-        ? "این ایمیل قبلاً حساب دارد. برای جلوگیری از ساخت حساب تکراری، باید حساب موجود به‌صورت کنترل‌شده به پرونده متصل شود."
-        : "ارسال دعوت‌نامه ایمیلی انجام نشد؛ تنظیمات ایمیل یا نشانی مجاز بازگشت را بررسی کنید.",
-    }, { status: duplicate ? 409 : 502, headers: noStore });
+      linked_existing_account: true,
+      member_id: memberId,
+      message: "حساب تأییدشده موجود بدون ساخت حساب تکراری به پرونده متصل شد. ورزشکار می‌تواند وارد پنل شود و کارت ملی را بارگذاری کند.",
+    }, { status: 200, headers: noStore });
   }
 
   const userId = invited.user.id;
