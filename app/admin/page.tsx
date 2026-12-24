@@ -120,6 +120,7 @@ export default function DashboardPage() {
   const [memberNationalId, setMemberNationalId] = useState("");
   const [identityDocumentType, setIdentityDocumentType] = useState("national_id");
   const [identityDocumentFile, setIdentityDocumentFile] = useState<File | null>(null);
+  const [privateProfileLoaded, setPrivateProfileLoaded] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
@@ -350,6 +351,7 @@ export default function DashboardPage() {
     setEditingMemberId(item.id);
     setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
     setIdentityDocumentFile(null);
+    setPrivateProfileLoaded(false);
     setMemberName(item.full_name);
     setMemberSportType(item.sport_type ?? "");
     setMemberSportCatalogueId(item.sport_catalogue_id ?? "");
@@ -361,9 +363,11 @@ export default function DashboardPage() {
       setMemberPhone(privateData.private_profile?.phone ?? "");
       setMemberCounty(privateData.private_profile?.county ?? "");
       setMemberNationalId(privateData.private_profile?.national_id ?? "");
+      setPrivateProfileLoaded(true);
       setMessage("اطلاعات پرونده بارگذاری شد؛ اصلاحات را ثبت کنید.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "دریافت اطلاعات خصوصی پرونده ناموفق بود.");
+      setPrivateProfileLoaded(false);
+      setMessage((error instanceof Error ? error.message : "دریافت اطلاعات خصوصی پرونده ناموفق بود.") + " برای جلوگیری از پاک‌شدن اطلاعات قبلی، ذخیره ویرایش تا بارگذاری موفق اطلاعات خصوصی غیرفعال است.");
     }
     document.getElementById("athletes")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -374,11 +378,16 @@ export default function DashboardPage() {
     setMembershipNumber(""); setCategory("");
     setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
     setIdentityDocumentFile(null);
+    setPrivateProfileLoaded(false);
   }
 
   async function saveMemberEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingMemberId) return;
+    if (!privateProfileLoaded) {
+      setMessage("ابتدا باید اطلاعات خصوصی پرونده با موفقیت بارگذاری شود.");
+      return;
+    }
     setBusy(true); setMessage("");
     try {
       await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
@@ -708,7 +717,7 @@ export default function DashboardPage() {
                   <label className="field"><span>کد ملی</span><input inputMode="numeric" autoComplete="off" maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" value={memberNationalId} onChange={(event) => setMemberNationalId(event.target.value)} placeholder="۱۰ رقم" /><small>فقط برای مدیر مجاز نمایش داده می‌شود و در جدول خصوصی نگهداری می‌شود.</small></label>
                   <label className="field"><span>نوع مدرک هویتی</span><select value={identityDocumentType} onChange={(event) => setIdentityDocumentType(event.target.value)}><option value="national_id">کارت ملی</option><option value="birth_certificate">شناسنامه</option><option value="guardian_consent">رضایت سرپرست</option><option value="portrait">عکس پرسنلی</option><option value="other">سایر مدارک</option></select></label>
                   <label className="field"><span>بارگذاری مدرک / اصلاح مدارک</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(event) => setIdentityDocumentFile(event.target.files?.[0] ?? null)} /><small>PDF یا تصویر، حداکثر ۱۰ مگابایت؛ در مخزن خصوصی ذخیره و برای بررسی مدیر ارسال می‌شود.</small></label>
-                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy || (Boolean(editingMemberId) && !privateProfileLoaded)}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
