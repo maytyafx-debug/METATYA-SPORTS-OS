@@ -126,7 +126,7 @@ GRANT UPDATE (name, asset_tag, category, quantity, location_label, description, 
 -- Resolve tenant access from the existing membership model; do not trust user metadata.
 CREATE OR REPLACE FUNCTION private.has_active_tenant_role(
   p_tenant_id uuid,
-  p_allowed_roles text[] DEFAULT NULL
+  p_roles text[] DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE sql
@@ -142,7 +142,7 @@ AS $$
       AND m.user_id = (SELECT auth.uid())
       AND m.status = 'active'
       AND t.status = 'active'
-      AND (p_allowed_roles IS NULL OR m.role = ANY(p_allowed_roles))
+      AND (p_roles IS NULL OR m.role = ANY(p_roles))
   );
 $$;
 REVOKE ALL ON FUNCTION private.has_active_tenant_role(uuid,text[]) FROM PUBLIC, anon;
