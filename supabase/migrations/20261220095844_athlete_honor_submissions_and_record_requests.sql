@@ -438,11 +438,11 @@ BEGIN
     IF v_request.target_type='profile' THEN
       IF v_request.target_id <> v_request.member_id THEN RAISE EXCEPTION 'invalid profile target' USING ERRCODE='22023'; END IF;
       IF v_request.field_name='full_name' AND char_length(btrim(coalesce(v_text,''))) BETWEEN 2 AND 150 THEN
-        UPDATE public.sports_members SET full_name=btrim(v_text) WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
+        UPDATE public.sports_members SET full_name=btrim(v_text),change_reason='اصلاح بر اساس درخواست ورزشکار '||p_request_id::text WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
       ELSIF v_request.field_name='sport_type' AND char_length(btrim(coalesce(v_text,''))) BETWEEN 2 AND 100 THEN
-        UPDATE public.sports_members SET sport_type=btrim(v_text) WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
+        UPDATE public.sports_members SET sport_type=btrim(v_text),change_reason='اصلاح بر اساس درخواست ورزشکار '||p_request_id::text WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
       ELSIF v_request.field_name='category' AND char_length(btrim(coalesce(v_text,''))) BETWEEN 2 AND 100 THEN
-        UPDATE public.sports_members SET category=btrim(v_text) WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
+        UPDATE public.sports_members SET category=btrim(v_text),change_reason='اصلاح بر اساس درخواست ورزشکار '||p_request_id::text WHERE id=v_request.member_id AND tenant_id=p_tenant_id;
       ELSE RAISE EXCEPTION 'invalid profile correction value' USING ERRCODE='22023'; END IF;
     ELSIF v_request.target_type='honor' THEN
       IF v_request.field_name='title' AND char_length(btrim(coalesce(v_text,''))) BETWEEN 2 AND 200 THEN
