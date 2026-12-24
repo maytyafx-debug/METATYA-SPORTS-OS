@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { canManageOrganization, canReadOrganization } from "@/lib/tenancy/permissions";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { optionalText, requiredText, UUID_PATTERN } from "@/lib/admin-support/validation";
+import { createsOrganizationCycle } from "@/lib/admin-support/organization-hierarchy";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const fields = "id,tenant_id,parent_unit_id,name,unit_type,description,status,created_at,updated_at,archived_at";
@@ -91,17 +92,8 @@ export async function PATCH(request: NextRequest) {
       for (const row of hierarchy) {
         parentById.set(row.id as string, (row.parent_unit_id as string | null) ?? null);
       }
-      const visited = new Set<string>();
-      let cursor: string | null = parentId;
-      while (cursor) {
-        if (cursor === input.id) {
-          return NextResponse.json({ error: "واحد انتخاب‌شده از زیرمجموعه‌های همین واحد است و نمی‌تواند والد آن شود." }, { status: 409, headers: noStore });
-        }
-        if (visited.has(cursor)) {
-          return NextResponse.json({ error: "در زنجیره سازمانی موجود حلقه شناسایی شد؛ ابتدا ساختار را بررسی کنید." }, { status: 409, headers: noStore });
-        }
-        visited.add(cursor);
-        cursor = parentById.get(cursor) ?? null;
+      if (createsOrganizationCycle(parentId, input.id, parentById)) {
+        return NextResponse.json({ error: "این تغییر باعث ایجاد چرخه در ساختار سازمانی می‌شود یا زنجیره فعلی از قبل چرخه دارد." }, { status: 409, headers: noStore });
       }
     }
     update = { ...update, parent_unit_id: parentId, name, unit_type: unitType, description };
