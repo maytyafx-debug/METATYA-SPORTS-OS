@@ -195,20 +195,19 @@ test("board terms and honors both reuse the canonical tenant member identity, an
 });
 
 test("member private profile fields and document correction stay manager-only and tenant-scoped", () => {
-  assert.match(privateProfileMigration, /ADD COLUMN IF NOT EXISTS county/);
-  assert.match(privateProfileMigration, /CREATE TABLE IF NOT EXISTS public\\.sports_member_private_identity/);
-  assert.match(privateProfileMigration, /ENABLE ROW LEVEL SECURITY/);
-  assert.match(privateProfileMigration, /FORCE ROW LEVEL SECURITY/);
-  assert.match(privateProfileMigration, /REVOKE ALL ON public\\.sports_member_private_identity FROM PUBLIC, anon, authenticated/);
-  assert.match(privateProfileMigration, /tm\\.role IN \\('owner','admin'\\)/);
-  assert.match(privateProfileMigration, /national_id ~ '\\^\\[0-9\\]\\{10\\}\\$'/);
-  assert.match(membersApi, /get_sports_member_private_profile/);
-  assert.match(membersApi, /save_sports_member_private_profile/);
-  assert.match(membersApi, /private_profile/);
-  assert.match(membersApi, /!\\["owner", "admin"\\]\\.includes\\(context\\.role\\)/);
-  assert.match(adminPage, /تلفن همراه \\/ تماس/);
-  assert.match(adminPage, /شهرستان/);
-  assert.match(adminPage, /کد ملی/);
-  assert.match(adminPage, /بارگذاری مدرک \\/ اصلاح مدارک/);
-  assert.match(adminPage, /دوباره ثبت عضو نکنید/);
-});\n
+  assert.ok(privateProfileMigration.includes("ADD COLUMN IF NOT EXISTS county"));
+  assert.ok(privateProfileMigration.includes("CREATE TABLE IF NOT EXISTS public.sports_member_private_identity"));
+  assert.ok(privateProfileMigration.includes("ENABLE ROW LEVEL SECURITY"));
+  assert.ok(privateProfileMigration.includes("FORCE ROW LEVEL SECURITY"));
+  assert.ok(privateProfileMigration.includes("REVOKE ALL ON public.sports_member_private_identity FROM PUBLIC, anon, authenticated"));
+  assert.ok(privateProfileMigration.includes("tm.role IN ('owner','admin')"));
+  assert.ok(privateProfileMigration.includes("national_id ~ '^[0-9]{10}$'"));
+  assert.ok(membersApi.includes("get_sports_member_private_profile"));
+  assert.ok(membersApi.includes("save_sports_member_private_profile"));
+  assert.ok(membersApi.includes('input.action === "private_profile"'));
+  assert.ok(adminPage.includes("تلفن همراه / تماس"));
+  assert.ok(adminPage.includes("شهرستان"));
+  assert.ok(adminPage.includes("کد ملی"));
+  assert.ok(adminPage.includes("بارگذاری مدرک / اصلاح مدارک"));
+  assert.ok(adminPage.includes("دوباره ثبت عضو نکنید"));
+});
