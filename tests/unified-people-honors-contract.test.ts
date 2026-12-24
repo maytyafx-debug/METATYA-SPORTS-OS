@@ -181,7 +181,9 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(athleteRecordsMigration, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
   assert.match(publicHallOfFameApi, /rpc\("get_public_sports_honors_v2"/);
   assert.match(publicHallOfFameApi, /SPORTS_PUBLIC_TENANT_SLUG/);
-  assert.match(inquiriesPage, /\.eq\("user_id", user\.id\)/);\n  assert.match(inquiriesPage, /item\.role === "owner" \|\| item\.role === "admin"/);\n  assert.doesNotMatch(inquiriesPage, /ilam-shooting/);
+  assert.match(inquiriesPage, /\.eq\("user_id", user\.id\)/);
+  assert.match(inquiriesPage, /item\.role === "owner" \|\| item\.role === "admin"/);
+  assert.doesNotMatch(inquiriesPage, /ilam-shooting/);
   assert.match(resultsApi, /ثبت نتیجه تیمی فقط برای مدیر یا مالک سازمان مجاز است/);
   assert.match(adminPage, /api\/sports\/team-assignments/);
   assert.match(adminPage, /resultParticipantKind/);
