@@ -112,7 +112,7 @@ do $$ begin
     raise exception 'direct member status update should be denied';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 select public.set_sports_member_status(
   (select id from public.sports_members where full_name='Synthetic New Athlete'),
   '10000000-0000-4000-8000-000000000001',
