@@ -113,8 +113,7 @@ BEGIN
   ) THEN RAISE EXCEPTION 'member not found' USING ERRCODE='P0002'; END IF;
 
   UPDATE public.sports_members
-  SET phone = v_phone, county = v_county,
-      change_reason = 'اصلاح اطلاعات تماس و محل سکونت از فرم ثبت‌نام'
+  SET phone = v_phone, county = v_county
   WHERE id = p_member_id AND tenant_id = p_tenant_id;
 
   INSERT INTO public.sports_member_private_identity
