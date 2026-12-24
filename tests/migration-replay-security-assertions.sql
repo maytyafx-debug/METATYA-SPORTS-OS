@@ -38,8 +38,13 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-do $$ declare n integer;
+do $ declare n integer;
 begin
+ RAISE NOTICE 'debug uid %, membership %, tenant %, rolecheck %',
+   auth.uid(),
+   (SELECT count(*) FROM public.sports_tenant_memberships WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND user_id=auth.uid() AND status='active'),
+   (SELECT status FROM public.sports_tenants WHERE id='10000000-0000-4000-8000-000000000001'),
+   private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', ARRAY['owner','admin']::text[]);
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
  if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
  select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
