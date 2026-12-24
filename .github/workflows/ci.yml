@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, feat/results-controlled-publication-v1, feat/unified-honors-management-edit-team-v1]
+    branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, feat/results-controlled-publication-v1, feat/unified-honors-management-edit-team-v1, feat/member-private-profile-form-preview-v2]
   pull_request:
     branches: [main, feat/ilam-sports-dashboard-foundation-v1, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, integration/sports-os-unified-v1, feat/unified-honors-management-edit-team-v1]
   workflow_dispatch:
