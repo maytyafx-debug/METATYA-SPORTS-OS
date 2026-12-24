@@ -148,6 +148,24 @@ try {
   assert.equal(identityDecision?.identity_review_status, "verified");
   assert.equal(identityDecision?.activated, false, "Identity verification must not activate sports membership");
 
+  const { data: beforeActivation } = await rest(
+    "GET", "sports_members",
+    `select=id,status,identity_review_status&id=eq.${memberId}`, undefined, managerToken,
+  );
+  assert.equal(beforeActivation?.[0]?.status, "inactive",
+    "Identity verification alone must leave sports membership inactive");
+
+  const { data: activationDecision } = await request("/rest/v1/rpc/review_sports_member_identity", {
+    method: "POST", token: managerToken, key: anonKey,
+    body: {
+      p_member_id: memberId, p_tenant_id: tenantId,
+      p_review_status: "verified", p_note: "Local synthetic membership activation",
+      p_activate: true,
+    },
+  });
+  assert.equal(activationDecision?.activated, true, "Manager must activate only after approved identity evidence");
+  assert.equal(activationDecision?.status, "active");
+
   const anonymousDownload = await fetch(`${baseUrl}/storage/v1/object/authenticated/${bucket}/${objectPath}`, {
     headers: { apikey: anonKey },
   });
@@ -166,6 +184,23 @@ try {
   assert.equal(recovered?.length, 1, "Athlete must recover the document record after signing in again");
   assert.equal(recovered[0].review_status, "approved", "Approved review state must persist after a new session");
 
+  const { data: recoveredMember } = await rest(
+    "GET", "sports_members",
+    `select=id,status,identity_review_status,membership_activated_at&id=eq.${memberId}`, undefined, managerToken,
+  );
+  assert.equal(recoveredMember?.[0]?.status, "active", "Activated membership must persist after athlete re-login");
+  assert.equal(recoveredMember?.[0]?.identity_review_status, "verified");
+  assert.ok(recoveredMember?.[0]?.membership_activated_at, "Activation timestamp must persist");
+
+  const { data: decisions } = await rest(
+    "GET", "sports_member_identity_decisions",
+    `select=id,activated,to_member_status&member_id=eq.${memberId}&order=created_at.asc`, undefined, managerToken,
+  );
+  assert.equal(decisions?.length, 2, "Identity verification and activation must each produce an audit decision");
+  assert.equal(decisions?.[0]?.activated, false);
+  assert.equal(decisions?.[1]?.activated, true);
+  assert.equal(decisions?.[1]?.to_member_status, "active");
+
   const authenticatedDownload = await fetch(`${baseUrl}/storage/v1/object/authenticated/${bucket}/${objectPath}`, {
     headers: { apikey: anonKey, Authorization: `Bearer ${returningAthleteToken}` },
   });
@@ -179,7 +214,9 @@ try {
       "manager session and tenant-scoped account-link candidate lookup",
       "synthetic member account linked",
       "authenticated private Storage upload",
-      "manager document review and audited identity verification",
+      "manager document review and audited identity verification without automatic activation",
+      "explicit membership activation after approved identity evidence",
+      "activation and audit history persistence after re-login",
       "anonymous document read denied",
       "logout, password re-login, persisted review recovery",
       "private document read restored for the authenticated athlete",
