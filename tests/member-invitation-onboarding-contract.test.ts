@@ -20,7 +20,7 @@ const memberAccessPage = readFileSync(
 );
 
 test("invited athlete can enter the portal before sports membership activation", () => {
-  assert.match(invitationApi, /select\("id,status"\).*maybeSingle\(\)/s);
+  assert.match(invitationApi, /select\("id,status"\)[\s\S]*?maybeSingle\(\)/);
   assert.match(invitationApi, /member\.status === "suspended"/);
   assert.doesNotMatch(
     invitationApi,
