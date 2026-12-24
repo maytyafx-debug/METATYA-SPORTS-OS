@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, fix/hall-of-fame-rls-no-service-key-v1, fix/coach-workspace-scoped-operations-rebased-v1, feat/results-controlled-publication-v1, feat/member-private-profile-form-preview-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, chore/security-and-integration-gates-v1, feat/public-website-entry-v1, integration/sports-os-unified-v1, fix/hall-of-fame-rls-no-service-key-v1, fix/coach-workspace-scoped-operations-rebased-v1, feat/results-controlled-publication-v1, feat/unified-honors-management-edit-team-v1, feat/member-private-profile-form-preview-v1]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/athlete-portal-auth-v1, integration/sports-os-unified-v1, feat/unified-honors-management-edit-team-v1]
 
 permissions:
   contents: read
