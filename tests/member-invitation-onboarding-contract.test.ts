@@ -41,6 +41,8 @@ test("manager sends an email invitation and links the member before portal acces
   assert.match(invitationProvisionApi, /auth\.admin\.inviteUserByEmail/);
   assert.match(invitationProvisionApi, /status: "invited"/);
   assert.match(invitationProvisionApi, /redirectTo:/);
+  assert.match(invitationProvisionApi, /NEXT_PUBLIC_SITE_URL/);
+  assert.match(invitationProvisionApi, /request\.nextUrl\.origin/);
   assert.doesNotMatch(invitationProvisionApi, /auth\.admin\.createUser/);
   assert.match(memberAccessPage, /ارسال دعوت‌نامه و اتصال پرونده/);
   assert.doesNotMatch(memberAccessPage, /initialPassword|emailOwnershipConfirmed/);
