@@ -56,13 +56,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پرونده ورزشکاری به این دعوت متصل نیست؛ مدیر سازمان باید وضعیت را بررسی کند." }, { status: 409, headers: noStore });
   }
 
+  // Tenant account access and sports membership activation are separate states.
+  // An invited athlete must be able to enter the portal and submit identity documents
+  // while the sports member record is still inactive and awaiting manager review.
   const { data: member, error: memberError } = await admin.from("sports_members")
-    .select("id").eq("id", link.member_id).eq("tenant_id", tenantId).eq("status", "active").maybeSingle();
+    .select("id,status").eq("id", link.member_id).eq("tenant_id", tenantId).maybeSingle();
   if (memberError) {
     return NextResponse.json({ error: "بررسی وضعیت پرونده ورزشکار ناموفق بود." }, { status: 503, headers: noStore });
   }
-  if (!member) {
-    return NextResponse.json({ error: "پرونده ورزشکار فعال نیست؛ فعال‌سازی عضویت انجام نشد." }, { status: 409, headers: noStore });
+  if (!member || member.status === "suspended") {
+    return NextResponse.json({ error: "پرونده معتبر و قابل‌پذیرشی برای این دعوت پیدا نشد." }, { status: 409, headers: noStore });
   }
 
   if (membership.status === "active") {
