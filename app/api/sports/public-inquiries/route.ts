@@ -131,6 +131,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data, error } = await context.supabase.rpc("review_sports_public_inquiry", {
     p_inquiry_id: input.id,
+    p_tenant_id: context.tenantId,
     p_status: input.status,
     p_note: note || null,
   });
