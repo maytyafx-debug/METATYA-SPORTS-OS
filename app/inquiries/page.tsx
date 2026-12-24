@@ -22,6 +22,8 @@ type Inquiry = {
   status: "pending" | "under_review" | "needs_info" | "approved" | "rejected" | "closed";
   review_note: string | null;
   created_member_id: string | null;
+  identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected" | null;
+  membership_activated_at?: string | null;
   created_at: string;
 };
 
@@ -101,6 +103,31 @@ export default function PublicInquiryManagementPage() {
     return () => { active = false; };
   }, [tenantId, loadInquiries]);
 
+  async function reviewIdentityAndActivate(inquiry: Inquiry) {
+    if (!inquiry.created_member_id || inquiry.status !== "approved") return;
+    setBusyId(inquiry.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/public-inquiries", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({
+          id: inquiry.id,
+          action: "identity_review",
+          note: notes[inquiry.id] ?? inquiry.review_note ?? "",
+        }),
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "تأیید هویت و فعال‌سازی انجام نشد.");
+      await loadInquiries(tenantId);
+      setMessage("مدارک تأیید شد و عضویت فعال گردید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تأیید هویت و فعال‌سازی انجام نشد.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function updateStatus(inquiry: Inquiry, status: Inquiry["status"]) {
     setBusyId(inquiry.id);
     setMessage("");
@@ -160,6 +187,11 @@ export default function PublicInquiryManagementPage() {
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
                   </>}
+                  {isApproved && item.created_member_id && (
+                    item.membership_activated_at
+                      ? <span className="status-chip status-active">عضویت فعال و هویت تأییدشده</span>
+                      : <button className="button button-primary" disabled={busyId === item.id} onClick={() => void reviewIdentityAndActivate(item)}>تأیید هویت و فعال‌سازی</button>
+                  )}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>
               </article>
