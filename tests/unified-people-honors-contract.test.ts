@@ -28,6 +28,7 @@ const memberRecordRequestsApi = readFileSync(new URL("../app/api/sports/member-r
 const athleteSubmissionsPage = readFileSync(new URL("../app/admin/athlete-submissions/page.tsx", import.meta.url), "utf8");
 const memberRecordRequestsPage = readFileSync(new URL("../app/admin/member-record-requests/page.tsx", import.meta.url), "utf8");
 const resultsApi = readFileSync(new URL("../app/api/sports/results/route.ts", import.meta.url), "utf8");
+const eventsApi = readFileSync(new URL("../app/api/sports/events/route.ts", import.meta.url), "utf8");
 const teamResultsMigration = readFileSync(new URL("../supabase/migrations/20261219193339_complete_shared_team_results_foundation.sql", import.meta.url), "utf8");
 const inquiriesApi = readFileSync(new URL("../app/api/sports/public-inquiries/route.ts", import.meta.url), "utf8");
 const inquiriesPage = readFileSync(new URL("../app/inquiries/page.tsx", import.meta.url), "utf8");
@@ -62,6 +63,12 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(membersApi, /updates\.change_reason = "ویرایش پرونده از پنل مدیریت"/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
   assert.match(inquiriesPage, /تأیید هویت و فعال‌سازی/);
+});
+
+test("event edits and lifecycle transitions always attach an audit reason", () => {
+  assert.match(eventsApi, /status:"completed",change_reason:"ثبت اتمام رویداد از پنل مدیریت"/);
+  assert.match(eventsApi, /status:"cancelled",change_reason:"لغو رویداد از پنل مدیریت"/);
+  assert.match(eventsApi, /change_reason:"ویرایش رویداد از پنل مدیریت"/);
 });
 
 test("team honors are one canonical honor row with separately linked members", () => {
