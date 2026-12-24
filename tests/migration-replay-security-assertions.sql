@@ -103,6 +103,11 @@ begin
  if payload ? 'phone' or payload ? 'birth_date' then raise exception 'sensitive data leaked into history'; end if;
 end $$;
 
+-- Prepare an active fixture row as the database owner; the authenticated workflow below must deactivate it through the audited status RPC.
+update public.sports_members
+set status='active', change_reason='fixture activation for deactivation test'
+where full_name='Synthetic New Athlete';
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 do $$ begin
