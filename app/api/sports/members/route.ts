@@ -166,6 +166,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (!Object.keys(updates).length) return NextResponse.json({ error: "موردی برای ویرایش ارسال نشده است." }, { status: 400 });
+  // The database audit trigger requires a reason for every material member update.
+  updates.change_reason = "ویرایش پرونده از پنل مدیریت";
 
   const { data, error } = await context.supabase.from("sports_members").update(updates)
     .eq("id", input.id).eq("tenant_id", context.tenantId)
