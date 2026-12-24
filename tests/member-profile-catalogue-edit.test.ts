@@ -6,8 +6,8 @@ const memberApi = readFileSync(new URL("../app/api/sports/members/route.ts", imp
 const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
 
 test("member list and create responses include the sport catalogue identity", () => {
-  assert.match(memberApi, /select\("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status/);
-  assert.match(memberApi, /select\("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status"\)/);
+  assert.match(memberApi, /\.select\("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at"\)/);
+  assert.match(memberApi, /\.insert\([\s\S]*?\)\s*\.select\("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status"\)/);
 });
 
 test("editing a member restores and persists the selected sport catalogue entry", () => {
