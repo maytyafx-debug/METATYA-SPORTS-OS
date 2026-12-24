@@ -75,7 +75,18 @@ BEGIN
      OR NOT has_column_privilege('authenticated','public.sports_results','score','UPDATE')
      OR has_column_privilege('authenticated','public.sports_results','voided_at','UPDATE')
      OR has_column_privilege('authenticated','public.sports_results','status','INSERT')
-  THEN RAISE EXCEPTION 'column-level sports record write grants are not least-privilege'; END IF;
+  THEN RAISE EXCEPTION 'column-level sports record write grants are not least-privilege: member_full_name_insert=%, member_status_insert=%, member_tenant_update=%, member_change_reason_update=%, event_status_insert=%, event_title_update=%, event_tenant_update=%, result_score_update=%, result_voided_at_update=%, result_status_insert=%',
+    has_column_privilege('authenticated','public.sports_members','full_name','INSERT'),
+    has_column_privilege('authenticated','public.sports_members','status','INSERT'),
+    has_column_privilege('authenticated','public.sports_members','tenant_id','UPDATE'),
+    has_column_privilege('authenticated','public.sports_members','change_reason','UPDATE'),
+    has_column_privilege('authenticated','public.sports_events','status','INSERT'),
+    has_column_privilege('authenticated','public.sports_events','title','UPDATE'),
+    has_column_privilege('authenticated','public.sports_events','tenant_id','UPDATE'),
+    has_column_privilege('authenticated','public.sports_results','score','UPDATE'),
+    has_column_privilege('authenticated','public.sports_results','voided_at','UPDATE'),
+    has_column_privilege('authenticated','public.sports_results','status','INSERT');
+  END IF;
 
   FOREACH v_constraint IN ARRAY ARRAY[
     'sports_members','sports_events','sports_results'
