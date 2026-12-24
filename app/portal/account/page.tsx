@@ -295,6 +295,7 @@ export default function AthleteAccountPage() {
         {tenantId && linked && member && <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">MEMBER PROFILE</span><h2>خلاصه پرونده</h2></div><span className="status-chip">{statusLabel[member.status] ?? member.status}</span></div>
+            <div className="form-actions"><Link href="/portal/card" className="button button-primary">نمایش و چاپ کارت عضویت</Link></div>
             <article className="athlete-id-card" aria-label="کارت دیجیتال ورزشکار">
               <div className="athlete-id-card-top">
                 <div className="athlete-id-brand"><span className="athlete-id-mark">M</span><span><strong>METATYA SPORT OS</strong><small>ILAM PROVINCIAL ATHLETE ID</small></span></div>
