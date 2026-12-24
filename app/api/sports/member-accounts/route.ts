@@ -23,12 +23,12 @@ export async function GET(request: NextRequest) {
   }
 
   const [membersResult, candidatesResult, linksResult] = await Promise.all([
-    context.supabase.from("sports_members").select("id,full_name,sport_type,status")
+    admin.from("sports_members").select("id,full_name,sport_type,status")
       .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(500),
     admin.from("sports_tenant_memberships").select("user_id,role")
       .eq("tenant_id", context.tenantId).eq("status", "active").eq("role", "member")
       .order("created_at", { ascending: false }).limit(500),
-    context.supabase.from("sports_member_accounts").select("member_id,user_id,created_at")
+    admin.from("sports_member_accounts").select("member_id,user_id,created_at")
       .eq("tenant_id", context.tenantId),
   ]);
 
