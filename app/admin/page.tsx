@@ -636,7 +636,7 @@ export default function DashboardPage() {
           {tenantId && (
             <>
               <section className="stats-grid" aria-label="آمار پایه">
-                <article className="stat-card"><span>پرونده اعضا</span><strong>{stats ? stats.members.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
+                <article className="stat-card"><span>اعضای فعال</span><strong>{stats ? stats.members.toLocaleString("fa-IR") : "—"}</strong><small>فقط وضعیت فعال؛ فهرست پایین همه پرونده‌ها را نمایش می‌دهد.</small></article>
                 <article className="stat-card"><span>رویدادهای ثبت‌شده</span><strong>{stats ? stats.events.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
                 <article className="stat-card"><span>نتایج ثبت‌شده</span><strong>{stats ? stats.results.toLocaleString("fa-IR") : "—"}</strong><small>آمار تجمیعی سازمان فعال</small></article>
                 <article className="stat-card stat-card-accent"><span>وضعیت سازمان</span><strong>فعال</strong><small>بر اساس عضویت معتبر حساب</small></article>
