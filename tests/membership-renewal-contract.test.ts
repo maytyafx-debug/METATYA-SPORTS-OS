@@ -19,7 +19,7 @@ test("membership renewal review has tenant-scoped audited RPC and protected expi
   assert.match(migration, /manager\.role IN \('owner', 'admin'\)/);
   assert.match(migration, /manager\.status = 'active'/);
   assert.match(migration, /FOR UPDATE/);
-  assert.match(migration, /request_row\.status NOT IN \('pending', 'under_review'\)/);
+  assert.match(migration, /v_request\.status NOT IN \('pending', 'under_review'\)/);
   assert.match(migration, /membership_expires_at = p_membership_expires_at/);
   assert.match(migration, /reviewed_by = auth\.uid\(\)/);
   assert.match(migration, /REVOKE UPDATE ON TABLE public\.sports_membership_renewal_requests/);
