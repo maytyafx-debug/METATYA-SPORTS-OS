@@ -105,7 +105,7 @@ end $$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-do $ begin
+do $$ begin
   begin
     update public.sports_members set status='inactive', change_reason='test member deactivation'
     where full_name='Synthetic New Athlete';
