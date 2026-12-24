@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
-import { canCreateMember, canReadMembers, canUpdateMember, canDeleteMember } from "@/lib/tenancy/permissions";
+import { canArchiveMember, canCreateMember, canReadMembers, canUpdateMember } from "@/lib/tenancy/permissions";
 
 export async function GET(req: NextRequest) {
   const context = await resolveTenant(req);
@@ -178,7 +178,7 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const context = await resolveTenant(req);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
-  if (!canDeleteMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
+  if (!canArchiveMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("id");
   if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
 
