@@ -301,8 +301,12 @@ AS $private_honor_guard$
 $private_honor_guard$;
 
 CREATE OR REPLACE FUNCTION private.can_read_public_sports_honor_image(p_path text)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $private_honor_image_guard$
+DECLARE
+  v_allowed boolean := false;
+  v_legacy_allowed boolean := false;
+BEGIN
   SELECT EXISTS (
     SELECT 1 FROM public.sports_honors h
     JOIN public.sports_tenants t ON t.id=h.tenant_id
@@ -311,12 +315,23 @@ AS $private_honor_image_guard$
       AND h.consent_status <> 'revoked'
       AND ((h.subject_name IS NULL AND h.recipient_display IS NULL) OR h.consent_status='approved')
       AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
-  ) OR EXISTS (
-    SELECT 1 FROM public.sports_hall_of_fame h
-    JOIN public.sports_tenants t ON t.id=h.tenant_id
-    WHERE h.image_url=p_path AND t.status='active' AND h.status='approved'
-      AND h.consent_status='approved' AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
-  );
+  ) INTO v_allowed;
+
+  -- Retain compatibility with installations that still have the legacy table,
+  -- without making a clean migration replay depend on that optional relation.
+  IF to_regclass('public.sports_hall_of_fame') IS NOT NULL THEN
+    EXECUTE $legacy$
+      SELECT EXISTS (
+        SELECT 1 FROM public.sports_hall_of_fame h
+        JOIN public.sports_tenants t ON t.id=h.tenant_id
+        WHERE h.image_url=$1 AND t.status='active' AND h.status='approved'
+          AND h.consent_status='approved' AND (NOT h.minor_subject OR h.guardian_consent_confirmed)
+      )
+    $legacy$ INTO v_legacy_allowed USING p_path;
+  END IF;
+
+  RETURN v_allowed OR v_legacy_allowed;
+END;
 $private_honor_image_guard$;
 
 CREATE TABLE IF NOT EXISTS public.sports_member_record_change_requests (
