@@ -66,6 +66,8 @@ type Payload = {
   report?: { totals: DashboardTotals };
   member?: { id: string };
   private_profile?: { phone?: string | null; county?: string | null; national_id?: string | null };
+  privateProfileSaved?: boolean;
+  warning?: string;
 };
 
 const navigation = [
@@ -331,14 +333,29 @@ export default function DashboardPage() {
         county: memberCounty.trim() || null,
         national_id: memberNationalId.trim() || null,
       });
-      if (identityDocumentFile && created.member?.id) await uploadMemberIdentityDocument(created.member.id);
-      setMemberName("");
-      setMemberSportType("");
-      setMemberSportCatalogueId("");
-      setMembershipNumber("");
-      setCategory("");
-      setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
+      if (!created.member?.id) throw new Error("پرونده ثبت شد، اما شناسه آن دریافت نشد؛ پیش از ثبت دوباره، فهرست اعضا را بازیابی کنید.");
+      const createdMemberId = created.member.id;
+      // Keep the new record selected in edit mode until every supplemental step succeeds.
+      // A failed private-profile save or document upload must never cause a duplicate POST.
+      setEditingMemberId(createdMemberId);
+      setPrivateProfileLoaded(true);
+      const followUpWarnings: string[] = [];
+      if (created.privateProfileSaved === false) {
+        followUpWarnings.push(created.warning || "ذخیره اطلاعات تماس و هویتی کامل نشد.");
+      }
+      if (identityDocumentFile) {
+        try {
+          await uploadMemberIdentityDocument(createdMemberId);
+        } catch (error) {
+          followUpWarnings.push(error instanceof Error ? error.message : "بارگذاری مدرک هویتی انجام نشد.");
+        }
+      }
       await loadData();
+      if (followUpWarnings.length) {
+        setMessage("پرونده ایجاد شد، اما تکمیل آن باقی مانده است: " + followUpWarnings.join("؛ ") + " همان پرونده در حالت ویرایش باقی ماند؛ دوباره ثبت عضو نکنید.");
+        return;
+      }
+      cancelMemberEdit();
       setMessage("پرونده عضو ثبت شد و برای بررسی هویت در صف انتظار قرار گرفت؛ عضویت پس از تأیید مسئول فعال می‌شود.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت اطلاعات ناموفق بود.");
