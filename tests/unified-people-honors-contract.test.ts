@@ -164,8 +164,8 @@ test("approved inquiry activation uses the audited identity-review RPC rather th
   assert.match(inquiriesApi, /identity_review_status/);
   assert.match(inquiriesApi, /membership_activated_at/);
   assert.match(inquiriesPage, /action: "identity_review"/);
-  assert.match(inquiriesPage, /review_status: "verified"/);
-  assert.match(inquiriesPage, /activate: true/);
+  assert.match(inquiriesApi, /p_review_status: "verified"/);
+  assert.match(inquiriesApi, /p_activate: true/);
   assert.match(inquiriesPage, /reviewIdentityAndActivate/);
   assert.doesNotMatch(inquiriesPage, /status:\s*"active"/);
   assert.match(membersApi, /review_sports_member_identity/);
@@ -181,7 +181,7 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(athleteRecordsMigration, /CASE WHEN h\.subject_kind = 'team' THEN h\.team_name ELSE h\.recipient_display END/);
   assert.match(publicHallOfFameApi, /rpc\("get_public_sports_honors_v2"/);
   assert.match(publicHallOfFameApi, /SPORTS_PUBLIC_TENANT_SLUG/);
-  assert.match(inquiriesPage, /sports_tenants\?\.slug === "ilam-shooting"/);
+  assert.match(inquiriesPage, /\.eq\("user_id", user\.id\)/);\n  assert.match(inquiriesPage, /item\.role === "owner" \|\| item\.role === "admin"/);\n  assert.doesNotMatch(inquiriesPage, /ilam-shooting/);
   assert.match(resultsApi, /ثبت نتیجه تیمی فقط برای مدیر یا مالک سازمان مجاز است/);
   assert.match(adminPage, /api\/sports\/team-assignments/);
   assert.match(adminPage, /resultParticipantKind/);
