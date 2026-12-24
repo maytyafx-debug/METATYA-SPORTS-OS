@@ -10,6 +10,14 @@ const adminPage = readFileSync(
   new URL("../app/admin/page.tsx", import.meta.url),
   "utf8",
 );
+const invitationProvisionApi = readFileSync(
+  new URL("../app/api/sports/member-accounts/provision/route.ts", import.meta.url),
+  "utf8",
+);
+const memberAccessPage = readFileSync(
+  new URL("../app/member-access/page.tsx", import.meta.url),
+  "utf8",
+);
 
 test("invited athlete can enter the portal before sports membership activation", () => {
   assert.match(invitationApi, /select\("id,status"\).*maybeSingle\(\)/s);
@@ -27,4 +35,13 @@ test("legacy active members retain a separate identity-review action", () => {
     adminPage,
     /item\.identity_review_status !== "verified" && <button[\s\S]{0,300}?item\.status === "active" \? "ثبت بررسی هویت"/,
   );
+});
+
+test("manager sends an email invitation and links the member before portal access", () => {
+  assert.match(invitationProvisionApi, /auth\.admin\.inviteUserByEmail/);
+  assert.match(invitationProvisionApi, /status: "invited"/);
+  assert.match(invitationProvisionApi, /redirectTo:/);
+  assert.doesNotMatch(invitationProvisionApi, /auth\.admin\.createUser/);
+  assert.match(memberAccessPage, /ارسال دعوت‌نامه و اتصال پرونده/);
+  assert.doesNotMatch(memberAccessPage, /initialPassword|emailOwnershipConfirmed/);
 });
