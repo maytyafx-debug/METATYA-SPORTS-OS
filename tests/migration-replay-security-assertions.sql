@@ -36,6 +36,7 @@ begin
  then raise exception 'tenant role helper grants incorrect'; end if;
 end $$;
 
+select 'pre-role tenant-one member count' as diagnostic, count(id) from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 do $$ declare n integer;
