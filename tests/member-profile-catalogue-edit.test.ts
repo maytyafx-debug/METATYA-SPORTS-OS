@@ -16,3 +16,11 @@ test("editing a member restores and persists the selected sport catalogue entry"
   assert.match(memberApi, /resolveSportCatalogueSelection\([\s\S]*?input\.sport_catalogue_id[\s\S]*?sportType/);
   assert.match(memberApi, /updates\.sport_catalogue_id = catalogue\.id/);
 });
+
+test("member creation keeps the created record selected when supplemental data or document upload fails", () => {
+  assert.match(memberApi, /privateProfileSaved = false/);
+  assert.match(memberApi, /\{ member: data, privateProfileSaved, warning \}/);
+  assert.match(adminPage, /setEditingMemberId\(createdMemberId\)/);
+  assert.match(adminPage, /followUpWarnings\.length/);
+  assert.match(adminPage, /دوباره ثبت عضو نکنید/);
+});
