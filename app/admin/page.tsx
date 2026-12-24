@@ -17,6 +17,7 @@ type Member = {
   id: string;
   full_name: string;
   sport_type: string | null;
+  sport_catalogue_id?: string | null;
   membership_number: string | null;
   category: string | null;
   status: string;
@@ -322,7 +323,7 @@ export default function DashboardPage() {
     setEditingMemberId(item.id);
     setMemberName(item.full_name);
     setMemberSportType(item.sport_type ?? "");
-    setMemberSportCatalogueId("");
+    setMemberSportCatalogueId(item.sport_catalogue_id ?? "");
     setMembershipNumber(item.membership_number ?? "");
     setCategory(item.category ?? "");
     setMessage("ویرایش پرونده انتخاب‌شده؛ پس از ذخیره، اطلاعات قبلی جایگزین می‌شود.");
