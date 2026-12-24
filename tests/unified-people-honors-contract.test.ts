@@ -221,6 +221,6 @@ test("member contact and identity correction is part of the shared manager workf
   assert.match(adminPage, /شهرستان/);
   assert.match(adminPage, /کد ملی/);
   assert.match(adminPage, /بارگذاری مدرک \/ اصلاح مدارک/);
-  assert.match(adminPage, /دوباره ثبت نکنید/);
+  assert.match(adminPage, /دوباره ثبت عضو نکنید/);
   assert.match(adminPage, /setMemberSportCatalogueId\(item\.sport_catalogue_id \?\? ""\)/);
 });
