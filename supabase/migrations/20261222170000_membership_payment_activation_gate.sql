@@ -90,7 +90,8 @@ BEGIN
       identity_reviewed_by=auth.uid(),
       status=CASE WHEN coalesce(p_activate,false) THEN 'active' ELSE status END,
       membership_activated_at=CASE WHEN coalesce(p_activate,false) THEN now() ELSE membership_activated_at END,
-      membership_activated_by=CASE WHEN coalesce(p_activate,false) THEN auth.uid() ELSE membership_activated_by END
+      membership_activated_by=CASE WHEN coalesce(p_activate,false) THEN auth.uid() ELSE membership_activated_by END,
+      change_reason=CASE WHEN char_length(coalesce(v_note,'')) >= 5 THEN v_note ELSE 'بررسی هویت و فعال‌سازی عضویت' END
   WHERE id=p_member_id AND tenant_id=v_member.tenant_id;
 
   v_activated := coalesce(p_activate,false);
