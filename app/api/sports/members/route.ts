@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select("id,full_name,sport_type,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
     .order("full_name", { ascending: true });
 
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       sport_catalogue_id: catalogue.id,
       category: typeof category === "string" ? category.trim() : null,
     })
-    .select("id,full_name,sport_type,membership_number,category,status")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
     .single();
 
   if (error) {
@@ -134,10 +134,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "نام معتبر الزامی است." }, { status: 400 });
     updates.full_name = input.full_name.trim();
   }
-  if ("sport_type" in input) {
-    if (input.sport_type !== null && (typeof input.sport_type !== "string" || input.sport_type.trim().length > 100))
+  if ("sport_type" in input || "sport_catalogue_id" in input) {
+    const sportType = typeof input.sport_type === "string" ? input.sport_type.trim() : null;
+    if (sportType !== null && sportType.length > 100)
       return NextResponse.json({ error: "رشته معتبر نیست." }, { status: 400 });
-    updates.sport_type = typeof input.sport_type === "string" && input.sport_type.trim() ? input.sport_type.trim() : null;
+    const catalogue = await resolveSportCatalogueSelection(
+      context.supabase,
+      input.sport_catalogue_id,
+      sportType,
+    );
+    if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
+    updates.sport_type = catalogue.label;
+    updates.sport_catalogue_id = catalogue.id;
   }
   if ("membership_number" in input) {
     return NextResponse.json({ error: "شماره عضویت سیستمی است و قابل ویرایش دستی نیست." }, { status: 409 });
