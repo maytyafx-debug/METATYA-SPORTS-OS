@@ -106,7 +106,7 @@ BEGIN
   SELECT count(*) INTO n FROM public.get_public_sports_honors('synthetic-tenant-one')
   WHERE id='50000000-0000-4000-8000-000000000021';
   IF n<>1 THEN RAISE EXCEPTION 'approved, consented and guardian-cleared honor did not reach public feed'; END IF;
-  IF NOT private.can_read_public_sports_honor('50000000-0000-4000-8000-000000000021') THEN
+  IF NOT public.can_read_public_sports_honor('50000000-0000-4000-8000-000000000021') THEN
     RAISE EXCEPTION 'public honor read guard rejected approved record';
   END IF;
 END $public_honor_gate$;
