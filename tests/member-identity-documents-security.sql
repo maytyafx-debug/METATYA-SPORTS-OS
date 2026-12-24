@@ -83,6 +83,13 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 DO $member_docs_manager$ DECLARE result jsonb; decision_count integer; visible_count integer;
 BEGIN
+  BEGIN
+    PERFORM public.review_sports_member_identity(
+      '40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001',
+      'verified','premature verification without approved document',false
+    );
+    RAISE EXCEPTION 'identity must not be verified before an approved identity document';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   result := public.review_sports_member_identity_document(
     '40000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','approved','synthetic document verified'
   );
@@ -96,6 +103,24 @@ BEGIN
   WHERE id='40000000-0000-4000-8000-000000000021' AND review_status='approved'
     AND reviewed_by='10000000-0000-4000-8000-000000000010' AND reviewed_at IS NOT NULL;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'manager document review not persisted'; END IF;
+  result := public.review_sports_member_identity(
+    '40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001',
+    'verified','synthetic identity verified',false
+  );
+  IF result->>'identity_review_status' <> 'verified' OR result->>'activated' <> 'false' THEN
+    RAISE EXCEPTION 'approved identity document should allow verification without activation';
+  END IF;
+
+  INSERT INTO public.sports_member_private(member_id,tenant_id,birth_date)
+  VALUES ('40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001','2010-01-01')
+  ON CONFLICT (member_id,tenant_id) DO UPDATE SET birth_date=EXCLUDED.birth_date;
+  BEGIN
+    PERFORM public.review_sports_member_identity(
+      '40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001',
+      'verified','minor activation without guardian consent',true
+    );
+    RAISE EXCEPTION 'minor activation must require approved guardian consent';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   BEGIN
     PERFORM public.review_sports_member_identity_document(
       '40000000-0000-4000-8000-000000000022','10000000-0000-4000-8000-000000000001','approved',NULL
@@ -103,6 +128,41 @@ BEGIN
     RAISE EXCEPTION 'cross-tenant document review should be denied';
   EXCEPTION WHEN no_data_found THEN NULL; END;
 END $member_docs_manager$;
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+INSERT INTO public.sports_member_identity_documents
+ (id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name)
+VALUES
+ ('40000000-0000-4000-8000-000000000023','10000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000011','40000000-0000-4000-8000-000000000001',
+  'guardian_consent','10000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000011/40000000-0000-4000-8000-000000000023.pdf',
+  'application/pdf',1234,'synthetic-guardian-consent.pdf');
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+DO $guardian_activation$ DECLARE result jsonb; decision_count integer; member_status text;
+BEGIN
+  result := public.review_sports_member_identity_document(
+    '40000000-0000-4000-8000-000000000023','10000000-0000-4000-8000-000000000001',
+    'approved','synthetic guardian consent verified'
+  );
+  IF result->>'review_status' <> 'approved' THEN RAISE EXCEPTION 'guardian consent review result incorrect'; END IF;
+  result := public.review_sports_member_identity(
+    '40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001',
+    'verified','synthetic identity and guardian verified',true
+  );
+  IF result->>'activated' <> 'true' THEN RAISE EXCEPTION 'minor member activation result incorrect'; END IF;
+  SELECT status INTO member_status FROM public.sports_members
+  WHERE id='40000000-0000-4000-8000-000000000011';
+  IF member_status <> 'active' THEN RAISE EXCEPTION 'approved minor member was not activated'; END IF;
+  SELECT count(*) INTO decision_count FROM public.sports_member_identity_decisions
+  WHERE member_id='40000000-0000-4000-8000-000000000011'
+    AND activated=true AND to_review_status='verified';
+  IF decision_count <> 1 THEN RAISE EXCEPTION 'minor activation decision audit missing'; END IF;
+END $guardian_activation$;
 RESET ROLE;
 
 SET ROLE authenticated;
