@@ -107,13 +107,13 @@ BEGIN
   IF coalesce(p_activate,false) AND v_member.status='active' THEN
     RAISE EXCEPTION 'member is already active' USING ERRCODE='23505';
   END IF;
-  IF coalesce(p_activate,false) AND NOT EXISTS (
+  IF p_review_status='verified' AND NOT EXISTS (
     SELECT 1 FROM public.sports_member_identity_documents d
     WHERE d.tenant_id=p_tenant_id AND d.member_id=p_member_id
       AND d.document_type IN ('national_id','birth_certificate')
       AND d.review_status='approved'
   ) THEN
-    RAISE EXCEPTION 'an approved identity document is required before activation' USING ERRCODE='22023';
+    RAISE EXCEPTION 'an approved identity document is required before identity verification' USING ERRCODE='22023';
   END IF;
   IF coalesce(p_activate,false) AND (
     EXISTS (
