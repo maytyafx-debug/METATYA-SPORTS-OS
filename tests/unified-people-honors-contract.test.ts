@@ -7,6 +7,10 @@ const migration = readFileSync(
   "utf8",
 );
 const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
+const privateProfileMigration = readFileSync(
+  new URL("../supabase/migrations/20261224120000_member_registration_private_profile.sql", import.meta.url),
+  "utf8",
+);
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const honorsApi = readFileSync(new URL("../app/api/sports/honors/route.ts", import.meta.url), "utf8");
@@ -188,4 +192,22 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(adminPage, /team_id: resultTeam/);
   assert.match(adminPage, /item\.team_name/);
   assert.match(adminPage, /مدال طلا/);
+});
+
+test("member private profile fields and document correction stay manager-only and tenant-scoped", () => {
+  assert.ok(privateProfileMigration.includes("ADD COLUMN IF NOT EXISTS county"));
+  assert.ok(privateProfileMigration.includes("CREATE TABLE IF NOT EXISTS public.sports_member_private_identity"));
+  assert.ok(privateProfileMigration.includes("ENABLE ROW LEVEL SECURITY"));
+  assert.ok(privateProfileMigration.includes("FORCE ROW LEVEL SECURITY"));
+  assert.ok(privateProfileMigration.includes("REVOKE ALL ON public.sports_member_private_identity FROM PUBLIC, anon, authenticated"));
+  assert.ok(privateProfileMigration.includes("tm.role IN ('owner','admin')"));
+  assert.ok(privateProfileMigration.includes("national_id ~ '^[0-9]{10}$'"));
+  assert.ok(membersApi.includes("get_sports_member_private_profile"));
+  assert.ok(membersApi.includes("save_sports_member_private_profile"));
+  assert.ok(membersApi.includes('input.action === "private_profile"'));
+  assert.ok(adminPage.includes("تلفن همراه / تماس"));
+  assert.ok(adminPage.includes("شهرستان"));
+  assert.ok(adminPage.includes("کد ملی"));
+  assert.ok(adminPage.includes("بارگذاری مدرک / اصلاح مدارک"));
+  assert.ok(adminPage.includes("دوباره ثبت عضو نکنید"));
 });
