@@ -112,7 +112,8 @@ BEGIN
 
   IF p_decision = 'approved' THEN
     UPDATE public.sports_members
-    SET membership_expires_at = p_membership_expires_at
+    SET membership_expires_at = p_membership_expires_at,
+        change_reason = 'تمدید عضویت بر اساس درخواست ' || p_request_id::text
     WHERE id = v_request.member_id
       AND tenant_id = p_tenant_id;
     IF NOT FOUND THEN
