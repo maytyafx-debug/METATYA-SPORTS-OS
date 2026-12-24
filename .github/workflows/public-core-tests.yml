@@ -1,0 +1,25 @@
+name: Public Core Unit Tests
+
+on:
+  push:
+    branches:
+      - fix/shared-panel-accessibility-2026-12-23
+
+permissions:
+  contents: read
+
+jobs:
+  public-core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test organization hierarchy guard
+        run: node --experimental-strip-types --test tests/organization-hierarchy.test.ts
+      - name: Test shared admin input validation
+        run: node --experimental-strip-types --test tests/admin-support-validation.test.ts
