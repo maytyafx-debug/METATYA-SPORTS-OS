@@ -58,6 +58,7 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(membersApi, /set_sports_member_status/);
   assert.match(membersApi, /status: "inactive"/);
   assert.match(membersApi, /review_sports_member_identity/);
+  assert.match(membersApi, /updates\.change_reason = "ویرایش پرونده از پنل مدیریت"/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
   assert.match(inquiriesPage, /تأیید هویت و فعال‌سازی/);
 });
