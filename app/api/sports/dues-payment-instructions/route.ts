@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageDues } from "@/lib/tenancy/permissions";
 import {
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "private, no-store" };
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const tenant = await resolveTenant(request);
   if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
 
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   );
 }
 
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest) {
   const tenant = await resolveTenant(request);
   if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
   if (!canManageDues(tenant.role)) {
