@@ -355,6 +355,9 @@ GRANT EXECUTE ON FUNCTION public.create_sports_specialist(uuid,text,text,text,te
 
 ALTER TABLE public.sports_honors
   ADD COLUMN IF NOT EXISTS subject_name text,
+  ADD COLUMN IF NOT EXISTS document_path text,
+  ADD COLUMN IF NOT EXISTS medal_type text CHECK (medal_type IS NULL OR medal_type IN ('gold','silver','bronze')),
+  ADD COLUMN IF NOT EXISTS achievement_date date,
   ADD COLUMN IF NOT EXISTS subject_kind text NOT NULL DEFAULT 'person'
     CHECK (subject_kind IN ('person','team')),
   ADD COLUMN IF NOT EXISTS member_id uuid,
