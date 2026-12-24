@@ -648,7 +648,7 @@ export default function DashboardPage() {
                 <summary><span><strong>عملیات روزانه</strong><small>پرونده اعضا، رویدادها و نتایج مسابقات</small></span><span className="accordion-action">باز کردن بخش‌ها</span></summary>
                 <section className="content-panel" id="athletes">
                 <div className="section-heading">
-                  <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
+                  <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3><p className="module-note">کل پرونده‌ها: {members.length.toLocaleString("fa-IR")} · اعضای فعال: {members.filter((item) => item.status === "active").length.toLocaleString("fa-IR")} · فهرست شامل همه وضعیت‌هاست.</p></div>
                   <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
                 </div>
                 <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
