@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -14,16 +15,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "فقط مدیر سازمان اجازه مدیریت اتصال حساب‌ها را دارد." }, { status: 403, headers: noStore });
   }
 
+  let admin: ReturnType<typeof createSupabaseAdminClient>;
+  try {
+    admin = createSupabaseAdminClient();
+  } catch {
+    return NextResponse.json({ error: "سرویس امن دریافت حساب‌های عضو روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
+
   const [membersResult, candidatesResult, linksResult] = await Promise.all([
     context.supabase.from("sports_members").select("id,full_name,sport_type,status")
       .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(500),
-    context.supabase.rpc("list_sports_member_link_candidates", { p_tenant_id: context.tenantId }),
+    admin.from("sports_tenant_memberships").select("user_id,role")
+      .eq("tenant_id", context.tenantId).eq("status", "active").eq("role", "member")
+      .order("created_at", { ascending: false }).limit(500),
     context.supabase.from("sports_member_accounts").select("member_id,user_id,created_at")
       .eq("tenant_id", context.tenantId),
   ]);
 
   if (membersResult.error || candidatesResult.error || linksResult.error) {
-    return NextResponse.json({ error: "دریافت فهرست اتصال حساب‌ها ناموفق بود؛ migration مربوط باید اعمال شده باشد." }, { status: 503, headers: noStore });
+    return NextResponse.json({ error: "دریافت فهرست اتصال حساب‌ها ناموفق بود. دسترسی سرویس یا ساختار داده را بررسی کنید." }, { status: 503, headers: noStore });
   }
 
   return NextResponse.json({
