@@ -77,6 +77,31 @@ export async function PATCH(request: NextRequest) {
       const { data: parent, error } = await context.supabase.from("sports_organization_units")
         .select("id").eq("id", parentId).eq("tenant_id", context.tenantId).eq("status", "active").maybeSingle();
       if (error || !parent) return NextResponse.json({ error: "واحد بالادست باید فعال و متعلق به همین سازمان باشد." }, { status: 400, headers: noStore });
+
+      // Walk upward from the proposed parent. A descendant of the edited unit
+      // must never become its parent, otherwise the organization tree becomes cyclic.
+      const { data: hierarchy, error: hierarchyError } = await context.supabase
+        .from("sports_organization_units")
+        .select("id,parent_unit_id")
+        .eq("tenant_id", context.tenantId);
+      if (hierarchyError || !hierarchy) {
+        return NextResponse.json({ error: "بررسی زنجیره والد/فرزند ناموفق بود؛ تغییر ذخیره نشد." }, { status: 503, headers: noStore });
+      }
+      const parentById = new Map<string, string | null>(
+        hierarchy.map((row) => [row.id as string, (row.parent_unit_id as string | null) ?? null]),
+      );
+      const visited = new Set<string>();
+      let cursor: string | null = parentId;
+      while (cursor) {
+        if (cursor === input.id) {
+          return NextResponse.json({ error: "واحد انتخاب‌شده از زیرمجموعه‌های همین واحد است و نمی‌تواند والد آن شود." }, { status: 409, headers: noStore });
+        }
+        if (visited.has(cursor)) {
+          return NextResponse.json({ error: "در زنجیره سازمانی موجود حلقه شناسایی شد؛ ابتدا ساختار را بررسی کنید." }, { status: 409, headers: noStore });
+        }
+        visited.add(cursor);
+        cursor = parentById.get(cursor) ?? null;
+      }
     }
     update = { ...update, parent_unit_id: parentId, name, unit_type: unitType, description };
   }
