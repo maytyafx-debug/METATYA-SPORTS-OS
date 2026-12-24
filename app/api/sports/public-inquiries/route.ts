@@ -99,10 +99,20 @@ export async function PATCH(request: NextRequest) {
           : "فعال‌سازی انجام نشد؛ مدارک هویتی و رضایت سرپرست (در صورت نیاز) باید ابتدا تأیید شوند.",
       }, { status, headers: noStore });
     }
+    const { data: memberState, error: memberStateError } = await context.supabase
+      .from("sports_members")
+      .select("identity_review_status,membership_activated_at")
+      .eq("id", inquiry.created_member_id)
+      .eq("tenant_id", context.tenantId)
+      .maybeSingle();
+    if (memberStateError || !memberState) {
+      return NextResponse.json({ error: "عضویت فعال شد، اما بازیابی وضعیت پرونده ناموفق بود." }, { status: 500, headers: noStore });
+    }
+
     return NextResponse.json({
       identity_review: identityReview,
-      identity_review_status: identityReview?.identity_review_status ?? "verified",
-      membership_activated_at: new Date().toISOString(),
+      identity_review_status: memberState.identity_review_status,
+      membership_activated_at: memberState.membership_activated_at,
     }, { headers: noStore });
   }
 
