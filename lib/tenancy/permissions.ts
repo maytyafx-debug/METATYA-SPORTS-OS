@@ -82,5 +82,4 @@ export const canArchiveAssets = (role: string) => hasTenantCapability(role, "ass
 export const canReadFinance = (role: string) => hasTenantCapability(role, "finance:read");
 export const canReadSettings = (role: string) => hasTenantCapability(role, "settings:read");
 
-export const canDeleteMember = (role: string) => hasTenantCapability(role, "members:delete") || canArchiveMember(role);
 export const canPublishResults = (role: string) => hasTenantCapability(role, "results:publish");
