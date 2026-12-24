@@ -59,7 +59,7 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(membersApi, /status: "inactive"/);
   assert.match(membersApi, /review_sports_member_identity/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
-  assert.match(adminPage, /تأیید هویت و فعال‌سازی/);
+  assert.match(inquiriesPage, /تأیید هویت و فعال‌سازی/);
 });
 
 test("team honors are one canonical honor row with separately linked members", () => {
