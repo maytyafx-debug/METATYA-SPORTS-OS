@@ -7,6 +7,10 @@ const migration = readFileSync(
   "utf8",
 );
 const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
+const privateProfileMigration = readFileSync(
+  new URL("../supabase/migrations/20261224120000_member_registration_private_profile.sql", import.meta.url),
+  "utf8",
+);
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const honorsApi = readFileSync(new URL("../app/api/sports/honors/route.ts", import.meta.url), "utf8");
@@ -189,3 +193,22 @@ test("board terms and honors both reuse the canonical tenant member identity, an
   assert.match(adminPage, /item\.team_name/);
   assert.match(adminPage, /مدال طلا/);
 });
+
+test("member private profile fields and document correction stay manager-only and tenant-scoped", () => {
+  assert.match(privateProfileMigration, /ADD COLUMN IF NOT EXISTS county/);
+  assert.match(privateProfileMigration, /CREATE TABLE IF NOT EXISTS public\\.sports_member_private_identity/);
+  assert.match(privateProfileMigration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(privateProfileMigration, /FORCE ROW LEVEL SECURITY/);
+  assert.match(privateProfileMigration, /REVOKE ALL ON public\\.sports_member_private_identity FROM PUBLIC, anon, authenticated/);
+  assert.match(privateProfileMigration, /tm\\.role IN \\('owner','admin'\\)/);
+  assert.match(privateProfileMigration, /national_id ~ '\\^\\[0-9\\]\\{10\\}\\$'/);
+  assert.match(membersApi, /get_sports_member_private_profile/);
+  assert.match(membersApi, /save_sports_member_private_profile/);
+  assert.match(membersApi, /private_profile/);
+  assert.match(membersApi, /!\\["owner", "admin"\\]\\.includes\\(context\\.role\\)/);
+  assert.match(adminPage, /تلفن همراه \\/ تماس/);
+  assert.match(adminPage, /شهرستان/);
+  assert.match(adminPage, /کد ملی/);
+  assert.match(adminPage, /بارگذاری مدرک \\/ اصلاح مدارک/);
+  assert.match(adminPage, /دوباره ثبت عضو نکنید/);
+});\n
