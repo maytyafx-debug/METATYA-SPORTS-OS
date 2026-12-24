@@ -39,6 +39,7 @@ test("specialist roles can attach to an existing tenant-scoped person instead of
   assert.match(migration, /WHERE id = p_member_id AND tenant_id = p_tenant_id FOR UPDATE/);
   assert.match(migration, /REFERENCES public\.sports_members\(id, tenant_id\)/);
   assert.match(specialistsApi, /p_member_id: memberId/);
+  assert.match(specialistsApi, /change_reason:kind === "coach"/);
   assert.match(specialistsPage, /اتصال به پرونده هویتی موجود/);
 });
 
