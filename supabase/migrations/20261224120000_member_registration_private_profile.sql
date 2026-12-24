@@ -8,13 +8,23 @@ ALTER TABLE public.sports_members
 
 -- Preserve previously collected athlete county values when moving the shared member record
 -- to the canonical directory field. The RPC below keeps the specialist profile in sync.
-UPDATE public.sports_members sm
-SET county = ap.county
-FROM public.sports_athlete_profiles ap
-WHERE ap.member_id = sm.id
-  AND ap.tenant_id = sm.tenant_id
-  AND sm.county IS NULL
-  AND ap.county IS NOT NULL;
+DO $county_backfill$
+BEGIN
+  -- Some installations include the legacy athlete profile table; others do not.
+  -- Keep this migration replayable in both shapes without requiring that optional table.
+  IF to_regclass('public.sports_athlete_profiles') IS NOT NULL THEN
+    EXECUTE $sql$
+      UPDATE public.sports_members sm
+      SET county = ap.county
+      FROM public.sports_athlete_profiles ap
+      WHERE ap.member_id = sm.id
+        AND ap.tenant_id = sm.tenant_id
+        AND sm.county IS NULL
+        AND ap.county IS NOT NULL
+    $sql$;
+  END IF;
+END;
+$county_backfill$;
 
 CREATE TABLE IF NOT EXISTS public.sports_member_private_identity (
   tenant_id uuid NOT NULL REFERENCES public.sports_tenants(id) ON DELETE RESTRICT,
@@ -129,9 +139,10 @@ BEGIN
       change_reason = 'اصلاح اطلاعات خصوصی عضو از پنل مدیریت'
   WHERE id = p_member_id AND tenant_id = p_tenant_id;
 
-  UPDATE public.sports_athlete_profiles
-  SET county = v_county
-  WHERE member_id = p_member_id AND tenant_id = p_tenant_id;
+  IF to_regclass('public.sports_athlete_profiles') IS NOT NULL THEN
+    EXECUTE 'UPDATE public.sports_athlete_profiles SET county = $1 WHERE member_id = $2 AND tenant_id = $3'
+      USING v_county, p_member_id, p_tenant_id;
+  END IF;
 
   INSERT INTO public.sports_member_private_identity
     (tenant_id, member_id, national_id, updated_at, updated_by)
