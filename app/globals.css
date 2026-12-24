@@ -402,3 +402,29 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .modal-card{background:#fff;color:#111;max-width:520px;width:100%;border-radius:16px;padding:20px;max-height:90vh;overflow:auto}
 .modal-card:focus{outline:none}
 .shooting-nav-admin{padding:7px 14px;border:1px solid #00e995;border-radius:18px;color:#00f0a0!important;white-space:nowrap}
+
+/* Admin access menu: structured, responsive and contained within the dashboard header. */
+.topbar{position:relative;flex-wrap:wrap}
+.topbar-actions{position:relative;flex-wrap:wrap;justify-content:flex-start}
+.topbar-menu{position:relative;display:inline-flex;align-items:center}
+.topbar-menu>summary{list-style:none;cursor:pointer;white-space:nowrap}
+.topbar-menu>summary::-webkit-details-marker{display:none}
+.topbar-menu>summary::after{content:"⌄";display:inline-block;margin-right:9px;color:#8bdcb0;font-size:13px}
+.topbar-menu[open]>summary{border-color:rgba(97,221,162,.45);background:#17372a}
+.topbar-menu-panel{position:absolute;z-index:60;top:calc(100% + 12px);right:0;width:min(760px,calc(100vw - 32px));max-height:min(72vh,680px);overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px;border:1px solid #315344;border-radius:16px;background:rgba(7,20,16,.98);box-shadow:0 22px 65px #0009;backdrop-filter:blur(18px)}
+.topbar-menu-panel .button{display:flex;align-items:center;justify-content:flex-start;min-height:42px;width:100%;padding:9px 11px;text-align:right;white-space:normal;line-height:1.55;border:1px solid rgba(126,165,144,.14);background:rgba(20,43,33,.72);font-size:11px}
+.topbar-menu-panel .button:hover,.topbar-menu-panel .button:focus-visible{border-color:rgba(97,221,162,.45);background:rgba(48,102,75,.38);color:#effff5}
+@media(max-width:900px){
+  .topbar-menu-panel{grid-template-columns:repeat(2,minmax(0,1fr));right:auto;left:0}
+}
+@media(max-width:760px){
+  .topbar-actions{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+  .topbar-actions>.button{width:100%;justify-content:center;text-align:center;min-height:42px}
+  .topbar-menu{grid-column:1/-1;width:100%}
+  .topbar-menu>summary{width:100%;justify-content:center;text-align:center}
+  .topbar-menu-panel{position:fixed;top:auto;right:12px;left:12px;bottom:12px;width:auto;max-height:72vh;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+}
+@media(max-width:420px){
+  .topbar-menu-panel{grid-template-columns:1fr}
+}
+
