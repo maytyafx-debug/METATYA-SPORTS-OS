@@ -66,7 +66,7 @@ BEGIN
      OR has_table_privilege('authenticated','public.sports_results','UPDATE')
   THEN RAISE EXCEPTION 'broad table-level INSERT/UPDATE grants remain'; END IF;
   IF NOT has_column_privilege('authenticated','public.sports_members','full_name','INSERT')
-     OR NOT has_column_privilege('authenticated','public.sports_members','status','INSERT')
+     OR has_column_privilege('authenticated','public.sports_members','status','INSERT')
      OR has_column_privilege('authenticated','public.sports_members','tenant_id','UPDATE')
      OR NOT has_column_privilege('authenticated','public.sports_members','change_reason','UPDATE')
      OR has_column_privilege('authenticated','public.sports_events','status','INSERT')
