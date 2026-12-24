@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - fix/shared-panel-accessibility-2026-12-23
+  pull_request:
+    branches:
+      - release/ilam-shooting-rc-2026-12-20
 
 permissions:
   contents: read
