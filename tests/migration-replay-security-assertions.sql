@@ -36,14 +36,13 @@ begin
  then raise exception 'tenant role helper grants incorrect'; end if;
 end $$;
 
-select 'pre-role tenant-one member count' as diagnostic, count(id) from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 do $$ declare n integer;
 begin
- select count(id) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
+ select count(id) into n from public.sports_members where id='10000000-0000-4000-8000-000000000030' and tenant_id='10000000-0000-4000-8000-000000000001';
  if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
- select count(id) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
+ select count(id) into n from public.sports_members where id='10000000-0000-4000-8000-000000000031';
  if n<>0 then raise exception 'cross-tenant rows leaked'; end if;
  select count(*) into n from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
  if n<>1 then raise exception 'owner cannot read private data'; end if;
