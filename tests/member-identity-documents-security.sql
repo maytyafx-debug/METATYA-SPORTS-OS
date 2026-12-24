@@ -176,3 +176,49 @@ END $member_docs_history_owner$;
 RESET ROLE;
 
 \echo 'Private member identity document RLS, tenant isolation and audit assertions passed.'
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+DO $member_private_profile_manager$ DECLARE saved jsonb; profile jsonb;
+BEGIN
+  saved := public.save_sports_member_private_profile(
+    '40000000-0000-4000-8000-000000000011',
+    '10000000-0000-4000-8000-000000000001',
+    '09120000000',
+    'شهرستان آزمایشی',
+    '0123456789'
+  );
+  IF saved->>'saved' <> 'true' THEN RAISE EXCEPTION 'manager private profile save did not succeed'; END IF;
+  profile := public.get_sports_member_private_profile(
+    '40000000-0000-4000-8000-000000000011',
+    '10000000-0000-4000-8000-000000000001'
+  );
+  IF profile->>'phone' <> '09120000000'
+     OR profile->>'county' <> 'شهرستان آزمایشی'
+     OR profile->>'national_id' <> '0123456789' THEN
+    RAISE EXCEPTION 'manager private profile read-back did not match saved values';
+  END IF;
+END $member_private_profile_manager$;
+RESET ROLE;
+
+DO $member_private_profile_acl$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.sports_member_private_identity'::regclass)
+     OR NOT (SELECT relforcerowsecurity FROM pg_class WHERE oid='public.sports_member_private_identity'::regclass) THEN
+    RAISE EXCEPTION 'private member identity table must enforce RLS';
+  END IF;
+  IF has_table_privilege('anon','public.sports_member_private_identity','SELECT')
+     OR has_table_privilege('authenticated','public.sports_member_private_identity','SELECT')
+     OR has_table_privilege('authenticated','public.sports_member_private_identity','INSERT')
+     OR has_table_privilege('authenticated','public.sports_member_private_identity','UPDATE') THEN
+    RAISE EXCEPTION 'private member identity table grants are too broad';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.get_sports_member_private_profile(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.get_sports_member_private_profile(uuid,uuid)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.save_sports_member_private_profile(uuid,uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.save_sports_member_private_profile(uuid,uuid,text,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'private member profile RPC grants are incorrect';
+  END IF;
+END $member_private_profile_acl$;
+
+\echo 'Private member identity document and profile RLS, tenant isolation, and read-back assertions passed.'
