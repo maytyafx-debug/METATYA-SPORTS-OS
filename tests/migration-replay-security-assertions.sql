@@ -40,20 +40,9 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 do $$ declare n integer;
 begin
- RAISE NOTICE 'debug uid %, membership %, tenant %, owner_role %, manager_role %, id_select %, tenant_select %, table_select %, policies %',
-   auth.uid(),
-   (SELECT count(*) FROM public.sports_tenant_memberships WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND user_id=auth.uid() AND status='active'),
-   (SELECT status FROM public.sports_tenants WHERE id='10000000-0000-4000-8000-000000000001'),
-   private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', ARRAY['owner']::text[]),
-   private.has_active_tenant_role('10000000-0000-4000-8000-000000000001', ARRAY['owner','admin','referee','coach','staff']::text[]),
-   has_column_privilege('authenticated','public.sports_members','id','SELECT'),
-   has_column_privilege('authenticated','public.sports_members','tenant_id','SELECT'),
-   has_table_privilege('authenticated','public.sports_members','SELECT'),
-   (SELECT string_agg(policyname || ':' || permissive || ':' || coalesce(qual,''), ' | ')
-    FROM pg_policies WHERE schemaname='public' AND tablename='sports_members');
- select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
+ select count(id) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
  if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
- select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
+ select count(id) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
  if n<>0 then raise exception 'cross-tenant rows leaked'; end if;
  select count(*) into n from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
  if n<>1 then raise exception 'owner cannot read private data'; end if;
