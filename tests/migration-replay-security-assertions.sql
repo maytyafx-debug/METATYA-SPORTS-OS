@@ -119,7 +119,7 @@ select public.set_sports_member_status(
   'inactive',
   'test member deactivation'
 );
-do $ declare n integer;
+do $$ declare n integer;
 begin
  select count(*) into n from public.sports_member_history
  where member_id=(select id from public.sports_members where full_name='Synthetic New Athlete') and change_type='deactivate';
