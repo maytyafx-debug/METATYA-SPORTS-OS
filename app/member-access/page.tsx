@@ -177,7 +177,7 @@ export default function MemberAccessPage() {
             </form>
           </section>
           <section className="content-panel">
-            <div className="section-heading"><div><span className="eyebrow">ACTIVE LINKS</span><h3>اتصال‌های ثبت‌شده</h3></div><span className="status-chip">{links.length} اتصال</span></div>
+            <div className="section-heading"><div><span className="eyebrow">ACCOUNT LINKS</span><h3>اتصال‌های ثبت‌شده</h3></div><span className="status-chip">{links.length} اتصال</span></div><p className="module-note">این فهرست شامل دعوت‌های در انتظار پذیرش و حساب‌های فعال متصل به پرونده است.</p>
             <div className="table-wrap"><table><thead><tr><th>پرونده</th><th>شناسه حساب متصل</th><th>تاریخ اتصال</th></tr></thead><tbody>
               {links.length ? links.map((item) => <tr key={item.member_id}><td>{members.find((member) => member.id === item.member_id)?.full_name ?? item.member_id}</td><td>{item.user_id}</td><td>{new Date(item.created_at).toLocaleDateString("fa-IR")}</td></tr>) : <tr><td colSpan={3} className="empty-cell">هنوز اتصالی ثبت نشده است.</td></tr>}
             </tbody></table></div>
