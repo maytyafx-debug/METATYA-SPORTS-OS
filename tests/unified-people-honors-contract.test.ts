@@ -105,6 +105,7 @@ test("membership numbers are generated once per tenant and cannot be manually ch
   assert.match(membersApi, /شماره عضویت سیستمی است و قابل ویرایش دستی نیست/);
   assert.doesNotMatch(membersApi, /membership_number: typeof membershipNumber/);
   assert.match(adminPage, /شناسه عضویت \(تولید خودکار\)/);
+  assert.match(adminPage, /اعضای فعال/);
   assert.match(adminPage, /readOnly aria-readonly="true"/);
 });
 
