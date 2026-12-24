@@ -170,7 +170,7 @@ RETURNS TABLE (
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
   SELECT media.id, media.event_id, media.storage_path, media.caption,
          media.alt_text, media.created_at, e.title, e.event_date, e.location
   FROM public.sports_event_media media
@@ -184,7 +184,7 @@ AS $
     AND e.status = 'completed'
   ORDER BY media.created_at DESC
   LIMIT 60;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_public_sports_event_gallery(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_event_gallery(text) TO anon, authenticated;
 
