@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageDues } from "@/lib/tenancy/permissions";
 
@@ -9,7 +9,7 @@ const PURPOSES = ["membership_registration", "membership_renewal", "competition_
 type Purpose = (typeof PURPOSES)[number];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   const tenant = await resolveTenant(request);
   if (!tenant.ok) return NextResponse.json({ error: tenant.error }, { status: tenant.status, headers: noStore });
   if (!canManageDues(tenant.role)) {
