@@ -64,6 +64,8 @@ type Payload = {
   teams?: SportTeam[];
   lifecycleMigrationPending?: boolean;
   report?: { totals: DashboardTotals };
+  member?: { id: string };
+  private_profile?: { phone?: string | null; county?: string | null; national_id?: string | null };
 };
 
 const navigation = [
@@ -113,6 +115,11 @@ export default function DashboardPage() {
   const [eventSportCatalogueId, setEventSportCatalogueId] = useState("");
   const [membershipNumber, setMembershipNumber] = useState("");
   const [category, setCategory] = useState("");
+  const [memberPhone, setMemberPhone] = useState("");
+  const [memberCounty, setMemberCounty] = useState("");
+  const [memberNationalId, setMemberNationalId] = useState("");
+  const [identityDocumentType, setIdentityDocumentType] = useState("national_id");
+  const [identityDocumentFile, setIdentityDocumentFile] = useState<File | null>(null);
   const [eventTitle, setEventTitle] = useState("");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
@@ -294,22 +301,42 @@ export default function DashboardPage() {
     return apiFetch(path, { method: "POST", body: JSON.stringify(body) });
   }
 
+  async function uploadMemberIdentityDocument(memberId: string) {
+    if (!identityDocumentFile) return;
+    const form = new FormData();
+    form.set("member_id", memberId);
+    form.set("document_type", identityDocumentType);
+    form.set("file", identityDocumentFile);
+    const headers = new Headers({ "x-tenant-id": tenantId });
+    const response = await fetch("/api/sports/member-identity-documents", {
+      method: "POST", headers, body: form, cache: "no-store",
+    });
+    const payload = await response.json() as { error?: string };
+    if (!response.ok) throw new Error(payload.error || "بارگذاری مدرک هویتی انجام نشد.");
+    setIdentityDocumentFile(null);
+  }
+
   async function submitMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMessage("");
     try {
-      await post("/api/sports/members", {
+      const created = await post("/api/sports/members", {
         full_name: memberName,
         sport_type: memberSportType.trim() || null,
         sport_catalogue_id: memberSportCatalogueId || null,
         category: category.trim() || null,
+        phone: memberPhone.trim() || null,
+        county: memberCounty.trim() || null,
+        national_id: memberNationalId.trim() || null,
       });
+      if (identityDocumentFile && created.member?.id) await uploadMemberIdentityDocument(created.member.id);
       setMemberName("");
       setMemberSportType("");
       setMemberSportCatalogueId("");
       setMembershipNumber("");
       setCategory("");
+      setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
       await loadData();
       setMessage("پرونده عضو ثبت شد و برای بررسی هویت در صف انتظار قرار گرفت؛ عضویت پس از تأیید مسئول فعال می‌شود.");
     } catch (error) {
@@ -319,14 +346,25 @@ export default function DashboardPage() {
     }
   }
 
-  function startMemberEdit(item: Member) {
+  async function startMemberEdit(item: Member) {
     setEditingMemberId(item.id);
+    setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
+    setIdentityDocumentFile(null);
     setMemberName(item.full_name);
     setMemberSportType(item.sport_type ?? "");
     setMemberSportCatalogueId(item.sport_catalogue_id ?? "");
     setMembershipNumber(item.membership_number ?? "");
     setCategory(item.category ?? "");
-    setMessage("ویرایش پرونده انتخاب‌شده؛ پس از ذخیره، اطلاعات قبلی جایگزین می‌شود.");
+    setMessage("در حال دریافت اطلاعات تماس و هویتی پرونده…");
+    try {
+      const privateData = await apiFetch("/api/sports/members?private_profile_id=" + encodeURIComponent(item.id));
+      setMemberPhone(privateData.private_profile?.phone ?? "");
+      setMemberCounty(privateData.private_profile?.county ?? "");
+      setMemberNationalId(privateData.private_profile?.national_id ?? "");
+      setMessage("اطلاعات پرونده بارگذاری شد؛ اصلاحات را ثبت کنید.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "دریافت اطلاعات خصوصی پرونده ناموفق بود.");
+    }
     document.getElementById("athletes")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -334,6 +372,8 @@ export default function DashboardPage() {
     setEditingMemberId(null);
     setMemberName(""); setMemberSportType(""); setMemberSportCatalogueId("");
     setMembershipNumber(""); setCategory("");
+    setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
+    setIdentityDocumentFile(null);
   }
 
   async function saveMemberEdit(event: FormEvent<HTMLFormElement>) {
@@ -345,6 +385,12 @@ export default function DashboardPage() {
         id: editingMemberId, full_name: memberName, sport_type: memberSportType.trim() || null,
         category: category.trim() || null,
       }) });
+      await apiFetch("/api/sports/members", { method: "PATCH", body: JSON.stringify({
+        id: editingMemberId, action: "private_profile",
+        phone: memberPhone.trim() || null, county: memberCounty.trim() || null,
+        national_id: memberNationalId.trim() || null,
+      }) });
+      await uploadMemberIdentityDocument(editingMemberId);
       cancelMemberEdit();
       await loadData();
       setMessage("ویرایش پرونده با موفقیت ذخیره شد.");
@@ -657,6 +703,11 @@ export default function DashboardPage() {
                   {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
                   <label className="field"><span>شناسه عضویت (تولید خودکار)</span><input value={membershipNumber || (editingMemberId ? "—" : "پس از ثبت پرونده تولید می‌شود")} readOnly aria-readonly="true" /><small>این شناسه یکتا هنگام ایجاد پرونده توسط سامانه ساخته می‌شود و قابل ورود یا ویرایش دستی نیست.</small></label>
                   <label className="field"><span>رده یا گروه</span><input maxLength={100} value={category} onChange={(event) => setCategory(event.target.value)} /></label>
+                  <label className="field"><span>تلفن همراه / تماس</span><input type="tel" maxLength={30} autoComplete="tel" value={memberPhone} onChange={(event) => setMemberPhone(event.target.value)} /></label>
+                  <label className="field"><span>شهرستان</span><input maxLength={100} value={memberCounty} onChange={(event) => setMemberCounty(event.target.value)} placeholder="نام شهرستان" /></label>
+                  <label className="field"><span>کد ملی</span><input inputMode="numeric" autoComplete="off" maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" value={memberNationalId} onChange={(event) => setMemberNationalId(event.target.value)} placeholder="۱۰ رقم" /><small>فقط برای مدیر مجاز نمایش داده می‌شود و در جدول خصوصی نگهداری می‌شود.</small></label>
+                  <label className="field"><span>نوع مدرک هویتی</span><select value={identityDocumentType} onChange={(event) => setIdentityDocumentType(event.target.value)}><option value="national_id">کارت ملی</option><option value="birth_certificate">شناسنامه</option><option value="guardian_consent">رضایت سرپرست</option><option value="portrait">عکس پرسنلی</option><option value="other">سایر مدارک</option></select></label>
+                  <label className="field"><span>بارگذاری مدرک / اصلاح مدارک</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(event) => setIdentityDocumentFile(event.target.files?.[0] ?? null)} /><small>PDF یا تصویر، حداکثر ۱۰ مگابایت؛ در مخزن خصوصی ذخیره و برای بررسی مدیر ارسال می‌شود.</small></label>
                   <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
