@@ -62,9 +62,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "شناسه پرونده یا حساب کاربری معتبر نیست." }, { status: 400, headers: noStore });
   }
 
+  let admin: ReturnType<typeof createSupabaseAdminClient>;
+  try {
+    admin = createSupabaseAdminClient();
+  } catch {
+    return NextResponse.json({ error: "سرویس امن اتصال حساب‌ها روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
+
   const [{ data: member, error: memberError }, { data: target, error: targetError }] = await Promise.all([
-    context.supabase.from("sports_members").select("id").eq("id", input.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
-    context.supabase.from("sports_tenant_memberships").select("user_id").eq("tenant_id", context.tenantId)
+    admin.from("sports_members").select("id").eq("id", input.member_id).eq("tenant_id", context.tenantId).maybeSingle(),
+    admin.from("sports_tenant_memberships").select("user_id").eq("tenant_id", context.tenantId)
       .eq("user_id", input.user_id).eq("role", "member").eq("status", "active").maybeSingle(),
   ]);
 
@@ -75,7 +82,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پرونده یا حساب عضو فعال در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
   }
 
-  const { data, error } = await context.supabase
+  const { data, error } = await admin
     .from("sports_member_accounts")
     .insert({
       tenant_id: context.tenantId,
