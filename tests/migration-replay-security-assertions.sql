@@ -179,6 +179,11 @@ insert into public.sports_honors(
  '10000000-0000-4000-8000-000000000001/draft-medal.jpg',false
 );
 
+select title,is_public,is_archived,submission_status,consent_status,subject_kind,subject_name,recipient_display,minor_subject,guardian_consent_confirmed,tenant_id
+from public.sports_honors where title like 'Synthetic %';
+select count(*) as public_honors_as_owner from public.get_public_sports_honors('synthetic-tenant-one')
+where title like 'Synthetic %';
+
 set role anon;
 do $$
 declare n integer;
