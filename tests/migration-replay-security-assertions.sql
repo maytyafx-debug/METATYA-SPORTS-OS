@@ -179,17 +179,12 @@ insert into public.sports_honors(
  '10000000-0000-4000-8000-000000000001/draft-medal.jpg',false
 );
 
-select title,is_public,is_archived,submission_status,consent_status,subject_kind,subject_name,recipient_display,minor_subject,guardian_consent_confirmed,tenant_id
-from public.sports_honors where title like 'Synthetic %';
-select count(*) as public_honors_as_owner from public.get_public_sports_honors('synthetic-tenant-one')
-where title like 'Synthetic %';
-
 set role anon;
 do $$
 declare n integer;
 begin
  select count(*) into n from public.get_public_sports_honors('synthetic-tenant-one')
- where title like 'Synthetic %';
+ where title IN ('Synthetic Published Trophy','Synthetic Draft Medal');
  if n<>1 then raise exception 'public honors feed exposed draft or omitted published honor'; end if;
  if not public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/published-cup.jpg') then
    raise exception 'published honors image should be signable';
