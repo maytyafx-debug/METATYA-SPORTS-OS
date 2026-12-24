@@ -19,9 +19,13 @@ export async function GET() {
       return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
     }
     // Board members are loaded separately so a missing migration never breaks the rest of the feed.
-    const board = await supabase.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug })
-      .then(({ data, error }) => (error ? [] : data ?? []))
-      .catch(() => []);
+    let board: unknown = [];
+    try {
+      const { data, error } = await supabase.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });
+      board = error ? [] : data ?? [];
+    } catch {
+      board = [];
+    }
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
