@@ -60,7 +60,9 @@ test("identity review is audited and activation is possible only after verified 
   assert.match(membersApi, /set_sports_member_status/);
   assert.match(membersApi, /status: "inactive"/);
   assert.match(membersApi, /review_sports_member_identity/);
-  assert.match(membersApi, /updates\.change_reason = "ویرایش پرونده از پنل مدیریت"/);
+  // sports_members has no change_reason column in the verified database schema.
+  // Member edits must not write a field that does not exist; identity decisions remain audited by the review RPC.
+  assert.doesNotMatch(membersApi, /updates\.change_reason/);
   assert.match(membersApi, /فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است/);
   assert.match(inquiriesPage, /تأیید هویت و فعال‌سازی/);
 });

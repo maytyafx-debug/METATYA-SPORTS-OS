@@ -86,7 +86,7 @@ BEGIN
   BEGIN
     PERFORM public.review_sports_member_identity(
       '40000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001',
-      'verified','premature verification without approved document',false
+      'verified','premature activation without approved document',true
     );
     RAISE EXCEPTION 'identity must not be verified before an approved identity document';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
