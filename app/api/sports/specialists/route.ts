@@ -168,7 +168,7 @@ export async function PATCH(request: NextRequest) {
     profile.permitted_sports = [...new Set(sports.map((v)=>(v as string).trim()).filter(Boolean))];
   }
 
-  const memberUpdate = await context.supabase.from("sports_members").update({full_name:fullName,sport_type:sportType}).eq("id",current.data.member_id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
+  const memberUpdate = await context.supabase.from("sports_members").update({full_name:fullName,sport_type:sportType,change_reason:kind === "coach" ? "ویرایش پرونده مربی" : "ویرایش پرونده داور"}).eq("id",current.data.member_id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
   if (memberUpdate.error || !memberUpdate.data) return NextResponse.json({ error: "اصلاح مشخصات پایه ناموفق بود." }, { status: 400 });
   const {data,error}=await context.supabase.from(table).update(profile).eq("id",input.id).eq("tenant_id",context.tenantId).select("id").maybeSingle();
   if(error || !data) return NextResponse.json({error:"ذخیره اصلاحات پرونده ناموفق بود."},{status:400});
