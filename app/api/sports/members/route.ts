@@ -106,6 +106,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "ثبت عضو ناموفق بود." }, { status: 400 });
   }
 
+  let privateProfileSaved = true;
+  let warning: string | undefined;
   if (phone !== null || county !== null || nationalId !== null) {
     const { error: privateError } = await context.supabase.rpc("save_sports_member_private_profile", {
       p_member_id: data.id, p_tenant_id: context.tenantId,
@@ -113,11 +115,16 @@ export async function POST(req: NextRequest) {
       p_county: typeof county === "string" ? county.trim() : null,
       p_national_id: nationalId,
     });
-    if (privateError) return NextResponse.json({ error: "پرونده ثبت شد، اما ذخیره اطلاعات تکمیلی ناموفق بود؛ از ویرایش پرونده دوباره ذخیره کنید." }, { status: 400 });
+    if (privateError) {
+      // The member row already exists. Return its ID so the UI can continue editing
+      // this same record instead of retrying POST and creating a duplicate member.
+      privateProfileSaved = false;
+      warning = "پرونده ایجاد شد، اما ذخیره تلفن، شهرستان یا کد ملی کامل نشد؛ همان پرونده را از حالت ویرایش تکمیل کنید.";
+    }
   }
 
   return NextResponse.json(
-    { member: data },
+    { member: data, privateProfileSaved, warning },
     { status: 201, headers: { "Cache-Control": "private, no-store" } },
   );
 }
