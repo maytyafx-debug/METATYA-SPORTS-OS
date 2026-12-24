@@ -79,8 +79,9 @@ export async function POST(req: NextRequest) {
       sport_type: catalogue.label,
       sport_catalogue_id: catalogue.id,
       category: typeof category === "string" ? category.trim() : null,
+      identity_review_status: "pending",
     })
-    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status")
     .single();
 
   if (error) {
