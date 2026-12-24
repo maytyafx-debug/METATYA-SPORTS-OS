@@ -39,7 +39,19 @@ export async function POST(req:NextRequest) {
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
  const {data,error}=await c.supabase.from("sports_events").insert({tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).select("*").single();
- if(error)return NextResponse.json({error:"ثبت رویداد ناموفق بود."},{status:400});
+ if(error){
+  console.error("[sports-events] insert failed",{
+   tenantId:c.tenantId,userId:c.user.id,code:error.code,message:error.message,details:error.details,hint:error.hint
+  });
+  const diagnostic=error.code==="42501"?"مجوز ثبت اطلاعات در پایگاه داده کامل نیست."
+   :error.code==="23502"?"یکی از فیلدهای الزامی در پایگاه داده خالی است."
+   :error.code==="23503"?"یکی از ارجاعات انتخاب‌شده معتبر نیست."
+   :error.code==="23505"?"رکوردی با همین مشخصات قبلاً ثبت شده است."
+   :error.code==="23514"?"یکی از مقادیر با محدودیت‌های تعریف‌شده سازگار نیست."
+   :error.code==="42703"||error.code==="PGRST204"?"ساختار ستون‌های پایگاه داده با نسخه برنامه هماهنگ نیست."
+   :"ذخیره در پایگاه داده ناموفق بود؛ کد خطا برای بررسی ثبت شد.";
+  return NextResponse.json({error:diagnostic,diagnostic_code:error.code??"UNKNOWN"},{status:400});
+ }
  return NextResponse.json({event:data},{status:201,headers:{"Cache-Control":"private, no-store"}});
 }
 export async function PATCH(req:NextRequest) {
