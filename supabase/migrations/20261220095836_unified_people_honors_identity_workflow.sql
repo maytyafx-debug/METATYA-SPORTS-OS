@@ -354,6 +354,7 @@ REVOKE ALL ON FUNCTION public.create_sports_specialist(uuid,text,text,text,text,
 GRANT EXECUTE ON FUNCTION public.create_sports_specialist(uuid,text,text,text,text,jsonb,uuid) TO authenticated;
 
 ALTER TABLE public.sports_honors
+  ADD COLUMN IF NOT EXISTS subject_name text,
   ADD COLUMN IF NOT EXISTS subject_kind text NOT NULL DEFAULT 'person'
     CHECK (subject_kind IN ('person','team')),
   ADD COLUMN IF NOT EXISTS member_id uuid,
