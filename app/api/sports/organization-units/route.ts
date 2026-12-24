@@ -87,9 +87,10 @@ export async function PATCH(request: NextRequest) {
       if (hierarchyError || !hierarchy) {
         return NextResponse.json({ error: "بررسی زنجیره والد/فرزند ناموفق بود؛ تغییر ذخیره نشد." }, { status: 503, headers: noStore });
       }
-      const parentById = new Map<string, string | null>(
-        hierarchy.map((row) => [row.id as string, (row.parent_unit_id as string | null) ?? null]),
-      );
+      const parentById = new Map<string, string | null>();
+      for (const row of hierarchy) {
+        parentById.set(row.id as string, (row.parent_unit_id as string | null) ?? null);
+      }
       const visited = new Set<string>();
       let cursor: string | null = parentId;
       while (cursor) {
