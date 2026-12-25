@@ -12,7 +12,9 @@ ALTER TABLE public.sports_event_media
   ADD CONSTRAINT sports_event_media_caption_position_check
     CHECK (caption_position IN ('below','overlay-top','overlay-center','overlay-bottom'));
 
-CREATE OR REPLACE FUNCTION public.get_public_sports_event_gallery(p_tenant_slug text)
+DROP FUNCTION IF EXISTS public.get_public_sports_event_gallery(text);
+
+CREATE FUNCTION public.get_public_sports_event_gallery(p_tenant_slug text)
 RETURNS TABLE (
   id uuid, event_id uuid, storage_path text, caption text, alt_text text,
   created_at timestamptz, event_title text, event_date timestamptz, event_location text,
