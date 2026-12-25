@@ -28,10 +28,19 @@ export async function GET(req: NextRequest) {
   if (!canReadResults(context.role)) return NextResponse.json({ error: "اجازه مشاهده نتایج را ندارید." }, { status: 403, headers: NO_STORE });
 
   const { data, error, count } = await context.supabase.from("sports_results")
-    .select("id,member_id,team_id,event_id,score,rank,category_label,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason,approval_status,reviewed_at,reviewed_by,review_reason", { count: "exact" })
+    .select("id,member_id,team_id,event_id,score,rank,category_label,notes,result_image_path,created_at,is_public,published_at,status,change_reason,voided_at,void_reason,approval_status,reviewed_at,reviewed_by,review_reason", { count: "exact" })
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
   if (!error) {
     const rows = data ?? [];
+    const imagePaths = [...new Set(rows.map((row) => row.result_image_path).filter((path): path is string => typeof path === "string" && path.length > 0))];
+    const imageUrls = new Map<string, string>();
+    if (imagePaths.length) {
+      const signedImages = await Promise.all(imagePaths.map(async (path) => {
+        const { data: signed } = await context.supabase.storage.from("sports-result-images").createSignedUrl(path, 300);
+        return [path, signed?.signedUrl ?? ""] as const;
+      }));
+      for (const [path, url] of signedImages) if (url) imageUrls.set(path, url);
+    }
     const teamIds = [...new Set(rows.map((row) => row.team_id).filter((id): id is string => typeof id === "string"))];
     const { data: teams, error: teamsError } = teamIds.length
       ? await context.supabase.from("sports_teams").select("id,name").eq("tenant_id", context.tenantId).in("id", teamIds)
@@ -41,6 +50,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       results: rows.map((item) => ({
         ...item,
+        result_image_url: item.result_image_path ? imageUrls.get(item.result_image_path) ?? null : null,
+        result_image_path: undefined,
         team_name: item.team_id ? teamNames.get(item.team_id) ?? null : null,
         medal_type: medalForRank(item.rank == null ? null : Number(item.rank)),
       })),
@@ -224,7 +235,7 @@ export async function PATCH(req: NextRequest) {
 
   if (action) {
     if (action === "approve" || action === "reject") {
-      if (current.is_public) return NextResponse.json({ error: "نتیجه منتشرشده ابتدا باید از انتشار خارج شود." }, { status: 409, headers: NO_STORE });
+      // Editing a published result automatically withdraws it and sends it back for review.
       if (current.approval_status !== "pending") {
         return NextResponse.json({ error: "فقط نتیجه در انتظار بررسی قابل تأیید یا رد است." }, { status: 409, headers: NO_STORE });
       }
@@ -324,6 +335,7 @@ export async function PATCH(req: NextRequest) {
 
   const update: Record<string, unknown> = {
     score, rank, category_label: categoryLabel, notes, change_reason: reason,
+    is_public: false, published_at: null, published_by: null,
     approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null,
   };
   if (typeof input.member_id === "string") {
@@ -337,7 +349,7 @@ export async function PATCH(req: NextRequest) {
   if (typeof input.event_id === "string") update.event_id = input.event_id;
   const { data, error } = await context.supabase.from("sports_results").update(update)
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
-    .eq("is_public", false).eq("approval_status", current.approval_status)
+    .eq("approval_status", current.approval_status)
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
   if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
   if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ دلیل تغییر و ارتباط عضو و رویداد را بررسی کنید." }, { status: 400, headers: NO_STORE });
