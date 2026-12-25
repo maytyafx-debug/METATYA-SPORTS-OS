@@ -19,8 +19,6 @@ export async function GET() {
       supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
-      // Board data is additive and optional so a board RPC issue cannot hide
-      // otherwise healthy public content.
       supabase.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug }),
     ]);
 
@@ -38,10 +36,7 @@ export async function GET() {
     };
 
     if (warnings.items && warnings.announcements && warnings.directory && warnings.honors) {
-      return NextResponse.json({
-        error: "دریافت محتوای رسمی درگاه ممکن نیست.",
-        warnings,
-      }, { status: 503, headers });
+      return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست.", warnings }, { status: 503, headers });
     }
 
     const honors = await Promise.all((honorsData ?? []).map(async (honor: { image_path?: string | null }) => {
