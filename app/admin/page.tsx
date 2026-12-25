@@ -55,6 +55,7 @@ type SportResult = {
   approval_status?: "pending" | "approved" | "rejected";
   reviewed_at?: string | null;
   review_reason?: string | null;
+  result_image_url?: string | null;
 };
 type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
 type Payload = {
@@ -137,6 +138,8 @@ export default function DashboardPage() {
   const [resultRank, setResultRank] = useState("");
   const [resultNotes, setResultNotes] = useState("");
   const [resultCategoryLabel, setResultCategoryLabel] = useState("");
+  const [resultImageFile, setResultImageFile] = useState<File | null>(null);
+  const [resultImagePermission, setResultImagePermission] = useState(false);
   const [memberPortraitFile, setMemberPortraitFile] = useState<File | null>(null);
   const [publicProfileConsent, setPublicProfileConsent] = useState(false);
   const [guardianConsentRequired, setGuardianConsentRequired] = useState(false);
@@ -552,7 +555,11 @@ export default function DashboardPage() {
         setMessage("اصلاح لغو شد؛ برای ذخیره تغییرات دلیل معتبر لازم است.");
         return;
       }
-      await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
+      if (resultImageFile && !resultImagePermission) {
+        setMessage("برای تصویر نتیجه، تأیید مجاز بودن استفاده و انتشار آن را فعال کنید.");
+        return;
+      }
+      const savedResult = await apiFetch("/api/sports/results", { method: editingResultId ? "PATCH" : "POST", body: JSON.stringify({ ...(editingResultId ? { id: editingResultId } : {}),
         ...(resultParticipantKind === "team" ? { team_id: resultTeam } : { member_id: resultMember }),
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
@@ -561,6 +568,20 @@ export default function DashboardPage() {
         notes: resultNotes,
         ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
+      const savedResultId = savedResult.result?.id ?? editingResultId;
+      if (resultImageFile && savedResultId) {
+        const imageForm = new FormData();
+        imageForm.set("result_id", savedResultId);
+        imageForm.set("file", resultImageFile);
+        imageForm.set("publication_permission_confirmed", "true");
+        const imageResponse = await fetch("/api/sports/results/image", {
+          method: "POST", headers: new Headers({ "x-tenant-id": tenantId }), body: imageForm, cache: "no-store",
+        });
+        const imagePayload = await imageResponse.json() as { error?: string };
+        if (!imageResponse.ok) throw new Error(imagePayload.error || "نتیجه ذخیره شد، اما بارگذاری تصویر انجام نشد.");
+      }
+      setResultImageFile(null);
+      setResultImagePermission(false);
       setEditingResultId(null);
       setResultParticipantKind("person");
       setResultMember("");
@@ -573,6 +594,20 @@ export default function DashboardPage() {
       setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "پیش‌نویس نتیجه با موفقیت ثبت شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت نتیجه ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeResultImage(resultId: string) {
+    if (!window.confirm("تصویر از این نتیجه حذف شود؟ خود نتیجه و سوابق آن حفظ می‌شوند.")) return;
+    setBusy(true);
+    try {
+      await apiFetch("/api/sports/results/image", { method: "DELETE", body: JSON.stringify({ result_id: resultId }) });
+      await loadData();
+      setMessage("تصویر از نتیجه حذف شد؛ اطلاعات نتیجه حفظ شد.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "حذف تصویر ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -843,6 +878,8 @@ export default function DashboardPage() {
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                      <label className="field"><span>رده / ماده مسابقه</span><input maxLength="120" value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
+                    <label className="field"><span>تصویر نتیجه (اختیاری؛ مستقل از عکس پرسنلی)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setResultImageFile(event.target.files?.[0] ?? null); setResultImagePermission(false); }} /></label>
+                    {resultImageFile && <label className="field field-wide"><span><input type="checkbox" checked={resultImagePermission} onChange={(event) => setResultImagePermission(event.target.checked)} /> مجاز بودن استفاده و انتشار این تصویر را تأیید می‌کنم.</span></label>}
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
                     <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultParticipantKind("person"); setResultMember(""); setResultTeam(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
@@ -866,7 +903,9 @@ export default function DashboardPage() {
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
                         <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
-                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultCategoryLabel(item.category_label ?? ""); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        {item.result_image_url && <img src={item.result_image_url} alt="تصویر نتیجه مسابقه" width={76} height={76} style={{ objectFit: "cover", borderRadius: 8 }} />}
+                        {isManager && item.result_image_url && item.status !== "voided" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void removeResultImage(item.id)}>حذف تصویر</button>}
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultCategoryLabel(item.category_label ?? ""); setResultNotes(item.notes ?? ""); setResultImageFile(null); setResultImagePermission(false); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
