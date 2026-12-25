@@ -14,8 +14,9 @@
     "test:admin-support": "node --experimental-strip-types --test tests/admin-support-validation.test.ts",
     "test:finance": "node --experimental-strip-types --test tests/finance-summary.test.ts",
     "test:release-integration": "node --experimental-strip-types --test tests/board-membership-contract.test.ts tests/team-results-migration-contract.test.ts tests/unified-people-honors-contract.test.ts tests/membership-renewal-contract.test.ts",
-    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:dues && npm run test:admin-support && npm run test:finance && npm run test:release-integration",
-    "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts"
+    "test": "npm run test:security && npm run test:volleyball && npm run test:sports-directory && npm run test:dues && npm run test:admin-support && npm run test:finance && npm run test:release-integration && npm run test:public-member-onboarding",
+    "test:sports-directory": "node --experimental-strip-types --test tests/sports-directory.test.ts",
+    "test:public-member-onboarding": "node --experimental-strip-types --test tests/public-member-onboarding.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
