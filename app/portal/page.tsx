@@ -7,6 +7,15 @@ import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 export const metadata={title:"هیئت تیراندازی استان ایلام | پورتال رسمی",description:"پایگاه رسمی اطلاع‌رسانی هیئت تیراندازی استان ایلام"};
 const Icon=({children}:{children:React.ReactNode})=><span className="shoot-icon" aria-hidden="true">{children}</span>;
+function backgroundContrast(color: string) {
+  const hex = color.replace("#", "");
+  const channels = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return luminance > 0.48
+    ? { text: "#17233b", link: "#73551c" }
+    : { text: "#f7f8fb", link: "#e6c77e" };
+}
 export default async function PublicSportsPortalPage(){
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
   const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
@@ -60,10 +69,14 @@ export default async function PublicSportsPortalPage(){
       publicContacts = null;
     }
   }
+  const selectedBackgroundColor = publicAppearance?.background_color ?? "#0B1730";
+  const backgroundText = publicAppearanceImageUrl ? { text: "#f7f8fb", link: "#e6c77e" } : backgroundContrast(selectedBackgroundColor);
   const portalStyle = {
-    "--site-bg-color": publicAppearance?.background_color ?? "#0B1730",
+    "--site-bg-color": selectedBackgroundColor,
     "--site-bg-image": publicAppearanceImageUrl ? `url("${publicAppearanceImageUrl}")` : "none",
-    "--site-bg-overlay": publicAppearanceImageUrl ? String(Math.min(90, Math.max(0, publicAppearance?.background_overlay ?? 0)) / 100) : "0",
+    "--site-bg-overlay": publicAppearanceImageUrl ? String(Math.min(90, Math.max(35, publicAppearance?.background_overlay ?? 42)) / 100) : "0",
+    "--site-copy-color": backgroundText.text,
+    "--site-link-color": backgroundText.link,
   } as React.CSSProperties;
   return <main className="public-portal shooting-portal" dir="rtl" style={portalStyle}>
 <div className="shooting-topline"><div className="shooting-topline-date"><Icon>▦</Icon> <i/><b>ورزش، نشاط، افتخار</b></div><div className="shooting-social" aria-label="شبکه‌های اجتماعی رسمی"><a href={publicContacts?.telegram_url || "#contact"} target={publicContacts?.telegram_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="تلگرام">➤</a><a href={publicContacts?.instagram_url || "#contact"} target={publicContacts?.instagram_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="اینستاگرام">◎</a><a href={publicContacts?.bale_url || "#contact"} target={publicContacts?.bale_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="بله">●</a></div><div className="shooting-identity"><div><strong>هیئت تیراندازی استان ایلام</strong><small>ILAM SHOOTING FEDERATION</small></div><span className="shooting-logo">♙<b>◉</b></span></div></div>

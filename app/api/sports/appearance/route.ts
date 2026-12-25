@@ -39,7 +39,7 @@ export async function PATCH(request: NextRequest) {
   if (imagePath !== null && (typeof imagePath !== "string" || !new RegExp("^" + context.tenantId + "/[A-Za-z0-9._-]+\\.(jpg|jpeg|png|webp)$", "i").test(imagePath))) {
     return NextResponse.json({ error: "مسیر تصویر پس‌زمینه معتبر نیست." }, { status: 400, headers: noStore });
   }
-  if (!Number.isInteger(overlay) || overlay < 0 || overlay > 90) return NextResponse.json({ error: "میزان تیرگی باید بین صفر تا ۹۰ باشد." }, { status: 400, headers: noStore });
+  if (!Number.isInteger(overlay) || overlay < (imagePath ? 35 : 0) || overlay > 90) return NextResponse.json({ error: imagePath ? "برای خوانایی متن، تیرگی تصویر باید بین ۳۵ تا ۹۰ باشد." : "میزان تیرگی باید بین صفر تا ۹۰ باشد." }, { status: 400, headers: noStore });
 
   const values = {
     tenant_id: context.tenantId,

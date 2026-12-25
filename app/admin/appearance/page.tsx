@@ -16,6 +16,14 @@ const presets = [
   { label: "سفید", value: "#FFFFFF" },
 ];
 
+function readableTextColor(color: string) {
+  const hex = color.replace("#", "");
+  const channels = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return luminance > 0.48 ? "#17233b" : "#f7f8fb";
+}
+
 export default function AppearanceSettingsPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
@@ -125,7 +133,7 @@ export default function AppearanceSettingsPage() {
   const previewStyle = {
     backgroundColor: appearance.background_color,
     backgroundImage: imageUrl ? `linear-gradient(rgba(5,13,30,${appearance.background_overlay / 100}),rgba(5,13,30,${appearance.background_overlay / 100})),url("${imageUrl}")` : "none",
-    color: appearance.background_color.toUpperCase() === "#E8EBF0" || appearance.background_color.toUpperCase() === "#F2EBDD" || appearance.background_color.toUpperCase() === "#FFFFFF" ? "#17233b" : "#f7f8fb",
+    color: imageUrl ? "#f7f8fb" : readableTextColor(appearance.background_color),
   } as React.CSSProperties;
 
   if (!ready) return <main className="loading-screen"><div className="loading-card">در حال بررسی دسترسی…</div></main>;
@@ -142,7 +150,7 @@ export default function AppearanceSettingsPage() {
       <label className="field appearance-color"><span>انتخاب رنگ دلخواه</span><input type="color" value={appearance.background_color} onChange={(event) => setAppearance((current) => ({ ...current, background_color: event.target.value.toUpperCase() }))} /></label>
       <label className="field appearance-upload"><span>بارگذاری تصویر پس‌زمینه (JPG، PNG یا WebP؛ حداکثر ۴ مگابایت)</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => void uploadBackground(event.target.files?.[0])} /></label>
       {imageUrl && <button type="button" className="button button-quiet" disabled={busy} onClick={() => { setAppearance((current) => ({ ...current, background_image_path: null })); setImageUrl(null); }}>حذف تصویر از طرح (فایل ذخیره‌شده حذف نمی‌شود)</button>}
-      <label className="field appearance-overlay"><span>تیرگی روی تصویر: {appearance.background_overlay.toLocaleString("fa-IR")}٪</span><input type="range" min="0" max="90" step="5" value={appearance.background_overlay} onChange={(event) => setAppearance((current) => ({ ...current, background_overlay: Number(event.target.value) }))} /></label>
+      <label className="field appearance-overlay"><span>تیرگی روی تصویر: {appearance.background_overlay.toLocaleString("fa-IR")}٪</span><input type="range" min="35" max="90" step="5" value={appearance.background_overlay} onChange={(event) => setAppearance((current) => ({ ...current, background_overlay: Number(event.target.value) }))} /></label>
       <div className="appearance-preview" style={previewStyle}><span>پیش‌نمایش زنده</span><strong>هیئت تیراندازی استان ایلام</strong><small>ورزش، نشاط، افتخار</small></div>
       <div className="appearance-actions"><button type="button" className="button button-primary" disabled={busy} onClick={() => void saveAppearance()}>ذخیره و اعمال برای همه</button><button type="button" className="button button-quiet" disabled={busy} onClick={resetAppearance}>بازگشت به ظاهر پیش‌فرض</button></div>
       <p className="module-note">تنظیمات فقط برای سازمان انتخاب‌شده ذخیره می‌شود. بارگذاری تصویر در مخزن عمومی اختصاصی انجام می‌شود؛ دسترسی بارگذاری فقط برای مالک یا مدیر همان سازمان است.</p>
