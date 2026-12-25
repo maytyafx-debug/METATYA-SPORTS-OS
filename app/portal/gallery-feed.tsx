@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 
 type GalleryItem = {
-  id: string; caption: string | null; event_description: string | null;
+  id: string; gallery_section: "important-event" | "competition" | "results"; caption: string | null; event_description: string | null;
   caption_position: "below" | "overlay-top" | "overlay-center" | "overlay-bottom";
   alt_text: string; image_url: string;
   created_at: string; event_id: string;
@@ -15,6 +15,7 @@ export default function PublicSportsGallery({ limit }: { limit?: number }) {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [section, setSection] = useState<"all" | GalleryItem["gallery_section"]>("all");
   useEffect(() => {
     let active = true;
     fetch("/api/public/sports-gallery", { cache: "no-store" })
@@ -30,10 +31,22 @@ export default function PublicSportsGallery({ limit }: { limit?: number }) {
 
   if (loading) return <div className="public-empty-state"><strong>در حال دریافت تصاویر رسمی…</strong></div>;
   if (unavailable) return <div className="public-empty-state"><strong>گالری تصاویر فعلاً در دسترس نیست.</strong><small>پس از فعال‌سازی سرویس گالری، تصاویر منتشرشده اینجا نمایش داده می‌شوند.</small></div>;
-  if (!items.length) return <div className="public-empty-state"><strong>هنوز تصویری از رویدادهای تکمیل‌شده منتشر نشده است.</strong><small>مدیران می‌توانند تصاویر رسمی هر مسابقه را از پنل مدیریت بارگذاری و پس از بررسی منتشر کنند.</small></div>;
+  if (!items.length) return <div className="public-empty-state"><strong>هنوز تصویری در گالری رسمی منتشر نشده است.</strong><small>تصاویر رویدادهای مهم، مسابقات و نتایج پس از ثبت و انتشار مدیران اینجا نمایش داده می‌شوند.</small></div>;
 
-  return <div className="public-gallery-grid">
-    {items.slice(0, limit ?? items.length).map(item => {
+  const filteredItems = section === "all" ? items : items.filter(item => item.gallery_section === section);
+  const tabs: { value: "all" | GalleryItem["gallery_section"]; label: string }[] = [
+    { value: "all", label: "همه تصاویر" },
+    { value: "important-event", label: "رویدادهای مهم" },
+    { value: "competition", label: "تصاویر مسابقات" },
+    { value: "results", label: "نتایج مسابقات" },
+  ];
+
+  return <>
+    <div className="public-gallery-tabs" role="group" aria-label="دسته‌بندی گالری">
+      {tabs.map(tab => <button key={tab.value} type="button" className={section === tab.value ? "active" : ""} aria-pressed={section === tab.value} onClick={() => setSection(tab.value)}>{tab.label}</button>)}
+    </div>
+    {filteredItems.length ? <div className="public-gallery-grid">
+    {filteredItems.slice(0, limit ?? filteredItems.length).map(item => {
       const overlay = item.caption_position !== "below";
       return <article className="public-gallery-card" key={item.id}>
         <a className="public-gallery-image-link" href={item.image_url} target="_blank" rel="noreferrer" aria-label={item.alt_text}>
@@ -50,5 +63,6 @@ export default function PublicSportsGallery({ limit }: { limit?: number }) {
         </div>
       </article>;
     })}
-  </div>;
+  </div> : <div className="public-empty-state"><strong>در این دسته هنوز تصویری منتشر نشده است.</strong><small>تصاویر پس از ثبت و تأیید مدیر در این قسمت قرار می‌گیرند.</small></div>}
+  </>;
 }
