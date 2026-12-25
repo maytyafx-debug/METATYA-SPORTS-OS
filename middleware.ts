@@ -6,7 +6,8 @@ const PUBLIC_PAGE_PATHS = new Set([
   "/portal",
   "/public",
   "/hall-of-fame",
-  "/platform",\n  "/auth/reset-password",
+  "/platform",
+  "/auth/reset-password",
 ]);
 
 function isPublicPath(path: string): boolean {
