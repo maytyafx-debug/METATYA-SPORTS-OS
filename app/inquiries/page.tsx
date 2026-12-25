@@ -22,6 +22,7 @@ type Inquiry = {
   status: "pending" | "under_review" | "needs_info" | "approved" | "rejected" | "closed";
   review_note: string | null;
   created_member_id: string | null;
+  account_linked?: boolean;
   created_at: string;
 };
 
@@ -125,6 +126,38 @@ export default function PublicInquiryManagementPage() {
     }
   }
 
+  async function inviteAthlete(inquiry: Inquiry) {
+    if (!inquiry.created_member_id) {
+      setMessage("ابتدا باید پرونده پایه برای این درخواست ایجاد شود.");
+      return;
+    }
+    const email = window.prompt("ایمیل شخصی ورزشکار را وارد کنید:");
+    if (!email?.trim()) return;
+    if (!window.confirm("تأیید می‌کنید این ایمیل متعلق به همین ورزشکار است و برای دریافت دعوت در اختیار او قرار دارد؟")) return;
+    setBusyId(inquiry.id);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/member-accounts/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({
+          member_id: inquiry.created_member_id,
+          email: email.trim(),
+          email_ownership_confirmed: true,
+        }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; message?: string };
+      if (!response.ok) throw new Error(payload.error || "دعوت ورزشکار برای تکمیل مدارک ارسال نشد.");
+      await loadInquiries(tenantId);
+      setMessage(payload.message || "دعوت ارسال شد. ورزشکار پس از پذیرش دعوت می‌تواند مدارک هویتی را بارگذاری کند.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "اتصال حساب ورزشکار ناموفق بود.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
   const manageable = memberships.filter((item) => item.role === "owner" || item.role === "admin");
 
   return (
@@ -160,7 +193,12 @@ export default function PublicInquiryManagementPage() {
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "rejected")}>رد درخواست</button>
                     <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن</button>
                   </>}
-                  {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
+                  {isApproved && <>
+                    <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>
+                    {item.created_member_id && (item.account_linked
+                      ? <span className="module-note">حساب ورزشکار متصل است؛ ورزشکار می‌تواند وارد پنل شود و مدارک را بارگذاری کند.</span>
+                      : <button className="button button-primary" disabled={busyId === item.id} onClick={() => void inviteAthlete(item)}>دعوت ورزشکار برای تکمیل مدارک</button>)}
+                  </>}
                 </div>
               </article>
             );
