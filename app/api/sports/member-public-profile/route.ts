@@ -18,6 +18,19 @@ async function validImage(file: File) {
   return false;
 }
 
+export async function GET(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
+  if (!canManageMemberships(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مشاهده رضایت انتشار است." }, { status: 403, headers: noStore });
+  const memberId = request.nextUrl.searchParams.get("member_id");
+  if (!memberId || !UUID.test(memberId)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400, headers: noStore });
+  const { data, error } = await context.supabase.from("sports_member_public_profiles")
+    .select("member_id,consent_status,is_public,guardian_consent_required,guardian_consent_confirmed")
+    .eq("tenant_id", context.tenantId).eq("member_id", memberId).maybeSingle();
+  if (error) return NextResponse.json({ error: "دریافت وضعیت رضایت انتشار ناموفق بود." }, { status: 400, headers: noStore });
+  return NextResponse.json({ profile: data ?? null }, { headers: noStore });
+}
+
 export async function POST(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
