@@ -421,3 +421,25 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
  .topbar-actions{flex-wrap:wrap;justify-content:flex-start}
  .topbar-menu-panel{inset-inline-start:0;inset-inline-end:auto;max-width:min(92vw,360px)}
 }
+
+
+/* Province-wide Hall of Fame overview */
+.hall-overview-stats{max-width:1120px;margin:34px auto 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hall-overview-stats article{min-width:0;padding:17px 14px;border:1px solid rgba(120,218,164,.2);border-radius:14px;background:linear-gradient(145deg,#132b20,#0b1914)}
+.hall-overview-stats article span{display:block;color:#b8d2c2;font-size:11px;line-height:1.8}
+.hall-overview-stats article strong{display:block;margin-top:8px;color:#a5efc2;font-size:28px;font-variant-numeric:tabular-nums}
+.hall-data-note{display:block;margin:14px auto 0;color:#91aa9a;font-size:10px;line-height:1.9}
+.hall-breakdown-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hall-breakdown-card{display:grid;gap:6px;padding:15px;border:1px solid rgba(174,214,196,.14);border-radius:12px;background:#0c1b15}
+.hall-breakdown-card span{color:#d8e9df;font-size:12px}
+.hall-breakdown-card strong{color:#9af0bd;font-size:24px;font-variant-numeric:tabular-nums}
+.hall-breakdown-card small{color:#91aa9a;font-size:9px}
+.hall-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;border-top:1px solid rgba(174,214,196,.13)}
+.hall-breakdown-list{display:grid;gap:8px}
+.hall-breakdown-list article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid rgba(174,214,196,.13);border-radius:10px;background:#0c1b15}
+.hall-breakdown-list article span{color:#c8dbcf;font-size:11px}
+.hall-breakdown-list article strong{color:#9af0bd;font-size:13px;font-variant-numeric:tabular-nums}
+.hall-card-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hall-card-meta span{padding:5px 8px;border:1px solid rgba(126,224,170,.2);border-radius:20px;color:#a8e8bf;font-size:9px}
+@media(max-width:900px){.hall-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hall-breakdown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.hall-breakdowns{grid-template-columns:1fr;gap:22px}.hall-overview-stats article{padding:13px 10px}.hall-overview-stats article strong{font-size:23px}.hall-breakdown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
