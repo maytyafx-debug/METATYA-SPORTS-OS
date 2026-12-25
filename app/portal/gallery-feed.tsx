@@ -11,11 +11,11 @@ type GalleryItem = {
   event: { title: string; event_date: string; location: string | null };
 };
 
-export default function PublicSportsGallery({ limit }: { limit?: number }) {
+export default function PublicSportsGallery({ limit, initialSection = "all" }: { limit?: number; initialSection?: "all" | GalleryItem["gallery_section"] }) {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
-  const [section, setSection] = useState<"all" | GalleryItem["gallery_section"]>("all");
+  const [section, setSection] = useState<"all" | GalleryItem["gallery_section"]>(initialSection);
   useEffect(() => {
     let active = true;
     fetch("/api/public/sports-gallery", { cache: "no-store" })
