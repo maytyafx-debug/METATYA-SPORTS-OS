@@ -104,7 +104,7 @@ export default function SportsGalleryAdminPage() {
     {message&&<p role="status" className="module-note">{message}</p>}
     <section className="content-panel"><h2>افزودن تصویر رسمی</h2>
       <div className="form-grid">
-        <label>بخش گالری<select value={gallerySection} onChange={e=>setGallerySection(e.target.value as GallerySection);setEventId("")}><option value="important-event">رویدادهای مهم</option><option value="competition">تصاویر مسابقات</option><option value="results">تصاویر نتایج مسابقات</option></select></label>
+        <label>بخش گالری<select value={gallerySection} onChange={e=>{setGallerySection(e.target.value as GallerySection);setEventId("");}}><option value="important-event">رویدادهای مهم</option><option value="competition">تصاویر مسابقات</option><option value="results">تصاویر نتایج مسابقات</option></select></label>
         <label>{gallerySection==="results"?"مسابقه تکمیل‌شده":"رویداد عمومی"}<select value={eventId} onChange={e=>setEventId(e.target.value)}><option value="">انتخاب رویداد / مسابقه</option>{eligibleEvents.map(e=><option key={e.id} value={e.id}>{e.title} · {new Date(e.event_date).toLocaleDateString("fa-IR")}</option>)}</select></label>
         <label>عنوان تصویر<input value={caption} onChange={e=>setCaption(e.target.value)} maxLength={500} placeholder="مثلاً اهدای مدال قهرمانان"/></label>
         <label className="form-span">متن معرفی رویداد (اختیاری)<textarea rows={3} value={eventDescription} onChange={e=>setEventDescription(e.target.value)} maxLength={1200} placeholder="شرح کوتاه رویداد، نتایج مهم یا معرفی مراسم…"/></label>
