@@ -27,6 +27,28 @@ export default async function PublicSportsPortalPage(){
       portalStats = null;
     }
   }
+  let publicAppearance: { background_color: string; background_image_path: string | null; background_overlay: number } | null = null;
+  let publicAppearanceImageUrl: string | null = null;
+  if (tenantSlug) {
+    try {
+      const supabase = createSupabasePublicClient();
+      const { data, error } = await supabase.rpc("get_public_sports_tenant_appearance", { p_tenant_slug: tenantSlug });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!error && row) {
+        publicAppearance = {
+          background_color: typeof row.background_color === "string" ? row.background_color : "#0B1730",
+          background_image_path: typeof row.background_image_path === "string" ? row.background_image_path : null,
+          background_overlay: Number.isInteger(Number(row.background_overlay)) ? Number(row.background_overlay) : 0,
+        };
+        if (publicAppearance.background_image_path) {
+          publicAppearanceImageUrl = supabase.storage.from("sports-public-appearance").getPublicUrl(publicAppearance.background_image_path).data.publicUrl;
+        }
+      }
+    } catch {
+      publicAppearance = null;
+      publicAppearanceImageUrl = null;
+    }
+  }
   let publicContacts: { president_phone: string | null; secretary_phone: string | null; telegram_url: string | null; instagram_url: string | null; bale_url: string | null } | null = null;
   if (tenantSlug) {
     try {
@@ -38,7 +60,12 @@ export default async function PublicSportsPortalPage(){
       publicContacts = null;
     }
   }
-  return <main className="public-portal shooting-portal" dir="rtl">
+  const portalStyle = {
+    "--site-bg-color": publicAppearance?.background_color ?? "#0B1730",
+    "--site-bg-image": publicAppearanceImageUrl ? `url("${publicAppearanceImageUrl}")` : "none",
+    "--site-bg-overlay": publicAppearanceImageUrl ? String(Math.min(90, Math.max(0, publicAppearance?.background_overlay ?? 0)) / 100) : "0",
+  } as React.CSSProperties;
+  return <main className="public-portal shooting-portal" dir="rtl" style={portalStyle}>
 <div className="shooting-topline"><div className="shooting-topline-date"><Icon>▦</Icon> <i/><b>ورزش، نشاط، افتخار</b></div><div className="shooting-social" aria-label="شبکه‌های اجتماعی رسمی"><a href={publicContacts?.telegram_url || "#contact"} target={publicContacts?.telegram_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="تلگرام">➤</a><a href={publicContacts?.instagram_url || "#contact"} target={publicContacts?.instagram_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="اینستاگرام">◎</a><a href={publicContacts?.bale_url || "#contact"} target={publicContacts?.bale_url ? "_blank" : undefined} rel="noopener noreferrer" aria-label="بله">●</a></div><div className="shooting-identity"><div><strong>هیئت تیراندازی استان ایلام</strong><small>ILAM SHOOTING FEDERATION</small></div><span className="shooting-logo">♙<b>◉</b></span></div></div>
 <header className="shooting-header"><SiteSearch /><nav className="shooting-nav"><a href="#home">صفحه اصلی</a><a href="#news">اخبار و اطلاعیه‌ها</a><a href="#calendar">مسابقات</a><a href="/portal/login">ورود ورزشکاران</a><a href="#education">آموزش و توسعه</a><a href="#gallery">گالری تصاویر</a><a href="#contact">تماس با ما</a></nav><a className="shooting-admin-entry" href="/login?next=%2Fadmin">ورود مدیران</a></header>
 <section className="shooting-hero" id="home"><div className="shooting-hero-photo" role="img" aria-label="تصویر مفهومی سالن تیراندازی"><div className="shooting-photo-glow"/><div className="shooting-target-mark"><span/><span/><span/></div></div><div className="shooting-hero-copy"><span className="shooting-kicker">ILAM PROVINCIAL SHOOTING FEDERATION</span><h1>تیراندازی؛ <em>دقت، تمرکز، قهرمانی</em></h1><p>پایگاه جامع اطلاع‌رسانی، مدیریت مسابقات، معرفی قهرمانان و توسعه ورزش تیراندازی استان ایلام</p><a className="shooting-more" href="#about">اطلاعات بیشتر <b>←</b></a></div><a className="shooting-home-pill" href="#home"><Icon>⌂</Icon> صفحه اصلی</a><div className="shooting-slider-dots"><i/><i/><i/></div></section>

@@ -443,3 +443,36 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .hall-card-meta span{padding:5px 8px;border:1px solid rgba(126,224,170,.2);border-radius:20px;color:#a8e8bf;font-size:9px}
 @media(max-width:900px){.hall-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hall-breakdown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.hall-breakdowns{grid-template-columns:1fr;gap:22px}.hall-overview-stats article{padding:13px 10px}.hall-overview-stats article strong{font-size:23px}.hall-breakdown-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* METATYA navy-and-gold identity: shared admin surfaces */
+:root{color-scheme:dark;--bg:#08152d;--surface:#101f3a;--surface-2:#172947;--line:rgba(220,198,143,.2);--text:#f5f6fa;--muted:#bac4d3;--accent:#dfc078;--accent-2:#f0d99c;--danger:#ff8d82}
+body{background:#08152d;color:#f5f6fa}
+.dashboard-layout{background:radial-gradient(ellipse at 80% 0%,#1a3154 0%,#0b1933 42%,#08152d 78%)}
+.sidebar{background:rgba(5,13,30,.94);border-left-color:rgba(220,198,143,.2)}
+.brand-mark{background:linear-gradient(145deg,#f0d99c,#b58d45);color:#18233a}
+.sidebar-caption,.nav-number{color:#b79a5b}
+.nav-link{color:#d0d7e2}
+.nav-link:hover,.nav-link.active{background:rgba(223,192,120,.12);border-color:rgba(223,192,120,.32);color:#fff8e8}
+.online-dot{background:#dfc078;box-shadow:0 0 12px #dfc07866}
+.topbar{background:rgba(7,18,40,.72);border-bottom-color:rgba(220,198,143,.2)}
+.topbar-kicker,.eyebrow{color:#e2c47d}
+.tenant-picker select,.field input,.field select,.field textarea{border-color:#495675;background:#0d1b35;color:#f5f6fa}
+.tenant-picker select:focus,.field input:focus,.field select:focus,.field textarea:focus{border-color:#dfc078;box-shadow:0 0 0 3px #dfc07820}
+.organization-strip,.date-chip{background:#142644;border-color:rgba(220,198,143,.2);color:#c6d0df}
+.role-chip{background:#493c22;color:#f0d99c}
+.stat-card,.content-panel,.module-section,.module-card,.record-row{background:linear-gradient(145deg,#142644,#0d1b35);border-color:rgba(220,198,143,.2)}
+.stat-card-accent{border-color:#a88b4c;background:linear-gradient(145deg,#27334a,#15233c)}
+.stat-card-accent strong,.record-row time,.record-row>span{color:#e8ca83}
+.section-heading h3,.module-card h4{color:#f5f6fa}
+.status-chip{background:#202f49;color:#e0e5ed;border-color:rgba(220,198,143,.2)}
+.button-primary{background:linear-gradient(135deg,#f0d99c,#c39a4e);color:#18233a;border-color:#e5c982}
+.button-quiet{background:#172947;border-color:rgba(220,198,143,.24);color:#f1f3f7}
+th{background:#142644;color:#e5cb8e}
+td{color:#e2e7ef}
+.module-symbol{background:#4b3b20;color:#f0d99c}
+.inquiry-admin{background:radial-gradient(ellipse at 85% 0%,#1a3154 0%,#0b1933 45%,#08152d 78%)}
+.loading-screen{background:#08152d;color:#f5f6fa}
+.loading-card{background:#142644;border-color:rgba(220,198,143,.2)}
+.notice{border-color:#8c7543;background:#302a1d;color:#f0d99c}
+.page-footer{border-top-color:rgba(220,198,143,.2);color:#9eabc0}
