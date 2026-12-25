@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 
 type FeedItem = {
-  item_type: "event" | "result"; item_id: string; title: string;
+  item_type: "event" | "result"; item_id: string; event_id?: string | null; title: string;
   sport_type: string | null; event_date: string; location: string | null;
   score: number | null; rank: number | null; published_at: string | null;
+  member_name?: string | null; photo_url?: string | null; medal_type?: "gold" | "silver" | "bronze" | null; category_label?: string | null;
 };
 type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
@@ -86,6 +87,11 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   const events = items.filter((item) => item.item_type === "event");
   const results = items.filter((item) => item.item_type === "result");
+  const podiumGroups = Object.values(results.reduce<Record<string, FeedItem[]>>((groups, item) => {
+    const key = `${item.event_id || item.title + item.event_date}::${item.category_label || "unspecified"}`;
+    (groups[key] ??= []).push(item);
+    return groups;
+  }, {}));
 
   if (section === "honors") return (
     <div className="public-honors-grid">
@@ -131,12 +137,34 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   if (section === "results") return (
     <div className="public-feed-list">
       {results.length === 0 ? <p className="public-feed-muted">هنوز نتیجه‌ای برای انتشار عمومی تأیید نشده است.</p> : (
-        <div className="public-table-wrap"><table className="public-data-table">
-          <thead><tr><th>مسابقه</th><th>رشته</th><th>تاریخ</th><th>امتیاز</th><th>رتبه</th></tr></thead>
-          <tbody>{results.map((item) => <tr key={item.item_id}><td>{item.title}</td><td>{item.sport_type || "—"}</td><td>{new Date(item.event_date).toLocaleDateString("fa-IR")}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
-        </table></div>
+        <div className="public-podium-groups">
+          {podiumGroups.map((group) => {
+            const podium = group.filter((item) => item.rank === 1 || item.rank === 2 || item.rank === 3)
+              .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+            const otherResults = group.filter((item) => ![1, 2, 3].includes(item.rank ?? 0));
+            return <section className="public-feed-group" key={group[0].event_id || group[0].item_id}>
+              <h3>{group[0].title}</h3>
+              <p className="public-feed-muted">{group[0].sport_type || "رشته ورزشی"} · {new Date(group[0].event_date).toLocaleDateString("fa-IR")} · {group[0].category_label || "رده: اعلام‌نشده"}</p>
+              {podium.length > 0 ? <div className="public-podium-grid">
+                {podium.map((item) => {
+                  const medal = item.rank === 1 ? "🥇 مدال طلا" : item.rank === 2 ? "🥈 مدال نقره" : "🥉 مدال برنز";
+                  return <article className="public-feed-card public-podium-card" key={item.item_id}>
+                    <strong>{medal}</strong>
+                    {item.photo_url ? <Image className="public-honor-image" src={item.photo_url} alt={item.member_name || "تصویر ورزشکار"} width={180} height={180} unoptimized loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏅</span><small>تصویر منتشرنشده</small></div>}
+                    <h4>{item.member_name || "نام ورزشکار با رضایت معتبر نمایش داده می‌شود"}</h4>
+                    <p>امتیاز: {item.score ?? "—"}</p>
+                  </article>;
+                })}
+              </div> : <p className="public-feed-muted">برای این مسابقه سکوی مدالی منتشر نشده است.</p>}
+              {otherResults.length > 0 && <div className="public-table-wrap"><table className="public-data-table">
+                <thead><tr><th>امتیاز</th><th>رتبه</th></tr></thead>
+                <tbody>{otherResults.map((item) => <tr key={item.item_id}><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
+              </table></div>}
+            </section>;
+          })}
+        </div>
       )}
-      <small className="public-data-note">نتایج فقط پس از انتشار رسمی نمایش داده می‌شوند؛ اطلاعات هویتی ورزشکاران در این جدول ارائه نمی‌شود.</small>
+      <small className="public-data-note">فقط نتایج تأییدشده و رسماً منتشرشده نمایش داده می‌شوند. نام و تصویر ورزشکار صرفاً با رضایت تأییدشده و در صورت لزوم رضایت سرپرست نمایش داده می‌شود.</small>
     </div>
   );
 
