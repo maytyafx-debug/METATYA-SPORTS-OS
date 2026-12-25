@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!canManageMemberships(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مدیریت تصویر عمومی ورزشکار است." }, { status: 403, headers: noStore });
+  if (context.role !== "owner" && context.role !== "admin") return NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مدیریت تصویر عمومی ورزشکار است." }, { status: 403, headers: noStore });
 
   const form = await request.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "فرم تصویر معتبر نیست." }, { status: 400, headers: noStore });
