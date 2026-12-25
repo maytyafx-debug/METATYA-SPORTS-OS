@@ -90,7 +90,7 @@ function AcceptAthleteInvitationContent() {
 
       setPassword("");
       setConfirmPassword("");
-      setMessage("دعوت پذیرفته شد و عضویت شما فعال است؛ در حال ورود به پنل ورزشکار…");
+      setMessage("دعوت پذیرفته شد. حساب شما آماده تکمیل پرونده است؛ عضویت ورزشی تا بررسی و تأیید مدارک غیرفعال می‌ماند.");
       router.replace("/portal/account");
       router.refresh();
     } catch (error) {
