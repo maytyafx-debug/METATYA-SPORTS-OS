@@ -382,3 +382,7 @@
 .public-gallery-image-link{position:relative}
 .public-gallery-overlay strong{font-size:14px}
 .public-gallery-overlay p{margin:6px 0 0;font-size:12px;line-height:1.8}
+
+.public-gallery-overlay.overlay-top{top:0;bottom:auto}
+.public-gallery-overlay.overlay-center{top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
+.public-gallery-overlay.overlay-bottom{bottom:0}
