@@ -34,7 +34,7 @@ export async function GET() {
       try {
         const admin = createSupabaseAdminClient();
         const signed = await Promise.all(profilePaths.map(async (path: string) => {
-          const { data } = await admin.storage.from("sports-athlete-profiles").createSignedUrl(path, 900);
+          const { data } = await admin.storage.from("sports-athlete-profiles").createSignedUrl(path, 300);
           return [path, data?.signedUrl ?? ""] as const;
         }));
         profileMedia = new Map(signed);
