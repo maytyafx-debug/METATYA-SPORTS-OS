@@ -426,14 +426,6 @@ export default function DashboardPage() {
         setMessage("اطلاعات پرونده بارگذاری شد؛ اصلاحات را ثبت کنید.");
       } catch (error) {
         setPrivateProfileLoaded(false);
-                  {editingMemberId && canManagePrivateProfile && <div className="field field-wide">
-                    <strong>تصویر عمومی و رضایت انتشار ورزشکار</strong>
-                    <label className="field"><span>تصویر پروفایل (JPG / PNG / WebP، حداکثر ۵ مگابایت)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMemberPortraitFile(event.target.files?.[0] ?? null)} /></label>
-                    <label className="field"><span><input type="checkbox" checked={publicProfileConsent} onChange={(event) => { setPublicProfileConsent(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت انتشار نام و تصویر دریافت و بررسی شده است</span></label>
-                    <label className="field"><span><input type="checkbox" checked={guardianConsentRequired} onChange={(event) => { setGuardianConsentRequired(event.target.checked); setPublicProfileConsentTouched(true); }} /> این پرونده نیازمند رضایت سرپرست است (زیر ۱۸ سال)</span></label>
-                    <label className="field"><span><input type="checkbox" checked={guardianConsentConfirmed} onChange={(event) => { setGuardianConsentConfirmed(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت سرپرست دریافت و بررسی شده است</span></label>
-                    <small>تا زمان تأیید رضایت لازم، نام و تصویر در نتایج عمومی نمایش داده نمی‌شود. لغو رضایت، انتشار عمومی را متوقف می‌کند و فایل قبلی حذف نمی‌شود.</small>
-                  </div>}
         setMessage((error instanceof Error ? error.message : "دریافت اطلاعات خصوصی پرونده ناموفق بود.") + " برای جلوگیری از پاک‌شدن اطلاعات قبلی، ذخیره ویرایش تا بارگذاری موفق اطلاعات خصوصی غیرفعال است.");
       }
     } else {
@@ -794,6 +786,14 @@ export default function DashboardPage() {
                     <label className="field"><span>نوع مدرک هویتی</span><select value={identityDocumentType} onChange={(event) => setIdentityDocumentType(event.target.value)}><option value="national_id">کارت ملی</option><option value="birth_certificate">شناسنامه</option><option value="guardian_consent">رضایت سرپرست</option><option value="portrait">عکس پرسنلی</option><option value="other">سایر مدارک</option></select></label>
                     <label className="field"><span>بارگذاری مدرک / اصلاح مدارک</span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(event) => setIdentityDocumentFile(event.target.files?.[0] ?? null)} /><small>PDF یا تصویر، حداکثر ۱۰ مگابایت؛ در مخزن خصوصی ذخیره و برای بررسی مدیر ارسال می‌شود.</small></label>
                   </>}
+                  {editingMemberId && canManagePrivateProfile && <div className="field field-wide">
+                    <strong>تصویر عمومی و رضایت انتشار ورزشکار</strong>
+                    <label className="field"><span>تصویر پروفایل (JPG / PNG / WebP، حداکثر ۵ مگابایت)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMemberPortraitFile(event.target.files?.[0] ?? null)} /></label>
+                    <label className="field"><span><input type="checkbox" checked={publicProfileConsent} onChange={(event) => { setPublicProfileConsent(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت انتشار نام و تصویر دریافت و بررسی شده است</span></label>
+                    <label className="field"><span><input type="checkbox" checked={guardianConsentRequired} onChange={(event) => { setGuardianConsentRequired(event.target.checked); setPublicProfileConsentTouched(true); }} /> این پرونده نیازمند رضایت سرپرست است (زیر ۱۸ سال)</span></label>
+                    <label className="field"><span><input type="checkbox" checked={guardianConsentConfirmed} onChange={(event) => { setGuardianConsentConfirmed(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت سرپرست دریافت و بررسی شده است</span></label>
+                    <small>تا زمان تأیید رضایت لازم، نام و تصویر در نتایج عمومی نمایش داده نمی‌شود. لغو رضایت، انتشار عمومی را متوقف می‌کند و فایل قبلی حذف نمی‌شود.</small>
+                  </div>}
                   <div className="form-actions"><button className="button button-primary" disabled={busy || (Boolean(editingMemberId) && canManagePrivateProfile && !privateProfileLoaded)}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
