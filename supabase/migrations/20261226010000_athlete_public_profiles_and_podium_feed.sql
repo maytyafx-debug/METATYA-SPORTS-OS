@@ -97,7 +97,7 @@ CREATE POLICY sports_athlete_profiles_manager_update ON storage.objects
 
 CREATE OR REPLACE FUNCTION public.get_public_sports_feed_v2(p_tenant_slug text)
 RETURNS TABLE(
-  item_type text, item_id uuid, title text, sport_type text,
+  item_type text, item_id uuid, event_id uuid, title text, sport_type text,
   event_date timestamptz, location text, score numeric, rank integer,
   published_at timestamptz, member_name text, photo_path text,
   medal_type text, category_label text
@@ -105,7 +105,7 @@ RETURNS TABLE(
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
-  SELECT 'event'::text, e.id, e.title, e.sport_type, e.event_date,
+  SELECT 'event'::text, e.id, e.id, e.title, e.sport_type, e.event_date,
          e.location, NULL::numeric, NULL::integer, e.published_at,
          NULL::text, NULL::text, NULL::text, NULL::text
   FROM public.sports_events e
@@ -115,7 +115,7 @@ AS $$
     AND e.status <> 'cancelled'
     AND e.is_public = true
   UNION ALL
-  SELECT 'result'::text, r.id, e.title, e.sport_type, e.event_date,
+  SELECT 'result'::text, r.id, e.id, e.title, e.sport_type, e.event_date,
          e.location, r.score, r.rank, r.published_at,
          CASE WHEN mp.consent_status = 'approved' AND mp.is_public
            AND (NOT mp.guardian_consent_required OR mp.guardian_consent_confirmed)
