@@ -42,9 +42,32 @@ export async function GET() {
         profileMedia = new Map();
       }
     }
+    let resultMedia: Map<string, string> = new Map();
+    const publicResultIds = rawItems.filter((item: Record<string, unknown>) => item.item_type === "result")
+      .map((item: Record<string, unknown>) => item.item_id).filter((id: unknown): id is string => typeof id === "string");
+    if (publicResultIds.length) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data: tenant } = await admin.from("sports_tenants").select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (tenant?.id) {
+          const { data: resultRows } = await admin.from("sports_results").select("id,result_image_path")
+            .eq("tenant_id", tenant.id).eq("is_public", true).eq("status", "active").in("id", publicResultIds);
+          const paths = (resultRows ?? []).filter((row) => row.result_image_path).map((row) => ({ id: row.id, path: row.result_image_path as string }));
+          const signed = await Promise.all(paths.map(async (row) => {
+            const { data } = await admin.storage.from("sports-result-images").createSignedUrl(row.path, 300);
+            return [row.id, data?.signedUrl ?? ""] as const;
+          }));
+          resultMedia = new Map(signed.filter((entry) => entry[1]));
+        }
+      } catch {
+        resultMedia = new Map();
+      }
+    }
     const items = rawItems.map((item: Record<string, unknown>) => {
       const { photo_path, ...safeItem } = item;
-      return { ...safeItem, photo_url: typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null };
+      const resultImage = typeof item.item_id === "string" ? resultMedia.get(item.item_id) : null;
+      const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
+      return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
