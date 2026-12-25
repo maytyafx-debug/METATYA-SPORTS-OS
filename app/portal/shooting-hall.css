@@ -299,3 +299,23 @@
   .shooting-audience-access{grid-template-columns:1fr;padding:0 12px;gap:8px;margin-bottom:18px}
   .shooting-audience-card{padding:12px 14px}
 }
+
+
+/* Event gallery captions: readable below the photo or layered on the photo. */
+.public-gallery-image-link{position:relative}
+.public-gallery-overlay{
+  position:absolute;inset-inline:0;padding:18px 17px;
+  display:grid;gap:8px;color:#fff;
+  background:linear-gradient(180deg,rgba(3,10,7,.82),rgba(3,10,7,.12));
+  text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none;
+}
+.public-gallery-overlay strong{font-size:15px;line-height:1.8}
+.public-gallery-overlay p{margin:0;color:#f0f5f0;font-size:12px;line-height:1.9}
+.public-gallery-overlay.overlay-top{top:0}
+.public-gallery-overlay.overlay-center{top:50%;transform:translateY(-50%);background:rgba(3,10,7,.68)}
+.public-gallery-overlay.overlay-bottom{bottom:0;background:linear-gradient(0deg,rgba(3,10,7,.9),rgba(3,10,7,.05))}
+.public-gallery-caption p{margin:0;color:#c0cec3;font-size:12px;line-height:2}
+.shooting-social{display:flex!important;align-items:center;gap:10px}
+.shooting-social a{display:inline-grid;place-items:center;min-width:30px;min-height:30px;border:1px solid rgba(177,211,188,.22);border-radius:50%;color:#d8e9dc;text-decoration:none;font-size:12px}
+.shooting-social a:hover{border-color:#9bd5ad;color:#fff}
+@media(max-width:700px){.shooting-social{display:none!important}}
