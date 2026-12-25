@@ -45,6 +45,7 @@ type SportResult = {
   event_id: string;
   score: number | null;
   rank: number | null;
+  category_label?: string | null;
   notes: string | null;
   created_at: string;
   is_public?: boolean;
@@ -135,6 +136,12 @@ export default function DashboardPage() {
   const [resultScore, setResultScore] = useState("");
   const [resultRank, setResultRank] = useState("");
   const [resultNotes, setResultNotes] = useState("");
+  const [resultCategoryLabel, setResultCategoryLabel] = useState("");
+  const [memberPortraitFile, setMemberPortraitFile] = useState<File | null>(null);
+  const [publicProfileConsent, setPublicProfileConsent] = useState(false);
+  const [guardianConsentRequired, setGuardianConsentRequired] = useState(false);
+  const [guardianConsentConfirmed, setGuardianConsentConfirmed] = useState(false);
+  const [publicProfileConsentTouched, setPublicProfileConsentTouched] = useState(false);
   const [message, setMessage] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
   const dataRequestRef = useRef(0);
@@ -320,6 +327,20 @@ export default function DashboardPage() {
     setIdentityDocumentFile(null);
   }
 
+  async function saveMemberPublicProfile(memberId: string) {
+    const form = new FormData();
+    form.set("member_id", memberId);
+    form.set("consent_confirmed", publicProfileConsent ? "true" : "false");
+    form.set("guardian_consent_required", guardianConsentRequired ? "true" : "false");
+    form.set("guardian_consent_confirmed", guardianConsentConfirmed ? "true" : "false");
+    if (memberPortraitFile) form.set("file", memberPortraitFile);
+    const response = await fetch("/api/sports/member-public-profile", { method: "POST", headers: new Headers({ "x-tenant-id": tenantId }), body: form, cache: "no-store" });
+    const payload = await response.json() as { error?: string; message?: string };
+    if (!response.ok) throw new Error(payload.error || "ثبت تصویر و رضایت انتشار ناموفق بود.");
+    setMemberPortraitFile(null); setPublicProfileConsentTouched(false);
+    setMessage(payload.message || "وضعیت تصویر و رضایت ثبت شد.");
+  }
+
   async function submitMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -368,6 +389,7 @@ export default function DashboardPage() {
 
   async function startMemberEdit(item: Member) {
     setEditingMemberId(item.id);
+    setMemberPortraitFile(null); setPublicProfileConsent(false); setGuardianConsentRequired(false); setGuardianConsentConfirmed(false); setPublicProfileConsentTouched(false);
     setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
     setIdentityDocumentFile(null);
     setPrivateProfileLoaded(!canManagePrivateProfile);
@@ -387,6 +409,14 @@ export default function DashboardPage() {
         setMessage("اطلاعات پرونده بارگذاری شد؛ اصلاحات را ثبت کنید.");
       } catch (error) {
         setPrivateProfileLoaded(false);
+                  {editingMemberId && canManagePrivateProfile && <div className="field field-wide">
+                    <strong>تصویر عمومی و رضایت انتشار ورزشکار</strong>
+                    <label className="field"><span>تصویر پروفایل (JPG / PNG / WebP، حداکثر ۵ مگابایت)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMemberPortraitFile(event.target.files?.[0] ?? null)} /></label>
+                    <label className="field"><span><input type="checkbox" checked={publicProfileConsent} onChange={(event) => { setPublicProfileConsent(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت انتشار نام و تصویر دریافت و بررسی شده است</span></label>
+                    <label className="field"><span><input type="checkbox" checked={guardianConsentRequired} onChange={(event) => { setGuardianConsentRequired(event.target.checked); setPublicProfileConsentTouched(true); }} /> این پرونده نیازمند رضایت سرپرست است (زیر ۱۸ سال)</span></label>
+                    <label className="field"><span><input type="checkbox" checked={guardianConsentConfirmed} onChange={(event) => { setGuardianConsentConfirmed(event.target.checked); setPublicProfileConsentTouched(true); }} /> رضایت سرپرست دریافت و بررسی شده است</span></label>
+                    <small>تا زمان تأیید رضایت لازم، نام و تصویر در نتایج عمومی نمایش داده نمی‌شود. لغو رضایت، انتشار عمومی را متوقف می‌کند و فایل قبلی حذف نمی‌شود.</small>
+                  </div>}
         setMessage((error instanceof Error ? error.message : "دریافت اطلاعات خصوصی پرونده ناموفق بود.") + " برای جلوگیری از پاک‌شدن اطلاعات قبلی، ذخیره ویرایش تا بارگذاری موفق اطلاعات خصوصی غیرفعال است.");
       }
     } else {
@@ -397,6 +427,7 @@ export default function DashboardPage() {
 
   function cancelMemberEdit() {
     setEditingMemberId(null);
+    setMemberPortraitFile(null); setPublicProfileConsent(false); setGuardianConsentRequired(false); setGuardianConsentConfirmed(false); setPublicProfileConsentTouched(false);
     setMemberName(""); setMemberSportType(""); setMemberSportCatalogueId("");
     setMembershipNumber(""); setCategory("");
     setMemberPhone(""); setMemberCounty(""); setMemberNationalId("");
@@ -425,6 +456,7 @@ export default function DashboardPage() {
         }) });
         await uploadMemberIdentityDocument(editingMemberId);
       }
+      if (memberPortraitFile || publicProfileConsentTouched) await saveMemberPublicProfile(editingMemberId);
       cancelMemberEdit();
       await loadData();
       setMessage("ویرایش پرونده و اطلاعات خصوصی ذخیره شد.");
@@ -516,6 +548,7 @@ export default function DashboardPage() {
         event_id: resultEvent,
         score: resultScore === "" ? null : Number(resultScore),
         rank: resultRank === "" ? null : Number(resultRank),
+        category_label: resultCategoryLabel.trim() || null,
         notes: resultNotes,
         ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
@@ -792,6 +825,7 @@ export default function DashboardPage() {
                     <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{pastEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
+                     <label className="field"><span>رده / ماده مسابقه</span><input maxLength="120" value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
                     <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultParticipantKind("person"); setResultMember(""); setResultTeam(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultNotes(""); }}>انصراف</button>}</div>
                   </form>
@@ -815,7 +849,7 @@ export default function DashboardPage() {
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
                         <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
-                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided" || item.is_public === true} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultCategoryLabel(item.category_label ?? ""); setResultNotes(item.notes ?? ""); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
