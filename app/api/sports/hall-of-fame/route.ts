@@ -24,17 +24,26 @@ export async function GET() {
     });
     if (error) return NextResponse.json({ error: "تالار افتخارات هنوز به منبع تأییدشده متصل نیست." }, { status: 503, headers: noStore });
 
+    type HonorType = "championship" | "cup" | "medal" | "title" | "achievement";
     const rows = (data ?? []) as Array<{
       id: string;
       title: string;
+      honor_type?: HonorType | null;
+      competition_name?: string | null;
       sport_type: string | null;
+      achievement_level?: string | null;
       description: string | null;
       image_path: string | null;
       recipient_display: string | null;
+      team_name?: string | null;
+      subject_kind?: "person" | "team" | null;
       medal_type: "gold" | "silver" | "bronze" | null;
       achievement_date: string | null;
       achievement_year: number;
     }>;
+
+    // Each sports_honors row represents one achievement. A team achievement is
+    // deliberately counted once, not once per linked team member.
     const champions = await Promise.all(rows.map(async (item) => {
       let imageUrl: string | null = null;
       if (item.image_path) {
@@ -43,12 +52,17 @@ export async function GET() {
       }
       return {
         id: item.id,
-        athlete_name: item.recipient_display || "قهرمان هیئت",
+        athlete_name: item.team_name || item.recipient_display || "قهرمان هیئت",
         display_title: item.title,
         discipline_name: item.sport_type || "رشته نامشخص",
         image_url: imageUrl,
         biography: item.description,
         medal_type: item.medal_type,
+        honor_type: item.honor_type ?? null,
+        competition_name: item.competition_name ?? null,
+        achievement_level: item.achievement_level ?? null,
+        achievement_year: item.achievement_year,
+        subject_kind: item.subject_kind ?? "person",
         achievement_date: item.achievement_date || String(item.achievement_year) + "-01-01",
       };
     }));
@@ -58,7 +72,42 @@ export async function GET() {
       silver: champions.filter((item) => item.medal_type === "silver").length,
       bronze: champions.filter((item) => item.medal_type === "bronze").length,
     };
-    return NextResponse.json({ champions, medalCounts, recentHonors: champions.slice(0, 8) }, {
+    const countBy = <T,>(values: T[], keyOf: (value: T) => string) => {
+      const counts = new Map<string, number>();
+      for (const value of values) {
+        const key = keyOf(value).trim();
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      return Array.from(counts, ([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fa"));
+    };
+    const honorTypeCounts = countBy(
+      champions.filter((item) => item.honor_type),
+      (item) => item.honor_type as HonorType,
+    );
+    const sportCounts = countBy(champions, (item) => item.discipline_name);
+    const yearCounts = countBy(champions, (item) => String(item.achievement_year))
+      .map((item) => ({ year: Number(item.name), count: item.count }))
+      .sort((a, b) => b.year - a.year);
+    const totalMedals = medalCounts.gold + medalCounts.silver + medalCounts.bronze;
+    const titleAndCupCount = champions.filter((item) =>
+      item.honor_type === "championship" || item.honor_type === "cup" || item.honor_type === "title"
+    ).length;
+
+    return NextResponse.json({
+      champions,
+      medalCounts,
+      recentHonors: champions.slice(0, 8),
+      stats: {
+        totalHonors: champions.length,
+        totalMedals,
+        titleAndCupCount,
+        disciplineCount: sportCounts.filter((item) => item.name !== "رشته نامشخص").length,
+        honorTypeCounts,
+        sportCounts,
+        yearCounts,
+      },
+    }, {
       headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
     });
   } catch {
