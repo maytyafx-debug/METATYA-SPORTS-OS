@@ -150,7 +150,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
                   const medal = item.rank === 1 ? "🥇 مدال طلا" : item.rank === 2 ? "🥈 مدال نقره" : "🥉 مدال برنز";
                   return <article className="public-feed-card public-podium-card" key={item.item_id}>
                     <strong>{medal}</strong>
-                    {item.photo_url ? <Image className="public-honor-image" src={item.photo_url} alt={item.member_name || "تصویر ورزشکار"} width={180} height={180} unoptimized loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏅</span><small>تصویر منتشرنشده</small></div>}
+                    {item.photo_url ? <Image className="public-honor-image" src={item.photo_url} alt={item.result_image_url ? "تصویر مرتبط با نتیجه مسابقه" : item.member_name || "تصویر ورزشکار"} width={180} height={180} unoptimized loading="lazy" /> : <div className="public-honor-placeholder" aria-hidden="true"><span>🏅</span><small>تصویر منتشرنشده</small></div>}
                     <h4>{item.member_name || "نام ورزشکار با رضایت معتبر نمایش داده می‌شود"}</h4>
                     <p>امتیاز: {item.score ?? "—"}</p>
                   </article>;
