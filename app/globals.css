@@ -396,3 +396,19 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 @media(max-width:760px){.auth-shell{padding:0 12px}.auth-topbar{min-height:62px}.auth-layout{grid-template-columns:1fr;min-height:0;margin:18px auto 24px;border-radius:17px}.auth-showcase{min-height:255px;padding:22px 24px}.auth-showcase-copy{margin:30px 0 24px}.auth-showcase-copy h1{font-size:27px;margin:10px 0}.auth-showcase-copy p{font-size:10px;margin:0}.auth-showcase-bottom{display:none}.auth-watermark{font-size:38px;bottom:12px}.auth-form-side{padding:27px 23px 30px}.auth-form-heading{margin-bottom:25px}.auth-form-heading h2{font-size:22px}.auth-footer{font-size:8px}}
 @media(max-width:380px){.auth-secure{font-size:9px}.auth-showcase{min-height:230px}.auth-showcase-copy p{max-width:280px}.auth-footer{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.auth-submit,.auth-input-wrap{transition:none}}
+
+
+/* Consent-gated competition podium */
+.public-podium-groups { display: grid; gap: 1.5rem; }
+.public-podium-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+.public-podium-card { display: flex; flex-direction: column; align-items: center; gap: .65rem; text-align: center; min-width: 0; }
+.public-podium-card > strong { font-weight: 800; }
+.public-podium-card .public-honor-image,
+.public-podium-card .public-honor-placeholder { width: min(100%, 180px); height: 180px; object-fit: cover; border-radius: 1rem; }
+.public-podium-card h4 { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .public-podium-grid { grid-template-columns: 1fr; }
+  .public-podium-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); text-align: right; align-items: center; }
+  .public-podium-card .public-honor-image,
+  .public-podium-card .public-honor-placeholder { grid-row: span 3; width: 88px; height: 88px; }
+}
