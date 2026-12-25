@@ -166,6 +166,7 @@ export async function POST(req: NextRequest) {
   }).select("id,member_id,team_id,event_id,score,rank,category_label,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
 
   if (error && !isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
+    if (categoryLabel !== null) return migrationPending();
     const legacy = await context.supabase.from("sports_results").insert({
       tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
       score, rank, notes, is_public: false, published_at: null,
@@ -338,6 +339,7 @@ export async function PATCH(req: NextRequest) {
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .eq("is_public", false).eq("approval_status", current.approval_status)
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
+  if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
   if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ دلیل تغییر و ارتباط عضو و رویداد را بررسی کنید." }, { status: 400, headers: NO_STORE });
   if (!data) return NextResponse.json({ error: "وضعیت نتیجه هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409, headers: NO_STORE });
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(data.rank == null ? null : Number(data.rank)) } }, { headers: NO_STORE });
