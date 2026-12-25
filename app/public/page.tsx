@@ -21,6 +21,13 @@ type DirectoryEntry = {
   entry_type?: string | null;
   description?: string | null;
 };
+type PublicBoardMember = {
+  member_id: string;
+  full_name: string;
+  position_title: string;
+  start_date: string;
+  image_url: string | null;
+};
 type PublicFeed = {
   items?: unknown[];
   announcements?: FeedAnnouncement[];
@@ -28,6 +35,18 @@ type PublicFeed = {
   honors?: unknown[];
   error?: string;
 };
+
+async function loadPublicBoard(): Promise<PublicBoardMember[]> {
+  const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || "http://localhost:3000";
+  try {
+    const response = await fetch(new URL("/api/public/sports-board", base), { cache: "no-store" });
+    if (!response.ok) return [];
+    const payload = await response.json() as { members?: PublicBoardMember[] };
+    return payload.members ?? [];
+  } catch {
+    return [];
+  }
+}
 
 async function loadPublicFeed(): Promise<PublicFeed> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || "http://localhost:3000";
@@ -41,7 +60,7 @@ async function loadPublicFeed(): Promise<PublicFeed> {
 }
 
 export default async function PublicWebsitePage() {
-  const feed = await loadPublicFeed();
+  const [feed, boardMembers] = await Promise.all([loadPublicFeed(), loadPublicBoard()]);
   const announcements = (feed.announcements ?? []).slice(0, 4);
   const directory = (feed.directory ?? []).slice(0, 6);
   const stats = [
@@ -55,6 +74,7 @@ export default async function PublicWebsitePage() {
       <header className="hall-header">
         <Link href="/public" className="hall-brand">METATYA <span>SPORTS OS</span></Link>
         <nav aria-label="ناوبری درگاه عمومی">
+          <a href="#board">اعضای هیئت‌رئیسه</a>
           <a href="#announcements">اخبار</a>
           <a href="#directory">باشگاه‌ها</a>
           <Link href="/hall-of-fame">تالار افتخارات</Link>
@@ -78,6 +98,36 @@ export default async function PublicWebsitePage() {
             <article key={item.label}><span>{item.label}</span><strong>{item.value.toLocaleString("fa-IR")}</strong></article>
           ))}
         </div>
+      </section>
+
+      <section className="hall-section hall-recent" id="board">
+        <div className="hall-section-heading"><span>BOARD GOVERNANCE</span><h2>معرفی اعضای هیئت‌رئیسه</h2></div>
+        {boardMembers.length ? (
+          <div className="hall-grid">
+            {boardMembers.map((member) => (
+              <article className="hall-card" key={member.member_id + member.position_title}>
+                <div className="hall-card-content" style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10 }}>
+                  {member.image_url ? (
+                    <img src={member.image_url} alt={`تصویر ${member.full_name}`} loading="lazy"
+                      style={{ width: 112, height: 112, borderRadius: "50%", objectFit: "cover" }} />
+                  ) : (
+                    <div aria-hidden="true" style={{ width: 112, height: 112, borderRadius: "50%", display: "grid", placeItems: "center", background: "var(--surface-muted, #e9edf2)", color: "var(--text-primary, #263445)", fontSize: 36, fontWeight: 700 }}>
+                      {member.full_name.trim().slice(0, 1)}
+                    </div>
+                  )}
+                  <span className="hall-discipline">{member.position_title}</span>
+                  <h3>{member.full_name}</h3>
+                  <small>شروع مسئولیت: {new Date(member.start_date + "T00:00:00").toLocaleDateString("fa-IR")}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="hall-empty" role="status">
+            <strong>فهرست عمومی هیئت‌رئیسه هنوز منتشر نشده است.</strong>
+            <span>پس از تأیید نمایش عمومی هر مسئولیت در پنل مدیریت، اطلاعات آن در این بخش قرار می‌گیرد.</span>
+          </div>
+        )}
       </section>
 
       <section className="hall-section" id="announcements">
