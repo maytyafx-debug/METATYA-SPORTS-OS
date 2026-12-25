@@ -69,6 +69,7 @@ type Payload = {
   member?: { id: string };
   private_profile?: { phone?: string | null; county?: string | null; national_id?: string | null };
   privateProfileSaved?: boolean;
+  result?: { id?: string };
   warning?: string;
 };
 
