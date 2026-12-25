@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
-import { canManageMemberships } from "@/lib/tenancy/permissions";
 
 export const runtime = "nodejs";
 const BUCKET = "sports-athlete-profiles";
@@ -21,7 +20,7 @@ async function validImage(file: File) {
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
-  if (!canManageMemberships(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مشاهده رضایت انتشار است." }, { status: 403, headers: noStore });
+  if (context.role !== "owner" && context.role !== "admin") return NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مشاهده رضایت انتشار است." }, { status: 403, headers: noStore });
   const memberId = request.nextUrl.searchParams.get("member_id");
   if (!memberId || !UUID.test(memberId)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400, headers: noStore });
   const { data, error } = await context.supabase.from("sports_member_public_profiles")
