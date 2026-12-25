@@ -7,7 +7,7 @@ type FeedItem = {
   item_type: "event" | "result"; item_id: string; event_id?: string | null; title: string;
   sport_type: string | null; event_date: string; location: string | null;
   score: number | null; rank: number | null; published_at: string | null;
-  member_name?: string | null; photo_url?: string | null; medal_type?: "gold" | "silver" | "bronze" | null; category_label?: string | null;
+  member_name?: string | null; photo_url?: string | null; result_image_url?: string | null; medal_type?: "gold" | "silver" | "bronze" | null; category_label?: string | null;
 };
 type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
