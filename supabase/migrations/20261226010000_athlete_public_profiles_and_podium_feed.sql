@@ -97,6 +97,70 @@ CREATE POLICY sports_athlete_profiles_manager_update ON storage.objects
     )
   );
 
+-- Independent private media for each result (not an athlete identity portrait).
+ALTER TABLE public.sports_results
+  ADD COLUMN IF NOT EXISTS result_image_path text;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('sports-result-images', 'sports-result-images', false, 5242880,
+        ARRAY['image/jpeg','image/png','image/webp'])
+ON CONFLICT (id) DO UPDATE SET
+  public = false, file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS sports_result_images_manager_read ON storage.objects;
+CREATE POLICY sports_result_images_manager_read ON storage.objects
+  FOR SELECT TO authenticated USING (
+    bucket_id = 'sports-result-images'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id::text = split_part(name, '/', 1)
+        AND tm.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role IN ('owner','admin')
+    )
+  );
+DROP POLICY IF EXISTS sports_result_images_manager_insert ON storage.objects;
+CREATE POLICY sports_result_images_manager_insert ON storage.objects
+  FOR INSERT TO authenticated WITH CHECK (
+    bucket_id = 'sports-result-images'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id::text = split_part(name, '/', 1)
+        AND tm.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role IN ('owner','admin')
+    )
+  );
+DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
+CREATE POLICY sports_result_images_manager_update ON storage.objects
+  FOR UPDATE TO authenticated USING (
+    bucket_id = 'sports-result-images'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id::text = split_part(name, '/', 1)
+        AND tm.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role IN ('owner','admin')
+    )
+  ) WITH CHECK (
+    bucket_id = 'sports-result-images'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id::text = split_part(name, '/', 1)
+        AND tm.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role IN ('owner','admin')
+    )
+  );
+DROP POLICY IF EXISTS sports_result_images_manager_delete ON storage.objects;
+CREATE POLICY sports_result_images_manager_delete ON storage.objects
+  FOR DELETE TO authenticated USING (
+    bucket_id = 'sports-result-images'
+    AND EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships tm
+      WHERE tm.tenant_id::text = split_part(name, '/', 1)
+        AND tm.user_id = (SELECT auth.uid())
+        AND tm.status = 'active' AND tm.role IN ('owner','admin')
+    )
+  );
+
 CREATE OR REPLACE FUNCTION public.get_public_sports_feed_v2(p_tenant_slug text)
 RETURNS TABLE(
   item_type text, item_id uuid, event_id uuid, title text, sport_type text,
