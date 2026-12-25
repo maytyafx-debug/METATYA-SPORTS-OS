@@ -19,17 +19,18 @@ async function validImage(file: File) {
 
 async function managerContext(request: NextRequest) {
   const context = await resolveTenant(request);
-  if (!context.ok) return { response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
+  if (!context.ok) return { context: null, response: NextResponse.json({ error: context.error }, { status: context.status, headers: noStore }) };
   if (context.role !== "owner" && context.role !== "admin") {
-    return { response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مدیریت تصویر نتیجه است." }, { status: 403, headers: noStore }) };
+    return { context: null, response: NextResponse.json({ error: "فقط مدیر یا مالک سازمان مجاز به مدیریت تصویر نتیجه است." }, { status: 403, headers: noStore }) };
   }
-  return { context };
+  return { context, response: null };
 }
 
 export async function POST(request: NextRequest) {
   const auth = await managerContext(request);
   if (auth.response) return auth.response;
-  const context = auth.context!;
+  const context = auth.context;
+  if (!context) return NextResponse.json({ error: "دسترسی معتبر نیست." }, { status: 403, headers: noStore });
   const form = await request.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "فرم تصویر معتبر نیست." }, { status: 400, headers: noStore });
   const resultId = form.get("result_id");
