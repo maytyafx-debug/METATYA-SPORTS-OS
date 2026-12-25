@@ -57,6 +57,7 @@ export default function PublicSportsGallery({ limit, initialSection = "all" }: {
           </div>}
         </a>
         <div className="public-gallery-caption">
+          <small>{item.gallery_section === "important-event" ? "رویداد مهم" : item.gallery_section === "results" ? "تصاویر نتایج" : "تصاویر مسابقه"}</small>
           {!overlay && <><strong>{item.caption || item.event.title}</strong>{item.event_description && <p>{item.event_description}</p>}</>}
           <span>{item.event.title} · {new Date(item.event.event_date).toLocaleDateString("fa-IR")}</span>
           {item.event.location && <small>{item.event.location}</small>}
