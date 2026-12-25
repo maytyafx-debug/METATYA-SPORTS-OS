@@ -21,7 +21,19 @@ export async function GET(request: NextRequest) {
     .limit(100);
 
   if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ inquiries: data ?? [] }, { headers: noStore });
+  const memberIds = [...new Set((data ?? []).map((row) => row.created_member_id).filter((id): id is string => Boolean(id)))];
+  const linksResult = memberIds.length
+    ? await context.supabase.from("sports_member_accounts").select("member_id")
+        .eq("tenant_id", context.tenantId).in("member_id", memberIds)
+    : { data: [], error: null };
+  if (linksResult.error) return NextResponse.json({ error: "بررسی اتصال حساب ورزشکاران ناموفق بود." }, { status: 500, headers: noStore });
+  const linkedMemberIds = new Set((linksResult.data ?? []).map((row) => row.member_id));
+  return NextResponse.json({
+    inquiries: (data ?? []).map((row) => ({
+      ...row,
+      account_linked: row.created_member_id ? linkedMemberIds.has(row.created_member_id) : false,
+    })),
+  }, { headers: noStore });
 }
 
 export async function PATCH(request: NextRequest) {

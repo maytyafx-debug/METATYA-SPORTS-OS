@@ -44,8 +44,12 @@ type Invoice = {
   receipt_reference: string | null;
   receipt_note: string | null;
   resolution_note: string | null;
+  receipt_storage_path?: string | null;
+  receipt_uploaded_at?: string | null;
+  receipt_original_file_name?: string | null;
+  receipt_signed_url?: string | null;
 };
-type Member = { id: string; full_name: string; membership_number: string | null; status: string };
+type Member = { id: string; full_name: string; membership_number: string | null; status: string; identity_review_status?: string | null };
 type Payload = {
   error?: string;
   tariffs?: Tariff[];
@@ -334,14 +338,14 @@ export default function DuesManagementPage() {
           <div className="section-heading"><div><span className="eyebrow">MANUAL INVOICE ISSUE</span><h2>صدور صورتحساب</h2></div><span className="status-chip">نیازمند اقدام صریح مدیر</span></div>
           <p className="module-note">دورهٔ صورتحساب از مدیر گرفته می‌شود و هیچ بازه‌ای حدس زده نمی‌شود. صدور فقط برای عضو فعال همین سازمان و تعرفهٔ فعال انجام می‌شود.</p>
           <form className="form-grid" onSubmit={issueInvoice}>
-            <label className="field"><span>عضو فعال</span><select required value={invoiceMember} onChange={(event) => setInvoiceMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.membership_number ? ` — ${item.membership_number}` : ""}</option>)}</select></label>
+            <label className="field"><span>عضو واجد شرایط صدور صورتحساب</span><select required value={invoiceMember} onChange={(event) => setInvoiceMember(event.target.value)}><option value="">انتخاب عضو</option>{members.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.membership_number ? ` — ${item.membership_number}` : ""}{item.status !== "active" ? " · پرونده غیرفعال، هویت تأییدشده" : ""}</option>)}</select></label>
             <label className="field"><span>تعرفهٔ فعال</span><select required value={invoiceTariff} onChange={(event) => setInvoiceTariff(event.target.value)}><option value="">انتخاب تعرفه</option>{activeTariffs.map((item) => <option key={item.id} value={item.id}>{item.name} — {amountLabel(item.amount, item.currency)}</option>)}</select></label>
             <label className="field"><span>دورهٔ صورتحساب (ورودی مدیر)</span><input required minLength={1} maxLength={80} value={periodLabel} onChange={(event) => setPeriodLabel(event.target.value)} placeholder="برچسب دقیق دوره را وارد کنید" /></label>
             <label className="field"><span>تاریخ سررسید (اختیاری)</span><input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
             <div className="form-actions"><button className="button button-primary" disabled={busy || !activeTariffs.length || !members.length}>صدور صورتحساب برای عضو انتخاب‌شده</button></div>
           </form>
           {activeTariffs.length === 0 && <p className="empty-cell">برای صدور، ابتدا یک تعرفهٔ پیکربندی‌شده را صریحاً فعال کنید.</p>}
-          {members.length === 0 && <p className="empty-cell">در این سازمان عضو فعالی برای انتخاب وجود ندارد.</p>}
+          {members.length === 0 && <p className="empty-cell">عضو فعالی یا پرونده غیرفعالِ دارای هویت تأییدشده برای صدور صورتحساب وجود ندارد.</p>}
         </section>
 
         <section className="inquiry-list">
@@ -349,6 +353,8 @@ export default function DuesManagementPage() {
           <div className="record-list">{invoices.length ? invoices.map((item) => <article className="record-row" key={item.id}>
             <div><strong>{memberName(item.member_id)} — {tariffName(item.tariff_id)}</strong><small>{item.period_label} · {amountLabel(item.amount, item.currency)} · وضعیت: {invoiceStatusLabel[item.status]} · سررسید: {dateLabel(item.due_date)}</small>
               {item.receipt_reference && <small>شناسه رسید تطبیق‌شده: {item.receipt_reference}</small>}
+              {item.receipt_storage_path && <small>فایل رسید متقاضی: {item.receipt_original_file_name || "رسید بارگذاری‌شده"} · {item.receipt_uploaded_at ? new Date(item.receipt_uploaded_at).toLocaleDateString("fa-IR") : ""}</small>}
+              {item.receipt_signed_url && <a href={item.receipt_signed_url} target="_blank" rel="noreferrer">مشاهده امن رسید متقاضی</a>}
               {item.resolution_note && <small>یادداشت تعیین‌تکلیف: {item.resolution_note}</small>}
             </div>
             {item.status === "issued" && <div className="record-actions"><button className="button button-quiet" disabled={busy} onClick={() => void resolveInvoice(item, "paid")}>ثبت پرداخت دستی پس از تطبیق رسید</button><button className="button button-quiet" disabled={busy} onClick={() => void resolveInvoice(item, "waived")}>ثبت معافیت</button><button className="button button-quiet" disabled={busy} onClick={() => void resolveInvoice(item, "void")}>ابطال با دلیل</button></div>}
