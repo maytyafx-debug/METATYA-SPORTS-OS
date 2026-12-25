@@ -99,13 +99,13 @@ export default function SportsGalleryAdminPage() {
 
   const eligibleEvents=events.filter(e=>e.is_public&&e.status!=="cancelled"&&(gallerySection!=="results"||e.status==="completed"));
   return <main className="content-area" style={{maxWidth:1120,margin:"0 auto",padding:24}}>
-    <header className="section-heading"><div><span className="eyebrow">METATYA SPORTS OS · EVENT GALLERY</span><h1>مدیریت گالری تصاویر</h1><p>بارگذاری و انتشار تصاویر رسمی مسابقات تکمیل‌شده</p></div><Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link></header>
+    <header className="section-heading"><div><span className="eyebrow">METATYA SPORTS OS · EVENT GALLERY</span><h1>مدیریت گالری تصاویر</h1><p>بارگذاری تصاویر رویدادهای مهم، مسابقات و نتایج رسمی</p></div><Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link></header>
     {memberships.length>1&&<label>سازمان فعال<select value={tenantId} onChange={e=>setTenantId(e.target.value)}><option value="">انتخاب سازمان</option>{memberships.map(m=><option key={m.tenant_id} value={m.tenant_id}>{m.sports_tenants?.name??"سازمان"}</option>)}</select></label>}
     {message&&<p role="status" className="module-note">{message}</p>}
     <section className="content-panel"><h2>افزودن تصویر رسمی</h2>
       <div className="form-grid">
-        <label>بخش گالری<select value={gallerySection} onChange={e=>setGallerySection(e.target.value as GallerySection)}><option value="important-event">رویدادهای مهم</option><option value="competition">تصاویر مسابقات</option><option value="results">تصاویر نتایج مسابقات</option></select></label>
-        <label>{gallerySection==="results"?"مسابقه تکمیل‌شده":"رویداد عمومی"}<select value={eventId} onChange={e=>setEventId(e.target.value)}><option value="">انتخاب مسابقه</option>{eligibleEvents.map(e=><option key={e.id} value={e.id}>{e.title} · {new Date(e.event_date).toLocaleDateString("fa-IR")}</option>)}</select></label>
+        <label>بخش گالری<select value={gallerySection} onChange={e=>setGallerySection(e.target.value as GallerySection);setEventId("")}><option value="important-event">رویدادهای مهم</option><option value="competition">تصاویر مسابقات</option><option value="results">تصاویر نتایج مسابقات</option></select></label>
+        <label>{gallerySection==="results"?"مسابقه تکمیل‌شده":"رویداد عمومی"}<select value={eventId} onChange={e=>setEventId(e.target.value)}><option value="">انتخاب رویداد / مسابقه</option>{eligibleEvents.map(e=><option key={e.id} value={e.id}>{e.title} · {new Date(e.event_date).toLocaleDateString("fa-IR")}</option>)}</select></label>
         <label>عنوان تصویر<input value={caption} onChange={e=>setCaption(e.target.value)} maxLength={500} placeholder="مثلاً اهدای مدال قهرمانان"/></label>
         <label className="form-span">متن معرفی رویداد (اختیاری)<textarea rows={3} value={eventDescription} onChange={e=>setEventDescription(e.target.value)} maxLength={1200} placeholder="شرح کوتاه رویداد، نتایج مهم یا معرفی مراسم…"/></label>
         <label>محل نمایش عنوان روی تصویر<select value={captionPosition} onChange={e=>setCaptionPosition(e.target.value as MediaRow["caption_position"])}><option value="below">زیر تصویر</option><option value="overlay-top">روی تصویر · بالا</option><option value="overlay-center">روی تصویر · وسط</option><option value="overlay-bottom">روی تصویر · پایین</option></select></label>
@@ -113,7 +113,7 @@ export default function SportsGalleryAdminPage() {
         <label className="form-span">انتخاب تصویر<input id="gallery-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={e=>setFile(e.target.files?.[0]??null)}/><small>JPG، PNG، WEBP یا AVIF · حداکثر ۸ مگابایت</small></label>
         <div className="form-actions form-span"><button className="button button-primary" disabled={busy||!tenantId} onClick={()=>void upload()}>{busy?"در حال انجام…":"بارگذاری و انتشار تصویر"}</button></div>
       </div>
-      {eligibleEvents.length===0&&<p className="public-feed-muted">مسابقه تکمیل‌شده و منتشرشده‌ای برای اتصال تصویر وجود ندارد.</p>}
+      {eligibleEvents.length===0&&<p className="public-feed-muted">رویداد عمومیِ قابل انتخابی برای این دسته وجود ندارد.</p>}
     </section>
     <section className="content-panel"><h2>تصاویر ثبت‌شده ({media.length})</h2>
       {media.length===0?<p>هنوز تصویری در گالری این سازمان ثبت نشده است.</p>:<div className="table-wrap"><table><thead><tr><th>بخش</th><th>مسابقه / رویداد</th><th>توضیح تصویر</th><th>وضعیت انتشار</th><th>عملیات</th></tr></thead><tbody>{media.map(item=><tr key={item.id}><td>{item.gallery_section==="important-event"?"رویدادهای مهم":item.gallery_section==="results"?"نتایج مسابقات":"تصاویر مسابقات"}</td><td>{events.find(e=>e.id===item.event_id)?.title??"مسابقه"}</td><td>{item.caption||item.alt_text}{item.event_description&&<small> · {item.event_description}</small>}</td><td>{item.is_public?"منتشرشده":"پیش‌نویس"}</td><td><button className="button button-quiet" disabled={busy} onClick={()=>void remove(item)}>حذف از گالری</button></td></tr>)}</tbody></table></div>}
