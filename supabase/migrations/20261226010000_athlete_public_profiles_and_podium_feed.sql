@@ -51,7 +51,9 @@ CREATE POLICY sports_member_public_profiles_manager_only
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('sports-athlete-profiles', 'sports-athlete-profiles', false, 5242880,
         ARRAY['image/jpeg','image/png','image/webp'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  public = false, file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS sports_athlete_profiles_manager_read ON storage.objects;
 CREATE POLICY sports_athlete_profiles_manager_read ON storage.objects
@@ -140,8 +142,9 @@ AS $$
     AND r.is_public = true
     AND e.status = 'completed'
     AND e.is_public = true
-  ORDER BY published_at DESC NULLS LAST;
-$$;
+  ORDER BY published_at DESC NULLS LAST
+  LIMIT 100;
+$;
 REVOKE ALL ON FUNCTION public.get_public_sports_feed_v2(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_feed_v2(text) TO anon, authenticated;
 
