@@ -10,13 +10,15 @@ export async function GET() {
     if (error) return NextResponse.json({ error: "دریافت تصاویر رسمی ناموفق بود." }, { status: 503 });
     const items = await Promise.all((data ?? []).map(async (item: {
       id: string; event_id: string; storage_path: string; caption: string | null;
+      event_description: string | null; caption_position: "below" | "overlay-top" | "overlay-center" | "overlay-bottom";
       alt_text: string; created_at: string; event_title: string;
       event_date: string; event_location: string | null;
     }) => {
       const { data: signed, error: signedError } = await supabase.storage
         .from("sports-event-gallery").createSignedUrl(item.storage_path, 1800);
       return {
-        id: item.id, caption: item.caption, alt_text: item.alt_text,
+        id: item.id, caption: item.caption, event_description: item.event_description,
+        caption_position: item.caption_position, alt_text: item.alt_text,
         created_at: item.created_at, event_id: item.event_id,
         event: { title: item.event_title, event_date: item.event_date, location: item.event_location },
         image_url: signedError ? null : signed?.signedUrl ?? null,
