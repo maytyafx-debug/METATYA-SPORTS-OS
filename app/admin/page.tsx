@@ -300,6 +300,22 @@ export default function DashboardPage() {
     return apiFetch(path, { method: "POST", body: JSON.stringify(body) });
   }
 
+  async function loadMemberPublicProfile(memberId: string) {
+    try {
+      const response = await fetch("/api/sports/member-public-profile?member_id=" + encodeURIComponent(memberId), {
+        headers: new Headers({ "x-tenant-id": tenantId }), cache: "no-store",
+      });
+      const payload = await response.json() as { profile?: { consent_status?: string; is_public?: boolean; guardian_consent_required?: boolean; guardian_consent_confirmed?: boolean } | null; error?: string };
+      if (!response.ok) throw new Error(payload.error || "وضعیت رضایت در دسترس نیست.");
+      setPublicProfileConsent(payload.profile?.consent_status === "approved" && payload.profile?.is_public === true);
+      setGuardianConsentRequired(payload.profile?.guardian_consent_required === true);
+      setGuardianConsentConfirmed(payload.profile?.guardian_consent_confirmed === true);
+    } catch {
+      setPublicProfileConsent(false); setGuardianConsentRequired(false); setGuardianConsentConfirmed(false);
+    }
+    setPublicProfileConsentTouched(false);
+  }
+
   async function saveMemberPublicProfile(memberId: string) {
     const form = new FormData();
     form.set("member_id", memberId);
@@ -342,6 +358,7 @@ export default function DashboardPage() {
   function startMemberEdit(item: Member) {
     setEditingMemberId(item.id);
     setMemberPortraitFile(null); setPublicProfileConsent(false); setGuardianConsentRequired(false); setGuardianConsentConfirmed(false); setPublicProfileConsentTouched(false);
+    if ((selected?.role === "owner" || selected?.role === "admin")) void loadMemberPublicProfile(item.id);
     setMemberName(item.full_name);
     setMemberSportType(item.sport_type ?? "");
     setMemberSportCatalogueId("");
@@ -461,7 +478,7 @@ export default function DashboardPage() {
       setResultTeam("");
       setResultEvent("");
       setResultScore("");
-      setResultRank("");
+      setResultRank(""); setResultCategoryLabel("");
       setResultNotes("");
       await loadData();
       setMessage(editingResultId ? "اصلاحات نتیجه ذخیره شد." : "پیش‌نویس نتیجه با موفقیت ثبت شد.");
