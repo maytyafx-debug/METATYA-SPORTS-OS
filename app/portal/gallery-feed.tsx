@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 
 type GalleryItem = {
-  id: string; caption: string | null; alt_text: string; image_url: string;
+  id: string; caption: string | null; event_description: string | null;
+  caption_position: "below" | "overlay-top" | "overlay-center" | "overlay-bottom";
+  alt_text: string; image_url: string;
   created_at: string; event_id: string;
   event: { title: string; event_date: string; location: string | null };
 };
@@ -31,15 +33,22 @@ export default function PublicSportsGallery({ limit }: { limit?: number }) {
   if (!items.length) return <div className="public-empty-state"><strong>هنوز تصویری از رویدادهای تکمیل‌شده منتشر نشده است.</strong><small>مدیران می‌توانند تصاویر رسمی هر مسابقه را از پنل مدیریت بارگذاری و پس از بررسی منتشر کنند.</small></div>;
 
   return <div className="public-gallery-grid">
-    {items.slice(0, limit ?? items.length).map(item => <article className="public-gallery-card" key={item.id}>
-      <a href={item.image_url} target="_blank" rel="noreferrer" aria-label={item.alt_text}>
-        <Image src={item.image_url} alt={item.alt_text} width={900} height={620} unoptimized loading="lazy" />
-      </a>
-      <div className="public-gallery-caption">
-        <strong>{item.caption || item.event.title}</strong>
-        <span>{item.event.title} · {new Date(item.event.event_date).toLocaleDateString("fa-IR")}</span>
-        {item.event.location && <small>{item.event.location}</small>}
-      </div>
-    </article>)}
+    {items.slice(0, limit ?? items.length).map(item => {
+      const overlay = item.caption_position !== "below";
+      return <article className="public-gallery-card" key={item.id}>
+        <a className="public-gallery-image-link" href={item.image_url} target="_blank" rel="noreferrer" aria-label={item.alt_text}>
+          <Image src={item.image_url} alt={item.alt_text} width={900} height={620} unoptimized loading="lazy" />
+          {overlay && <div className={`public-gallery-overlay ${item.caption_position}`}>
+            <strong>{item.caption || item.event.title}</strong>
+            {item.event_description && <p>{item.event_description}</p>}
+          </div>}
+        </a>
+        <div className="public-gallery-caption">
+          {!overlay && <><strong>{item.caption || item.event.title}</strong>{item.event_description && <p>{item.event_description}</p>}</>}
+          <span>{item.event.title} · {new Date(item.event.event_date).toLocaleDateString("fa-IR")}</span>
+          {item.event.location && <small>{item.event.location}</small>}
+        </div>
+      </article>;
+    })}
   </div>;
 }
