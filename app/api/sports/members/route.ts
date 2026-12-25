@@ -3,70 +3,136 @@ import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 import { canArchiveMember, canCreateMember, canReadMembers, canUpdateMember } from "@/lib/tenancy/permissions";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MEMBER_FIELDS = "id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,created_at";
-
-function recordBody(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function validReason(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length >= 5 && value.trim().length <= 500;
-}
-
 export async function GET(req: NextRequest) {
   const context = await resolveTenant(req);
-  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
-  if (!canReadMembers(context.role)) return NextResponse.json({ error: "اجازه مشاهده فهرست اعضا را ندارید." }, { status: 403 });
+  if (!context.ok) {
+    return NextResponse.json({ error: context.error }, { status: context.status });
+  }
+  if (!canReadMembers(context.role)) {
+    return NextResponse.json({ error: "اجازه مشاهده فهرست اعضا را ندارید." }, { status: 403 });
+  }
+
+  const privateMemberId = req.nextUrl.searchParams.get("private_profile_id");
+  if (privateMemberId) {
+    if (!MEMBER_UUID.test(privateMemberId) || !["owner", "admin"].includes(context.role)) {
+      return NextResponse.json({ error: "اجازه مشاهده اطلاعات خصوصی این پرونده را ندارید." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    }
+    const { data, error } = await context.supabase.rpc("get_sports_member_private_profile", {
+      p_member_id: privateMemberId, p_tenant_id: context.tenantId,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: "دریافت اطلاعات خصوصی پرونده انجام نشد." }, { status, headers: { "Cache-Control": "private, no-store" } });
+    }
+    return NextResponse.json({ private_profile: data }, { headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const { data, error } = await context.supabase
     .from("sports_members")
-    .select(MEMBER_FIELDS)
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
-    .order("created_at", { ascending: false });
+    .order("full_name", { ascending: true });
 
-  if (error) return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });
-  return NextResponse.json({ members: data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
+  if (error) {
+    return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });
+  }
+
+  return NextResponse.json(
+    { members: data ?? [] },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 export async function POST(req: NextRequest) {
   const context = await resolveTenant(req);
-  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
-  if (!canCreateMember(context.role)) return NextResponse.json({ error: "اجازه ثبت عضو ندارید." }, { status: 403 });
+  if (!context.ok) {
+    return NextResponse.json({ error: context.error }, { status: context.status });
+  }
+  if (!canCreateMember(context.role)) {
+    return NextResponse.json({ error: "اجازه ثبت عضو را ندارید." }, { status: 403 });
+  }
 
   const body: unknown = await req.json().catch(() => null);
-  if (!recordBody(body)) return NextResponse.json({ error: "ساختار اطلاعات عضو معتبر نیست." }, { status: 400 });
-  if ("birth_date" in body || "phone" in body) {
-    return NextResponse.json({ error: "اطلاعات خصوصی از این مسیر عمومی پذیرفته نمی‌شود." }, { status: 400 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "ساختار اطلاعات عضو معتبر نیست." }, { status: 400 });
   }
-  if (typeof body.full_name !== "string" || body.full_name.trim().length < 2 || body.full_name.trim().length > 150) {
+
+  const input = body as Record<string, unknown>;
+  if ("birth_date" in input) {
+    return NextResponse.json({ error: "تاریخ تولد از این مسیر پذیرفته نمی‌شود." }, { status: 400 });
+  }
+  const phone = input.phone == null || input.phone === "" ? null : input.phone;
+  const county = input.county == null || input.county === "" ? null : input.county;
+  const nationalId = input.national_id == null || input.national_id === "" ? null : String(input.national_id)
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  if (phone !== null && (typeof phone !== "string" || phone.trim().length > 30)) return NextResponse.json({ error: "شماره تلفن معتبر نیست." }, { status: 400 });
+  if (county !== null && (typeof county !== "string" || county.trim().length > 100)) return NextResponse.json({ error: "نام شهرستان معتبر نیست." }, { status: 400 });
+  if (nationalId !== null && !/^\d{10}$/.test(nationalId)) return NextResponse.json({ error: "کد ملی باید دقیقاً ۱۰ رقم باشد." }, { status: 400 });
+  if ((phone !== null || county !== null || nationalId !== null) && !["owner", "admin"].includes(context.role)) {
+    return NextResponse.json({ error: "ثبت اطلاعات خصوصی فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403 });
+  }
+
+  const fullName = input.full_name;
+  if (typeof fullName !== "string" || fullName.trim().length < 2 || fullName.trim().length > 150) {
     return NextResponse.json({ error: "نام معتبر عضو الزامی است." }, { status: 400 });
   }
-  const sportType = typeof body.sport_type === "string" ? body.sport_type.trim() : null;
-  if (sportType !== null && sportType.length > 100) return NextResponse.json({ error: "نام رشته بیش از حد طولانی است." }, { status: 400 });
-  const membershipNumber = body.membership_number == null || body.membership_number === "" ? null : body.membership_number;
-  if (membershipNumber !== null && (typeof membershipNumber !== "string" || membershipNumber.trim().length > 50)) {
-    return NextResponse.json({ error: "شماره عضویت معتبر نیست." }, { status: 400 });
+
+  const sportType = typeof input.sport_type === "string" ? input.sport_type.trim() : null;
+  if (sportType !== null && sportType.length > 100) {
+    return NextResponse.json({ error: "نام رشته بیش از حد طولانی است." }, { status: 400 });
   }
-  const category = body.category == null || body.category === "" ? null : body.category;
+
+  if ("membership_number" in input) {
+    return NextResponse.json({ error: "شماره عضویت توسط سامانه تولید می‌شود و ورود دستی مجاز نیست." }, { status: 400 });
+  }
+
+  const category = input.category == null || input.category === "" ? null : input.category;
   if (category !== null && (typeof category !== "string" || category.trim().length > 100)) {
     return NextResponse.json({ error: "رده معتبر نیست." }, { status: 400 });
   }
 
-  const catalogue = await resolveSportCatalogueSelection(context.supabase, body.sport_catalogue_id, sportType);
+  const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
   if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
-  const { data, error } = await context.supabase.from("sports_members").insert({
-    tenant_id: context.tenantId,
-    full_name: body.full_name.trim(),
-    sport_type: catalogue.label,
-    sport_catalogue_id: catalogue.id,
-    membership_number: typeof membershipNumber === "string" ? membershipNumber.trim() : null,
-    category: typeof category === "string" ? category.trim() : null,
-  }).select(MEMBER_FIELDS).single();
+  const { data, error } = await context.supabase
+    .from("sports_members")
+    .insert({
+      tenant_id: context.tenantId,
+      full_name: fullName.trim(),
+      sport_type: catalogue.label,
+      sport_catalogue_id: catalogue.id,
+      category: typeof category === "string" ? category.trim() : null,
+    })
+    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
+    .single();
 
-  if (error) return NextResponse.json({ error: "ثبت عضو ناموفق بود." }, { status: 400 });
-  return NextResponse.json({ member: data }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+  if (error) {
+    return NextResponse.json({ error: "ثبت عضو ناموفق بود." }, { status: 400 });
+  }
+
+  let privateProfileSaved = true;
+  let warning: string | undefined;
+  if (phone !== null || county !== null || nationalId !== null) {
+    const { error: privateError } = await context.supabase.rpc("save_sports_member_private_profile", {
+      p_member_id: data.id, p_tenant_id: context.tenantId,
+      p_phone: typeof phone === "string" ? phone.trim() : null,
+      p_county: typeof county === "string" ? county.trim() : null,
+      p_national_id: nationalId,
+    });
+    if (privateError) {
+      privateProfileSaved = false;
+      warning = "پرونده ایجاد شد، اما ذخیره اطلاعات تماس و کد ملی کامل نشد؛ همان پرونده را از حالت ویرایش تکمیل کنید.";
+    }
+  }
+
+  return NextResponse.json(
+    { member: data, privateProfileSaved, warning },
+    { status: 201, headers: { "Cache-Control": "private, no-store" } },
+  );
 }
+
+
+const MEMBER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(req: NextRequest) {
   const context = await resolveTenant(req);
@@ -74,53 +140,132 @@ export async function PATCH(req: NextRequest) {
   if (!canUpdateMember(context.role)) return NextResponse.json({ error: "اجازه ویرایش پرونده عضو را ندارید." }, { status: 403 });
 
   const body: unknown = await req.json().catch(() => null);
-  if (!recordBody(body) || typeof body.id !== "string" || !UUID.test(body.id)) {
-    return NextResponse.json({ error: "شناسه عضو معتبر نیست." }, { status: 400 });
-  }
-  if ("birth_date" in body || "phone" in body) {
-    return NextResponse.json({ error: "اطلاعات خصوصی از این مسیر ویرایش نمی‌شود." }, { status: 400 });
-  }
-  if (!validReason(body.change_reason)) return NextResponse.json({ error: "برای ثبت تاریخچه، دلیل تغییر (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
-  if (body.status !== undefined && !["active", "inactive", "suspended"].includes(String(body.status))) {
-    return NextResponse.json({ error: "وضعیت پرونده معتبر نیست." }, { status: 400 });
-  }
-  if (body.status !== undefined && body.status !== "active" && !canArchiveMember(context.role)) {
-    return NextResponse.json({ error: "غیرفعال‌سازی یا بایگانی پرونده فقط برای مدیر مجاز است." }, { status: 403 });
-  }
-
-  const updates: Record<string, unknown> = { change_reason: body.change_reason.trim() };
-  if (body.full_name !== undefined) {
-    if (typeof body.full_name !== "string" || body.full_name.trim().length < 2 || body.full_name.trim().length > 150) {
-      return NextResponse.json({ error: "نام معتبر نیست." }, { status: 400 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400 });
+  const input = body as Record<string, unknown>;
+  if (typeof input.id !== "string" || !MEMBER_UUID.test(input.id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+  if (input.action === "private_profile") {
+    if (!["owner", "admin"].includes(context.role)) {
+      return NextResponse.json({ error: "مدیریت اطلاعات خصوصی فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403 });
     }
-    updates.full_name = body.full_name.trim();
+    const phone = input.phone == null || input.phone === "" ? null : input.phone;
+    const county = input.county == null || input.county === "" ? null : input.county;
+    const nationalId = input.national_id == null || input.national_id === "" ? null : String(input.national_id)
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+    if ((phone !== null && (typeof phone !== "string" || phone.trim().length > 30)) ||
+        (county !== null && (typeof county !== "string" || county.trim().length > 100)) ||
+        (nationalId !== null && !/^\d{10}$/.test(nationalId))) {
+      return NextResponse.json({ error: "تلفن، شهرستان یا کد ملی معتبر نیست؛ کد ملی باید ۱۰ رقم باشد." }, { status: 400 });
+    }
+    const { data, error } = await context.supabase.rpc("save_sports_member_private_profile", {
+      p_member_id: input.id, p_tenant_id: context.tenantId,
+      p_phone: typeof phone === "string" ? phone.trim() : null,
+      p_county: typeof county === "string" ? county.trim() : null,
+      p_national_id: nationalId,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: "ذخیره اطلاعات خصوصی پرونده انجام نشد." }, { status });
+    }
+    return NextResponse.json({ private_profile: data }, { headers: { "Cache-Control": "private, no-store" } });
   }
-  if (body.sport_type !== undefined || body.sport_catalogue_id !== undefined) {
-    const sportType = typeof body.sport_type === "string" ? body.sport_type.trim() : null;
-    if (sportType !== null && sportType.length > 100) return NextResponse.json({ error: "نام رشته بیش از حد طولانی است." }, { status: 400 });
-    const catalogue = await resolveSportCatalogueSelection(context.supabase, body.sport_catalogue_id, sportType);
+  if (input.action === "identity_review") {
+    if (!["pending", "verified", "needs_info", "rejected"].includes(String(input.review_status)) ||
+        (input.note !== undefined && input.note !== null && typeof input.note !== "string") ||
+        (input.activate !== undefined && typeof input.activate !== "boolean")) {
+      return NextResponse.json({ error: "وضعیت بررسی هویت یا فرمان فعال‌سازی معتبر نیست." }, { status: 400 });
+    }
+    const note = typeof input.note === "string" ? input.note.trim() : "";
+    if (note.length > 1000) return NextResponse.json({ error: "توضیح بررسی بیش از حد مجاز است." }, { status: 400 });
+    const { data, error } = await context.supabase.rpc("review_sports_member_identity", {
+      p_member_id: input.id,
+      p_tenant_id: context.tenantId,
+      p_review_status: input.review_status,
+      p_note: note || null,
+      p_activate: input.activate === true,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "ثبت بررسی هویت یا فعال‌سازی انجام نشد." }, { status });
+    }
+    return NextResponse.json({ identity_review: data }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  if ("phone" in input || "birth_date" in input) return NextResponse.json({ error: "اطلاعات خصوصی از این مسیر پذیرفته نمی‌شود." }, { status: 400 });
+
+  const updates: Record<string, string | null> = {};
+  if ("full_name" in input) {
+    if (typeof input.full_name !== "string" || input.full_name.trim().length < 2 || input.full_name.trim().length > 150)
+      return NextResponse.json({ error: "نام معتبر الزامی است." }, { status: 400 });
+    updates.full_name = input.full_name.trim();
+  }
+  if ("sport_type" in input || "sport_catalogue_id" in input) {
+    const sportType = typeof input.sport_type === "string" ? input.sport_type.trim() : null;
+    if (sportType !== null && sportType.length > 100)
+      return NextResponse.json({ error: "رشته معتبر نیست." }, { status: 400 });
+    const catalogue = await resolveSportCatalogueSelection(
+      context.supabase,
+      input.sport_catalogue_id,
+      sportType,
+    );
     if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
     updates.sport_type = catalogue.label;
     updates.sport_catalogue_id = catalogue.id;
   }
-  if (body.membership_number !== undefined) {
-    if (body.membership_number !== null && (typeof body.membership_number !== "string" || body.membership_number.trim().length > 50)) {
-      return NextResponse.json({ error: "شماره عضویت معتبر نیست." }, { status: 400 });
-    }
-    updates.membership_number = typeof body.membership_number === "string" && body.membership_number.trim() ? body.membership_number.trim() : null;
+  if ("membership_number" in input) {
+    return NextResponse.json({ error: "شماره عضویت سیستمی است و قابل ویرایش دستی نیست." }, { status: 409 });
   }
-  if (body.category !== undefined) {
-    if (body.category !== null && (typeof body.category !== "string" || body.category.trim().length > 100)) {
+  if ("category" in input) {
+    if (input.category !== null && (typeof input.category !== "string" || input.category.trim().length > 100))
       return NextResponse.json({ error: "رده معتبر نیست." }, { status: 400 });
-    }
-    updates.category = typeof body.category === "string" && body.category.trim() ? body.category.trim() : null;
+    updates.category = typeof input.category === "string" && input.category.trim() ? input.category.trim() : null;
   }
-  if (body.status !== undefined) updates.status = body.status;
-  if (Object.keys(updates).length === 1) return NextResponse.json({ error: "موردی برای ویرایش انتخاب نشده است." }, { status: 400 });
+  if ("status" in input) {
+    if (!["inactive", "suspended"].includes(String(input.status)))
+      return NextResponse.json({ error: "فعال‌سازی فقط از مسیر بررسی و تأیید هویت مجاز است." }, { status: 409 });
+    if (Object.keys(updates).length > 0) {
+      return NextResponse.json({ error: "تغییر وضعیت عضویت باید جدا از ویرایش مشخصات انجام شود." }, { status: 400 });
+    }
+    const { data, error } = await context.supabase.rpc("set_sports_member_status", {
+      p_member_id: input.id,
+      p_tenant_id: context.tenantId,
+      p_status: input.status,
+      p_note: typeof input.note === "string" ? input.note.trim().slice(0, 1000) : null,
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+      return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "تغییر وضعیت عضویت ثبت نشد." }, { status });
+    }
+    return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (!Object.keys(updates).length) return NextResponse.json({ error: "موردی برای ویرایش ارسال نشده است." }, { status: 400 });
+  // The database audit trigger requires a reason for every material member update.
+  updates.change_reason = "ویرایش پرونده از پنل مدیریت";
 
   const { data, error } = await context.supabase.from("sports_members").update(updates)
-    .eq("id", body.id).eq("tenant_id", context.tenantId).select(MEMBER_FIELDS).maybeSingle();
-  if (error) return NextResponse.json({ error: "ویرایش عضو ناموفق بود؛ مجوز پایگاه‌داده و migrationهای محیط را بررسی کنید." }, { status: 400 });
-  if (!data) return NextResponse.json({ error: "پرونده عضو پیدا نشد." }, { status: 404 });
+    .eq("id", input.id).eq("tenant_id", context.tenantId)
+    .select("id,full_name,sport_type,membership_number,category,status").maybeSingle();
+  if (error) return NextResponse.json({ error: "ویرایش پرونده انجام نشد." }, { status: 400 });
+  if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
   return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function DELETE(req: NextRequest) {
+  const context = await resolveTenant(req);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status });
+  if (!canArchiveMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+
+  // Archive through the audited status RPC; never update status directly from the API.
+  const { data, error } = await context.supabase.rpc("set_sports_member_status", {
+    p_member_id: id,
+    p_tenant_id: context.tenantId,
+    p_status: "inactive",
+    p_note: "بایگانی پرونده از پنل مدیریت",
+  });
+  if (error) {
+    const status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : 400;
+    return NextResponse.json({ error: status === 404 ? "پرونده در سازمان فعال پیدا نشد." : "بایگانی پرونده انجام نشد." }, { status });
+  }
+  return NextResponse.json({ archived: true, member: data }, { headers: { "Cache-Control": "private, no-store" } });
 }

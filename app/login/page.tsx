@@ -6,7 +6,7 @@ import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function safeDestination(value: string | null): string {
-  if (value === "/portal/account" || value === "/portal/athlete") return value;
+  if (value === "/portal/account" || value === "/portal/athlete" || value === "/coach-workspace") return value;
   return "/admin";
 }
 
@@ -42,10 +42,10 @@ export default function LoginPage() {
     <main className="auth-shell">
       <div className="auth-topbar">
         <Link href="/" className="auth-back">بازگشت به درگاه عمومی <span aria-hidden="true">←</span></Link>
-        <span className="auth-secure"><i /> محیط امن مدیریت</span>
+        <span className="auth-secure"><i /> ورود امن کاربران</span>
       </div>
 
-      <section className="auth-layout" aria-label="ورود به سامانه مدیریت">
+      <section className="auth-layout" aria-label="ورود به سامانه">
         <aside className="auth-showcase">
           <div className="auth-brand">
             <span className="auth-brand-mark" aria-hidden="true">M</span>
@@ -53,7 +53,7 @@ export default function LoginPage() {
           </div>
           <div className="auth-showcase-copy">
             <span className="auth-eyebrow">ILAM PROVINCIAL SPORTS BOARD</span>
-            <h1>مدیریت هوشمند<br /><em>ورزش استان ایلام</em></h1>
+            <h1>خدمات یکپارچه<br /><em>ورزش استان ایلام</em></h1>
             <p>یک پنل یکپارچه برای مدیریت سازمان، محتوا و خدمات ورزشی؛ با دسترسی متناسب با مسئولیت هر کاربر.</p>
           </div>
           <div className="auth-showcase-bottom">
@@ -66,8 +66,8 @@ export default function LoginPage() {
         <div className="auth-form-side">
           <div className="auth-form-heading">
             <span className="auth-eyebrow">خوش آمدید</span>
-            <h2>ورود به پنل مدیریت</h2>
-            <p>برای ادامه، اطلاعات حساب کاربری مجاز خود را وارد کنید.</p>
+            <h2>ورود به سامانه</h2>
+            <p>پس از ورود، بر اساس نقش و دسترسی شما فضای کاری مناسب نمایش داده می‌شود.</p>
           </div>
           <form className="auth-form" onSubmit={submit}>
             <div className="auth-field">

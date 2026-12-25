@@ -396,3 +396,28 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 @media(max-width:760px){.auth-shell{padding:0 12px}.auth-topbar{min-height:62px}.auth-layout{grid-template-columns:1fr;min-height:0;margin:18px auto 24px;border-radius:17px}.auth-showcase{min-height:255px;padding:22px 24px}.auth-showcase-copy{margin:30px 0 24px}.auth-showcase-copy h1{font-size:27px;margin:10px 0}.auth-showcase-copy p{font-size:10px;margin:0}.auth-showcase-bottom{display:none}.auth-watermark{font-size:38px;bottom:12px}.auth-form-side{padding:27px 23px 30px}.auth-form-heading{margin-bottom:25px}.auth-form-heading h2{font-size:22px}.auth-footer{font-size:8px}}
 @media(max-width:380px){.auth-secure{font-size:9px}.auth-showcase{min-height:230px}.auth-showcase-copy p{max-width:280px}.auth-footer{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.auth-submit,.auth-input-wrap{transition:none}}
+
+
+/* Dashboard information architecture: compact navigation and progressive disclosure */
+.dashboard-accordion{min-width:0;border:1px solid var(--line);border-radius:15px;background:rgba(10,25,19,.72);overflow:hidden}
+.dashboard-accordion>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 20px;background:linear-gradient(110deg,#11271d,#0b1914);color:var(--text)}
+.dashboard-accordion>summary::-webkit-details-marker{display:none}
+.dashboard-accordion>summary:after{content:"＋";display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font-size:17px}
+.dashboard-accordion[open]>summary:after{content:"−"}
+.dashboard-accordion>summary>span:first-child{display:grid;gap:4px}
+.dashboard-accordion>summary strong{font-size:13px}
+.dashboard-accordion>summary small{color:var(--muted);font-size:10px}
+.accordion-action{margin-inline-start:auto;color:#9be9b9;font-size:10px;white-space:nowrap}
+.dashboard-accordion[open]>.content-panel,.dashboard-accordion[open]>.module-section{border:0;border-radius:0;border-top:1px solid var(--line);background:transparent}
+.module-accordion{margin-top:0}
+.module-accordion .module-card p{min-height:0}
+.topbar-menu{position:relative}
+.topbar-menu>summary{list-style:none}
+.topbar-menu>summary::-webkit-details-marker{display:none}
+.topbar-menu-panel{z-index:20;max-height:min(70vh,560px);overflow:auto}
+@media(max-width:760px){
+ .dashboard-accordion>summary{padding:14px}
+ .accordion-action{font-size:9px}
+ .topbar-actions{flex-wrap:wrap;justify-content:flex-start}
+ .topbar-menu-panel{inset-inline-start:0;inset-inline-end:auto;max-width:min(92vw,360px)}
+}

@@ -2,9 +2,9 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20]
 
 permissions:
   contents: read
@@ -50,6 +50,12 @@ jobs:
             echo "Applying $file"
             psql -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Verify shared team and result schema in isolated PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
+      - name: Verify private identity document RLS and audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
+      - name: Verify athlete honor submissions and record correction workflow
+        run: psql -v ON_ERROR_STOP=1 -f tests/athlete-record-workflow-security.sql
       - name: Verify lifecycle audit and safe record deletion
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-record-lifecycle-assertions.sql
       - name: Verify coach and referee directories

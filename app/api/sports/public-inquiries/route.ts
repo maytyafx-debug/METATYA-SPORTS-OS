@@ -21,7 +21,31 @@ export async function GET(request: NextRequest) {
     .limit(100);
 
   if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ inquiries: data ?? [] }, { headers: noStore });
+
+  const rows = data ?? [];
+  const memberIds = [...new Set(rows.map((row) => row.created_member_id).filter((id): id is string => Boolean(id)))];
+  const memberStates = new Map<string, { identity_review_status: string | null; membership_activated_at: string | null }>();
+  if (memberIds.length) {
+    const { data: memberRows, error: memberError } = await context.supabase
+      .from("sports_members")
+      .select("id,identity_review_status,membership_activated_at")
+      .eq("tenant_id", context.tenantId)
+      .in("id", memberIds);
+    if (memberError) return NextResponse.json({ error: "دریافت وضعیت پرونده اعضا ناموفق بود." }, { status: 500, headers: noStore });
+    for (const member of memberRows ?? []) {
+      memberStates.set(member.id, {
+        identity_review_status: member.identity_review_status ?? null,
+        membership_activated_at: member.membership_activated_at ?? null,
+      });
+    }
+  }
+
+  return NextResponse.json({
+    inquiries: rows.map((row) => ({
+      ...row,
+      ...(row.created_member_id ? memberStates.get(row.created_member_id) ?? {} : {}),
+    })),
+  }, { headers: noStore });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -36,6 +60,62 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
   }
   const input = body as Record<string, unknown>;
+
+  if (input.action === "identity_review") {
+    if (
+      typeof input.id !== "string" || !UUID.test(input.id) ||
+      (input.note !== undefined && input.note !== null && typeof input.note !== "string")
+    ) {
+      return NextResponse.json({ error: "شناسه پرونده یا توضیح بررسی معتبر نیست." }, { status: 400, headers: noStore });
+    }
+    const note = typeof input.note === "string" ? input.note.trim() : "";
+    if (note.length > 1000) {
+      return NextResponse.json({ error: "توضیح بررسی نباید بیش از ۱۰۰۰ نویسه باشد." }, { status: 400, headers: noStore });
+    }
+
+    const { data: inquiry, error: inquiryError } = await context.supabase
+      .from("sports_public_inquiries")
+      .select("id,status,created_member_id,is_minor,guardian_consent")
+      .eq("id", input.id)
+      .eq("tenant_id", context.tenantId)
+      .maybeSingle();
+    if (inquiryError) return NextResponse.json({ error: "دریافت پرونده درخواست ناموفق بود." }, { status: 500, headers: noStore });
+    if (!inquiry || inquiry.status !== "approved" || !inquiry.created_member_id) {
+      return NextResponse.json({ error: "ابتدا درخواست را تأیید کنید تا پرونده عضو ایجاد شود." }, { status: 409, headers: noStore });
+    }
+
+    const { data: identityReview, error: identityError } = await context.supabase.rpc("review_sports_member_identity", {
+      p_member_id: inquiry.created_member_id,
+      p_tenant_id: context.tenantId,
+      p_review_status: "verified",
+      p_note: note || null,
+      p_activate: true,
+    });
+    if (identityError) {
+      const status = identityError.code === "P0002" ? 404 : identityError.code === "42501" ? 403 : 400;
+      return NextResponse.json({
+        error: status === 404
+          ? "پرونده عضو در سازمان فعال پیدا نشد."
+          : "فعال‌سازی انجام نشد؛ مدارک هویتی و رضایت سرپرست (در صورت نیاز) باید ابتدا تأیید شوند.",
+      }, { status, headers: noStore });
+    }
+    const { data: memberState, error: memberStateError } = await context.supabase
+      .from("sports_members")
+      .select("identity_review_status,membership_activated_at")
+      .eq("id", inquiry.created_member_id)
+      .eq("tenant_id", context.tenantId)
+      .maybeSingle();
+    if (memberStateError || !memberState) {
+      return NextResponse.json({ error: "عضویت فعال شد، اما بازیابی وضعیت پرونده ناموفق بود." }, { status: 500, headers: noStore });
+    }
+
+    return NextResponse.json({
+      identity_review: identityReview,
+      identity_review_status: memberState.identity_review_status,
+      membership_activated_at: memberState.membership_activated_at,
+    }, { headers: noStore });
+  }
+
   if (
     typeof input.id !== "string" || !UUID.test(input.id) ||
     typeof input.status !== "string" || !reviewStatuses.has(input.status) ||
@@ -51,6 +131,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data, error } = await context.supabase.rpc("review_sports_public_inquiry", {
     p_inquiry_id: input.id,
+    p_tenant_id: context.tenantId,
     p_status: input.status,
     p_note: note || null,
   });

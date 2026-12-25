@@ -29,8 +29,6 @@ export default function MemberAccessPage() {
   const [memberId, setMemberId] = useState("");
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [initialPassword, setInitialPassword] = useState("");
-  const [emailOwnershipConfirmed, setEmailOwnershipConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -103,24 +101,17 @@ export default function MemberAccessPage() {
       const response = await fetch("/api/sports/member-accounts/provision", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({
-          member_id: memberId,
-          email: newEmail,
-          password: initialPassword,
-          email_ownership_confirmed: emailOwnershipConfirmed,
-        }),
+        body: JSON.stringify({ member_id: memberId, email: newEmail }),
         cache: "no-store",
       });
       const payload = await response.json() as { error?: string; user_id?: string; message?: string };
-      if (!response.ok) throw new Error(payload.error || "ساخت حساب انجام نشد.");
+      if (!response.ok) throw new Error(payload.error || "ارسال دعوت‌نامه انجام نشد.");
       setNewEmail("");
-      setInitialPassword("");
       setMemberId("");
-      setEmailOwnershipConfirmed(false);
       await load();
-      setMessage(payload.message || "حساب ساخته و به پرونده ورزشکار متصل شد.");
+      setMessage(payload.message || "دعوت‌نامه ارسال و پرونده به حساب متصل شد.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "ساخت حساب ورزشکار ناموفق بود.");
+      setMessage(error instanceof Error ? error.message : "ارسال دعوت‌نامه ورزشکار ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -168,14 +159,12 @@ export default function MemberAccessPage() {
       {tenantId && (
         <>
           <section className="content-panel">
-            <div className="section-heading"><div><span className="eyebrow">ACCOUNT PROVISIONING</span><h3>ساخت حساب ورود ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
-            <p className="module-note">حساب با نقش عضو ساخته می‌شود و به پرونده انتخابی همین سازمان متصل خواهد شد. ایمیل باید متعلق به ورزشکار یا سرپرست مجاز باشد؛ پس از ساخت، رمز اولیه را از مسیر امن در اختیار فرد قرار دهید و از ثبت یا ارسال آن در پیام‌رسان‌ها خودداری کنید.</p>
+            <div className="section-heading"><div><span className="eyebrow">ATHLETE ACCOUNT INVITATION</span><h3>ارسال دعوت‌نامه حساب ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
+            <p className="module-note">پرونده را به ایمیل خود ورزشکار یا سرپرست مجاز متصل کنید. دعوت‌نامه برای تعیین رمز شخصی ارسال می‌شود؛ پس از تأیید ایمیل، ورزشکار می‌تواند وارد پنل شود و مدارک هویتی را بارگذاری کند. وضعیت عضویت ورزشی تا بررسی و تأیید مدیر غیرفعال باقی می‌ماند.</p>
             <form className="form-grid" onSubmit={provisionAccount}>
               <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
-              <label className="field"><span>ایمیل ورود</span><input type="email" required autoComplete="off" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
-              <label className="field"><span>رمز اولیه (حداقل ۱۲ نویسه)</span><input type="password" required minLength={12} maxLength={72} autoComplete="new-password" value={initialPassword} onChange={(event) => setInitialPassword(event.target.value)} /></label>
-              <label className="field field-wide"><span><input type="checkbox" required checked={emailOwnershipConfirmed} onChange={(event) => setEmailOwnershipConfirmed(event.target.checked)} /> مالکیت ایمیل و مجوز ایجاد حساب برای این ورزشکار را بررسی کرده‌ام.</span></label>
-              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail || initialPassword.length < 12 || !emailOwnershipConfirmed}>{busy ? "در حال ساخت حساب…" : "ساخت حساب و اتصال پرونده"}</button></div>
+              <label className="field"><span>ایمیل ورزشکار یا سرپرست مجاز</span><input type="email" required autoComplete="email" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail.trim()}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
             </form>
           </section>
           <section className="content-panel">
@@ -188,7 +177,7 @@ export default function MemberAccessPage() {
             </form>
           </section>
           <section className="content-panel">
-            <div className="section-heading"><div><span className="eyebrow">ACTIVE LINKS</span><h3>اتصال‌های ثبت‌شده</h3></div><span className="status-chip">{links.length} اتصال</span></div>
+            <div className="section-heading"><div><span className="eyebrow">ACCOUNT LINKS</span><h3>اتصال‌های ثبت‌شده</h3></div><span className="status-chip">{links.length} اتصال</span></div><p className="module-note">این فهرست شامل دعوت‌های در انتظار پذیرش و حساب‌های فعال متصل به پرونده است.</p>
             <div className="table-wrap"><table><thead><tr><th>پرونده</th><th>شناسه حساب متصل</th><th>تاریخ اتصال</th></tr></thead><tbody>
               {links.length ? links.map((item) => <tr key={item.member_id}><td>{members.find((member) => member.id === item.member_id)?.full_name ?? item.member_id}</td><td>{item.user_id}</td><td>{new Date(item.created_at).toLocaleDateString("fa-IR")}</td></tr>) : <tr><td colSpan={3} className="empty-cell">هنوز اتصالی ثبت نشده است.</td></tr>}
             </tbody></table></div>

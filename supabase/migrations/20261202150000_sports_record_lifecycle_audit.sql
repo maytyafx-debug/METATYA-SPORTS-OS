@@ -47,6 +47,15 @@ GRANT UPDATE (title, sport_type, sport_catalogue_id, event_date, location, statu
 GRANT UPDATE (member_id, event_id, score, rank, notes, status, is_public, change_reason)
   ON TABLE public.sports_results TO authenticated;
 
+-- Column-level grants survive a table-level REVOKE; explicitly remove legacy
+-- client grants for tenant reassignment, event/result status creation and void metadata.
+REVOKE UPDATE (tenant_id) ON TABLE public.sports_members, public.sports_events, public.sports_results
+  FROM PUBLIC, anon, authenticated;
+REVOKE INSERT (status) ON TABLE public.sports_events, public.sports_results
+  FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE (voided_at, voided_by, void_reason) ON TABLE public.sports_results
+  FROM PUBLIC, anon, authenticated;
+
 DROP POLICY IF EXISTS sports_members_delete_admin ON public.sports_members;
 DROP POLICY IF EXISTS sports_events_delete_admin ON public.sports_events;
 DROP POLICY IF EXISTS sports_results_delete_admin ON public.sports_results;

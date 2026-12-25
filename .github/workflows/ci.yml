@@ -8,6 +8,8 @@ on:
       - feat/ilam-shooting-reference-portal-v1
       - feat/ilam-sports-dashboard-foundation-v1
       - feat/sports-os-complete-product-v1
+      - feat/metatya-unified-athlete-topshooter-services-v1
+      - release/ilam-shooting-rc-2026-12-20
   pull_request:
     branches:
       - main
@@ -15,6 +17,8 @@ on:
       - feat/ilam-shooting-reference-portal-v1
       - feat/ilam-sports-dashboard-foundation-v1
       - feat/athlete-services-dashboard-integration-v1
+      - feat/metatya-unified-athlete-topshooter-services-v1
+      - release/ilam-shooting-rc-2026-12-20
   workflow_dispatch:
 
 permissions:

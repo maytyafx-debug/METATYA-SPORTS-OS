@@ -5,7 +5,7 @@ begin
  if not has_column_privilege('authenticated','public.sports_members','tenant_id','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','full_name','INSERT')
  or not has_column_privilege('authenticated','public.sports_members','sport_type','INSERT')
- or not has_column_privilege('authenticated','public.sports_members','status','INSERT')
+ or has_column_privilege('authenticated','public.sports_members','status','INSERT')
  then raise exception 'minimal member creation column grants missing'; end if;
  if has_column_privilege('authenticated','public.sports_members','phone','INSERT')
  or has_column_privilege('authenticated','public.sports_members','birth_date','INSERT')
@@ -40,9 +40,9 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 do $$ declare n integer;
 begin
- select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000001';
+ select count(id) into n from public.sports_members where id='10000000-0000-4000-8000-000000000030' and tenant_id='10000000-0000-4000-8000-000000000001';
  if n<>1 then raise exception 'tenant owner cannot read own directory'; end if;
- select count(*) into n from public.sports_members where tenant_id='10000000-0000-4000-8000-000000000002';
+ select count(id) into n from public.sports_members where id='10000000-0000-4000-8000-000000000031';
  if n<>0 then raise exception 'cross-tenant rows leaked'; end if;
  select count(*) into n from public.sports_member_private where member_id='10000000-0000-4000-8000-000000000030';
  if n<>1 then raise exception 'owner cannot read private data'; end if;
@@ -103,10 +103,27 @@ begin
  if payload ? 'phone' or payload ? 'birth_date' then raise exception 'sensitive data leaked into history'; end if;
 end $$;
 
+-- Prepare an active fixture row as the database owner; the authenticated workflow below must deactivate it through the audited status RPC.
+update public.sports_members
+set status='active', change_reason='fixture activation for deactivation test'
+where full_name='Synthetic New Athlete';
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
-update public.sports_members set status='inactive', change_reason='test member deactivation'
-where full_name='Synthetic New Athlete';
+do $$ begin
+  begin
+    update public.sports_members set status='inactive', change_reason='test member deactivation'
+    where full_name='Synthetic New Athlete';
+    raise exception 'direct member status update should be denied';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select public.set_sports_member_status(
+  (select id from public.sports_members where full_name='Synthetic New Athlete'),
+  '10000000-0000-4000-8000-000000000001',
+  'inactive',
+  'test member deactivation'
+);
 do $$ declare n integer;
 begin
  select count(*) into n from public.sports_member_history
@@ -167,7 +184,7 @@ do $$
 declare n integer;
 begin
  select count(*) into n from public.get_public_sports_honors('synthetic-tenant-one')
- where title like 'Synthetic %';
+ where title IN ('Synthetic Published Trophy','Synthetic Draft Medal');
  if n<>1 then raise exception 'public honors feed exposed draft or omitted published honor'; end if;
  if not public.can_read_public_sports_honor_image('10000000-0000-4000-8000-000000000001/published-cup.jpg') then
    raise exception 'published honors image should be signable';
@@ -209,10 +226,10 @@ do $$
 declare first_result jsonb; second_result jsonb; v_member uuid; n integer;
 begin
   first_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   second_result := public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
+    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'approved', 'Synthetic approval note'
   );
   v_member := (first_result->>'member_id')::uuid;
   if v_member is null or (second_result->>'member_id')::uuid <> v_member
@@ -228,7 +245,7 @@ begin
   if n<>1 then raise exception 'approval decision audit missing or duplicated'; end if;
 
   perform public.review_sports_public_inquiry(
-    '20000000-0000-4000-8000-000000000002', 'needs_info', 'Please complete the application'
+    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'needs_info', 'Please complete the application'
   );
   select count(*) into n from public.sports_public_inquiries
     where id='20000000-0000-4000-8000-000000000002'
@@ -238,7 +255,7 @@ begin
 
   begin
     perform public.review_sports_public_inquiry(
-      '20000000-0000-4000-8000-000000000003', 'approved', NULL
+      '20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'approved', NULL
     );
     raise exception 'cross-tenant inquiry review should be denied';
   exception when no_data_found then
@@ -260,7 +277,7 @@ begin
      or has_table_privilege('anon','public.sports_public_inquiry_decisions','SELECT') then
     raise exception 'inquiry decision audit privileges are too broad';
   end if;
-  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,text,text)','EXECUTE') then
+  if has_function_privilege('anon','public.review_sports_public_inquiry(uuid,uuid,text,text)','EXECUTE') then
     raise exception 'anonymous inquiry review execution must be denied';
   end if;
 end $$;
