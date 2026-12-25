@@ -55,7 +55,12 @@ export async function POST(request: NextRequest) {
   });
   if (uploadError) return NextResponse.json({ error: "بارگذاری تصویر در مخزن خصوصی ناموفق بود." }, { status: 400, headers: noStore });
   const { data: updated, error: updateError } = await context.supabase.from("sports_results")
-    .update({ result_image_path: path, change_reason: "تصویر نتیجه بارگذاری یا جایگزین شد." })
+    .update({
+      result_image_path: path,
+      change_reason: "تصویر نتیجه بارگذاری یا جایگزین شد؛ نیازمند بررسی مجدد.",
+      is_public: false, published_at: null, published_by: null,
+      approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null,
+    })
     .eq("id", resultId).eq("tenant_id", context.tenantId).eq("status", "active")
     .select("id,result_image_path").maybeSingle();
   if (updateError || !updated) {
