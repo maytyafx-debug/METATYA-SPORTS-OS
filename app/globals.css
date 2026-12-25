@@ -421,3 +421,19 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
  .topbar-actions{flex-wrap:wrap;justify-content:flex-start}
  .topbar-menu-panel{inset-inline-start:0;inset-inline-end:auto;max-width:min(92vw,360px)}
 }
+
+
+/* Consent-gated competition podium */
+.public-podium-groups { display: grid; gap: 1.5rem; }
+.public-podium-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+.public-podium-card { display: flex; flex-direction: column; align-items: center; gap: .65rem; text-align: center; min-width: 0; }
+.public-podium-card > strong { font-weight: 800; }
+.public-podium-card .public-honor-image,
+.public-podium-card .public-honor-placeholder { width: min(100%, 180px); height: 180px; object-fit: cover; border-radius: 1rem; }
+.public-podium-card h4 { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .public-podium-grid { grid-template-columns: 1fr; }
+  .public-podium-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); text-align: right; align-items: center; }
+  .public-podium-card .public-honor-image,
+  .public-podium-card .public-honor-placeholder { grid-row: span 3; width: 88px; height: 88px; }
+}
