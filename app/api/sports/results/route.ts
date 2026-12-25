@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
     event_id: input.event_id,
     score, rank, category_label: categoryLabel, notes, is_public: false, published_at: null, published_by: null,
     change_reason: "ثبت اولیه نتیجه؛ پیش‌نویس برای بررسی",
-  }).select("id,member_id,team_id,event_id,score,rank,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
+  }).select("id,member_id,team_id,event_id,score,rank,category_label,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
 
   if (error && !isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
     const legacy = await context.supabase.from("sports_results").insert({
@@ -315,6 +315,8 @@ export async function PATCH(req: NextRequest) {
   const score = input.score == null || input.score === "" ? null : Number(input.score);
   const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
   const notes = typeof input.notes === "string" ? input.notes.trim() : null;
+  const categoryLabel = input.category_label == null || input.category_label === "" ? null : String(input.category_label).trim();
+  if (categoryLabel !== null && categoryLabel.length > 120) return NextResponse.json({ error: "عنوان رده یا ماده نباید بیش از ۱۲۰ نویسه باشد." }, { status: 400, headers: NO_STORE });
   if (score !== null && (!Number.isFinite(score) || Math.abs(score) > 999999999)) return NextResponse.json({ error: "امتیاز معتبر نیست." }, { status: 400, headers: NO_STORE });
   if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400, headers: NO_STORE });
   if (notes !== null && notes.length > 2000) return NextResponse.json({ error: "توضیحات بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
@@ -335,7 +337,7 @@ export async function PATCH(req: NextRequest) {
   const { data, error } = await context.supabase.from("sports_results").update(update)
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .eq("is_public", false).eq("approval_status", current.approval_status)
-    .select("id,member_id,team_id,event_id,score,rank,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
+    .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
   if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ دلیل تغییر و ارتباط عضو و رویداد را بررسی کنید." }, { status: 400, headers: NO_STORE });
   if (!data) return NextResponse.json({ error: "وضعیت نتیجه هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409, headers: NO_STORE });
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(data.rank == null ? null : Number(data.rank)) } }, { headers: NO_STORE });
