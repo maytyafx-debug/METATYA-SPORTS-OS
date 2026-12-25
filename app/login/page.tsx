@@ -108,6 +108,13 @@ export default function LoginPage() {
               </div>
             </div>
             {message && <p className="auth-error" role="alert">{message}</p>}
+            <div className="auth-help">
+              <button type="button" className="auth-back" onClick={requestPasswordRecovery} disabled={recoveryBusy}>
+                {recoveryBusy ? "در حال ارسال لینک..." : "فراموشی رمز عبور؟"}
+              </button>
+              {recoveryMessage && <p role="status">{recoveryMessage}</p>}
+            </div>
+
             <button className="auth-submit" type="submit" disabled={busy}>
               <span>{busy ? "در حال بررسی اطلاعات..." : "ورود امن به سامانه"}</span>
               <b aria-hidden="true">←</b>
