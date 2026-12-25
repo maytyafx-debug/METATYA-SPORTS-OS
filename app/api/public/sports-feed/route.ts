@@ -22,11 +22,15 @@ export async function GET() {
       supabase.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug }),
     ]);
 
-    const readResult = (result: (typeof results)[number]) => {
+    const readResult = <T,>(result: PromiseSettledResult<{ data: T | null; error: unknown }>): T | null => {
       if (result.status !== "fulfilled" || result.value.error) return null;
-      return result.value.data ?? [];
+      return result.value.data ?? null;
     };
-    const [feedData, announcementData, directoryData, honorsData, boardData] = results.map(readResult);
+    const feedData = readResult(results[0]) ?? [];
+    const announcementData = readResult(results[1]) ?? [];
+    const directoryData = readResult(results[2]) ?? [];
+    const honorsData = readResult(results[3]) ?? [];
+    const boardData = readResult(results[4]) ?? [];
     const warnings = {
       items: feedData === null,
       announcements: announcementData === null,
