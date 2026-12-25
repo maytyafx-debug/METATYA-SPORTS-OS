@@ -17,6 +17,28 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+
+  async function requestPasswordRecovery() {
+    if (!email.trim()) {
+      setRecoveryMessage("ابتدا آدرس ایمیل حساب خود را وارد کنید.");
+      return;
+    }
+    setRecoveryBusy(true);
+    setRecoveryMessage("");
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/reset-password`,
+      });
+      if (error) throw error;
+      setRecoveryMessage("اگر این ایمیل در سامانه ثبت شده باشد، لینک بازیابی برای آن ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.");
+    } catch {
+      setRecoveryMessage("ارسال درخواست بازیابی انجام نشد. تنظیمات ایمیل یا اتصال سامانه را بررسی کنید.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
