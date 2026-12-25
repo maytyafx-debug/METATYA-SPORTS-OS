@@ -101,6 +101,12 @@ CREATE POLICY sports_athlete_profiles_manager_update ON storage.objects
 ALTER TABLE public.sports_results
   ADD COLUMN IF NOT EXISTS result_image_path text;
 
+-- The results table uses column-level grants; explicitly expose only the new result fields.
+GRANT SELECT (category_label, result_image_path),
+      INSERT (category_label, result_image_path),
+      UPDATE (category_label, result_image_path)
+  ON public.sports_results TO authenticated, service_role;
+
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('sports-result-images', 'sports-result-images', false, 5242880,
         ARRAY['image/jpeg','image/png','image/webp'])
