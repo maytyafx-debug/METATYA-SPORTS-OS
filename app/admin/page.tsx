@@ -570,6 +570,7 @@ export default function DashboardPage() {
         ...(editingResultId ? { change_reason: changeReason?.trim() } : {}),
       }) });
       const savedResultId = savedResult.result?.id ?? editingResultId;
+      if (savedResultId) setEditingResultId(savedResultId);
       if (resultImageFile && savedResultId) {
         const imageForm = new FormData();
         imageForm.set("result_id", savedResultId);
@@ -879,8 +880,8 @@ export default function DashboardPage() {
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                      <label className="field"><span>رده / ماده مسابقه</span><input maxLength="120" value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
-                    <label className="field"><span>تصویر نتیجه (اختیاری؛ مستقل از عکس پرسنلی)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setResultImageFile(event.target.files?.[0] ?? null); setResultImagePermission(false); }} /></label>
-                    {resultImageFile && <label className="field field-wide"><span><input type="checkbox" checked={resultImagePermission} onChange={(event) => setResultImagePermission(event.target.checked)} /> مجاز بودن استفاده و انتشار این تصویر را تأیید می‌کنم.</span></label>}
+                    <label className="field"><span>تصویر نتیجه (مدال، سکو یا تصویر مجاز؛ مستقل از عکس پرسنلی)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setResultImageFile(event.target.files?.[0] ?? null); setResultImagePermission(false); }} /></label>
+                    {resultImageFile && <label className="field field-wide"><span><input type="checkbox" checked={resultImagePermission} onChange={(event) => setResultImagePermission(event.target.checked)} /> مجاز بودن انتشار این تصویر را تأیید می‌کنم؛ اگر چهره ورزشکار قابل‌شناسایی است، رضایت خود او یا سرپرستش اخذ شده است.</span></label>}
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
                     <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingResultId ? "ذخیره اصلاحات نتیجه" : "ثبت پیش‌نویس نتیجه"}</button>{editingResultId && <button type="button" className="button button-quiet" onClick={() => { setEditingResultId(null); setResultParticipantKind("person"); setResultMember(""); setResultTeam(""); setResultEvent(""); setResultScore(""); setResultRank(""); setResultCategoryLabel(""); setResultNotes(""); setResultImageFile(null); setResultImagePermission(false); }}>انصراف</button>}</div>
                   </form>
