@@ -72,7 +72,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const auth = await managerContext(request);
   if (auth.response) return auth.response;
-  const context = auth.context!;
+  const context = auth.context;
+  if (!context) return NextResponse.json({ error: "دسترسی معتبر نیست." }, { status: 403, headers: noStore });
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body) || typeof (body as Record<string, unknown>).result_id !== "string") {
     return NextResponse.json({ error: "شناسه نتیجه معتبر نیست." }, { status: 400, headers: noStore });
