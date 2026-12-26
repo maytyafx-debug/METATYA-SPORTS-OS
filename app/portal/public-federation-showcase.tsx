@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 type BoardMember = { position_title: string; full_name: string; position_rank: number };
 type Honor = {
@@ -41,7 +42,7 @@ export function ShootingTopicRotation() {
   }, [topics.length]);
   return (
     <span className="federation-topic-rotation" aria-live="polite">
-      <small>موضوع روز ورزش تیراندازی</small>
+      <small>موضوعات ورزشی و مسیر توسعه تیراندازی</small>
       <strong key={active}>{topics[active]}</strong>
     </span>
   );
@@ -68,10 +69,11 @@ export default function PublicFederationShowcase({ boardMembers }: { boardMember
   const olympicHonors = honors.filter(isOlympicHonor);
   const cupHonors = honors.filter((honor) => !isOlympicHonor(honor) && ["cup", "championship"].includes(honor.honor_type));
   const medalHonors = honors.filter((honor) => !isOlympicHonor(honor) && honor.honor_type === "medal");
+  const otherHonors = honors.filter((honor) => !isOlympicHonor(honor) && !["cup", "championship", "medal"].includes(honor.honor_type));
   function renderHonor(honor: Honor, icon: string, label: string) {
     return (
       <article className="federation-honor-card" key={honor.id}>
-        <span className="federation-honor-mark" aria-hidden="true">{icon}</span>
+        {honor.image_url ? <div className="federation-honor-media"><Image src={honor.image_url} alt={honor.title} width={180} height={140} unoptimized loading="lazy" /></div> : <span className="federation-honor-mark" aria-hidden="true">{icon}</span>}
         <div className="federation-honor-copy">
           <span className="federation-honor-type">{label}</span>
           <h4>{honor.title}</h4>
@@ -130,6 +132,12 @@ export default function PublicFederationShowcase({ boardMembers }: { boardMember
                 <section className="federation-honor-group">
                   <header><span>🌟</span><div><h3>قهرمانان و افتخارات المپیکی</h3><small>{olympicHonors.length.toLocaleString("fa-IR")} افتخار ثبت‌شده</small></div></header>
                   <div className="federation-honor-grid">{olympicHonors.map((honor) => renderHonor(honor, "🌟", "افتخار المپیکی"))}</div>
+                </section>
+              )}
+              {otherHonors.length > 0 && (
+                <section className="federation-honor-group">
+                  <header><span>🏅</span><div><h3>عناوین و دستاوردهای ورزشی</h3><small>{otherHonors.length.toLocaleString("fa-IR")} افتخار ثبت‌شده</small></div></header>
+                  <div className="federation-honor-grid">{otherHonors.map((honor) => renderHonor(honor, "🏅", "عنوان و دستاورد"))}</div>
                 </section>
               )}
             </div>

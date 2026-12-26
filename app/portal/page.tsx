@@ -4,7 +4,6 @@ import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import PublicFederationShowcase, { ShootingTopicRotation } from "./public-federation-showcase";
 import PublicSportsGallery from "./gallery-feed";
 type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
@@ -18,18 +17,15 @@ export default async function PublicSportsPortalPage(){
 
   if (tenantSlug) {
     try {
-      const admin = createSupabaseAdminClient();
-      const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
-        .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
-      if (!tenantError && tenant?.id) {
-        const [membersResult, eventsResult, clubsResult] = await Promise.all([
-          admin.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "active"),
-          admin.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true),
-          admin.from("sports_public_directory").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("entry_type", "club").eq("is_public", true),
-        ]);
-        if (!membersResult.error && !eventsResult.error && !clubsResult.error && membersResult.count !== null && eventsResult.count !== null && clubsResult.count !== null) {
-          portalStats = { active_members: membersResult.count, completed_events: eventsResult.count, active_clubs: clubsResult.count };
-        }
+      const publicClient = createSupabasePublicClient();
+      const { data, error } = await publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!error && row) {
+        portalStats = {
+          active_members: Number(row.active_members ?? 0),
+          completed_events: Number(row.completed_events ?? 0),
+          active_clubs: Number(row.active_clubs ?? 0),
+        };
       }
     } catch { portalStats = null; }
     try {
@@ -52,7 +48,7 @@ export default async function PublicSportsPortalPage(){
   }
   return <main className="public-portal shooting-portal" dir="rtl">
 <div className="shooting-topline"><div className="shooting-topline-date"><Icon>▦</Icon> <i/><b>ورزش، نشاط، افتخار</b></div><div className="shooting-social"><a href="#contact">➤</a><a href="#contact">◎</a><a href="#contact">▶</a><a href="#contact">◎</a></div><div className="shooting-identity"><div><strong>هیئت تیراندازی استان ایلام</strong><small>ILAM SHOOTING FEDERATION</small></div><span className="shooting-logo">♙<b>◉</b></span></div></div>
-<header className="shooting-header"><SiteSearch /><nav className="shooting-nav"><a href="#home">صفحه اصلی</a><a href="#news">اخبار و اطلاعیه‌ها</a><a href="#calendar">مسابقات</a><a href="/portal/login">ورود ورزشکاران</a><a href="#registration">ثبت‌نام سریع</a><a href="#about">معرفی هیئت</a><a href="#education">آموزش و توسعه</a><a href="#gallery">گالری تصاویر</a><a href="#contact">تماس با ما</a></nav><a className="shooting-admin-entry" href="/login?next=%2Fadmin">ورود مدیران</a></header>
+<header className="shooting-header"><SiteSearch /><nav className="shooting-nav"><a href="#home">صفحه اصلی</a><a href="#news">اخبار و اطلاعیه‌ها</a><a href="#calendar">مسابقات</a><a href="/portal/login">ورود ورزشکاران</a><a href="#registration">ثبت‌نام سریع</a><a href="#about">معرفی هیئت</a><a href="#honors">تالار افتخارات</a><a href="#education">آموزش و توسعه</a><a href="#gallery">گالری تصاویر</a><a href="#contact">تماس با ما</a></nav><a className="shooting-admin-entry" href="/login?next=%2Fadmin">ورود مدیران</a></header>
 <section className="shooting-hero" id="home"><div className="shooting-hero-photo" role="img" aria-label="تصویر مفهومی سالن تیراندازی"><div className="shooting-photo-glow"/><div className="shooting-target-mark"><span/><span/><span/></div></div><div className="shooting-hero-copy"><span className="shooting-kicker">ILAM PROVINCIAL SHOOTING FEDERATION</span><h1>تیراندازی؛ <em>دقت، تمرکز، قهرمانی</em></h1><p>پایگاه جامع اطلاع‌رسانی، مدیریت مسابقات، معرفی قهرمانان و توسعه ورزش تیراندازی استان ایلام</p><a className="shooting-more" href="#about">اطلاعات بیشتر <b>←</b></a></div><a className="shooting-home-pill" href="#home"><Icon>⌂</Icon> صفحه اصلی</a><div className="shooting-slider-dots"><i/><i/><i/></div></section>
 <section className="shooting-audience-access" aria-label="دسترسی گروه‌های کاربری">
   <a href="/portal/login" className="shooting-audience-card">
