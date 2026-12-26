@@ -322,3 +322,53 @@
 .public-form-review-row span{color:#aebfb2}
 .public-form-review-row strong{color:#edf5ef;text-align:left;overflow-wrap:anywhere}
 @media(max-width:520px){.public-registration-actions{align-items:stretch}.public-registration-back{padding:9px 12px}.public-form-review-row{font-size:11px}}
+
+
+/* Unified Ilam federation public showcase */
+.shooting-header{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr) auto;align-items:center;gap:12px}
+.shooting-admin-entry{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;white-space:nowrap;border:1px solid #739c80;border-radius:9px;background:#17271d;color:#c3e2cc;font-size:11px;font-weight:800;text-decoration:none}
+.shooting-admin-entry:hover{background:#203a29;color:#fff}
+.federation-topic-rotation{display:grid;gap:5px;min-height:42px}
+.federation-topic-rotation small{color:#9dc9aa;font-size:9px}
+.federation-topic-rotation strong{color:#e4f2e8;font-size:11px;line-height:1.8}
+.federation-board-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.federation-board-card{display:grid;gap:8px;padding:17px;border:1px solid rgba(177,211,188,.18);border-radius:13px;background:linear-gradient(145deg,#14251a,#0d1711)}
+.federation-board-card span{color:#9fc9aa;font-size:11px}
+.federation-board-card strong{color:#f0f7f1;font-size:14px}
+.federation-honors-groups{display:grid;gap:26px;margin-top:24px}
+.federation-honor-group{padding:18px;border:1px solid rgba(177,211,188,.17);border-radius:17px;background:linear-gradient(145deg,#101d15,#0b130e)}
+.federation-honor-group>header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.federation-honor-group>header>span{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#1b3324;font-size:22px}
+.federation-honor-group h3{margin:0;color:#eaf5ed;font-size:16px}
+.federation-honor-group header small{color:#9bb6a2;font-size:10px}
+.federation-honor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.federation-honor-card{display:flex;gap:12px;min-width:0;padding:14px;border:1px solid rgba(177,211,188,.13);border-radius:12px;background:rgba(255,255,255,.025)}
+.federation-honor-mark{flex:0 0 38px;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#1c3325;font-size:20px}
+.federation-honor-copy{min-width:0;display:grid;gap:6px}
+.federation-honor-type{color:#9fd0ae;font-size:9px;font-weight:800}
+.federation-honor-copy h4{margin:0;color:#f0f6f1;font-size:13px;line-height:1.8}
+.federation-honor-copy p{margin:0;color:#c1d0c5;font-size:10px}
+.federation-honor-meta{display:flex;flex-wrap:wrap;gap:6px;color:#9fb3a4;font-size:9px}
+.federation-honor-meta span{padding:3px 7px;border-radius:999px;background:#17271d}
+.federation-honor-recipient{color:#e2f0e5;font-size:10px}
+.federation-honor-description{color:#91a799;font-size:9px;line-height:1.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.federation-empty-note{margin:14px 0;padding:16px;border:1px dashed rgba(177,211,188,.25);border-radius:12px;color:#aebfb2;font-size:12px}
+.federation-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.federation-gallery-card{overflow:hidden;border:1px solid rgba(177,211,188,.18);border-radius:15px;background:#101a14}
+.federation-gallery-image{aspect-ratio:4/3;overflow:hidden;background:#17251c}
+.federation-gallery-image img{width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
+.federation-gallery-card:hover img{transform:scale(1.035)}
+.federation-gallery-card>div:last-child{display:grid;gap:6px;padding:14px}
+.federation-gallery-card strong{color:#eef5ef;font-size:13px}
+.federation-gallery-card small,.federation-gallery-card span{color:#9fb3a4;font-size:10px}
+@media(max-width:760px){
+ .shooting-header{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .shooting-header .shooting-search{grid-column:1;grid-row:1;width:100%;min-width:0}
+ .shooting-header .shooting-admin-entry{grid-column:2;grid-row:1;padding:8px 9px;font-size:10px}
+ .shooting-header .shooting-nav{grid-column:1/-1;grid-row:2;width:100%;overflow-x:auto;justify-content:flex-start}
+ .federation-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .federation-honor-grid{grid-template-columns:1fr}
+ .federation-gallery-grid{grid-template-columns:1fr}
+}
+@media(max-width:420px){.federation-board-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.federation-gallery-card img{transition:none}}
