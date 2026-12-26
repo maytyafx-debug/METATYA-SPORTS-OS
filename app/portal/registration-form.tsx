@@ -21,7 +21,7 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
-const SUBMISSION_ENABLED = true;
+const SUBMISSION_ENABLED = false;
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
 
@@ -184,6 +184,7 @@ export default function RegistrationForm() {
       </section>}
 
       <label className="public-honeypot" aria-hidden="true">وب‌سایت<input tabIndex={-1} autoComplete="off" value={form.website} onChange={event => update("website", event.target.value)} /></label>
+      {!SUBMISSION_ENABLED && <p className="public-form-message" role="status">ارسال درخواست فعلاً فعال نیست و پس از تکمیل بررسی‌های حفاظت داده فعال می‌شود.</p>}
       {validationMessage && <p className="public-form-message" role="alert">{validationMessage}</p>}
       <div className="public-registration-actions">
         {step > 1 && <button type="button" className="public-registration-back" disabled={busy} onClick={() => { setValidationMessage(""); setStep(value => value - 1); }}>مرحله قبل</button>}
