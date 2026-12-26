@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 
 type BoardMember = { position_title: string; full_name: string; position_rank: number };
 type Honor = {
@@ -69,16 +68,6 @@ export default function PublicFederationShowcase({ boardMembers }: { boardMember
   const olympicHonors = honors.filter(isOlympicHonor);
   const cupHonors = honors.filter((honor) => !isOlympicHonor(honor) && ["cup", "championship"].includes(honor.honor_type));
   const medalHonors = honors.filter((honor) => !isOlympicHonor(honor) && honor.honor_type === "medal");
-  const featuredGallery = [
-    cupHonors.find((honor) => honor.image_url),
-    medalHonors.find((honor) => honor.image_url),
-    olympicHonors.find((honor) => honor.image_url),
-    ...honors.filter((honor) => honor.image_url),
-  ]
-    .filter((honor): honor is Honor => Boolean(honor))
-    .filter((honor, index, list) => list.findIndex((item) => item.id === honor.id) === index)
-    .slice(0, 3);
-
   function renderHonor(honor: Honor, icon: string, label: string) {
     return (
       <article className="federation-honor-card" key={honor.id}>
@@ -147,29 +136,7 @@ export default function PublicFederationShowcase({ boardMembers }: { boardMember
           )}
       </section>
 
-      <section className="shooting-lower-section federation-gallery" id="gallery">
-        <span className="shooting-kicker">FEDERATION PHOTO GALLERY</span>
-        <h2>گالری تصاویر هیئت</h2>
-        <p>سه تصویر منتخب از افتخارات رسمی و مجاز برای انتشار عمومی.</p>
-        {loading ? <p className="federation-empty-note">در حال دریافت تصاویر منتخب…</p>
-          : unavailable || featuredGallery.length === 0 ? <p className="federation-empty-note">تصویر عمومی تأییدشده‌ای برای نمایش در گالری در دسترس نیست.</p>
-          : (
-            <div className="federation-gallery-grid">
-              {featuredGallery.map((honor) => (
-                <article className="federation-gallery-card" key={honor.id}>
-                  <div className="federation-gallery-image">
-                    <Image src={honor.image_url!} alt={honor.title} width={900} height={620} unoptimized loading="lazy" />
-                  </div>
-                  <div>
-                    <strong>{honor.title}</strong>
-                    <small>{honor.competition_name || honor.sport_type || "افتخار رسمی هیئت"}</small>
-                    <span>{honor.achievement_year.toLocaleString("fa-IR")}</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-      </section>
+
     </>
   );
 }
