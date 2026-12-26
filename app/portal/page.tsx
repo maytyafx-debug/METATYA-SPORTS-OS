@@ -2,31 +2,42 @@ import "./shooting-hall.css";
 import Link from "next/link";
 import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
-import PublicSportsGallery from "./gallery-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import PublicFederationShowcase, { ShootingTopicRotation } from "./public-federation-showcase";
+type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
+export const dynamic = "force-dynamic";
 export const metadata={title:"هیئت تیراندازی استان ایلام | پورتال رسمی",description:"پایگاه رسمی اطلاع‌رسانی هیئت تیراندازی استان ایلام"};
 const Icon=({children}:{children:React.ReactNode})=><span className="shoot-icon" aria-hidden="true">{children}</span>;
 export default async function PublicSportsPortalPage(){
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
+  let boardMembers: PublicBoardMember[] = [];
   const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+
   if (tenantSlug) {
     try {
-      const supabase = createSupabasePublicClient();
-      const { data, error } = await supabase.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!error && row) {
-        portalStats = {
-          active_members: Number(row.active_members),
-          completed_events: Number(row.completed_events),
-          active_clubs: Number(row.active_clubs),
-        };
-        if (Object.values(portalStats).some((value) => !Number.isSafeInteger(value) || value < 0)) portalStats = null;
+      const admin = createSupabaseAdminClient();
+      const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
+        .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+      if (!tenantError && tenant?.id) {
+        const [membersResult, eventsResult, clubsResult] = await Promise.all([
+          admin.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "active"),
+          admin.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true),
+          admin.from("sports_public_directory").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("entry_type", "club").eq("is_public", true),
+        ]);
+        if (!membersResult.error && !eventsResult.error && !clubsResult.error && membersResult.count !== null && eventsResult.count !== null && clubsResult.count !== null) {
+          portalStats = { active_members: membersResult.count, completed_events: eventsResult.count, active_clubs: clubsResult.count };
+        }
       }
-    } catch {
-      portalStats = null;
-    }
+    } catch { portalStats = null; }
+    try {
+      const publicClient = createSupabasePublicClient();
+      const { data, error } = await publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });
+      if (!error && Array.isArray(data)) boardMembers = data as PublicBoardMember[];
+    } catch { boardMembers = []; }
   }
+
   let publicContacts: { president_phone: string | null; secretary_phone: string | null; telegram_url: string | null; instagram_url: string | null; bale_url: string | null } | null = null;
   if (tenantSlug) {
     try {
@@ -53,8 +64,8 @@ export default async function PublicSportsPortalPage(){
     <strong>داوران</strong><span>برای ثبت یا پیگیری پرونده و سوابق داوری، از مسیر ارتباط رسمی با هیئت اقدام کنید.</span><small>ارتباط با هیئت ←</small>
   </a>
 </section>
-<section className="shooting-content-grid"><aside className="shooting-events"><h2><Icon>▦</Icon> رویدادهای مهم</h2><PublicSportsFeed section="calendar"/><a href="#calendar" className="shooting-all-link">مشاهده همه رویدادها ←</a></aside><div className="shooting-featured"><article className="shooting-feature-card"><span className="shooting-label">نتایج مسابقات</span><div className="shooting-feature-inner"><div className="shooting-trophy-art">🏆<small>1　2　3</small></div><div><h3>نتایج رسمی مسابقات تیراندازی</h3><p>نتایج ورزشکاران پس از تأیید و انتشار رسمی هیئت.</p><a href="#results">مشاهده نتایج ←</a></div></div></article><article className="shooting-feature-card"><span className="shooting-label">اخبار مهم</span><div className="shooting-feature-inner"><div className="shooting-target-art">◎</div><div><h3>تازه‌ترین اخبار هیئت تیراندازی</h3><p>خبرها و برنامه‌های رسمی ورزش تیراندازی استان.</p><a href="#news">مشاهده خبر ←</a></div></div></article></div><aside className="shooting-services"><h2><Icon>★</Icon> خدمات عمومی</h2><a href="/portal/competitions">▦　 ثبت‌نام در مسابقات</a><a href="/portal/facilities">⌖　 رزرو اماکن ورزشی</a><a href="#contact">♧　 مشاوره و ارتباط با هیئت</a><div className="shooting-motto">همراه ورزشکاران ایلام، از آموزش تا افتخار</div></aside></section>
+<section className="shooting-content-grid"><aside className="shooting-events"><h2><Icon>▦</Icon> رویدادهای مهم</h2><PublicSportsFeed section="calendar"/><a href="#calendar" className="shooting-all-link">مشاهده همه رویدادها ←</a></aside><div className="shooting-featured"><article className="shooting-feature-card"><span className="shooting-label">نتایج مسابقات</span><div className="shooting-feature-inner"><div className="shooting-trophy-art">🏆<small>1　2　3</small></div><div><h3>نتایج رسمی مسابقات تیراندازی</h3><p>نتایج ورزشکاران پس از تأیید و انتشار رسمی هیئت.</p><a href="#results">مشاهده نتایج ←</a></div></div></article><article className="shooting-feature-card"><span className="shooting-label">اخبار مهم</span><div className="shooting-feature-inner"><div className="shooting-target-art">◎</div><div><h3>تازه‌ترین اخبار هیئت تیراندازی</h3><p>خبرها و برنامه‌های رسمی ورزش تیراندازی استان.</p><a href="#news">مشاهده خبر ←</a></div></div></article></div><aside className="shooting-services"><h2><Icon>★</Icon> خدمات عمومی</h2><a href="/portal/competitions">▦　 ثبت‌نام در مسابقات</a><a href="/portal/facilities">⌖　 رزرو اماکن ورزشی</a><a href="#contact">♧　 مشاوره و ارتباط با هیئت</a><div className="shooting-motto"><ShootingTopicRotation /></div></aside></section>
 <section className="shooting-stats"><div><Icon>♧</Icon><strong>{portalStats ? portalStats.active_members.toLocaleString("fa-IR") : "—"}</strong><span>ورزشکار عضو فعال</span></div><div><Icon>🏆</Icon><strong>{portalStats ? portalStats.completed_events.toLocaleString("fa-IR") : "—"}</strong><span>مسابقه برگزارشده و منتشرشده</span></div><div><Icon>▥</Icon><strong>{portalStats ? portalStats.active_clubs.toLocaleString("fa-IR") : "—"}</strong><span>باشگاه و مرکز ورزشی منتشرشده</span></div><div className="shooting-stats-name"><strong>هیئت تیراندازی استان ایلام</strong><span>{portalStats ? "آمار بر اساس داده‌های رسمی سازمان" : "آمار رسمی در حال حاضر در دسترس نیست"}</span></div></section>
-<section className="shooting-lower-section" id="education"><span className="shooting-kicker">EDUCATION & DEVELOPMENT</span><h2>آموزش و توسعه</h2><p>اطلاع‌رسانی برنامه‌های آموزشی، مسیر رشد ورزشکاران و فعالیت‌های استعدادیابی هیئت تیراندازی استان ایلام از این بخش انجام می‌شود.</p><p>برای مشاهده خدمات و پیگیری پرونده ورزشی، به <Link href="/portal/login">درگاه ورزشکاران</Link> مراجعه کنید.</p></section><section className="shooting-lower-section" id="about"><span className="shooting-kicker">ABOUT THE FEDERATION</span><h2>معرفی هیئت تیراندازی استان ایلام</h2><p>درگاه رسمی اطلاع‌رسانی و خدمات عمومی؛ محتوای سامانه بر اساس اطلاعات تأییدشده منتشر می‌شود.</p></section>
-<section className="shooting-lower-section" id="news"><span className="shooting-kicker">LATEST NEWS</span><h2>اخبار و اطلاعیه‌ها</h2><PublicSportsFeed section="news"/></section><section className="shooting-lower-section" id="calendar"><span className="shooting-kicker">COMPETITION CALENDAR</span><h2>مسابقات و تقویم</h2><PublicSportsFeed section="calendar"/></section><section className="shooting-lower-section" id="results"><span className="shooting-kicker">OFFICIAL RESULTS</span><h2>نتایج مسابقات</h2><PublicSportsFeed section="results"/><h3 className="public-gallery-results-heading">تصاویر همین رویدادها</h3><PublicSportsGallery limit={3}/><a className="shooting-all-link" href="#gallery">مشاهده همه تصاویر ←</a></section><section className="shooting-lower-section" id="honors"><span className="shooting-kicker">HALL OF FAME</span><h2>تالار افتخارات</h2><PublicSportsFeed section="honors"/></section><section className="shooting-lower-section" id="gallery"><span className="shooting-kicker">EVENT GALLERY</span><h2>گالری تصاویر مسابقات</h2><p>لحظه‌های رسمی رویدادهای ورزشی ایلام؛ تصاویر فقط پس از تکمیل مسابقه و انتشار مدیر نمایش داده می‌شوند.</p><PublicSportsGallery/></section><section className="shooting-lower-section" id="directory"><span className="shooting-kicker">CLUBS & CENTERS</span><h2>باشگاه‌ها و مراکز ورزشی</h2><PublicSportsFeed section="directory"/></section>
+<section className="shooting-lower-section" id="education"><span className="shooting-kicker">EDUCATION & DEVELOPMENT</span><h2>آموزش و توسعه</h2><p>اطلاع‌رسانی برنامه‌های آموزشی، مسیر رشد ورزشکاران و فعالیت‌های استعدادیابی هیئت تیراندازی استان ایلام از این بخش انجام می‌شود.</p><p>برای مشاهده خدمات و پیگیری پرونده ورزشی، به <Link href="/portal/login">درگاه ورزشکاران</Link> مراجعه کنید.</p></section><PublicFederationShowcase boardMembers={boardMembers} />
+<section className="shooting-lower-section" id="news"><span className="shooting-kicker">LATEST NEWS</span><h2>اخبار و اطلاعیه‌ها</h2><PublicSportsFeed section="news"/></section><section className="shooting-lower-section" id="calendar"><span className="shooting-kicker">COMPETITION CALENDAR</span><h2>مسابقات و تقویم</h2><PublicSportsFeed section="calendar"/></section><section className="shooting-lower-section" id="results"><span className="shooting-kicker">OFFICIAL RESULTS</span><h2>نتایج مسابقات</h2><PublicSportsFeed section="results"/></section><section className="shooting-lower-section" id="directory"><span className="shooting-kicker">CLUBS & CENTERS</span><h2>باشگاه‌ها و مراکز ورزشی</h2><PublicSportsFeed section="directory"/></section>
 <section className="public-registration shooting-registration" id="registration"><div className="public-registration-copy"><span className="shooting-kicker">MEMBERSHIP SERVICES</span><h2>ثبت‌نام و عضویت</h2><p>ارسال درخواست اولیه عضویت؛ ثبت نهایی پس از بررسی و تأیید مسئول مجاز انجام می‌شود.</p></div><RegistrationForm/></section><section className="shooting-lower-section" id="contact"><span className="shooting-kicker">CONTACT THE FEDERATION</span><h2>ارتباط با هیئت</h2><p>راه‌های ارتباطی رسمی هیئت تیراندازی استان ایلام</p><div className="shooting-contact-grid">{publicContacts?.president_phone && <a className="shooting-contact-card" href={`tel:${publicContacts.president_phone.replace(/[^+0-9]/g,"")}`}><strong>رئیس هیئت</strong><span dir="ltr">{publicContacts.president_phone}</span></a>}{publicContacts?.secretary_phone && <a className="shooting-contact-card" href={`tel:${publicContacts.secretary_phone.replace(/[^+0-9]/g,"")}`}><strong>دبیر هیئت</strong><span dir="ltr">{publicContacts.secretary_phone}</span></a>}{publicContacts?.telegram_url && <a className="shooting-contact-card" href={publicContacts.telegram_url} target="_blank" rel="noopener noreferrer"><strong>تلگرام</strong><span>ارتباط در تلگرام ←</span></a>}{publicContacts?.instagram_url && <a className="shooting-contact-card" href={publicContacts.instagram_url} target="_blank" rel="noopener noreferrer"><strong>اینستاگرام</strong><span>صفحه رسمی اینستاگرام ←</span></a>}{publicContacts?.bale_url && <a className="shooting-contact-card" href={publicContacts.bale_url} target="_blank" rel="noopener noreferrer"><strong>بله</strong><span>ارتباط در بله ←</span></a>}</div>{!publicContacts && <p>راه‌های ارتباطی رسمی پس از ثبت و تأیید انتشار در این بخش نمایش داده می‌شوند.</p>}<Link href="/portal/login">ورود به پنل ورزشکاران ←</Link></section><footer className="shooting-footer"><strong>هیئت تیراندازی استان ایلام</strong><span>ILAM SHOOTING FEDERATION · POWERED BY METATYA SPORTS OS</span></footer></main>}
