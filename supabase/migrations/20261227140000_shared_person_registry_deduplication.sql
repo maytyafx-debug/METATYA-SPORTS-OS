@@ -211,6 +211,62 @@ CREATE TRIGGER sports_member_private_identity_unique_national_id
   BEFORE INSERT OR UPDATE OF national_id ON public.sports_member_private_identity
   FOR EACH ROW EXECUTE FUNCTION public.enforce_unique_member_national_id();
 
+CREATE OR REPLACE FUNCTION public.normalize_sports_person_name(p_name text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+STRICT
+SET search_path = pg_catalog
+AS $
+  SELECT lower(regexp_replace(
+    replace(replace(trim(p_name), 'ي', 'ی'), 'ك', 'ک'),
+    '[[:space:]‌ـ.,،-]+', '', 'g'
+  ));
+$;
+
+CREATE OR REPLACE FUNCTION public.sports_person_name_distance(p_left text, p_right text)
+RETURNS integer
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+SET search_path = pg_catalog
+AS $
+DECLARE
+  v_left text := public.normalize_sports_person_name(p_left);
+  v_right text := public.normalize_sports_person_name(p_right);
+  v_left_len integer := char_length(v_left);
+  v_right_len integer := char_length(v_right);
+  v_previous integer[];
+  v_current integer[];
+  i integer;
+  j integer;
+  v_cost integer;
+BEGIN
+  IF v_left_len > 150 OR v_right_len > 150 THEN RETURN 999; END IF;
+  v_previous := array_fill(0, ARRAY[v_right_len + 1]);
+  FOR j IN 0..v_right_len LOOP
+    v_previous[j + 1] := j;
+  END LOOP;
+  FOR i IN 1..v_left_len LOOP
+    v_current := array_fill(0, ARRAY[v_right_len + 1]);
+    v_current[1] := i;
+    FOR j IN 1..v_right_len LOOP
+      v_cost := CASE WHEN substring(v_left FROM i FOR 1) = substring(v_right FROM j FOR 1) THEN 0 ELSE 1 END;
+      v_current[j + 1] := least(
+        v_previous[j + 1] + 1,
+        v_current[j] + 1,
+        v_previous[j] + v_cost
+      );
+    END LOOP;
+    v_previous := v_current;
+  END LOOP;
+  RETURN v_previous[v_right_len + 1];
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.normalize_sports_person_name(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sports_person_name_distance(text,text) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.find_sports_member_duplicate_candidates(
   p_tenant_id uuid,
   p_full_name text,
@@ -248,10 +304,7 @@ BEGIN
     RAISE EXCEPTION 'private identity matching requires manager access' USING ERRCODE='42501';
   END IF;
 
-  v_name := lower(regexp_replace(
-    replace(replace(trim(coalesce(p_full_name,'')), 'ي', 'ی'), 'ك', 'ک'),
-    '[[:space:]‌]+', '', 'g'
-  ));
+  v_name := public.normalize_sports_person_name(coalesce(p_full_name,''));
   IF char_length(v_name) < 2 OR char_length(v_name) > 150 THEN
     RAISE EXCEPTION 'a valid full name is required' USING ERRCODE='22023';
   END IF;
@@ -272,18 +325,15 @@ BEGIN
     AND sm.merged_into_member_id IS NULL
     AND (
       (v_national_id IS NOT NULL AND pi.national_id = v_national_id)
-      OR lower(regexp_replace(
-        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
-        '[[:space:]‌]+', '', 'g'
-      )) = v_name
-      OR lower(regexp_replace(
-        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
-        '[[:space:]‌]+', '', 'g'
-      )) LIKE '%' || v_name || '%'
-      OR v_name LIKE '%' || lower(regexp_replace(
-        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
-        '[[:space:]‌]+', '', 'g'
-      )) || '%'
+      OR public.normalize_sports_person_name(sm.full_name) = v_name
+      OR public.normalize_sports_person_name(sm.full_name) LIKE '%' || v_name || '%'
+      OR v_name LIKE '%' || public.normalize_sports_person_name(sm.full_name) || '%'
+      OR (
+        char_length(v_name) >= 5
+        AND char_length(public.normalize_sports_person_name(sm.full_name)) >= 5
+        AND public.sports_person_name_distance(sm.full_name, p_full_name)
+          <= CASE WHEN greatest(char_length(v_name), char_length(public.normalize_sports_person_name(sm.full_name))) <= 8 THEN 1 ELSE 2 END
+      )
     )
   ORDER BY
     CASE WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 0 ELSE 1 END,
