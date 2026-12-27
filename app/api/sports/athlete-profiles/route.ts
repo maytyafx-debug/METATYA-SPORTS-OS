@@ -36,7 +36,7 @@ function validStatus(value: unknown): string | null | undefined {
   return typeof value === "string" && STATUSES.has(value) ? value : undefined;
 }
 
-const fields = "id,tenant_id,member_id,athlete_code,gender,membership_status,created_at,updated_at,sports_members!inner(full_name,sport_type,status)";
+const fields = "id,tenant_id,member_id,athlete_code,gender,membership_status,created_at,updated_at,sports_members!inner(full_name,sport_type,status,merged_into_member_id)";
 
 export async function GET(request: NextRequest) {
   const result = await manager(request);
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
     .from("sports_athlete_profiles")
     .select(fields)
     .eq("tenant_id", result.context.tenantId)
+    .is("sports_members.merged_into_member_id", null)
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return NextResponse.json({ error: "دریافت پرونده‌های ورزشکاران ناموفق بود." }, { status: 500, headers: noStore });
