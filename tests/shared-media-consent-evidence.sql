@@ -64,6 +64,14 @@ BEGIN
     RAISE EXCEPTION 'signed media consent was not persisted as active';
   END IF;
 
+  INSERT INTO public.sports_member_public_profiles (
+    tenant_id,member_id,consent_status,is_public,
+    guardian_consent_required,guardian_consent_confirmed
+  ) VALUES (
+    '10000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000030','approved',true,true,true
+  );
+
   SELECT count(*) INTO v_events FROM public.sports_member_media_consent_events
   WHERE consent_id=v_id AND event_type='consent_recorded';
   IF v_events <> 1 THEN RAISE EXCEPTION 'media consent record event was not appended'; END IF;
@@ -73,6 +81,13 @@ BEGIN
   );
   SELECT status INTO v_status FROM public.sports_member_media_consents WHERE id=v_id;
   IF v_status <> 'revoked' THEN RAISE EXCEPTION 'media consent revocation was not persisted'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.sports_member_public_profiles
+    WHERE tenant_id='10000000-0000-4000-8000-000000000001'
+      AND member_id='10000000-0000-4000-8000-000000000030' AND is_public=true
+  ) THEN
+    RAISE EXCEPTION 'revoking media consent did not stop public profile publication';
+  END IF;
 
   SELECT count(*) INTO v_events FROM public.sports_member_media_consent_events
   WHERE consent_id=v_id AND event_type IN ('consent_recorded','consent_revoked');
