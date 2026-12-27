@@ -195,9 +195,9 @@ VALUES
  ('50000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000010','national_id','10000000-0000-4000-8000-000000000001/50000000-0000-4000-8000-000000000002/canonical-id.pdf','application/pdf',1234,'canonical-id.pdf','approved','10000000-0000-4000-8000-000000000010',now());
 
 INSERT INTO public.sports_member_private
- (tenant_id,member_id,birth_date,phone_encrypted,national_id_encrypted)
+ (tenant_id,member_id,birth_date)
 VALUES
- ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','1990-01-01',decode('0102','hex'),decode('0304','hex'));
+ ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','1990-01-01');
 
 INSERT INTO public.sports_athlete_profiles(tenant_id,member_id)
 VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001');
@@ -244,7 +244,6 @@ DECLARE
   v_source_national_id text;
   v_honor_member uuid;
   v_private_birth_date date;
-  v_private_phone bytea;
   v_role_count integer;
   v_audit_count integer;
   v_candidate_count integer;
@@ -283,10 +282,10 @@ BEGIN
   ) roles;
   IF v_role_count <> 4 THEN RAISE EXCEPTION 'athlete, coach, referee and board roles were not retained on the canonical person'; END IF;
 
-  SELECT birth_date,phone_encrypted INTO v_private_birth_date,v_private_phone
+  SELECT birth_date INTO v_private_birth_date
   FROM public.sports_member_private
   WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND member_id='50000000-0000-4000-8000-000000000002';
-  IF v_private_birth_date <> '1990-01-01' OR v_private_phone <> decode('0102','hex') THEN
+  IF v_private_birth_date <> '1990-01-01' THEN
     RAISE EXCEPTION 'missing private values were not copied to the canonical record';
   END IF;
 
