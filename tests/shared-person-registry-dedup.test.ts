@@ -30,9 +30,12 @@ test("record merge requires the same checksum-valid national ID and approved ide
 });
 
 test("duplicate registration is stopped before inserting a new person and returns selectable candidates", () => {
-  assert.match(membersApi, /find_sports_member_duplicate_candidates/);
+  assert.match(membersApi, /create_sports_member_record/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_sports_member_record/);
   assert.match(membersApi, /duplicateCandidates/);
   assert.match(membersApi, /status: 409/);
+  assert.match(migration, /jsonb_build_object\([\s\S]*'duplicateCandidates'/);
   assert.match(adminPage, /پرونده‌های مشابه پیدا شدند/);
   assert.match(adminPage, /انتخاب پرونده موجود/);
   assert.match(adminPage, /تأیید می‌کنم شخص جدیدی با نام مشابه است/);
