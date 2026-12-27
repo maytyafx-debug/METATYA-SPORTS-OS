@@ -4,10 +4,11 @@ import test from "node:test";
 
 const provisionApi = readFileSync(new URL("../app/api/sports/member-accounts/provision/route.ts", import.meta.url), "utf8");
 const memberAccessPage = readFileSync(new URL("../app/member-access/page.tsx", import.meta.url), "utf8");
+const recoveryApi = readFileSync(new URL("../app/api/sports/member-accounts/provision/recover/route.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261227200000_durable_member_provisioning_saga.sql", import.meta.url), "utf8");
 
 test("provisioning persists a tenant-scoped operation before external Auth invitation", () => {
-  const operationInsert = provisionApi.indexOf('.from("sports_member_provisioning_operations")');
+  const operationInsert = provisionApi.indexOf('.from("sports_member_provisioning_operations")\n    .insert(');
   const invitation = provisionApi.indexOf("auth.admin.inviteUserByEmail");
   assert.ok(operationInsert >= 0 && invitation > operationInsert);
   assert.match(provisionApi, /idempotency_key: idempotencyKey/);
@@ -47,4 +48,23 @@ test("admin UI retains the same idempotency key after uncertain failures", () =>
   assert.match(memberAccessPage, /provisioningKey \|\| crypto\.randomUUID\(\)/);
   assert.match(memberAccessPage, /idempotency_key: requestKey/);
   assert.match(memberAccessPage, /if \(payload\.state === "completed"\)/);
+});
+
+test("recovery reconciles Auth metadata and resumes membership and link stages", () => {
+  assert.match(recoveryApi, /admin\.auth\.admin\.listUsers/);
+  assert.match(recoveryApi, /invited_tenant_id === operation\.tenant_id/);
+  assert.match(recoveryApi, /invited_member_id === operation\.member_id/);
+  assert.match(recoveryApi, /operation\.state === "invite_created"/);
+  assert.match(recoveryApi, /operation\.state === "membership_created"/);
+  assert.match(recoveryApi, /sports_tenant_memberships/);
+  assert.match(recoveryApi, /sports_member_accounts/);
+  assert.doesNotMatch(recoveryApi, /auth\.admin\.deleteUser/);
+});
+
+test("recovery never re-sends an invitation when Auth identity cannot be reconciled", () => {
+  assert.match(recoveryApi, /auth_identity_not_found/);
+  assert.match(recoveryApi, /ارسال مجدد خودکار انجام نشد/);
+  assert.doesNotMatch(recoveryApi, /inviteUserByEmail/);
+  assert.match(memberAccessPage, /provision\/recover/);
+  assert.match(memberAccessPage, /بررسی و بازیابی امن عملیات/);
 });
