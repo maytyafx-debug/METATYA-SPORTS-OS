@@ -56,7 +56,15 @@ export default function MemberAccessPage() {
     if (requestedMemberId && (payload.members ?? []).some((member) => member.id === requestedMemberId)) {
       setMemberId(requestedMemberId);
     }
-  }, [apiFetch]);
+    const operationsResponse = await fetch("/api/sports/member-accounts/provision", {
+      headers: { "x-tenant-id": tenantId }, cache: "no-store",
+    });
+    if (operationsResponse.ok) {
+      const operationsPayload = await operationsResponse.json() as { operations?: Array<{ id: string }> };
+      const pending = operationsPayload.operations?.[0];
+      if (pending?.id) setPendingOperationId(pending.id);
+    }
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
