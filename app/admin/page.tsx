@@ -41,6 +41,8 @@ type SportResult = {
   member_id: string | null;
   team_id?: string | null;
   team_name?: string | null;
+  member_name?: string | null;
+  member_photo_url?: string | null;
   medal_type?: "gold" | "silver" | "bronze" | null;
   event_id: string;
   score: number | null;
@@ -901,7 +903,8 @@ export default function DashboardPage() {
                     return (
                       <article className="record-row" key={item.id}>
                         <div>
-                          <strong>{item.team_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
+                          {item.member_photo_url && <img src={item.member_photo_url} alt={item.member_name || "تصویر ورزشکار"} width={44} height={44} style={{ borderRadius: "50%", objectFit: "cover" }} />}
+                          <strong>{item.team_name || item.member_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
                         <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
