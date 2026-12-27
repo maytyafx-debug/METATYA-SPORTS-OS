@@ -200,12 +200,11 @@ BEGIN
 END
 $$;
 
+REVOKE ALL ON public.sports_athlete_profiles, public.sports_coach_profiles,
+  public.sports_referee_profiles, public.sports_specialist_profile_history FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.sports_athlete_profiles,
   public.sports_coach_profiles, public.sports_referee_profiles TO authenticated;
-REVOKE DELETE, TRUNCATE ON public.sports_athlete_profiles,
-  public.sports_coach_profiles, public.sports_referee_profiles FROM authenticated;
 GRANT SELECT, INSERT ON public.sports_specialist_profile_history TO authenticated;
-REVOKE UPDATE, DELETE, TRUNCATE ON public.sports_specialist_profile_history FROM authenticated;
 GRANT ALL ON public.sports_athlete_profiles, public.sports_coach_profiles,
   public.sports_referee_profiles, public.sports_specialist_profile_history TO service_role;
 
