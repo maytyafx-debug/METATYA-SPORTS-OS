@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
   const memberId = typeof input.member_id === "string" ? input.member_id : "";
   const athleteCode = textValue(input.athlete_code, 80);
   const gender = validGender(input.gender);
-  const membershipStatus = validStatus(input.membership_status) ?? "active";
-  if (!UUID.test(memberId) || athleteCode === undefined || gender === undefined || !membershipStatus) {
+  const membershipStatus = input.membership_status === undefined ? "active" : validStatus(input.membership_status);
+  if (!UUID.test(memberId) || athleteCode === undefined || gender === undefined || typeof membershipStatus !== "string") {
     return NextResponse.json({ error: "پرونده مرجع، کد ورزشکار یا جنسیت معتبر نیست." }, { status: 400, headers: noStore });
   }
 
