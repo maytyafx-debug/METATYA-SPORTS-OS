@@ -21,6 +21,8 @@ test("canonical person records can be merged without deleting the source or losi
 
 test("record merge requires the same checksum-valid national ID and approved identity evidence", () => {
   assert.match(migration, /is_valid_iranian_national_id/);
+  assert.match(migration, /sports_member_private_identity_unique_national_id/);
+  assert.match(migration, /already assigned to another canonical person record/);
   assert.match(migration, /v_source_national_id <> v_canonical_national_id/);
   assert.match(migration, /both records require an approved national ID document/);
   assert.match(migration, /document_type = 'national_id' AND d\.review_status = 'approved'/);
