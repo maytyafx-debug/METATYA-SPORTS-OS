@@ -848,7 +848,7 @@ export default function DashboardPage() {
                       <td><div className="table-actions"><Link className="button button-quiet" href={`/admin/specialists?kind=coach&member_id=${encodeURIComponent(candidate.member_id)}`}>مربی</Link><Link className="button button-quiet" href={`/admin/specialists?kind=referee&member_id=${encodeURIComponent(candidate.member_id)}`}>داور</Link></div></td>
                     </tr>)}
                   </tbody></table></div>
-                  {duplicateCandidates.every((candidate) => candidate.match_reason === "similar_name") && <div className="form-actions">
+                  {canManagePrivateProfile && duplicateCandidates.every((candidate) => candidate.match_reason === "similar_name") && <div className="form-actions">
                     <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
                       confirmDistinctPersonRef.current = true;
                       document.querySelector<HTMLFormElement>("#member-record-form")?.requestSubmit();
