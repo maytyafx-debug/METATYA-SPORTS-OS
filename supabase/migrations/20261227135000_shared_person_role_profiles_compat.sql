@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS public.sports_specialist_profile_history (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT sports_specialist_profile_history_type_check
     CHECK (profile_type IN ('athlete','coach','referee')),
+  CONSTRAINT sports_specialist_profile_history_action_check
+    CHECK (action IN ('create','update')),
   CONSTRAINT sports_specialist_profile_history_member_tenant_fk
     FOREIGN KEY (member_id, tenant_id) REFERENCES public.sports_members(id, tenant_id) ON DELETE RESTRICT
 );
