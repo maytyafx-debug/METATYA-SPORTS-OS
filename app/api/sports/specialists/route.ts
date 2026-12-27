@@ -152,6 +152,9 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "اتصال هویتی ثبت‌شده قابل تعویض از این فرم نیست؛ برای اصلاح هویت درخواست بررسی ثبت کنید." }, { status: 409 });
   }
   const effectiveMemberId = current.member_id ?? requestedMemberId;
+  if (!effectiveMemberId) {
+    return NextResponse.json({ error: "برای ذخیره پرونده متخصص، اتصال به یک عضو فعال الزامی است." }, { status: 400, headers: NO_STORE });
+  }
   let linkedMember: { id: string; full_name: string; sport_type: string | null } | null = null;
   if (effectiveMemberId) {
     const { data: member, error: memberError } = await context.supabase.from("sports_members")
