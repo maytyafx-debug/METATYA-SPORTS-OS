@@ -80,6 +80,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify remaining finance, booking and announcement safeguards
         run: psql -v ON_ERROR_STOP=1 -f tests/remaining-module-security-assertions.sql
+      - name: Verify public announcement article detail visibility and tenant isolation
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-announcement-detail-assertions.sql
       - name: Verify dues tariffs, invoice privacy and manual receipt workflow
         run: psql -v ON_ERROR_STOP=1 -f tests/dues-management-assertions.sql
       - name: Verify organization, correspondence and asset support registries
