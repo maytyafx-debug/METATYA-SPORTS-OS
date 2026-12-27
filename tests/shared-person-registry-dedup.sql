@@ -101,6 +101,8 @@ DECLARE
   v_national_id text;
   v_phone text;
   v_name text;
+  v_candidate_count integer;
+  v_candidate_reason text;
 BEGIN
   v_result := public.create_sports_member_record(
     '10000000-0000-4000-8000-000000000001',
@@ -138,11 +140,12 @@ BEGIN
     RAISE EXCEPTION 'private profile edit or canonical record retrieval failed';
   END IF;
 
-  v_result := public.find_sports_member_duplicate_candidates(
+  SELECT count(*), min(match_reason) INTO v_candidate_count,v_candidate_reason
+  FROM public.find_sports_member_duplicate_candidates(
     '10000000-0000-4000-8000-000000000001','محمد رضایی','1234567891'
-  )::jsonb;
-  IF v_result IS NULL THEN
-    RAISE EXCEPTION 'verified identity lookup returned no result';
+  );
+  IF v_candidate_count <> 1 OR v_candidate_reason <> 'verified_national_id' THEN
+    RAISE EXCEPTION 'verified identity lookup did not return the canonical record';
   END IF;
 END
 $person_create_test$;
@@ -273,7 +276,7 @@ BEGIN
     AND canonical_member_id='50000000-0000-4000-8000-000000000002';
   IF v_audit_count <> 1 THEN RAISE EXCEPTION 'merge audit row was not persisted'; END IF;
 
-  SELECT count(*), min(member_id) INTO v_candidate_count,v_candidate_id
+  SELECT count(*), (array_agg(member_id))[1] INTO v_candidate_count,v_candidate_id
   FROM public.find_sports_member_duplicate_candidates(
     '10000000-0000-4000-8000-000000000001','Synthetic Canonical Person','9876543210'
   );
