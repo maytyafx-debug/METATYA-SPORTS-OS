@@ -9,6 +9,7 @@ on:
       - feat/ilam-sports-dashboard-foundation-v1
       - feat/sports-os-complete-product-v1
       - release/ilam-shooting-rc-2026-12-20
+      - feat/ilam-payments-part1
   pull_request:
     branches:
       - main
