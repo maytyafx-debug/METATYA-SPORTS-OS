@@ -156,25 +156,6 @@ END
 $person_create_test$;
 RESET ROLE;
 
--- Supply temporary specialist relation fixtures only when the historical table
--- migrations are absent from this repository replay chain. Existing live tables
--- are never replaced or modified by this test.
-CREATE TABLE IF NOT EXISTS public.sports_athlete_profiles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL,
-  member_id uuid NOT NULL
-);
-CREATE TABLE IF NOT EXISTS public.sports_coach_profiles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL,
-  member_id uuid NOT NULL
-);
-CREATE TABLE IF NOT EXISTS public.sports_referee_profiles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL,
-  member_id uuid NOT NULL
-);
-
 INSERT INTO public.sports_members(id,tenant_id,full_name,sport_type,status,birth_date)
 VALUES
  ('50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Synthetic Merge Source','volleyball','inactive','1990-01-01'),
@@ -251,6 +232,7 @@ DECLARE
   v_private_birth_date date;
   v_role_count integer;
   v_audit_count integer;
+  v_role_history_count integer;
   v_candidate_count integer;
   v_candidate_id uuid;
 BEGIN
@@ -286,6 +268,17 @@ BEGIN
     UNION ALL SELECT member_id FROM public.sports_board_membership_terms WHERE member_id='50000000-0000-4000-8000-000000000002'
   ) roles;
   IF v_role_count <> 4 THEN RAISE EXCEPTION 'athlete, coach, referee and board roles were not retained on the canonical person'; END IF;
+
+  SELECT count(*) INTO v_role_history_count
+  FROM public.sports_specialist_profile_history
+  WHERE tenant_id='10000000-0000-4000-8000-000000000001'
+    AND new_data->>'member_id' IN (
+      '50000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000002'
+    );
+  IF v_role_history_count < 5 THEN
+    RAISE EXCEPTION 'specialist role history was not preserved for create and canonical transfer';
+  END IF;
 
   SELECT birth_date INTO v_private_birth_date
   FROM public.sports_member_private
