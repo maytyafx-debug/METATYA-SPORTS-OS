@@ -153,6 +153,13 @@ export async function PATCH(req: NextRequest) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400 });
   const input = body as Record<string, unknown>;
   if (typeof input.id !== "string" || !MEMBER_UUID.test(input.id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+
+  const { data: canonicalMember, error: canonicalMemberError } = await context.supabase
+    .from("sports_members").select("id")
+    .eq("id", input.id).eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null).maybeSingle();
+  if (canonicalMemberError) return NextResponse.json({ error: "بررسی پرونده مرجع ناموفق بود." }, { status: 500 });
+  if (!canonicalMember) return NextResponse.json({ error: "پرونده مرجع فعال در سازمان جاری پیدا نشد." }, { status: 404 });
   if (input.action === "private_profile") {
     if (!["owner", "admin"].includes(context.role)) {
       return NextResponse.json({ error: "مدیریت اطلاعات خصوصی فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403 });
@@ -252,7 +259,7 @@ export async function PATCH(req: NextRequest) {
   updates.change_reason = "ویرایش پرونده از پنل مدیریت";
 
   const { data, error } = await context.supabase.from("sports_members").update(updates)
-    .eq("id", input.id).eq("tenant_id", context.tenantId)
+    .eq("id", input.id).eq("tenant_id", context.tenantId).is("merged_into_member_id", null)
     .select("id,full_name,sport_type,membership_number,category,status").maybeSingle();
   if (error) return NextResponse.json({ error: "ویرایش پرونده انجام نشد." }, { status: 400 });
   if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
@@ -265,6 +272,13 @@ export async function DELETE(req: NextRequest) {
   if (!canArchiveMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("id");
   if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+
+  const { data: canonicalMember, error: canonicalMemberError } = await context.supabase
+    .from("sports_members").select("id")
+    .eq("id", id).eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null).maybeSingle();
+  if (canonicalMemberError) return NextResponse.json({ error: "بررسی پرونده مرجع ناموفق بود." }, { status: 500 });
+  if (!canonicalMember) return NextResponse.json({ error: "پرونده مرجع فعال در سازمان جاری پیدا نشد." }, { status: 404 });
 
   // Archive through the audited status RPC; never update status directly from the API.
   const { data, error } = await context.supabase.rpc("set_sports_member_status", {
