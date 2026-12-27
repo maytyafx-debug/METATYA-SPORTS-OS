@@ -68,7 +68,20 @@ export async function POST(request: NextRequest) {
   const guardianRequired = privateMemberError
     ? true
     : requiresGuardian(privateMember?.birth_date ?? null);
-  const guardianConfirmed = false;
+  const { data: activeMediaConsent, error: mediaConsentError } = await context.supabase
+    .from("sports_member_media_consents")
+    .select("id,scopes,signer_role")
+    .eq("tenant_id", context.tenantId)
+    .eq("member_id", memberId)
+    .eq("status", "active")
+    .maybeSingle();
+  const hasScopedPhotoConsent = !mediaConsentError
+    && Array.isArray(activeMediaConsent?.scopes)
+    && activeMediaConsent.scopes.includes("profile_photo")
+    && (guardianRequired
+      ? activeMediaConsent.signer_role === "guardian"
+      : activeMediaConsent.signer_role === "athlete");
+  const guardianConfirmed = guardianRequired && hasScopedPhotoConsent;
 
   let newPath: string | null = null;
   if (file instanceof File && file.size > 0) {
@@ -89,23 +102,23 @@ export async function POST(request: NextRequest) {
     if (newPath) await context.supabase.storage.from(BUCKET).remove([newPath]);
     return NextResponse.json({ error: "برای تأیید انتشار، ابتدا تصویر ورزشکار را بارگذاری کنید." }, { status: 400, headers: noStore });
   }
-  const publishable = consentConfirmed && !guardianRequired && Boolean(photoPath);
+  const publishable = consentConfirmed && hasScopedPhotoConsent && Boolean(photoPath);
   const { data, error } = await context.supabase.from("sports_member_public_profiles").upsert({
     tenant_id: context.tenantId, member_id: memberId, photo_path: photoPath,
     consent_status: publishable ? "approved" : consentConfirmed ? "pending" : "revoked",
     is_public: publishable, guardian_consent_required: guardianRequired,
     guardian_consent_confirmed: guardianConfirmed,
-    consent_confirmed_at: consentConfirmed && !guardianRequired ? new Date().toISOString() : null,
+    consent_confirmed_at: publishable ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(), updated_by: context.user.id,
   }, { onConflict: "tenant_id,member_id" }).select("member_id,consent_status,is_public,guardian_consent_required,guardian_consent_confirmed,updated_at").single();
   if (error || !data) {
     if (newPath) await context.supabase.storage.from(BUCKET).remove([newPath]);
     return NextResponse.json({ error: "ذخیره وضعیت رضایت و تصویر ناموفق بود." }, { status: 400, headers: noStore });
   }
-  const message = guardianRequired
-    ? "تصویر ذخیره شد؛ به‌دلیل زیر ۱۸ سال بودن یا نامشخص بودن تاریخ تولد، انتشار عمومی تا تکمیل فرایند معتبر رضایت ولیّ غیرفعال است."
-    : publishable
-      ? "تصویر و رضایت انتشار تأیید و برای نتایج رسمی قابل نمایش شد."
-      : "اطلاعات ثبت شد؛ تا تکمیل رضایت لازم، تصویر عمومی نمایش داده نمی‌شود.";
+  const message = publishable
+    ? "تصویر با اتکا به مدرک امضاشده و دامنه مجوز ثبت‌شده قابل انتشار است."
+    : guardianRequired
+      ? "تصویر ذخیره شد؛ برای انتشار، مدرک امضاشده سرپرست با دامنه تصویر پروفایل باید در ماژول مجوز رسانه‌ای ثبت شود."
+      : "تصویر ذخیره شد؛ برای انتشار، مدرک امضاشده ورزشکار با دامنه تصویر پروفایل باید ثبت شود.";
   return NextResponse.json({ profile: data, message }, { status: 200, headers: noStore });
 }

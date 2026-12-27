@@ -11,6 +11,7 @@ on:
       - feat/metatya-unified-athlete-topshooter-services-v1
       - release/ilam-shooting-rc-2026-12-20
       - release/ilam-shooting-v1.0
+      - feat/guardian-consent-workflow-v1-2026-12-27
   pull_request:
     branches:
       - main
@@ -22,6 +23,8 @@ on:
       - release/ilam-shooting-rc-2026-12-20
       - release/ilam-shooting-v1.0
       - fix/ilam-shooting-p0-hardening-2026-12-27
+      - feat/shared-person-registry-dedup-v2-2026-12-27
+      - feat/guardian-consent-workflow-v1-2026-12-27
   workflow_dispatch:
 
 permissions:
