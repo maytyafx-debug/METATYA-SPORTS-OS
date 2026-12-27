@@ -61,10 +61,11 @@ export async function GET(request: NextRequest) {
     .filter((id: unknown): id is string => typeof id === "string"))];
   const { data: members, error: membersError } = memberIds.length
     ? await context.supabase.from("sports_members").select("id,full_name,sport_type")
-        .eq("tenant_id", context.tenantId).in("id", memberIds)
+        .eq("tenant_id", context.tenantId).is("merged_into_member_id", null).in("id", memberIds)
     : { data: [], error: null };
   if (membersError) return NextResponse.json({ error: "اتصال پرونده متخصصان به بانک اعضا ناموفق بود." }, { status: 500, headers: NO_STORE });
   const memberMap = new Map((members ?? []).map((member) => [member.id, member]));
+  rows = rows.filter((row: Record<string, unknown>) => typeof row.member_id !== "string" || memberMap.has(row.member_id));
   return NextResponse.json({
     specialists: rows.map((row: Record<string, unknown>) =>
       mapRow(row, kind, typeof row.member_id === "string" ? memberMap.get(row.member_id) ?? null : null)),
