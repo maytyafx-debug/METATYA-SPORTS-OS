@@ -60,8 +60,17 @@ type SportResult = {
   result_image_url?: string | null;
 };
 type DashboardTotals = { members: number; events: number; results: number; facilities: number; bookings: number };
+type DuplicateCandidate = {
+  member_id: string;
+  full_name: string;
+  sport_type: string | null;
+  membership_number: string | null;
+  status: string;
+  match_reason: "verified_national_id" | "similar_name";
+};
 type Payload = {
   error?: string;
+  duplicateCandidates?: DuplicateCandidate[];
   members?: Member[];
   events?: SportEvent[];
   results?: SportResult[];
@@ -115,6 +124,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardTotals | null>(null);
   const [statsError, setStatsError] = useState("");
   const [memberName, setMemberName] = useState("");
+  const [duplicateCandidates, setDuplicateCandidates] = useState<DuplicateCandidate[]>([]);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [memberSportType, setMemberSportType] = useState("");
   const [memberSportCatalogueId, setMemberSportCatalogueId] = useState("");
@@ -183,7 +193,11 @@ export default function DashboardPage() {
       router.replace("/login");
       throw new Error("نشست شما منقضی شده است.");
     }
-    if (!response.ok) throw new Error(payload.error || "درخواست ناموفق بود.");
+    if (!response.ok) {
+      const failure = new Error(payload.error || "درخواست ناموفق بود.") as Error & Payload;
+      Object.assign(failure, payload);
+      throw failure;
+    }
     return payload;
   }, [tenantId, router]);
 
@@ -403,7 +417,13 @@ export default function DashboardPage() {
       cancelMemberEdit();
       setMessage("پرونده عضو ثبت شد و برای بررسی هویت در صف انتظار قرار گرفت؛ عضویت پس از تأیید مسئول فعال می‌شود.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "ثبت اطلاعات ناموفق بود.");
+      const duplicatePayload = error && typeof error === "object" ? error as Payload : null;
+      if (duplicatePayload?.duplicateCandidates?.length) {
+        setDuplicateCandidates(duplicatePayload.duplicateCandidates);
+        setMessage("پرونده مشابه پیدا شد. شخص جدید ثبت نشد؛ پرونده موجود را انتخاب کنید یا نقش دیگری به همان شخص اضافه کنید.");
+      } else {
+        setMessage(error instanceof Error ? error.message : "ثبت اطلاعات ناموفق بود.");
+      }
     } finally {
       setBusy(false);
     }
@@ -810,8 +830,20 @@ export default function DashboardPage() {
                 <section className="content-panel" id="athletes">
                 <div className="section-heading">
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
-                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/inquiries" className="button button-primary">درخواست‌های عضویت و پرونده‌ها</Link><Link href="/admin/identity-documents" className="button button-quiet">صف کامل مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
+                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/member-merges" className="button button-quiet">تطبیق و ادغام پرونده‌های تکراری</Link><Link href="/inquiries" className="button button-primary">درخواست‌های عضویت و پرونده‌ها</Link><Link href="/admin/identity-documents" className="button button-quiet">صف کامل مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
                 </div>
+                {duplicateCandidates.length > 0 && !editingMemberId && <div className="admin-inquiry-section" role="alert">
+                  <h4>پرونده‌های مشابه پیدا شدند</h4>
+                  <p>تشابه نام به‌تنهایی اثبات هویت نیست. برای ادامه، پرونده موجود را انتخاب کنید؛ ثبت شخص جدید تا بررسی این موارد متوقف شده است.</p>
+                  <div className="table-wrap"><table><thead><tr><th>نام</th><th>شناسه عضویت</th><th>نوع تطبیق</th><th>انتخاب</th><th>نقش جدید</th></tr></thead><tbody>
+                    {duplicateCandidates.map((candidate) => <tr key={candidate.member_id}>
+                      <td>{candidate.full_name}</td><td>{candidate.membership_number ?? "—"}</td>
+                      <td>{candidate.match_reason === "verified_national_id" ? "شناسه ملی یکسان" : "نام مشابه"}</td>
+                      <td><button type="button" className="button button-quiet" disabled={busy} onClick={() => { setDuplicateCandidates([]); void startMemberEdit({ id: candidate.member_id, full_name: candidate.full_name, sport_type: candidate.sport_type, membership_number: candidate.membership_number, category: null, status: candidate.status }); }}>انتخاب پرونده موجود</button></td>
+                      <td><div className="table-actions"><Link className="button button-quiet" href={`/admin/specialists?kind=coach&member_id=${encodeURIComponent(candidate.member_id)}`}>مربی</Link><Link className="button button-quiet" href={`/admin/specialists?kind=referee&member_id=${encodeURIComponent(candidate.member_id)}`}>داور</Link></div></td>
+                    </tr>)}
+                  </tbody></table></div>
+                </div>}
                 <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
                   <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
