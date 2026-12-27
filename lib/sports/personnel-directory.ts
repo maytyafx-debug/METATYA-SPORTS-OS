@@ -108,14 +108,34 @@ export async function updatePersonnel(request: NextRequest, kind: PersonnelKind)
   if (currentResult.error) return NextResponse.json({ error: "بررسی پرونده ناموفق بود." }, { status: 400 });
   if (!currentResult.data) return NextResponse.json({ error: "پرونده پیدا نشد." }, { status: 404 });
 
+  const requestedMemberId = body.member_id === undefined
+    ? currentResult.data.member_id
+    : body.member_id === null || body.member_id === "" ? null : body.member_id;
+  if (requestedMemberId !== null && (typeof requestedMemberId !== "string" || !UUID.test(requestedMemberId))) {
+    return NextResponse.json({ error: "شناسه پرونده عضو معتبر نیست." }, { status: 400 });
+  }
+  if (currentResult.data.member_id && requestedMemberId !== currentResult.data.member_id) {
+    return NextResponse.json({ error: "اتصال هویتی ثبت‌شده قابل تعویض یا حذف نیست؛ درخواست اصلاح هویت ثبت کنید." }, { status: 409 });
+  }
+  let linkedMemberId: string | null = currentResult.data.member_id;
+  if (!currentResult.data.member_id && typeof requestedMemberId === "string") {
+    const { data: member, error: memberError } = await context.supabase.from("sports_members")
+      .select("id,status").eq("id", requestedMemberId).eq("tenant_id", context.tenantId).maybeSingle();
+    if (memberError || !member) return NextResponse.json({ error: "پرونده عضو در همین سازمان پیدا نشد." }, { status: 404 });
+    if (member.status !== "active") return NextResponse.json({ error: "اتصال نقش تخصصی فقط به پرونده عضو فعال مجاز است." }, { status: 409 });
+    linkedMemberId = member.id;
+  }
+
   const result = kind === "coaches"
     ? await context.supabase.from("sports_coach_profiles").update({
+        member_id: linkedMemberId,
         coach_code: nullableText(body.credential_number),
         specialty: nullableText(body.category),
         coaching_grade: nullableText(body.credential_level),
         ...(body.status !== undefined ? { professional_status: body.status } : {}),
       }).eq("id", body.id).eq("tenant_id", context.tenantId).select(fieldsFor(kind)).maybeSingle()
     : await context.supabase.from("sports_referee_profiles").update({
+        member_id: linkedMemberId,
         referee_code: nullableText(body.credential_number),
         referee_grade: nullableText(body.credential_level),
         ...(body.status !== undefined ? { activity_status: body.status } : {}),
