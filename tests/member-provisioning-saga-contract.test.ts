@@ -11,6 +11,8 @@ test("provisioning persists a tenant-scoped operation before external Auth invit
   const operationInsert = provisionApi.indexOf('.from("sports_member_provisioning_operations")\n    .insert(');
   const invitation = provisionApi.indexOf("auth.admin.inviteUserByEmail");
   assert.ok(operationInsert >= 0 && invitation > operationInsert);
+  assert.match(provisionApi, /admin\.rpc\("start_sports_member_provisioning_operation"/);
+  assert.match(provisionApi, /admin\.rpc\("transition_sports_member_provisioning_operation"/);
   assert.match(provisionApi, /idempotency_key: idempotencyKey/);
   assert.match(provisionApi, /\.eq\("tenant_id", context\.tenantId\)\.eq\("idempotency_key", idempotencyKey\)/);
   assert.match(provisionApi, /existingOperation/);
@@ -42,6 +44,8 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE ON public\.sports_member_provisioning_operations TO service_role/);
   assert.match(migration, /UNIQUE \(tenant_id, idempotency_key\)/);
   assert.match(migration, /WHERE state <> 'completed'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.start_sports_member_provisioning_operation/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.transition_sports_member_provisioning_operation/);
 });
 
 test("admin UI retains the same idempotency key after uncertain failures", () => {
