@@ -6,7 +6,6 @@ type SpecialistKind = (typeof KINDS)[number];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES = ["active", "inactive"] as const;
 const NO_STORE = { "Cache-Control": "private, no-store" };
-const tableFor = (kind: SpecialistKind) => kind === "coach" ? "sports_coach_profiles" : "sports_referee_profiles";
 const isManager = (role: string) => role === "owner" || role === "admin";
 function isKind(value: string | null): value is SpecialistKind {
   return value !== null && KINDS.includes(value as SpecialistKind);
@@ -127,7 +126,6 @@ export async function PATCH(request: NextRequest) {
   const input = body as Record<string, unknown>;
   const kind = typeof input.kind === "string" ? input.kind : null;
   if (typeof input.id !== "string" || !UUID.test(input.id) || !isKind(kind)) return NextResponse.json({ error: "شناسه یا نوع پرونده معتبر نیست." }, { status: 400, headers: NO_STORE });
-  const table = tableFor(kind);
   const currentResult = kind === "coach"
     ? await context.supabase.from("sports_coach_profiles").select("id,member_id").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle()
     : await context.supabase.from("sports_referee_profiles").select("id,member_id").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
@@ -147,7 +145,7 @@ export async function PATCH(request: NextRequest) {
   if (requestedMemberId !== null && (typeof requestedMemberId !== "string" || !UUID.test(requestedMemberId))) {
     return NextResponse.json({ error: "شناسه پرونده عضو معتبر نیست." }, { status: 400 });
   }
-  if (current.member_id && requestedMemberId !== current.member_id) {
+  if (input.member_id !== undefined && current.member_id && requestedMemberId !== current.member_id) {
     return NextResponse.json({ error: "اتصال هویتی ثبت‌شده قابل تعویض از این فرم نیست؛ برای اصلاح هویت درخواست بررسی ثبت کنید." }, { status: 409 });
   }
   const effectiveMemberId = current.member_id ?? requestedMemberId;
