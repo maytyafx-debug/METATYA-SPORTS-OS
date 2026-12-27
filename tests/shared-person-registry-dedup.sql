@@ -156,7 +156,7 @@ BEGIN
   FROM public.find_sports_member_duplicate_candidates(
     '10000000-0000-4000-8000-000000000001','محمد رضایی','1234567891'
   );
-  IF v_candidate_count <> 1 OR v_candidate_reason <> 'verified_national_id' THEN
+  IF v_candidate_count <> 1 OR v_candidate_reason <> 'national_id_match' THEN
     RAISE EXCEPTION 'verified identity lookup did not return the canonical record';
   END IF;
 END
