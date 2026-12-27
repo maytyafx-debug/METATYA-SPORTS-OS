@@ -299,3 +299,26 @@
   .shooting-audience-access{grid-template-columns:1fr;padding:0 12px;gap:8px;margin-bottom:18px}
   .shooting-audience-card{padding:12px 14px}
 }
+
+
+/* Quick multi-sport registration wizard */
+.public-registration-progress{display:grid;gap:10px;margin:4px 0 18px}
+.public-registration-progress-label{display:flex;justify-content:space-between;gap:12px;color:#c8d8cc;font-size:12px}
+.public-registration-progress-label strong{color:#eaf3ec}
+.public-registration-progress-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.public-registration-progress-track span{height:5px;border-radius:20px;background:#34443a}
+.public-registration-progress-track span.is-active{background:#8ed8ad}
+.public-registration-step{display:grid;gap:13px}
+.public-sport-quick-picks{display:flex;flex-wrap:wrap;gap:7px;margin-top:-5px}
+.public-sport-chip{border:1px solid #536a59;border-radius:999px;background:#17271d;color:#dbe8de;padding:7px 12px;font:inherit;font-size:12px;cursor:pointer}
+.public-sport-chip.is-selected{border-color:#8ed8ad;background:#254331;color:#fff}
+.public-registration-actions{display:flex;gap:10px;align-items:center;margin-top:8px}
+.public-registration-actions .public-submit{flex:1}
+.public-registration-back{min-height:44px;padding:10px 18px;border:1px solid #647c69;border-radius:9px;background:transparent;color:#e3eee5;font:inherit;cursor:pointer}
+.public-registration-back:disabled{opacity:.55;cursor:not-allowed}
+.public-form-review{display:grid;gap:0;padding:4px 12px;border:1px solid rgba(177,211,188,.18);border-radius:12px;background:rgba(255,255,255,.025)}
+.public-form-review-row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(177,211,188,.12);font-size:12px}
+.public-form-review-row:last-child{border-bottom:0}
+.public-form-review-row span{color:#aebfb2}
+.public-form-review-row strong{color:#edf5ef;text-align:left;overflow-wrap:anywhere}
+@media(max-width:520px){.public-registration-actions{align-items:stretch}.public-registration-back{padding:9px 12px}.public-form-review-row{font-size:11px}}
