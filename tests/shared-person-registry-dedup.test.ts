@@ -52,6 +52,9 @@ test("operational person links transfer to the canonical record while identity a
   assert.match(migration, /Historical\/audit tables deliberately remain attached/);
   assert.match(migration, /both records have coach profiles/);
   assert.match(migration, /both records have referee profiles/);
+  assert.match(migration, /sports_member_private/);
+  assert.match(migration, /private birth dates conflict/);
+  assert.match(migration, /phone_encrypted = coalesce/);
 });
 
 test("merged records disappear from the active directory and roles can still attach to the chosen person", () => {
