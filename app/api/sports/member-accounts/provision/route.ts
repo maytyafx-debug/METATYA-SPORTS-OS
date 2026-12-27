@@ -16,34 +16,18 @@ async function transition(
   nextState: ProvisionState,
   options: { authUserId?: string; errorCode?: string } = {},
 ) {
-  const update: Record<string, unknown> = {
-    state: nextState,
-    updated_at: new Date().toISOString(),
-    last_error_code: options.errorCode ?? null,
-  };
-  if (options.authUserId) update.auth_user_id = options.authUserId;
-  if (nextState === "completed") update.completed_at = new Date().toISOString();
-
-  const { data, error } = await admin.from("sports_member_provisioning_operations")
-    .update(update)
-    .eq("id", operation.id)
-    .eq("tenant_id", operation.tenant_id)
-    .eq("state", operation.state)
-    .select("id")
-    .maybeSingle();
-  if (error || !data) return false;
-
-  const { error: eventError } = await admin.from("sports_member_provisioning_events").insert({
-    operation_id: operation.id,
-    tenant_id: operation.tenant_id,
-    actor_id: actorId,
-    event_type: nextState === "needs_review" ? "manual_review_required" : "state_transition",
-    from_state: operation.state,
-    to_state: nextState,
-    safe_details: options.errorCode ? { error_code: options.errorCode } : {},
+  const { data, error } = await admin.rpc("transition_sports_member_provisioning_operation", {
+    p_operation_id: operation.id,
+    p_tenant_id: operation.tenant_id,
+    p_expected_state: operation.state,
+    p_next_state: nextState,
+    p_actor_id: actorId,
+    p_safe_details: options.errorCode ? { error_code: options.errorCode } : {},
+    p_auth_user_id: options.authUserId ?? null,
   });
+  if (error || data !== true) return false;
   operation.state = nextState;
-  return !eventError;
+  return true;
 }
 
 export async function GET(request: NextRequest) {
@@ -133,18 +117,14 @@ export async function POST(request: NextRequest) {
   if (existingLinkError) return NextResponse.json({ error: "بررسی اتصال قبلی پرونده ناموفق بود." }, { status: 503, headers: noStore });
   if (existingLink) return NextResponse.json({ error: "این پرونده قبلاً به یک حساب کاربری متصل شده است." }, { status: 409, headers: noStore });
 
-  const { data: operation, error: operationError } = await admin.from("sports_member_provisioning_operations")
-    .insert({
-      tenant_id: context.tenantId,
-      member_id: memberId,
-      requested_by: context.user.id,
-      normalized_email: email,
-      idempotency_key: idempotencyKey,
-      state: "started",
-    })
-    .select("id,tenant_id,state")
-    .single();
-  if (operationError || !operation) {
+  const { data: operationId, error: operationError } = await admin.rpc("start_sports_member_provisioning_operation", {
+    p_tenant_id: context.tenantId,
+    p_member_id: memberId,
+    p_requested_by: context.user.id,
+    p_email: email,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (operationError || !operationId) {
     const conflict = operationError?.code === "23505";
     if (conflict) {
       const { data: pending } = await admin.from("sports_member_provisioning_operations")
@@ -156,19 +136,10 @@ export async function POST(request: NextRequest) {
         error: "برای این پرونده عملیات دعوت تکمیل‌نشده وجود دارد؛ همان عملیات را بازیابی کنید.",
       }, { status: 409, headers: noStore });
     }
-    return NextResponse.json({ error: "ثبت پایدار عملیات دعوت ناموفق بود." }, { status: 503, headers: noStore });
+    return NextResponse.json({ error: "ثبت اتمی عملیات و تاریخچه دعوت ناموفق بود." }, { status: 503, headers: noStore });
   }
 
-  const op = operation as { id: string; tenant_id: string; state: ProvisionState };
-  const { error: startedEventError } = await admin.from("sports_member_provisioning_events").insert({
-    operation_id: op.id, tenant_id: op.tenant_id, actor_id: context.user.id,
-    event_type: "operation_started", from_state: null, to_state: "started",
-    safe_details: { source: "member_access_ui" },
-  });
-  if (startedEventError) {
-    await transition(admin, op, context.user.id, "needs_review", { errorCode: "start_audit_failed" });
-    return NextResponse.json({ operation_id: op.id, state: "needs_review", error: "ثبت تاریخچه عملیات ناموفق بود؛ عملیات برای بررسی مدیر متوقف شد." }, { status: 503, headers: noStore });
-  }
+  const op = { id: operationId as string, tenant_id: context.tenantId, state: "started" as ProvisionState };
 
   const redirectUrl = new URL("/portal/accept-invitation", process.env.NEXT_PUBLIC_SITE_URL?.trim() || request.nextUrl.origin);
   redirectUrl.searchParams.set("tenant", context.tenantId);
