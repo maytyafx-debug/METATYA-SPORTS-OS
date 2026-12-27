@@ -100,6 +100,24 @@ UPDATE public.sports_honors SET is_public=true
 WHERE id='50000000-0000-4000-8000-000000000021';
 RESET ROLE;
 
+-- Public honor names and images now require the shared signed honors scope.
+-- This synthetic member has no verified birth date, so the evidence is guardian-signed.
+INSERT INTO storage.objects(bucket_id,name)
+VALUES (
+  'sports-media-consent-evidence',
+  '10000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000011/synthetic-honors-consent.pdf'
+);
+INSERT INTO public.sports_member_media_consents (
+  tenant_id,member_id,scopes,signer_name,signer_role,signed_on,evidence_path,recorded_by
+) VALUES (
+  '10000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000011',
+  ARRAY['honors']::text[],
+  'Synthetic Guardian','guardian',current_date,
+  '10000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000011/synthetic-honors-consent.pdf',
+  '10000000-0000-4000-8000-000000000010'
+);
+
 SET ROLE anon;
 DO $public_honor_gate$ DECLARE n integer;
 BEGIN
