@@ -70,6 +70,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/shared-guardian-consent-workflow.sql
       - name: Verify signed media consent evidence and revocation
         run: psql -v ON_ERROR_STOP=1 -f tests/shared-media-consent-evidence.sql
+      - name: Verify shared public federation roster and honors consent
+        run: psql -v ON_ERROR_STOP=1 -f tests/public-federation-showcase-consent.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify remaining finance, booking and announcement safeguards
