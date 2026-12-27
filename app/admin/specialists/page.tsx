@@ -107,7 +107,17 @@ export default function SpecialistsPage() {
       .then(async (response) => {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "دریافت پرونده‌های هویتی ناموفق بود.");
-        if (active) setMemberOptions(payload.members ?? []);
+        if (active) {
+          const options = (payload.members ?? []) as MemberOption[];
+          setMemberOptions(options);
+          const requestedMemberId = new URLSearchParams(window.location.search).get("member_id");
+          const requestedMember = options.find((item) => item.id === requestedMemberId && item.status === "active");
+          if (requestedMember) {
+            setMemberId(requestedMember.id);
+            setFullName(requestedMember.full_name);
+            setSportType(requestedMember.sport_type ?? "");
+          }
+        }
       })
       .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت پرونده‌های هویتی ناموفق بود."); });
     return () => { active = false; };
