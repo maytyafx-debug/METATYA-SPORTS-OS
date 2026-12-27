@@ -585,15 +585,15 @@ BEGIN
       RAISE EXCEPTION 'private birth dates conflict; reconcile private identity data before merging' USING ERRCODE='23514';
     END IF;
 
-    INSERT INTO public.sports_member_private
+    INSERT INTO public.sports_member_private AS target
       (tenant_id, member_id, birth_date, phone_encrypted, national_id_encrypted)
     SELECT tenant_id, p_canonical_member_id, birth_date, phone_encrypted, national_id_encrypted
     FROM public.sports_member_private
     WHERE tenant_id = p_tenant_id AND member_id = p_source_member_id
     ON CONFLICT (tenant_id, member_id) DO UPDATE
-      SET birth_date = coalesce(public.sports_member_private.birth_date, EXCLUDED.birth_date),
-          phone_encrypted = coalesce(public.sports_member_private.phone_encrypted, EXCLUDED.phone_encrypted),
-          national_id_encrypted = coalesce(public.sports_member_private.national_id_encrypted, EXCLUDED.national_id_encrypted),
+      SET birth_date = coalesce(target.birth_date, EXCLUDED.birth_date),
+          phone_encrypted = coalesce(target.phone_encrypted, EXCLUDED.phone_encrypted),
+          national_id_encrypted = coalesce(target.national_id_encrypted, EXCLUDED.national_id_encrypted),
           updated_at = now();
   END IF;
 
