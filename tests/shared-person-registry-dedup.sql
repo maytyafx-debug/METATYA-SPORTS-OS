@@ -21,6 +21,13 @@ BEGIN
     RAISE EXCEPTION 'canonical member merge metadata columns are missing';
   END IF;
 
+  IF to_regclass('public.sports_athlete_profiles') IS NULL
+     OR to_regclass('public.sports_coach_profiles') IS NULL
+     OR to_regclass('public.sports_referee_profiles') IS NULL
+     OR to_regclass('public.sports_specialist_profile_history') IS NULL THEN
+    RAISE EXCEPTION 'shared athlete, coach, referee or role-history relation is missing';
+  END IF;
+
   v_table := to_regclass('public.sports_member_record_merges');
   IF v_table IS NULL OR NOT (
     SELECT relrowsecurity AND relforcerowsecurity
