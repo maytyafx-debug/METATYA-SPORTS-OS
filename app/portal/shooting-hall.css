@@ -390,3 +390,56 @@
  .federation-honor-media img{min-height:82px}
  .federation-honor-card{gap:10px;padding:11px}
 }
+
+
+/* Shared federation identity and searchable Hall of Fame presentation. */
+.federation-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:12px 0 20px}
+.federation-section-heading>div{min-width:0}
+.federation-section-heading h2{margin:0 0 7px}
+.federation-section-heading p{max-width:760px;margin:0;color:#aebfb2;font-size:12px;line-height:2}
+.federation-section-count{flex:0 0 auto;padding:7px 11px;border:1px solid rgba(199,164,90,.32);border-radius:999px;color:#e3c98f;background:rgba(199,164,90,.08);font-size:10px;font-weight:800}
+.federation-board-grid{align-items:stretch}
+.federation-board-card{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:112px;gap:8px;overflow:hidden}
+.federation-board-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:rgba(199,164,90,.45)}
+.federation-board-role{color:#c6a86a;font-size:10px;font-weight:800}
+.federation-board-card strong{font-size:15px;line-height:1.8}
+.federation-board-card small{color:#8fa596;font-size:9px}
+.federation-board-card-lead{grid-column:span 2;min-height:142px;padding:22px 24px;border-color:rgba(199,164,90,.55);background:linear-gradient(115deg,rgba(199,164,90,.14),rgba(16,26,20,.96) 62%)}
+.federation-board-card-lead:before{width:4px;background:#c7a45a}
+.federation-board-card-lead .federation-board-role{font-size:12px}
+.federation-board-card-lead strong{font-size:21px}
+.federation-board-card-lead small{color:#d2c19a}
+.federation-honors-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:20px 0}
+.federation-honors-filters{display:flex;flex-wrap:wrap;gap:7px}
+.federation-honors-filters button{min-height:36px;padding:7px 12px;border:1px solid rgba(177,211,188,.18);border-radius:999px;background:#111e16;color:#b9c9bd;font:inherit;font-size:10px;cursor:pointer;transition:border-color .18s ease,background .18s ease,color .18s ease}
+.federation-honors-filters button:hover{border-color:rgba(199,164,90,.5);color:#f2e7ca}
+.federation-honors-filters button.is-selected{border-color:#c7a45a;background:rgba(199,164,90,.14);color:#f0d99f;font-weight:800}
+.federation-year-filter{display:grid;gap:5px;min-width:140px;color:#9fb3a4;font-size:10px}
+.federation-year-filter select{min-height:36px;padding:7px 10px;border:1px solid rgba(177,211,188,.2);border-radius:9px;background:#101a14;color:#e8f0e9;font:inherit}
+.federation-honor-group>header{display:flex;align-items:center;gap:12px}
+.federation-honor-group>header>span{display:grid;place-items:center;width:42px;height:42px;border:1px solid rgba(199,164,90,.25);border-radius:12px;background:rgba(199,164,90,.08);font-size:20px}
+.federation-honor-card{min-height:126px;border-color:rgba(177,211,188,.2);background:linear-gradient(120deg,#132019,#101a14)}
+.federation-honor-media{flex-basis:128px;width:128px;min-height:104px}
+.federation-honor-media img{min-height:104px}
+.federation-honor-copy h4{font-size:14px}
+.federation-honor-recipient{color:#e7d5a7}
+.federation-honor-meta span{border:1px solid rgba(177,211,188,.08)}
+.federation-honors .federation-empty-note{border-color:rgba(199,164,90,.25)}
+.federation-honors-filters button:focus-visible,.federation-year-filter select:focus-visible{outline:2px solid #c7a45a;outline-offset:3px}
+@media(max-width:760px){
+ .federation-section-heading{align-items:flex-start;flex-direction:column}
+ .federation-section-count{align-self:flex-start}
+ .federation-honors-toolbar{align-items:stretch;flex-direction:column}
+ .federation-year-filter{min-width:0}
+ .federation-board-card-lead{grid-column:1/-1}
+}
+@media(max-width:520px){
+ .federation-board-card-lead{min-height:120px;padding:17px}
+ .federation-board-card-lead strong{font-size:18px}
+ .federation-honor-media{flex-basis:88px;width:88px;min-height:84px}
+ .federation-honor-media img{min-height:84px}
+ .federation-honor-card{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){
+ .federation-honors-filters button{transition:none}
+}
