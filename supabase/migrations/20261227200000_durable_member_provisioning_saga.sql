@@ -69,6 +69,102 @@ CREATE TRIGGER sports_member_provisioning_events_immutable
   BEFORE UPDATE OR DELETE ON public.sports_member_provisioning_events
   FOR EACH ROW EXECUTE FUNCTION public.prevent_sports_member_provisioning_event_mutation();
 
+CREATE OR REPLACE FUNCTION public.start_sports_member_provisioning_operation(
+  p_tenant_id uuid,
+  p_member_id uuid,
+  p_requested_by uuid,
+  p_email text,
+  p_idempotency_key uuid
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $start_provisioning$
+DECLARE
+  v_operation_id uuid;
+BEGIN
+  INSERT INTO public.sports_member_provisioning_operations
+    (tenant_id, member_id, requested_by, normalized_email, idempotency_key, state)
+  VALUES
+    (p_tenant_id, p_member_id, p_requested_by, lower(trim(p_email)), p_idempotency_key, 'started')
+  RETURNING id INTO v_operation_id;
+
+  INSERT INTO public.sports_member_provisioning_events
+    (operation_id, tenant_id, actor_id, event_type, from_state, to_state, safe_details)
+  VALUES
+    (v_operation_id, p_tenant_id, p_requested_by, 'operation_started', NULL, 'started',
+     jsonb_build_object('source', 'member_access_ui'));
+
+  RETURN v_operation_id;
+END;
+$start_provisioning$;
+
+CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation(
+  p_operation_id uuid,
+  p_tenant_id uuid,
+  p_expected_state text,
+  p_next_state text,
+  p_actor_id uuid,
+  p_safe_details jsonb DEFAULT '{}'::jsonb,
+  p_auth_user_id uuid DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $transition_provisioning$
+DECLARE
+  v_updated_id uuid;
+BEGIN
+  IF jsonb_typeof(coalesce(p_safe_details, '{}'::jsonb)) <> 'object' THEN
+    RAISE EXCEPTION 'safe details must be a JSON object' USING ERRCODE = '22023';
+  END IF;
+  IF NOT (
+    (p_expected_state = 'started' AND p_next_state IN ('invite_created','needs_review')) OR
+    (p_expected_state = 'needs_review' AND p_next_state IN ('invite_created','needs_review')) OR
+    (p_expected_state = 'invite_created' AND p_next_state IN ('membership_created','needs_review')) OR
+    (p_expected_state = 'membership_created' AND p_next_state IN ('linked','needs_review')) OR
+    (p_expected_state = 'linked' AND p_next_state IN ('completed','needs_review'))
+  ) THEN
+    RAISE EXCEPTION 'invalid provisioning state transition' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.sports_member_provisioning_operations
+  SET state = p_next_state,
+      auth_user_id = coalesce(p_auth_user_id, auth_user_id),
+      last_error_code = nullif(p_safe_details->>'error_code', ''),
+      updated_at = now(),
+      completed_at = CASE WHEN p_next_state = 'completed' THEN now() ELSE completed_at END
+  WHERE id = p_operation_id
+    AND tenant_id = p_tenant_id
+    AND state = p_expected_state
+  RETURNING id INTO v_updated_id;
+
+  IF v_updated_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.sports_member_provisioning_events
+    (operation_id, tenant_id, actor_id, event_type, from_state, to_state, safe_details)
+  VALUES
+    (p_operation_id, p_tenant_id, p_actor_id,
+     CASE WHEN p_next_state = 'needs_review' THEN 'manual_review_required' ELSE 'state_transition' END,
+     p_expected_state, p_next_state, coalesce(p_safe_details, '{}'::jsonb));
+
+  RETURN true;
+END;
+$transition_provisioning$;
+
+REVOKE ALL ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
+  TO service_role;
+
 ALTER TABLE public.sports_member_provisioning_operations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sports_member_provisioning_events ENABLE ROW LEVEL SECURITY;
 
