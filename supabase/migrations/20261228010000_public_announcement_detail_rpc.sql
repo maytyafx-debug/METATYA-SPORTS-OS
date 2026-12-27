@@ -37,6 +37,7 @@ AS $$
     AND t.status = 'active'
     AND a.id = p_announcement_id
     AND a.is_public = true
+    AND a.published_at IS NOT NULL
     AND (a.starts_at IS NULL OR a.starts_at <= now())
     AND (a.expires_at IS NULL OR a.expires_at > now())
   LIMIT 1;
