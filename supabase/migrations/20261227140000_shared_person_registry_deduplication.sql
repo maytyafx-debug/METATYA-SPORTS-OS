@@ -159,6 +159,60 @@ $;
 REVOKE ALL ON FUNCTION public.save_sports_member_private_profile(uuid,uuid,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_sports_member_private_profile(uuid,uuid,text,text,text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.enforce_unique_member_national_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = NEW.tenant_id AND tm.user_id = auth.uid()
+      AND tm.status = 'active' AND tm.role IN ('owner','admin')
+  ) THEN
+    RAISE EXCEPTION 'manager access required' USING ERRCODE='42501';
+  END IF;
+
+  IF NEW.national_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  -- Existing legacy duplicates may be reviewed without changing their identity value.
+  IF TG_OP = 'UPDATE' AND NEW.national_id IS NOT DISTINCT FROM OLD.national_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF NOT public.is_valid_iranian_national_id(NEW.national_id) THEN
+    RAISE EXCEPTION 'national ID checksum is invalid' USING ERRCODE='22023';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.sports_member_private_identity other_identity
+    JOIN public.sports_members other_member
+      ON other_member.id = other_identity.member_id
+     AND other_member.tenant_id = other_identity.tenant_id
+    WHERE other_identity.tenant_id = NEW.tenant_id
+      AND other_identity.national_id = NEW.national_id
+      AND other_identity.member_id <> NEW.member_id
+      AND other_member.merged_into_member_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'this national ID is already assigned to another canonical person record' USING ERRCODE='23505';
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.enforce_unique_member_national_id() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS sports_member_private_identity_unique_national_id
+  ON public.sports_member_private_identity;
+CREATE TRIGGER sports_member_private_identity_unique_national_id
+  BEFORE INSERT OR UPDATE OF national_id ON public.sports_member_private_identity
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_unique_member_national_id();
+
 CREATE OR REPLACE FUNCTION public.find_sports_member_duplicate_candidates(
   p_tenant_id uuid,
   p_full_name text,
