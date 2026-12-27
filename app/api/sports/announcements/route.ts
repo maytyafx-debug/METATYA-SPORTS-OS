@@ -85,6 +85,7 @@ export async function PATCH(request: NextRequest) {
         title, summary, body: content, category,
         starts_at: startsAt ? new Date(startsAt).toISOString() : null,
         expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+        updated_at: new Date().toISOString(),
       })
       .eq("id", input.id).eq("tenant_id", context.tenantId)
       .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at")
