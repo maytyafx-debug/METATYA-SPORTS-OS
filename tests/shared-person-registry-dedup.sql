@@ -62,6 +62,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname='sports_member_private_identity_unique_national_id'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'database-level national ID uniqueness trigger is missing';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname='public' AND tablename='sports_member_record_merges'
       AND policyname='sports_member_record_merges_manager_read'
