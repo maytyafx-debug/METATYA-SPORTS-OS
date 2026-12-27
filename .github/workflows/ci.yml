@@ -12,6 +12,7 @@ on:
       - release/ilam-shooting-rc-2026-12-20
       - release/ilam-shooting-v1.0
       - feat/guardian-consent-workflow-v1-2026-12-27
+      - feat/federation-about-honors-shared-v1-2026-12-27
       - feat/admin-management-lifecycle-v1-2026-12-27
   pull_request:
     branches:
