@@ -14,6 +14,8 @@ test("canonical person records can be merged without deleting the source or losi
   assert.match(migration, /merged_into_member_id uuid/);
   assert.match(migration, /sports_member_record_merges/);
   assert.match(migration, /source_record_retained/);
+  assert.match(migration, /change_reason = 'اصلاح اطلاعات خصوصی عضو از پنل مدیریت'/);
+  assert.match(migration, /change_reason = 'ادغام پرونده بر اساس شناسه هویتی تأییدشده'/);
   assert.match(migration, /INSERT INTO public\.sports_member_private_identity AS target/);
   assert.match(migration, /national_id = coalesce\(target\.national_id, EXCLUDED\.national_id\)/);
   assert.match(migration, /identity_match_method = 'verified_national_id'/);
