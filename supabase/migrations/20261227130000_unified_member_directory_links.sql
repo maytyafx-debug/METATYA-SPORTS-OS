@@ -9,8 +9,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS sports_events_id_tenant_uidx
 
 -- Legacy coach/referee directories are the canonical persisted personnel tables.
 -- Keep their member link nullable for existing records awaiting identity matching.
-ALTER TABLE public.sports_coaches ADD COLUMN IF NOT EXISTS member_id uuid;
-ALTER TABLE public.sports_referees ADD COLUMN IF NOT EXISTS member_id uuid;
+ALTER TABLE public.sports_coaches
+  ADD COLUMN IF NOT EXISTS member_id uuid,
+  ADD COLUMN IF NOT EXISTS credential_valid_until date;
+ALTER TABLE public.sports_referees
+  ADD COLUMN IF NOT EXISTS member_id uuid,
+  ADD COLUMN IF NOT EXISTS credential_valid_until date,
+  ADD COLUMN IF NOT EXISTS permitted_sports text[] NOT NULL DEFAULT '{}';
 
 DO $$
 BEGIN
