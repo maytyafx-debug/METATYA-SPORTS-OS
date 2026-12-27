@@ -32,6 +32,27 @@ export async function GET(req: NextRequest) {
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
   if (!error) {
     const rows = data ?? [];
+    const memberIds = [...new Set(rows.map((row) => row.member_id).filter((id): id is string => typeof id === "string"))];
+    const { data: memberRows, error: memberRowsError } = memberIds.length
+      ? await context.supabase.from("sports_members").select("id,full_name")
+          .eq("tenant_id", context.tenantId).in("id", memberIds)
+      : { data: [], error: null };
+    if (memberRowsError) return NextResponse.json({ error: "اتصال نتایج به بانک ورزشکاران ناموفق بود." }, { status: 500, headers: NO_STORE });
+    const memberNames = new Map((memberRows ?? []).map((member) => [member.id, member.full_name]));
+    const { data: publicProfiles } = memberIds.length
+      ? await context.supabase.from("sports_member_public_profiles")
+          .select("member_id,photo_path,consent_status,is_public,guardian_consent_required,guardian_consent_confirmed")
+          .eq("tenant_id", context.tenantId).in("member_id", memberIds)
+          .eq("consent_status", "approved").eq("is_public", true)
+      : { data: [] };
+    const eligibleProfiles = (publicProfiles ?? []).filter((profile) =>
+      profile.photo_path && (!profile.guardian_consent_required || profile.guardian_consent_confirmed));
+    const profileImages = await Promise.all(eligibleProfiles.map(async (profile) => {
+      const { data: signed } = await context.supabase.storage.from("sports-athlete-profiles")
+        .createSignedUrl(profile.photo_path, 300);
+      return [profile.member_id, signed?.signedUrl ?? ""] as const;
+    }));
+    const memberPhotoUrls = new Map(profileImages.filter((entry) => entry[1]));
     const imagePaths = [...new Set(rows.map((row) => row.result_image_path).filter((path): path is string => typeof path === "string" && path.length > 0))];
     const imageUrls = new Map<string, string>();
     if (imagePaths.length) {
@@ -50,6 +71,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       results: rows.map((item) => ({
         ...item,
+        member_name: item.member_id ? memberNames.get(item.member_id) ?? null : null,
+        member_photo_url: item.member_id ? memberPhotoUrls.get(item.member_id) ?? null : null,
         result_image_url: item.result_image_path ? imageUrls.get(item.result_image_path) ?? null : null,
         result_image_path: undefined,
         team_name: item.team_id ? teamNames.get(item.team_id) ?? null : null,
