@@ -55,11 +55,12 @@ export default function AnnouncementManagementPage() {
   const [categoryFilter, setCategoryFilter] = useState<"all" | Announcement["category"]>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const load = useCallback(async (id: string) => {
+  const load = useCallback(async (id: string, signal?: AbortSignal) => {
     if (!id) return;
     const response = await fetch("/api/sports/announcements", {
       headers: { "x-tenant-id": id },
       cache: "no-store",
+      signal,
     });
     const payload = await response.json();
     if (response.status === 401) {
@@ -105,17 +106,26 @@ export default function AnnouncementManagementPage() {
   useEffect(() => {
     setItems([]);
     resetForm();
-    if (!tenantId) return;
+    if (!tenantId) {
+      setLoading(false);
+      return;
+    }
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
-    void load(tenantId)
+    void load(tenantId, controller.signal)
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+        if (active && !controller.signal.aborted) {
+          setMessage(error instanceof Error ? error.message : "دریافت اطلاعات ناموفق بود.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [tenantId, load]);
 
   function resetForm() {
