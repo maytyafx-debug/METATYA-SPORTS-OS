@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS public.sports_member_provisioning_operations (
     FOREIGN KEY (member_id, tenant_id)
     REFERENCES public.sports_members(id, tenant_id) ON DELETE CASCADE,
   CONSTRAINT sports_member_provisioning_idempotency_unique
-    UNIQUE (tenant_id, idempotency_key)
+    UNIQUE (tenant_id, idempotency_key),
+  CONSTRAINT sports_member_provisioning_id_tenant_unique
+    UNIQUE (id, tenant_id)
 );
 
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_tenant_member_created_idx
