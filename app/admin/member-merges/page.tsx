@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { name: string; status: string } | null };
+type MergeAudit = { id: string; source_name: string; canonical_name: string; reason: string; created_at: string };
 type Candidate = {
   member_id: string;
   full_name: string;
@@ -22,6 +23,7 @@ export default function MemberMergesPage() {
   const [fullName, setFullName] = useState("");
   const [nationalId, setNationalId] = useState("");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [history, setHistory] = useState<MergeAudit[]>([]);
   const [sourceId, setSourceId] = useState("");
   const [canonicalId, setCanonicalId] = useState("");
   const [reason, setReason] = useState("");
@@ -52,6 +54,19 @@ export default function MemberMergesPage() {
     void initialize();
     return () => { active = false; };
   }, [router]);
+
+  useEffect(() => {
+    if (!tenantId) { setHistory([]); return; }
+    let active = true;
+    void fetch("/api/sports/member-merges", { headers: { "x-tenant-id": tenantId }, cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "دریافت سابقه ادغام ناموفق بود.");
+        if (active) setHistory(payload.merges ?? []);
+      })
+      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت سابقه ادغام ناموفق بود."); });
+    return () => { active = false; };
+  }, [tenantId]);
 
   async function request(body: Record<string, unknown>) {
     const response = await fetch("/api/sports/member-merges", {
@@ -87,6 +102,9 @@ export default function MemberMergesPage() {
       await request({ action: "merge", source_member_id: sourceId, canonical_member_id: canonicalId, reason });
       setMessage("ادغام با موفقیت ثبت شد؛ پرونده مبدأ و سابقه حسابرسی حفظ شده‌اند. برای مشاهده وضعیت به‌روز، جست‌وجو را دوباره اجرا کنید.");
       setCandidates([]); setSourceId(""); setCanonicalId(""); setReason("");
+      const historyResponse = await fetch("/api/sports/member-merges", { headers: { "x-tenant-id": tenantId }, cache: "no-store" });
+      const historyPayload = await historyResponse.json();
+      if (historyResponse.ok) setHistory(historyPayload.merges ?? []);
     } catch (error) { setMessage(error instanceof Error ? error.message : "ادغام انجام نشد."); }
     finally { setBusy(false); }
   }
@@ -142,6 +160,13 @@ export default function MemberMergesPage() {
           <li>اگر هر دو پرونده در یک نقش تخصصی سابقه داشته باشند، عملیات متوقف می‌شود تا تعارض آن نقش دستی بررسی شود.</li>
           <li>پرونده مبدأ، مدارک و سوابق حسابرسی آن حفظ می‌شوند؛ ارتباطات عملیاتی به پرونده مرجع منتقل می‌شوند.</li>
         </ul>
+      <section className="admin-inquiry-section">
+        <h2>سوابق ادغام ثبت‌شده</h2>
+        <p>این گزارش برای ردگیری عملیات نگهداری می‌شود؛ رکورد مبدأ و مدارک تاریخی آن حذف نمی‌شوند.</p>
+        <div className="table-wrap"><table><thead><tr><th>پرونده مبدأ</th><th>پرونده مرجع</th><th>دلیل ثبت‌شده</th><th>تاریخ</th></tr></thead><tbody>
+          {history.length ? history.map((item) => <tr key={item.id}><td>{item.source_name}</td><td>{item.canonical_name}</td><td>{item.reason}</td><td>{new Date(item.created_at).toLocaleString("fa-IR")}</td></tr>) : <tr><td colSpan={4} className="empty-cell">هنوز سابقه ادغامی ثبت نشده است.</td></tr>}
+        </tbody></table></div>
+      </section>
       </section>
     </main>
   );
