@@ -88,7 +88,7 @@ const navigation = [
   { id: "overview", title: "داشبورد مرکزی", group: "مدیریت" },
   { id: "athletes", title: "بانک اطلاعات ورزشکاران", group: "بانک اطلاعات" },
   { id: "results", title: "مدیریت نتایج مسابقات", group: "عملیات" },
-  { id: "guardian-consent", title: "گردش رضایت سرپرست", group: "حریم خصوصی" },
+  { id: "guardian-consent", title: "مجوز انتشار رسانه‌ای", group: "حریم خصوصی" },
   ...[...SPORTS_MODULES]
     .sort((left, right) => left.navigationOrder - right.navigationOrder)
     .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
