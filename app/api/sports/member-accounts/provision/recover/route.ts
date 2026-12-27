@@ -161,49 +161,49 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const { data: membership, error: membershipReadError } = await admin.from("sports_tenant_memberships")
+    .select("role,status").eq("tenant_id", context.tenantId).eq("user_id", userId!).maybeSingle();
+  if (membershipReadError) {
+    await requireReview(admin, operation, context.user.id, "membership_lookup_failed");
+    return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی عضویت سازمانی ناموفق بود." }, { status: 503, headers: noStore });
+  }
+  if (!membership) {
+    const { error: insertError } = await admin.from("sports_tenant_memberships").insert({
+      tenant_id: context.tenantId, user_id: userId!, role: "member", status: "invited",
+    });
+    if (insertError) {
+      await requireReview(admin, operation, context.user.id, "membership_insert_failed");
+      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "ثبت عضویت سازمانی ناموفق بود؛ داده‌های موجود حفظ شدند." }, { status: 409, headers: noStore });
+    }
+  } else if (membership.role !== "member" || !["invited", "active"].includes(membership.status)) {
+    await requireReview(admin, operation, context.user.id, "membership_state_conflict");
+    return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "وضعیت یا نقش عضویت با دعوت سازگار نیست." }, { status: 409, headers: noStore });
+  }
   if (operation.state === "invite_created") {
-    const { data: membership, error: membershipReadError } = await admin.from("sports_tenant_memberships")
-      .select("role,status").eq("tenant_id", context.tenantId).eq("user_id", userId!).maybeSingle();
-    if (membershipReadError) {
-      await requireReview(admin, operation, context.user.id, "membership_lookup_failed");
-      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی عضویت سازمانی ناموفق بود." }, { status: 503, headers: noStore });
-    }
-    if (!membership) {
-      const { error: insertError } = await admin.from("sports_tenant_memberships").insert({
-        tenant_id: context.tenantId, user_id: userId!, role: "member", status: "invited",
-      });
-      if (insertError) {
-        await requireReview(admin, operation, context.user.id, "membership_insert_failed");
-        return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "ثبت عضویت سازمانی ناموفق بود؛ داده‌های موجود حفظ شدند." }, { status: 409, headers: noStore });
-      }
-    } else if (membership.role !== "member" || !["invited", "active"].includes(membership.status)) {
-      await requireReview(admin, operation, context.user.id, "membership_state_conflict");
-      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "وضعیت یا نقش عضویت با دعوت سازگار نیست." }, { status: 409, headers: noStore });
-    }
     if (!await move(admin, operation, context.user.id, "membership_created")) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت مرحله عضویت در تاریخچه ناموفق بود." }, { status: 503, headers: noStore });
     }
   }
 
+  const { data: link, error: linkReadError } = await admin.from("sports_member_accounts")
+    .select("user_id").eq("tenant_id", context.tenantId).eq("member_id", operation.member_id).maybeSingle();
+  if (linkReadError) {
+    await requireReview(admin, operation, context.user.id, "member_link_lookup_failed");
+    return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی اتصال پرونده ناموفق بود." }, { status: 503, headers: noStore });
+  }
+  if (!link) {
+    const { error: linkInsertError } = await admin.from("sports_member_accounts").insert({
+      tenant_id: context.tenantId, member_id: operation.member_id, user_id: userId!, linked_by: context.user.id,
+    });
+    if (linkInsertError) {
+      await requireReview(admin, operation, context.user.id, "member_link_insert_failed");
+      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "اتصال پرونده ناموفق بود؛ عضویت و هویت موجود حذف نشدند." }, { status: 409, headers: noStore });
+    }
+  } else if (link.user_id !== userId) {
+    await requireReview(admin, operation, context.user.id, "member_link_conflict");
+    return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "پرونده به حساب دیگری متصل است؛ تغییر خودکار انجام نشد." }, { status: 409, headers: noStore });
+  }
   if (operation.state === "membership_created") {
-    const { data: link, error: linkReadError } = await admin.from("sports_member_accounts")
-      .select("user_id").eq("tenant_id", context.tenantId).eq("member_id", operation.member_id).maybeSingle();
-    if (linkReadError) {
-      await requireReview(admin, operation, context.user.id, "member_link_lookup_failed");
-      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی اتصال پرونده ناموفق بود." }, { status: 503, headers: noStore });
-    }
-    if (!link) {
-      const { error: linkInsertError } = await admin.from("sports_member_accounts").insert({
-        tenant_id: context.tenantId, member_id: operation.member_id, user_id: userId!, linked_by: context.user.id,
-      });
-      if (linkInsertError) {
-        await requireReview(admin, operation, context.user.id, "member_link_insert_failed");
-        return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "اتصال پرونده ناموفق بود؛ عضویت و هویت موجود حذف نشدند." }, { status: 409, headers: noStore });
-      }
-    } else if (link.user_id !== userId) {
-      await requireReview(admin, operation, context.user.id, "member_link_conflict");
-      return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "پرونده به حساب دیگری متصل است؛ تغییر خودکار انجام نشد." }, { status: 409, headers: noStore });
-    }
     if (!await move(admin, operation, context.user.id, "linked")) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت مرحله اتصال در تاریخچه ناموفق بود." }, { status: 503, headers: noStore });
     }
