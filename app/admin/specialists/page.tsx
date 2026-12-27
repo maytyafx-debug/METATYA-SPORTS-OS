@@ -210,7 +210,7 @@ export default function SpecialistsPage() {
         <section className="admin-inquiry-section">
           <h2>{editingId ? "ویرایش پرونده" : isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
           <form className="form-grid" onSubmit={submit}>
-            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select required value={memberId} onChange={(event) => {
+            {(!editingId || !memberId) && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select required value={memberId} onChange={(event) => {
               const selected = memberOptions.find((item) => item.id === event.target.value);
               setMemberId(event.target.value);
               if (selected) { setFullName(selected.full_name); setSportType(selected.sport_type ?? ""); }
