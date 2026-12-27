@@ -9,6 +9,7 @@ const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url)
 const mergePage = readFileSync(new URL("../app/admin/member-merges/page.tsx", import.meta.url), "utf8");
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
+const boardPage = readFileSync(new URL("../app/admin/board/page.tsx", import.meta.url), "utf8");
 
 test("canonical person records can be merged without deleting the source or losing an audit trail", () => {
   assert.match(migration, /merged_into_member_id uuid/);
@@ -79,6 +80,9 @@ test("merged records disappear from the active directory and roles can still att
   assert.match(specialistsPage, /انتخاب پرونده موجود از بانک اعضا/);
   assert.match(specialistsApi, /p_member_id: memberId/);
   assert.match(specialistsApi, /member_id: memberId/);
+  assert.match(boardPage, /requestedMemberId/);
+  assert.match(boardPage, /setMemberId\(requestedMemberId\)/);
+  assert.match(adminPage, /\/admin\/board\?member_id=/);
 });
 
 test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
