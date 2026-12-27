@@ -156,12 +156,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "اطلاعات پرونده معتبر نیست." }, { status: 400 });
   }
   const permittedSports = [...new Set(rawSports.map((item) => (item as string).trim()).filter(Boolean))];
-  if (current.member_id && linkedMember) {
-    const { data: updatedMember, error: memberUpdateError } = await context.supabase.from("sports_members")
-      .update({ full_name: fullName, sport_type: sportType, change_reason: kind === "coach" ? "ویرایش پرونده مربی" : "ویرایش پرونده داور" })
-      .eq("id", current.member_id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
-    if (memberUpdateError || !updatedMember) return NextResponse.json({ error: "اصلاح مشخصات پرونده اصلی عضو ناموفق بود." }, { status: 400 });
-  }
   const updates = {
     member_id: effectiveMemberId,
     full_name: fullName, sport_type: sportType, credential_number: code,
