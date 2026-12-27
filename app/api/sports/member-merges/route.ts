@@ -5,6 +5,29 @@ const noStore = { "Cache-Control": "private, no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isManager = (role: string) => role === "owner" || role === "admin";
 
+export async function GET(request: NextRequest) {
+  const context = await resolveTenant(request);
+  if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
+  if (!isManager(context.role)) return NextResponse.json({ error: "فقط مدیر یا مالک سازمان اجازه مشاهده سابقه ادغام را دارد." }, { status: 403, headers: noStore });
+  const { data: merges, error } = await context.supabase.from("sports_member_record_merges")
+    .select("id,source_member_id,canonical_member_id,reason,created_at")
+    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
+  if (error) return NextResponse.json({ error: "دریافت سابقه ادغام پرونده‌ها ناموفق بود." }, { status: 500, headers: noStore });
+  const ids = [...new Set((merges ?? []).flatMap((row) => [row.source_member_id, row.canonical_member_id]))];
+  const { data: members, error: membersError } = ids.length
+    ? await context.supabase.from("sports_members").select("id,full_name,membership_number").eq("tenant_id", context.tenantId).in("id", ids)
+    : { data: [], error: null };
+  if (membersError) return NextResponse.json({ error: "بازیابی نام پرونده‌های ادغام‌شده ناموفق بود." }, { status: 500, headers: noStore });
+  const byId = new Map((members ?? []).map((member) => [member.id, member]));
+  return NextResponse.json({
+    merges: (merges ?? []).map((row) => ({
+      ...row,
+      source_name: byId.get(row.source_member_id)?.full_name ?? "پرونده بایگانی‌شده",
+      canonical_name: byId.get(row.canonical_member_id)?.full_name ?? "پرونده مرجع",
+    })),
+  }, { headers: noStore });
+}
+
 export async function POST(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
