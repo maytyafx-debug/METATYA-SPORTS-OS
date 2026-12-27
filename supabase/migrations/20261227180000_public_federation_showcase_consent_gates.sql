@@ -63,7 +63,16 @@ AS $$
     AND m.status='active'
     AND m.merged_into_member_id IS NULL
     AND public.has_active_member_media_consent(bt.tenant_id,m.id,'public_name')
-  ORDER BY position_rank,bt.start_date DESC,p.title,m.full_name
+  ORDER BY
+    CASE
+      WHEN p.title ~ 'رئیس' AND p.title !~ 'نایب' THEN 1
+      WHEN p.title ~ 'نایب' THEN 2
+      WHEN p.title ~ 'دبیر' THEN 3
+      WHEN p.title ~ 'خزانه' THEN 4
+      WHEN p.title ~ 'عضو' THEN 5
+      ELSE 10
+    END,
+    bt.start_date DESC,p.title,m.full_name
   LIMIT 50;
 $$;
 REVOKE ALL ON FUNCTION public.get_public_sports_board(text) FROM PUBLIC;
