@@ -53,7 +53,10 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.accept_sports_member_invitation"));
   assert.ok(migration.includes("sports_member_provisioning_invitation_accepted_once_idx"));
-  assert.match(migration, /IF v_status NOT IN \\(\x27invited\x27,\x27active\x27\\)/);
+  assert.ok(migration.includes("IF v_status NOT IN ('invited','active')"));
+  assert.ok(migration.includes("IF v_status='invited' THEN"));
+  assert.match(acceptApi, /const alreadyActive = membership\.status === "active"/);
+  assert.doesNotMatch(acceptApi, /if \(membership\.status === "active"\)[\s\S]{0,120}?return/);
   assert.match(acceptApi, /rpc\("accept_sports_member_invitation"/);
   assert.match(migration, /invitation_accepted/);
 });
