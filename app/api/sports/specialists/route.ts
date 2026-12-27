@@ -6,7 +6,7 @@ type SpecialistKind = (typeof KINDS)[number];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES = ["active", "inactive"] as const;
 const NO_STORE = { "Cache-Control": "private, no-store" };
-const tableFor = (kind: SpecialistKind) => kind === "coach" ? "sports_coaches" : "sports_referees";
+const tableFor = (kind: SpecialistKind) => kind === "coach" ? "sports_coach_profiles" : "sports_referee_profiles";
 const isManager = (role: string) => role === "owner" || role === "admin";
 function isKind(value: string | null): value is SpecialistKind {
   return value !== null && KINDS.includes(value as SpecialistKind);
@@ -24,14 +24,14 @@ function validDate(value: unknown): value is string {
 function mapRow(row: Record<string, unknown>, kind: SpecialistKind, member: { full_name: string; sport_type: string | null } | null) {
   const person = member ?? { full_name: String(row.full_name ?? ""), sport_type: typeof row.sport_type === "string" ? row.sport_type : null };
   return kind === "coach" ? {
-    id: row.id, member_id: row.member_id, coach_code: row.credential_number,
-    specialty: row.category, coaching_grade: row.credential_level,
-    certificate_valid_until: row.credential_valid_until, professional_status: row.status,
+    id: row.id, member_id: row.member_id, coach_code: row.coach_code,
+    specialty: row.specialty, coaching_grade: row.coaching_grade,
+    certificate_valid_until: row.certificate_valid_until, professional_status: row.professional_status,
     created_at: row.created_at, sports_members: person,
   } : {
-    id: row.id, member_id: row.member_id, referee_code: row.credential_number,
-    referee_grade: row.credential_level, permitted_sports: row.permitted_sports ?? [],
-    card_valid_until: row.credential_valid_until, activity_status: row.status,
+    id: row.id, member_id: row.member_id, referee_code: row.referee_code,
+    referee_grade: row.referee_grade, permitted_sports: row.permitted_sports ?? [],
+    card_valid_until: row.card_valid_until, activity_status: row.activity_status,
     created_at: row.created_at, sports_members: person,
   };
 }
@@ -44,13 +44,20 @@ export async function GET(request: NextRequest) {
   if (!isKind(kind)) return NextResponse.json({ error: "نوع پرونده معتبر نیست." }, { status: 400, headers: NO_STORE });
 
   const fields = kind === "coach"
-    ? "id,tenant_id,member_id,full_name,sport_type,credential_level,credential_number,category,notes,status,credential_valid_until,created_at"
-    : "id,tenant_id,member_id,full_name,sport_type,credential_level,credential_number,category,notes,status,credential_valid_until,permitted_sports,created_at";
-  const personnelQuery = context.supabase.from(tableFor(kind)) as any;
-  const { data, error } = await personnelQuery.select(fields)
-    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: "دریافت پرونده‌ها ناموفق بود." }, { status: 500, headers: NO_STORE });
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
+    ? "id,tenant_id,member_id,coach_code,specialty,coaching_grade,certificate_valid_until,professional_status,created_at"
+    : "id,tenant_id,member_id,referee_code,referee_grade,permitted_sports,card_valid_until,activity_status,created_at";
+  let rows: Array<Record<string, unknown>> = [];
+  if (kind === "coach") {
+    const result = await context.supabase.from("sports_coach_profiles").select(fields)
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    if (result.error) return NextResponse.json({ error: "دریافت پرونده‌ها ناموفق بود." }, { status: 500, headers: NO_STORE });
+    rows = (result.data ?? []) as unknown as Array<Record<string, unknown>>;
+  } else {
+    const result = await context.supabase.from("sports_referee_profiles").select(fields)
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    if (result.error) return NextResponse.json({ error: "دریافت پرونده‌ها ناموفق بود." }, { status: 500, headers: NO_STORE });
+    rows = (result.data ?? []) as unknown as Array<Record<string, unknown>>;
+  }
   const memberIds = [...new Set(rows.map((row: Record<string, unknown>) => row.member_id)
     .filter((id: unknown): id is string => typeof id === "string"))];
   const { data: members, error: membersError } = memberIds.length
@@ -95,15 +102,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "فهرست رشته‌های مجاز معتبر نیست." }, { status: 400, headers: NO_STORE });
   }
   const permittedSports = [...new Set(rawSports.map((item) => (item as string).trim()).filter(Boolean))];
-  const payload = {
-    tenant_id: context.tenantId, member_id: member.id, full_name: member.full_name,
-    sport_type: member.sport_type, credential_level: grade, credential_number: code,
-    category: kind === "coach" ? specialty : permittedSports.join("، ") || null,
-    credential_valid_until: validUntil, status,
-    ...(kind === "referee" ? { permitted_sports: permittedSports } : {}),
-  };
-  const { data, error } = await context.supabase.from(tableFor(kind)).insert(payload)
-    .select("id,member_id").single();
+  const insertResult = kind === "coach"
+    ? await context.supabase.from("sports_coach_profiles").insert({
+        tenant_id: context.tenantId, member_id: member.id, coach_code: code,
+        specialty, coaching_grade: grade, certificate_valid_until: validUntil,
+        professional_status: status,
+      }).select("id,member_id").single()
+    : await context.supabase.from("sports_referee_profiles").insert({
+        tenant_id: context.tenantId, member_id: member.id, referee_code: code,
+        referee_grade: grade, permitted_sports: permittedSports, card_valid_until: validUntil,
+        activity_status: status,
+      }).select("id,member_id").single();
+  const { data, error } = insertResult;
   if (error) return NextResponse.json({ error: error.code === "23505" ? "این شخص قبلاً در این بانک تخصصی ثبت شده است." : "ثبت پرونده متخصص ناموفق بود." }, { status: error.code === "23505" ? 409 : 400, headers: NO_STORE });
   return NextResponse.json({ profile_id: data.id, member_id: data.member_id }, { status: 201, headers: NO_STORE });
 }
@@ -118,13 +128,17 @@ export async function PATCH(request: NextRequest) {
   const kind = typeof input.kind === "string" ? input.kind : null;
   if (typeof input.id !== "string" || !UUID.test(input.id) || !isKind(kind)) return NextResponse.json({ error: "شناسه یا نوع پرونده معتبر نیست." }, { status: 400, headers: NO_STORE });
   const table = tableFor(kind);
-  const { data: current, error: readError } = await context.supabase.from(table)
-    .select("id,member_id").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
+  const currentResult = kind === "coach"
+    ? await context.supabase.from("sports_coach_profiles").select("id,member_id").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle()
+    : await context.supabase.from("sports_referee_profiles").select("id,member_id").eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
+  const { data: current, error: readError } = currentResult;
   if (readError) return NextResponse.json({ error: "بررسی پرونده ناموفق بود." }, { status: 400, headers: NO_STORE });
   if (!current) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404, headers: NO_STORE });
   if (input.action === "archive") {
-    const { data, error } = await context.supabase.from(table).update({ status: "inactive" })
-      .eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
+    const archiveResult = kind === "coach"
+      ? await context.supabase.from("sports_coach_profiles").update({ professional_status: "inactive" }).eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle()
+      : await context.supabase.from("sports_referee_profiles").update({ activity_status: "inactive" }).eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
+    const { data, error } = archiveResult;
     if (error || !data) return NextResponse.json({ error: "غیرفعال‌سازی پرونده انجام نشد." }, { status: 400, headers: NO_STORE });
     return NextResponse.json({ archived: true }, { headers: NO_STORE });
   }
@@ -160,15 +174,16 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "اطلاعات پرونده معتبر نیست." }, { status: 400 });
   }
   const permittedSports = [...new Set(rawSports.map((item) => (item as string).trim()).filter(Boolean))];
-  const updates = {
-    member_id: effectiveMemberId,
-    full_name: fullName, sport_type: sportType, credential_number: code,
-    credential_level: grade, category: kind === "coach" ? specialty : permittedSports.join("، ") || null,
-    credential_valid_until: validUntil, status,
-    ...(kind === "referee" ? { permitted_sports: permittedSports } : {}),
-  };
-  const { data, error } = await context.supabase.from(table).update(updates)
-    .eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
+  const updateResult = kind === "coach"
+    ? await context.supabase.from("sports_coach_profiles").update({
+        member_id: effectiveMemberId, coach_code: code, specialty, coaching_grade: grade,
+        certificate_valid_until: validUntil, professional_status: status,
+      }).eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle()
+    : await context.supabase.from("sports_referee_profiles").update({
+        member_id: effectiveMemberId, referee_code: code, referee_grade: grade,
+        permitted_sports: permittedSports, card_valid_until: validUntil, activity_status: status,
+      }).eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
+  const { data, error } = updateResult;
   if (error || !data) return NextResponse.json({ error: "ذخیره اصلاحات پرونده ناموفق بود." }, { status: 400 });
   return NextResponse.json({ updated: true }, { headers: NO_STORE });
 }
