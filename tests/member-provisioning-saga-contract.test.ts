@@ -8,9 +8,9 @@ const recoveryApi = readFileSync(new URL("../app/api/sports/member-accounts/prov
 const migration = readFileSync(new URL("../supabase/migrations/20261227200000_durable_member_provisioning_saga.sql", import.meta.url), "utf8");
 
 test("provisioning persists a tenant-scoped operation before external Auth invitation", () => {
-  const operationInsert = provisionApi.indexOf('.from("sports_member_provisioning_operations")\n    .insert(');
+  const operationStart = provisionApi.indexOf('admin.rpc("start_sports_member_provisioning_operation"');
   const invitation = provisionApi.indexOf("auth.admin.inviteUserByEmail");
-  assert.ok(operationInsert >= 0 && invitation > operationInsert);
+  assert.ok(operationStart >= 0 && invitation > operationStart);
   assert.match(provisionApi, /admin\.rpc\("start_sports_member_provisioning_operation"/);
   assert.match(provisionApi, /admin\.rpc\("transition_sports_member_provisioning_operation"/);
   assert.match(provisionApi, /idempotency_key: idempotencyKey/);
