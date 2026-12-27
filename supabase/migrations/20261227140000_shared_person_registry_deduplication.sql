@@ -1,0 +1,320 @@
+-- Shared Core: canonical person directory, duplicate detection and audited record consolidation.
+-- Additive only: merged source records remain in sports_members and all audit evidence is retained.
+BEGIN;
+
+ALTER TABLE public.sports_members
+  ADD COLUMN IF NOT EXISTS merged_into_member_id uuid,
+  ADD COLUMN IF NOT EXISTS merged_at timestamptz,
+  ADD COLUMN IF NOT EXISTS merged_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'sports_members_merged_into_member_tenant_fk'
+  ) THEN
+    ALTER TABLE public.sports_members
+      ADD CONSTRAINT sports_members_merged_into_member_tenant_fk
+      FOREIGN KEY (merged_into_member_id, tenant_id)
+      REFERENCES public.sports_members (id, tenant_id)
+      ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'sports_members_not_merged_into_self_check'
+  ) THEN
+    ALTER TABLE public.sports_members
+      ADD CONSTRAINT sports_members_not_merged_into_self_check
+      CHECK (merged_into_member_id IS NULL OR merged_into_member_id <> id);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS sports_members_active_directory_idx
+  ON public.sports_members (tenant_id, full_name)
+  WHERE merged_into_member_id IS NULL;
+
+CREATE TABLE IF NOT EXISTS public.sports_member_record_merges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.sports_tenants(id) ON DELETE RESTRICT,
+  source_member_id uuid NOT NULL,
+  canonical_member_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  identity_match_method text NOT NULL CHECK (identity_match_method = 'verified_national_id'),
+  reason text NOT NULL CHECK (char_length(trim(reason)) BETWEEN 8 AND 1000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT sports_member_record_merges_not_self_check CHECK (source_member_id <> canonical_member_id),
+  CONSTRAINT sports_member_record_merges_source_unique UNIQUE (tenant_id, source_member_id),
+  CONSTRAINT sports_member_record_merges_source_fk
+    FOREIGN KEY (source_member_id, tenant_id)
+    REFERENCES public.sports_members(id, tenant_id) ON DELETE RESTRICT,
+  CONSTRAINT sports_member_record_merges_canonical_fk
+    FOREIGN KEY (canonical_member_id, tenant_id)
+    REFERENCES public.sports_members(id, tenant_id) ON DELETE RESTRICT
+);
+
+ALTER TABLE public.sports_member_record_merges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sports_member_record_merges FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.sports_member_record_merges FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.sports_member_record_merges TO authenticated;
+
+CREATE POLICY sports_member_record_merges_manager_read
+  ON public.sports_member_record_merges FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = sports_member_record_merges.tenant_id
+      AND tm.user_id = (SELECT auth.uid())
+      AND tm.status = 'active' AND tm.role IN ('owner','admin')
+  ));
+
+CREATE OR REPLACE FUNCTION public.is_valid_iranian_national_id(p_value text)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_sum integer := 0;
+  v_digit integer;
+  v_remainder integer;
+  i integer;
+BEGIN
+  IF p_value !~ '^[0-9]{10}$' OR p_value ~ '^([0-9])\\1{9}$' THEN
+    RETURN false;
+  END IF;
+  FOR i IN 1..9 LOOP
+    v_sum := v_sum + substring(p_value FROM i FOR 1)::integer * (11 - i);
+  END LOOP;
+  v_remainder := v_sum % 11;
+  v_digit := substring(p_value FROM 10 FOR 1)::integer;
+  RETURN CASE WHEN v_remainder < 2
+    THEN v_digit = v_remainder
+    ELSE v_digit = 11 - v_remainder
+  END;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.find_sports_member_duplicate_candidates(
+  p_tenant_id uuid,
+  p_full_name text,
+  p_national_id text DEFAULT NULL
+)
+RETURNS TABLE (
+  member_id uuid,
+  full_name text,
+  sport_type text,
+  membership_number text,
+  status text,
+  match_reason text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_name text;
+  v_national_id text := nullif(trim(coalesce(p_national_id,'')), '');
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = p_tenant_id AND tm.user_id = auth.uid()
+      AND tm.status = 'active' AND tm.role IN ('owner','admin','staff')
+  ) THEN
+    RAISE EXCEPTION 'member directory access required' USING ERRCODE='42501';
+  END IF;
+
+  v_name := lower(regexp_replace(
+    replace(replace(trim(coalesce(p_full_name,'')), 'ي', 'ی'), 'ك', 'ک'),
+    '[[:space:]‌]+', '', 'g'
+  ));
+  IF char_length(v_name) < 2 OR char_length(v_name) > 150 THEN
+    RAISE EXCEPTION 'a valid full name is required' USING ERRCODE='22023';
+  END IF;
+  IF v_national_id IS NOT NULL AND NOT public.is_valid_iranian_national_id(v_national_id) THEN
+    RAISE EXCEPTION 'national ID checksum is invalid' USING ERRCODE='22023';
+  END IF;
+
+  RETURN QUERY
+  SELECT sm.id, sm.full_name, sm.sport_type, sm.membership_number::text, sm.status,
+    CASE
+      WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 'verified_national_id'
+      ELSE 'similar_name'
+    END
+  FROM public.sports_members sm
+  LEFT JOIN public.sports_member_private_identity pi
+    ON pi.tenant_id = sm.tenant_id AND pi.member_id = sm.id
+  WHERE sm.tenant_id = p_tenant_id
+    AND sm.merged_into_member_id IS NULL
+    AND (
+      (v_national_id IS NOT NULL AND pi.national_id = v_national_id)
+      OR lower(regexp_replace(
+        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
+        '[[:space:]‌]+', '', 'g'
+      )) = v_name
+      OR lower(regexp_replace(
+        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
+        '[[:space:]‌]+', '', 'g'
+      )) LIKE '%' || v_name || '%'
+      OR v_name LIKE '%' || lower(regexp_replace(
+        replace(replace(trim(sm.full_name), 'ي', 'ی'), 'ك', 'ک'),
+        '[[:space:]‌]+', '', 'g'
+      )) || '%'
+    )
+  ORDER BY
+    CASE WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 0 ELSE 1 END,
+    sm.full_name
+  LIMIT 10;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.merge_sports_member_records(
+  p_tenant_id uuid,
+  p_source_member_id uuid,
+  p_canonical_member_id uuid,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_source public.sports_members%ROWTYPE;
+  v_canonical public.sports_members%ROWTYPE;
+  v_source_national_id text;
+  v_canonical_national_id text;
+  v_reason text := nullif(trim(coalesce(p_reason,'')), '');
+  v_table text;
+  v_column text;
+  v_relation record;
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = p_tenant_id AND tm.user_id = auth.uid()
+      AND tm.status = 'active' AND tm.role IN ('owner','admin')
+  ) THEN
+    RAISE EXCEPTION 'manager access required' USING ERRCODE='42501';
+  END IF;
+  IF p_source_member_id IS NULL OR p_canonical_member_id IS NULL
+     OR p_source_member_id = p_canonical_member_id
+     OR v_reason IS NULL OR char_length(v_reason) < 8 OR char_length(v_reason) > 1000 THEN
+    RAISE EXCEPTION 'valid source, canonical record and merge reason are required' USING ERRCODE='22023';
+  END IF;
+
+  SELECT * INTO v_source FROM public.sports_members
+  WHERE id = p_source_member_id AND tenant_id = p_tenant_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'source member not found' USING ERRCODE='P0002'; END IF;
+
+  SELECT * INTO v_canonical FROM public.sports_members
+  WHERE id = p_canonical_member_id AND tenant_id = p_tenant_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'canonical member not found' USING ERRCODE='P0002'; END IF;
+
+  IF v_source.merged_into_member_id IS NOT NULL OR v_canonical.merged_into_member_id IS NOT NULL THEN
+    RAISE EXCEPTION 'a source or canonical record is already merged' USING ERRCODE='23514';
+  END IF;
+
+  SELECT national_id INTO v_source_national_id
+  FROM public.sports_member_private_identity
+  WHERE tenant_id = p_tenant_id AND member_id = p_source_member_id;
+  SELECT national_id INTO v_canonical_national_id
+  FROM public.sports_member_private_identity
+  WHERE tenant_id = p_tenant_id AND member_id = p_canonical_member_id;
+
+  IF v_source_national_id IS NULL OR v_canonical_national_id IS NULL
+     OR v_source_national_id <> v_canonical_national_id
+     OR NOT public.is_valid_iranian_national_id(v_source_national_id) THEN
+    RAISE EXCEPTION 'records can only be merged when the same valid national ID is recorded' USING ERRCODE='23514';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_member_identity_documents d
+    WHERE d.tenant_id = p_tenant_id AND d.member_id = p_source_member_id
+      AND d.document_type = 'national_id' AND d.review_status = 'approved'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.sports_member_identity_documents d
+    WHERE d.tenant_id = p_tenant_id AND d.member_id = p_canonical_member_id
+      AND d.document_type = 'national_id' AND d.review_status = 'approved'
+  ) THEN
+    RAISE EXCEPTION 'both records require an approved national ID document before merge' USING ERRCODE='23514';
+  END IF;
+
+  -- Never silently discard two role profiles of the same kind.
+  IF to_regclass('public.sports_athlete_profiles') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
+     AND EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
+    RAISE EXCEPTION 'both records have athlete profiles; reconcile that role before merging' USING ERRCODE='23505';
+  END IF;
+  IF to_regclass('public.sports_coach_profiles') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
+     AND EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
+    RAISE EXCEPTION 'both records have coach profiles; reconcile that role before merging' USING ERRCODE='23505';
+  END IF;
+  IF to_regclass('public.sports_referee_profiles') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
+     AND EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
+    RAISE EXCEPTION 'both records have referee profiles; reconcile that role before merging' USING ERRCODE='23505';
+  END IF;
+
+  -- Transfer operational associations. Historical/audit tables deliberately remain attached to
+  -- the source record so the original evidence and chronology are not rewritten.
+  FOR v_relation IN
+    SELECT * FROM (VALUES
+      ('sports_athlete_profiles','member_id',true),
+      ('sports_coach_profiles','member_id',true),
+      ('sports_referee_profiles','member_id',true),
+      ('sports_board_membership_terms','member_id',true),
+      ('sports_competition_registrations','member_id',true),
+      ('sports_honors','member_id',true),
+      ('sports_results','member_id',true),
+      ('sports_honor_team_members','member_id',true),
+      ('sports_member_accounts','member_id',true),
+      ('sports_team_assignments','member_id',true),
+      ('sports_team_members','member_id',true),
+      ('sports_public_inquiries','created_member_id',false),
+      ('sports_public_inquiry_decisions','created_member_id',false)
+    ) AS rel(table_name,column_name,tenant_scoped)
+  LOOP
+    IF to_regclass(format('public.%I', v_relation.table_name)) IS NOT NULL THEN
+      IF v_relation.tenant_scoped THEN
+        EXECUTE format('UPDATE public.%I SET %I = $1 WHERE %I = $2 AND tenant_id = $3',
+          v_relation.table_name, v_relation.column_name, v_relation.column_name)
+          USING p_canonical_member_id, p_source_member_id, p_tenant_id;
+      ELSE
+        EXECUTE format('UPDATE public.%I SET %I = $1 WHERE %I = $2',
+          v_relation.table_name, v_relation.column_name, v_relation.column_name)
+          USING p_canonical_member_id, p_source_member_id;
+      END IF;
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.sports_member_record_merges
+    (tenant_id,source_member_id,canonical_member_id,actor_id,identity_match_method,reason)
+  VALUES
+    (p_tenant_id,p_source_member_id,p_canonical_member_id,auth.uid(),'verified_national_id',v_reason);
+
+  UPDATE public.sports_members
+  SET merged_into_member_id = p_canonical_member_id,
+      merged_at = now(),
+      merged_by = auth.uid(),
+      change_reason = 'ادغام پرونده بر اساس شناسه هویتی تأییدشده'
+  WHERE id = p_source_member_id AND tenant_id = p_tenant_id;
+
+  RETURN jsonb_build_object(
+    'merged', true,
+    'source_member_id', p_source_member_id,
+    'canonical_member_id', p_canonical_member_id,
+    'audit_recorded', true,
+    'source_record_retained', true
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_valid_iranian_national_id(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.find_sports_member_duplicate_candidates(uuid,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.merge_sports_member_records(uuid,uuid,uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_valid_iranian_national_id(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.find_sports_member_duplicate_candidates(uuid,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.merge_sports_member_records(uuid,uuid,uuid,text) TO authenticated;
+
+COMMIT;
