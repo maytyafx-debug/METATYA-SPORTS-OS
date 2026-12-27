@@ -122,7 +122,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.sports_members m
     WHERE m.id = p_member_id AND m.tenant_id = p_tenant_id
-      AND m.merged_into_member_id IS NULL
+      AND m.status = 'active' AND m.merged_into_member_id IS NULL
   ) THEN
     RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'Active canonical member not found';
   END IF;
