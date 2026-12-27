@@ -94,7 +94,8 @@ $$;
 
 -- Behavioral checks run only in the isolated migration-replay database.
 -- The pre-security seed provides this synthetic tenant and its manager account.
-SET ROLE authenticated;
+-- Run as the migration-test superuser with a manager JWT claim so the RPC checks
+-- auth.uid() while assertions can read the manager-only identity table.
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 DO $person_create_test$
 DECLARE
