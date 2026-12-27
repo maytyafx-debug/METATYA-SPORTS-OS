@@ -62,7 +62,7 @@ export async function createPersonnel(request: NextRequest, kind: PersonnelKind)
   if (member.status !== "active") return NextResponse.json({ error: "اتصال نقش تخصصی فقط به پرونده عضو فعال مجاز است." }, { status: 409 });
 
   const validUntil = body.valid_until == null || body.valid_until === "" ? null : body.valid_until;
-  if (validUntil !== null && (typeof validUntil !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(validUntil))) {
+  if (validUntil !== null && (typeof validUntil !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(validUntil))) {
     return NextResponse.json({ error: "تاریخ اعتبار معتبر نیست." }, { status: 400 });
   }
   const code = nullableText(body.credential_number);
