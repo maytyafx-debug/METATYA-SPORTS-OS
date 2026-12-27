@@ -8,6 +8,10 @@ const recoveryApi = readFileSync(new URL("../app/api/sports/member-accounts/prov
 const migration = readFileSync(new URL("../supabase/migrations/20261227200000_durable_member_provisioning_saga.sql", import.meta.url), "utf8");
 const acceptApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
 
+test("provisioning validates ordinary email addresses with whitespace-aware syntax", () => {
+  assert.ok(provisionApi.includes("const EMAIL = /^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$/;"));
+});
+
 test("provisioning persists a tenant-scoped operation before external Auth invitation", () => {
   const operationStart = provisionApi.indexOf('admin.rpc("start_sports_member_provisioning_operation"');
   const invitation = provisionApi.indexOf("auth.admin.inviteUserByEmail");
@@ -48,6 +52,8 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.start_sports_member_provisioning_operation"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.accept_sports_member_invitation"));
+  assert.ok(migration.includes("sports_member_provisioning_invitation_accepted_once_idx"));
+  assert.match(migration, /IF v_status NOT IN \\(\x27invited\x27,\x27active\x27\\)/);
   assert.match(acceptApi, /rpc\("accept_sports_member_invitation"/);
   assert.match(migration, /invitation_accepted/);
 });
