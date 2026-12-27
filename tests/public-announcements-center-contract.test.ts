@@ -41,6 +41,7 @@ test("public article detail RPC returns only published content in its visibility
   assert.match(migration, /SECURITY DEFINER/);
   assert.match(migration, /SET search_path = pg_catalog, public/);
   assert.match(migration, /a\.is_public = true/);
+  assert.match(migration, /a\.published_at IS NOT NULL/);
   assert.match(migration, /a\.starts_at IS NULL OR a\.starts_at <= now\(\)/);
   assert.match(migration, /a\.expires_at IS NULL OR a\.expires_at > now\(\)/);
   assert.match(migration, /t\.slug = trim\(coalesce\(p_tenant_slug, ''\)\)/);
