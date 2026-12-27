@@ -181,6 +181,10 @@ BEGIN
     RAISE EXCEPTION 'national ID checksum is invalid' USING ERRCODE='22023';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    NEW.tenant_id::text || ':national-id:' || NEW.national_id, 0
+  ));
+
   IF EXISTS (
     SELECT 1
     FROM public.sports_member_private_identity other_identity
