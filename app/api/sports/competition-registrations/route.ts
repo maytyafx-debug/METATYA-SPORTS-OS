@@ -4,6 +4,8 @@ import { hasTenantCapability } from "@/lib/tenancy/permissions";
 import { resolveCompetitionPaymentDecision } from "@/lib/competitions/registration-payment";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isMissingOptionalFeeColumns(error:{code?:string;message?:string}|null|undefined){return Boolean(error&&(error.code==="42703"||error.code==="PGRST204"||/registration_fee_(amount|currency)/i.test(error.message??"")));}
+
 export async function GET(req:NextRequest){
  const c=await resolveTenant(req);if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(c.role==="owner"||c.role==="admin"){
@@ -55,17 +57,32 @@ export async function PATCH(req:NextRequest){
  if(existing.status!=="pending")return NextResponse.json({error:"این درخواست قبلاً بررسی شده است."},{status:409});
  let paymentDecision: ReturnType<typeof resolveCompetitionPaymentDecision> | null = null;
  if(input.status==="approved"){
-  const {data:event,error:eventError}=await c.supabase.from("sports_events")
+  const eventResult=await c.supabase.from("sports_events")
    .select("registration_capacity,registration_fee_amount,registration_fee_currency")
    .eq("id",existing.event_id).eq("tenant_id",c.tenantId).maybeSingle();
-  if(eventError||!event)return NextResponse.json({error:"اطلاعات مسابقه برای بررسی تأیید در دسترس نیست."},{status:500});
-  paymentDecision=resolveCompetitionPaymentDecision(event.registration_fee_amount,event.registration_fee_currency);
-  if(event.registration_capacity!==null&&event.registration_capacity!==undefined){
+  let capacity:number|null=null;
+  let feeAmount:number|string|null=null;
+  let feeCurrency:string|null=null;
+  if(eventResult.error&&isMissingOptionalFeeColumns(eventResult.error)){
+   const fallback=await c.supabase.from("sports_events").select("registration_capacity")
+    .eq("id",existing.event_id).eq("tenant_id",c.tenantId).maybeSingle();
+   if(fallback.error)return NextResponse.json({error:"اطلاعات مسابقه برای بررسی تأیید در دسترس نیست."},{status:500});
+   if(!fallback.data)return NextResponse.json({error:"مسابقه پیدا نشد."},{status:404});
+   capacity=fallback.data.registration_capacity;
+  }else{
+   if(eventResult.error)return NextResponse.json({error:"اطلاعات مسابقه برای بررسی تأیید در دسترس نیست."},{status:500});
+   if(!eventResult.data)return NextResponse.json({error:"مسابقه پیدا نشد."},{status:404});
+   capacity=eventResult.data.registration_capacity;
+   feeAmount=eventResult.data.registration_fee_amount;
+   feeCurrency=eventResult.data.registration_fee_currency;
+  }
+  paymentDecision=resolveCompetitionPaymentDecision(feeAmount,feeCurrency);
+  if(capacity!==null&&capacity!==undefined){
    const {count,error:countError}=await c.supabase.from("sports_competition_registrations")
     .select("id",{count:"exact",head:true}).eq("tenant_id",c.tenantId)
     .eq("event_id",existing.event_id).eq("status","approved");
    if(countError)return NextResponse.json({error:"بررسی ظرفیت مسابقه ناموفق بود."},{status:500});
-   if((count??0)>=event.registration_capacity)return NextResponse.json({error:"ظرفیت مسابقه تکمیل شده؛ تأیید جدید ممکن نیست."},{status:409});
+   if((count??0)>=capacity)return NextResponse.json({error:"ظرفیت مسابقه تکمیل شده؛ تأیید جدید ممکن نیست."},{status:409});
   }
  }
  const {data,error}=await c.supabase.from("sports_competition_registrations")
