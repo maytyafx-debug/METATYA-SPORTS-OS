@@ -109,7 +109,7 @@ AS $$
         )
       )
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon,authenticated;
 
