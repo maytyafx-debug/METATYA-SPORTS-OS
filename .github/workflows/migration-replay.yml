@@ -58,6 +58,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-record-lifecycle-assertions.sql
       - name: Verify coach and referee directories
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-personnel-directory-assertions.sql
+      - name: Verify unified member directory relationships
+        run: psql -v ON_ERROR_STOP=1 -f tests/unified-member-directory-links.sql
       - name: Verify privacy, tenant isolation and member history
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
       - name: Verify minor athlete public profile guardian gate
