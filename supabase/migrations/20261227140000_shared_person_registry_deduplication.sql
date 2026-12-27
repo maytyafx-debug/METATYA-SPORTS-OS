@@ -415,6 +415,7 @@ DECLARE
   v_table text;
   v_column text;
   v_relation record;
+  v_has_role_conflict boolean;
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships tm
@@ -481,21 +482,31 @@ BEGIN
     RAISE EXCEPTION 'both records require an approved national ID document before merge' USING ERRCODE='23514';
   END IF;
 
-  -- Never silently discard two role profiles of the same kind.
-  IF to_regclass('public.sports_athlete_profiles') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
-     AND EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
-    RAISE EXCEPTION 'both records have athlete profiles; reconcile that role before merging' USING ERRCODE='23505';
+  -- Never silently discard two role profiles of the same kind. Optional historical
+  -- specialist tables are checked dynamically so a clean migration replay remains valid.
+  IF to_regclass('public.sports_athlete_profiles') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=$1 AND member_id=$2)
+                    AND EXISTS (SELECT 1 FROM public.sports_athlete_profiles WHERE tenant_id=$1 AND member_id=$3)'
+      INTO v_has_role_conflict USING p_tenant_id,p_source_member_id,p_canonical_member_id;
+    IF v_has_role_conflict THEN
+      RAISE EXCEPTION 'both records have athlete profiles; reconcile that role before merging' USING ERRCODE='23505';
+    END IF;
   END IF;
-  IF to_regclass('public.sports_coach_profiles') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
-     AND EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
-    RAISE EXCEPTION 'both records have coach profiles; reconcile that role before merging' USING ERRCODE='23505';
+  IF to_regclass('public.sports_coach_profiles') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=$1 AND member_id=$2)
+                    AND EXISTS (SELECT 1 FROM public.sports_coach_profiles WHERE tenant_id=$1 AND member_id=$3)'
+      INTO v_has_role_conflict USING p_tenant_id,p_source_member_id,p_canonical_member_id;
+    IF v_has_role_conflict THEN
+      RAISE EXCEPTION 'both records have coach profiles; reconcile that role before merging' USING ERRCODE='23505';
+    END IF;
   END IF;
-  IF to_regclass('public.sports_referee_profiles') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=p_tenant_id AND member_id=p_source_member_id)
-     AND EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=p_tenant_id AND member_id=p_canonical_member_id) THEN
-    RAISE EXCEPTION 'both records have referee profiles; reconcile that role before merging' USING ERRCODE='23505';
+  IF to_regclass('public.sports_referee_profiles') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=$1 AND member_id=$2)
+                    AND EXISTS (SELECT 1 FROM public.sports_referee_profiles WHERE tenant_id=$1 AND member_id=$3)'
+      INTO v_has_role_conflict USING p_tenant_id,p_source_member_id,p_canonical_member_id;
+    IF v_has_role_conflict THEN
+      RAISE EXCEPTION 'both records have referee profiles; reconcile that role before merging' USING ERRCODE='23505';
+    END IF;
   END IF;
 
   IF v_source.birth_date IS NOT NULL AND v_canonical.birth_date IS NOT NULL
