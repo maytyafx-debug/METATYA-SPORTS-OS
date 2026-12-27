@@ -161,6 +161,7 @@ export default function DashboardPage() {
   const [message, setMessage] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
   const dataRequestRef = useRef(0);
+  const confirmDistinctPersonRef = useRef(false);
 
 
 
@@ -379,11 +380,14 @@ export default function DashboardPage() {
 
   async function submitMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const confirmDistinctPerson = confirmDistinctPersonRef.current;
+    confirmDistinctPersonRef.current = false;
     setBusy(true);
     setMessage("");
     try {
       const created = await post("/api/sports/members", {
         full_name: memberName,
+        confirm_distinct_person: confirmDistinctPerson,
         sport_type: memberSportType.trim() || null,
         sport_catalogue_id: memberSportCatalogueId || null,
         category: category.trim() || null,
@@ -415,6 +419,7 @@ export default function DashboardPage() {
         return;
       }
       cancelMemberEdit();
+      setDuplicateCandidates([]);
       setMessage("پرونده عضو ثبت شد و برای بررسی هویت در صف انتظار قرار گرفت؛ عضویت پس از تأیید مسئول فعال می‌شود.");
     } catch (error) {
       const duplicatePayload = error && typeof error === "object" ? error as Payload : null;
@@ -843,8 +848,14 @@ export default function DashboardPage() {
                       <td><div className="table-actions"><Link className="button button-quiet" href={`/admin/specialists?kind=coach&member_id=${encodeURIComponent(candidate.member_id)}`}>مربی</Link><Link className="button button-quiet" href={`/admin/specialists?kind=referee&member_id=${encodeURIComponent(candidate.member_id)}`}>داور</Link></div></td>
                     </tr>)}
                   </tbody></table></div>
+                  {duplicateCandidates.every((candidate) => candidate.match_reason === "similar_name") && <div className="form-actions">
+                    <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
+                      confirmDistinctPersonRef.current = true;
+                      document.getElementById("member-record-form")?.requestSubmit();
+                    }}>پس از بررسی، تأیید می‌کنم شخص جدیدی با نام مشابه است</button>
+                  </div>}
                 </div>}
-                <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
+                <form id="member-record-form" className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
                   <SportCatalogueField tenantId={tenantId} value={memberSportCatalogueId} onChange={(id, name) => { setMemberSportCatalogueId(id); setMemberSportType(name); }} />
                   {!memberSportCatalogueId && <label className="field"><span>رشته یا حوزه فعالیت (متن آزاد)</span><input maxLength={100} value={memberSportType} onChange={(event) => setMemberSportType(event.target.value)} /></label>}
