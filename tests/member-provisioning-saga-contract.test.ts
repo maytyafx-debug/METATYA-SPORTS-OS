@@ -9,7 +9,7 @@ const migration = readFileSync(new URL("../supabase/migrations/20261227200000_du
 const acceptApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
 
 test("provisioning validates ordinary email addresses with whitespace-aware syntax", () => {
-  assert.ok(provisionApi.includes("const EMAIL = /^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$/;"));
+  assert.ok(provisionApi.includes(String.raw`const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;`));
 });
 
 test("provisioning persists a tenant-scoped operation before external Auth invitation", () => {
