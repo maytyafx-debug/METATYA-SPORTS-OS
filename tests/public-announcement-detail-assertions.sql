@@ -80,7 +80,7 @@ DELETE FROM public.sports_public_announcements
 WHERE id='50000000-0000-4000-8000-000000000005'
   AND tenant_id='10000000-0000-4000-8000-000000000001'
   AND is_public=false;
-DO $
+DO $assert$
 BEGIN
   BEGIN
     UPDATE public.sports_public_announcements SET is_public=true
@@ -99,10 +99,10 @@ BEGIN
   WHERE id='50000000-0000-4000-8000-000000000001';
   IF FOUND THEN RAISE EXCEPTION 'manager deleted a published announcement'; END IF;
 END;
-$;
+$assert$;
 RESET ROLE;
 
-DO $
+DO $assert$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.sports_public_announcements
@@ -114,7 +114,7 @@ BEGIN
     WHERE id='50000000-0000-4000-8000-000000000005'
   ) THEN RAISE EXCEPTION 'authorized manager draft deletion did not persist'; END IF;
 END;
-$;
+$assert$;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000013',false);
@@ -124,7 +124,7 @@ WHERE id='50000000-0000-4000-8000-000000000004';
 DELETE FROM public.sports_public_announcements
 WHERE id='50000000-0000-4000-8000-000000000004';
 RESET ROLE;
-DO $
+DO $assert$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.sports_public_announcements
@@ -132,7 +132,7 @@ BEGIN
       AND title='Synthetic manager edited draft'
   ) THEN RAISE EXCEPTION 'non-manager changed or deleted an announcement'; END IF;
 END;
-$;
+$assert$;
 
 SET ROLE anon;
 DO $$
