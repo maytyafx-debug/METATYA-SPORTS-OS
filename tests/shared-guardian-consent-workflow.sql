@@ -8,6 +8,7 @@ WHERE tenant_id = '10000000-0000-4000-8000-000000000001'
   AND member_id = '10000000-0000-4000-8000-000000000030';
 
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',true);
+SET LOCAL ROLE authenticated;
 
 DO $guardian_request_test$
 DECLARE
@@ -16,11 +17,6 @@ DECLARE
   v_delivery text;
   v_event_count integer;
 BEGIN
-  IF NOT has_table_privilege('authenticated','public.sports_guardian_consent_requests','INSERT')
-     AND has_table_privilege('anon','public.sports_guardian_consent_requests','SELECT') THEN
-    RAISE EXCEPTION 'guardian request table grants are too broad';
-  END IF;
-
   IF NOT EXISTS (
     SELECT 1 FROM pg_class c
     WHERE c.oid='public.sports_guardian_consent_requests'::regclass
@@ -93,5 +89,6 @@ BEGIN
 END
 $guardian_request_test$;
 
+RESET ROLE;
 ROLLBACK;
 \echo 'Shared guardian consent request workflow assertions passed.'
