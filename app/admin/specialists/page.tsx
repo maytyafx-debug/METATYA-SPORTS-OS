@@ -215,7 +215,7 @@ export default function SpecialistsPage() {
               setMemberId(event.target.value);
               if (selected) { setFullName(selected.full_name); setSportType(selected.sport_type ?? ""); }
               else { setFullName(""); setSportType(""); }
-            }}><option value="">انتخاب پرونده موجود از بانک اعضا (الزامی)</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>هر مربی یا داور باید به یک پرونده معتبر در بانک اعضا متصل باشد؛ شخص جدید را ابتدا در بانک اعضا ثبت کنید.</small></label>}
+            }}><option value="">انتخاب پرونده موجود از بانک اعضا (الزامی)</option>{memberOptions.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>هر مربی یا داور باید به یک پرونده معتبر در بانک اعضا متصل باشد؛ شخص جدید را ابتدا در بانک اعضا ثبت کنید.</small></label>}
             <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} disabled={Boolean(memberId)} onChange={(event) => setFullName(event.target.value)} /></label>
             <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
             <label className="field"><span>کد پرونده</span><input maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} /></label>
