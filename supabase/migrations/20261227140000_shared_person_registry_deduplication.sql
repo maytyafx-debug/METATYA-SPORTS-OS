@@ -316,7 +316,7 @@ BEGIN
   RETURN QUERY
   SELECT sm.id, sm.full_name, sm.sport_type, sm.membership_number::text, sm.status,
     CASE
-      WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 'verified_national_id'
+      WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 'national_id_match'
       ELSE 'similar_name'
     END
   FROM public.sports_members sm
@@ -404,7 +404,7 @@ BEGIN
   END IF;
 
   SELECT coalesce(jsonb_agg(to_jsonb(candidate)), '[]'::jsonb),
-         coalesce(bool_or(candidate.match_reason = 'verified_national_id'), false)
+         coalesce(bool_or(candidate.match_reason = 'national_id_match'), false)
     INTO v_candidates, v_exact_identity_match
   FROM public.find_sports_member_duplicate_candidates(p_tenant_id, p_full_name, v_national_id) candidate;
 
