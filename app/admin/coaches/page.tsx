@@ -1,5 +1,5 @@
-import SportsPersonnelDirectory from "@/components/admin/sports-personnel-directory";
+import { redirect } from "next/navigation";
 
 export default function CoachesDirectoryPage() {
-  return <SportsPersonnelDirectory kind="coaches" />;
+  redirect("/admin/specialists?kind=coach");
 }
