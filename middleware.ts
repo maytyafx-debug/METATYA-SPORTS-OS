@@ -12,6 +12,8 @@ const PUBLIC_PAGE_PATHS = new Set([
 function isPublicPath(path: string): boolean {
   if (PUBLIC_PAGE_PATHS.has(path)) return true;
   if (path.startsWith("/api/public/")) return true;
+  // The GET handler exposes approved public honors only; POST still enforces tenant membership and manager role.
+  if (path === "/api/sports/hall-of-fame") return true;
   if (path.startsWith("/portal/")) {
     const privatePortalPaths = ["/portal/account", "/portal/athlete"];
     return !privatePortalPaths.some((privatePath) =>
