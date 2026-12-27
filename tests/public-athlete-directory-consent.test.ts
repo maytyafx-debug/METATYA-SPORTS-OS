@@ -32,6 +32,14 @@ test("public directory UI does not render private member fields", () => {
   assert.doesNotMatch(page, /membership_number|contact_phone|county|birth_date|identity_document/);
 });
 
+test("internal county lookup uses one tenant-scoped manager-only RPC", () => {
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.list_sports_member_private_counties\\(p_tenant_id uuid\\)/);
+  assert.match(migration, /tm\\.role IN \\('owner','admin'\\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.list_sports_member_private_counties\\(uuid\\) TO authenticated/);
+  assert.match(adminApi, /list_sports_member_private_counties/);
+  assert.doesNotMatch(adminApi, /Promise\\.all\\(\\(data \\?\\? \\[\\]\\)\\.map/);
+});
+
 test("internal county data remains manager-only and private", () => {
   assert.match(adminApi, /include_private_counties/);
   assert.match(adminApi, /owner.*admin/);
