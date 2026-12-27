@@ -26,6 +26,14 @@ BEGIN
     RAISE EXCEPTION 'member-to-tenant composite foreign key is missing';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public' AND indexname='sports_member_provisioning_one_open_per_member_idx'
+      AND indexdef LIKE '%WHERE (state <> ''completed''::text)%'
+  ) THEN
+    RAISE EXCEPTION 'one unresolved provisioning operation per tenant member is not enforced';
+  END IF;
+
   SELECT count(*) INTO v_trigger_count
   FROM pg_trigger
   WHERE tgrelid=v_events AND NOT tgisinternal
