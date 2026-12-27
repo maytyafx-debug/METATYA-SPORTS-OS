@@ -21,7 +21,8 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
-const SUBMISSION_ENABLED = false;
+// This submits only an initial inquiry; manager review, approved identity documents, and any required guardian evidence gate activation.
+const SUBMISSION_ENABLED = true;
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
 
