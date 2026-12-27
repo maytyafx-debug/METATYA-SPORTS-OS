@@ -384,6 +384,48 @@ BEGIN
     RAISE EXCEPTION 'both records have referee profiles; reconcile that role before merging' USING ERRCODE='23505';
   END IF;
 
+  IF v_source.birth_date IS NOT NULL AND v_canonical.birth_date IS NOT NULL
+     AND v_source.birth_date <> v_canonical.birth_date THEN
+    RAISE EXCEPTION 'birth dates conflict; reconcile private identity data before merging' USING ERRCODE='23514';
+  END IF;
+
+  UPDATE public.sports_members
+  SET birth_date = coalesce(birth_date, v_source.birth_date),
+      phone = coalesce(phone, v_source.phone),
+      county = coalesce(county, v_source.county),
+      change_reason = 'تکمیل پرونده مرجع هنگام ادغام هویت'
+  WHERE id = p_canonical_member_id AND tenant_id = p_tenant_id;
+
+  -- Copy only missing private values into the canonical private row. Keep the source
+  -- private row intact as audit evidence; existing canonical values always take precedence.
+  IF to_regclass('public.sports_member_private') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.sports_member_private source_private
+      JOIN public.sports_member_private canonical_private
+        ON canonical_private.tenant_id = source_private.tenant_id
+       AND canonical_private.member_id = p_canonical_member_id
+      WHERE source_private.tenant_id = p_tenant_id
+        AND source_private.member_id = p_source_member_id
+        AND source_private.birth_date IS NOT NULL
+        AND canonical_private.birth_date IS NOT NULL
+        AND source_private.birth_date <> canonical_private.birth_date
+    ) THEN
+      RAISE EXCEPTION 'private birth dates conflict; reconcile private identity data before merging' USING ERRCODE='23514';
+    END IF;
+
+    INSERT INTO public.sports_member_private
+      (tenant_id, member_id, birth_date, phone_encrypted, national_id_encrypted)
+    SELECT tenant_id, p_canonical_member_id, birth_date, phone_encrypted, national_id_encrypted
+    FROM public.sports_member_private
+    WHERE tenant_id = p_tenant_id AND member_id = p_source_member_id
+    ON CONFLICT (tenant_id, member_id) DO UPDATE
+      SET birth_date = coalesce(public.sports_member_private.birth_date, EXCLUDED.birth_date),
+          phone_encrypted = coalesce(public.sports_member_private.phone_encrypted, EXCLUDED.phone_encrypted),
+          national_id_encrypted = coalesce(public.sports_member_private.national_id_encrypted, EXCLUDED.national_id_encrypted),
+          updated_at = now();
+  END IF;
+
   -- Transfer operational associations. Historical/audit tables deliberately remain attached to
   -- the source record so the original evidence and chronology are not rewritten.
   FOR v_relation IN
