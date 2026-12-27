@@ -52,7 +52,7 @@ test("operational person links transfer to the canonical record while identity a
     "sports_athlete_profiles", "sports_coach_profiles", "sports_referee_profiles",
     "sports_board_membership_terms", "sports_competition_registrations",
     "sports_honors", "sports_results", "sports_honor_team_members",
-    "sports_member_accounts", "sports_team_assignments", "sports_team_members",
+    "sports_member_accounts", "sports_membership_renewal_requests", "sports_team_assignments", "sports_team_members",
     "sports_public_inquiries", "sports_public_inquiry_decisions",
   ]) assert.ok(migration.includes(table), `missing association transfer: ${table}`);
   assert.match(migration, /Historical\/audit tables deliberately remain attached/);
