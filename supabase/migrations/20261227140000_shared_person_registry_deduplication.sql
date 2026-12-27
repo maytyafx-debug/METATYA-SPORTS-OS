@@ -136,8 +136,7 @@ BEGIN
 
   UPDATE public.sports_members
   SET phone = v_phone,
-      county = v_county,
-      change_reason = 'اصلاح اطلاعات خصوصی عضو از پنل مدیریت'
+      county = v_county
   WHERE id = p_member_id AND tenant_id = p_tenant_id;
 
   IF to_regclass('public.sports_athlete_profiles') IS NOT NULL THEN
@@ -517,8 +516,7 @@ BEGIN
   UPDATE public.sports_members
   SET birth_date = coalesce(birth_date, v_source.birth_date),
       phone = coalesce(phone, v_source.phone),
-      county = coalesce(county, v_source.county),
-      change_reason = 'تکمیل پرونده مرجع هنگام ادغام هویت'
+      county = coalesce(county, v_source.county)
   WHERE id = p_canonical_member_id AND tenant_id = p_tenant_id;
 
   -- Copy only missing private values into the canonical private row. Keep the source
@@ -591,8 +589,7 @@ BEGIN
   UPDATE public.sports_members
   SET merged_into_member_id = p_canonical_member_id,
       merged_at = now(),
-      merged_by = auth.uid(),
-      change_reason = 'ادغام پرونده بر اساس شناسه هویتی تأییدشده'
+      merged_by = auth.uid()
   WHERE id = p_source_member_id AND tenant_id = p_tenant_id;
 
   RETURN jsonb_build_object(
