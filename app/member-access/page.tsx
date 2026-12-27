@@ -29,6 +29,7 @@ export default function MemberAccessPage() {
   const [memberId, setMemberId] = useState("");
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [provisioningKey, setProvisioningKey] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -102,18 +103,23 @@ export default function MemberAccessPage() {
     setBusy(true);
     setMessage("");
     try {
+      const requestKey = provisioningKey || crypto.randomUUID();
+      if (!provisioningKey) setProvisioningKey(requestKey);
       const response = await fetch("/api/sports/member-accounts/provision", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ member_id: memberId, email: newEmail }),
+        body: JSON.stringify({ member_id: memberId, email: newEmail, idempotency_key: requestKey }),
         cache: "no-store",
       });
-      const payload = await response.json() as { error?: string; user_id?: string; message?: string };
+      const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string; operation_id?: string };
       if (!response.ok) throw new Error(payload.error || "ارسال دعوت‌نامه انجام نشد.");
-      setNewEmail("");
-      setMemberId("");
-      await load();
-      setMessage(payload.message || "دعوت‌نامه ارسال و پرونده به حساب متصل شد.");
+      setMessage(payload.message || "وضعیت عملیات ثبت شد.");
+      if (payload.state === "completed") {
+        setNewEmail("");
+        setMemberId("");
+        setProvisioningKey("");
+        await load();
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ارسال دعوت‌نامه ورزشکار ناموفق بود.");
     } finally {
@@ -164,10 +170,10 @@ export default function MemberAccessPage() {
         <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">ATHLETE ACCOUNT INVITATION</span><h3>ارسال دعوت‌نامه حساب ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
-            <p className="module-note">پرونده را به ایمیل خود ورزشکار یا سرپرست مجاز متصل کنید. دعوت‌نامه برای تعیین رمز شخصی ارسال می‌شود؛ پس از تأیید ایمیل، ورزشکار می‌تواند وارد پنل شود و مدارک هویتی را بارگذاری کند. وضعیت عضویت ورزشی تا بررسی و تأیید مدیر غیرفعال باقی می‌ماند.</p>
+            <p className="module-note">پرونده را به ایمیل خود ورزشکار یا سرپرست مجاز متصل کنید. دعوت‌نامه برای تعیین رمز شخصی ارسال می‌شود؛ پس از تأیید ایمیل، ورزشکار می‌تواند وارد پنل شود و مدارک هویتی را بارگذاری کند. وضعیت عضویت ورزشی تا بررسی و تأیید مدیر غیرفعال باقی می‌ماند. درخواست‌های تکراری با شناسه یکتا مهار می‌شوند؛ اگر عملیات نیازمند بررسی شود، همان درخواست را با شناسه تازه ارسال نکنید.</p>
             <form className="form-grid" onSubmit={provisionAccount}>
-              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
-              <label className="field"><span>ایمیل ورزشکار یا سرپرست مجاز</span><input type="email" required autoComplete="email" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => { setMemberId(event.target.value); setProvisioningKey(""); }}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
+              <label className="field"><span>ایمیل ورزشکار یا سرپرست مجاز</span><input type="email" required autoComplete="email" maxLength={254} value={newEmail} onChange={(event) => { setNewEmail(event.target.value); setProvisioningKey(""); }} /></label>
               <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail.trim()}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
             </form>
           </section>
