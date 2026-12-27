@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261227140000_shared_person_registry_deduplication.sql", import.meta.url), "utf8");
+const roleMigration = readFileSync(new URL("../supabase/migrations/20261227135000_shared_person_role_profiles_compat.sql", import.meta.url), "utf8");
 const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
 const mergeApi = readFileSync(new URL("../app/api/sports/member-merges/route.ts", import.meta.url), "utf8");
 const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
@@ -10,6 +11,17 @@ const mergePage = readFileSync(new URL("../app/admin/member-merges/page.tsx", im
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
 const boardPage = readFileSync(new URL("../app/admin/board/page.tsx", import.meta.url), "utf8");
+
+test("one canonical person can hold athlete, coach and referee roles in shared tenant-scoped profile tables", () => {
+  for (const table of ["sports_athlete_profiles", "sports_coach_profiles", "sports_referee_profiles"]) {
+    assert.match(roleMigration, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${table}`));
+    assert.match(roleMigration, new RegExp(`${table}_admin_manage`));
+  }
+  assert.match(roleMigration, /sports_specialist_profile_history/);
+  assert.match(roleMigration, /sports_specialist_profile_audit/);
+  assert.match(roleMigration, /GRANT SELECT, INSERT, UPDATE ON public\.sports_athlete_profiles/);
+  assert.match(roleMigration, /REVOKE DELETE, TRUNCATE ON public\.sports_athlete_profiles/);
+});
 
 test("canonical person records can be merged without deleting the source or losing an audit trail", () => {
   assert.match(migration, /merged_into_member_id uuid/);
