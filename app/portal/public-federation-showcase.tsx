@@ -34,7 +34,7 @@ const categoryOptions = [
   { id: "other", label: "سایر عناوین" },
 ] as const;
 
-export function ShootingTopicRotation() {
+export function SportsTopicRotation() {
   const topics = [
     "تاریخچه و افتخارات رشته ورزشی",
     "معرفی مسابقات رسمی و فرصت‌های مشارکت",
@@ -58,6 +58,8 @@ export function ShootingTopicRotation() {
     </span>
   );
 }
+
+export const ShootingTopicRotation = SportsTopicRotation;
 
 export default function PublicFederationShowcase({ boardMembers }: { boardMembers: BoardMember[] }) {
   const [honors, setHonors] = useState<Honor[]>([]);
