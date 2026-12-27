@@ -14,6 +14,7 @@ on:
       - feat/guardian-consent-workflow-v1-2026-12-27
       - feat/federation-about-honors-shared-v1-2026-12-27
       - feat/admin-management-lifecycle-v1-2026-12-27
+      - feat/public-membership-people-directory-pr136-2026-12-27
   pull_request:
     branches:
       - main
@@ -28,6 +29,7 @@ on:
       - feat/shared-person-registry-dedup-v2-2026-12-27
       - feat/guardian-consent-workflow-v1-2026-12-27
       - feat/federation-about-honors-shared-v1-2026-12-27
+      - feat/admin-management-lifecycle-v1-2026-12-27
   workflow_dispatch:
 
 permissions:
