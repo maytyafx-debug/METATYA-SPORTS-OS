@@ -845,7 +845,7 @@ export default function DashboardPage() {
                       <td>{candidate.full_name}</td><td>{candidate.membership_number ?? "—"}</td>
                       <td>{candidate.match_reason === "verified_national_id" ? "شناسه ملی یکسان" : "نام مشابه"}</td>
                       <td><button type="button" className="button button-quiet" disabled={busy} onClick={() => { setDuplicateCandidates([]); void startMemberEdit({ id: candidate.member_id, full_name: candidate.full_name, sport_type: candidate.sport_type, membership_number: candidate.membership_number, category: null, status: candidate.status }); }}>انتخاب پرونده موجود</button></td>
-                      <td><div className="table-actions"><Link className="button button-quiet" href={`/admin/specialists?kind=coach&member_id=${encodeURIComponent(candidate.member_id)}`}>مربی</Link><Link className="button button-quiet" href={`/admin/specialists?kind=referee&member_id=${encodeURIComponent(candidate.member_id)}`}>داور</Link></div></td>
+                      <td><div className="table-actions"><Link className="button button-quiet" href={`/admin/specialists?kind=coach&member_id=${encodeURIComponent(candidate.member_id)}`}>مربی</Link><Link className="button button-quiet" href={`/admin/specialists?kind=referee&member_id=${encodeURIComponent(candidate.member_id)}`}>داور</Link><Link className="button button-quiet" href={`/admin/board?member_id=${encodeURIComponent(candidate.member_id)}`}>هیئت‌رئیسه</Link></div></td>
                     </tr>)}
                   </tbody></table></div>
                   {canManagePrivateProfile && duplicateCandidates.every((candidate) => candidate.match_reason === "similar_name") && <div className="form-actions">
