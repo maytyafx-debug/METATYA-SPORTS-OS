@@ -71,7 +71,7 @@ test("recovery reconciles Auth metadata and resumes membership and link stages",
 
 test("recovery never re-sends an invitation when Auth identity cannot be reconciled", () => {
   assert.match(recoveryApi, /auth_identity_not_found/);
-  assert.match(recoveryApi, /ارسال مجدد خودکار انجام نشد/);
+  assert.match(recoveryApi, /برای جلوگیری از دعوت تکراری، ارسال مجدد انجام نشد/);
   assert.doesNotMatch(recoveryApi, /inviteUserByEmail/);
   assert.match(memberAccessPage, /provision\/recover/);
   assert.match(memberAccessPage, /بررسی و بازیابی امن عملیات/);
