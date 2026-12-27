@@ -63,6 +63,8 @@ BEGIN
      OR NOT has_column_privilege('authenticated','public.sports_coaches','member_id','INSERT')
      OR NOT has_column_privilege('authenticated','public.sports_referees','member_id','SELECT')
      OR NOT has_column_privilege('authenticated','public.sports_referees','member_id','INSERT')
+     OR NOT has_column_privilege('authenticated','public.sports_coaches','member_id','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.sports_referees','member_id','UPDATE')
      OR NOT has_column_privilege('authenticated','public.sports_referees','permitted_sports','UPDATE') THEN
     RAISE EXCEPTION 'least-privilege grants for specialist identity links are missing';
   END IF;
