@@ -10,6 +10,29 @@ BEGIN
   IF has_table_privilege('anon','public.sports_public_announcements','SELECT') THEN
     RAISE EXCEPTION 'anonymous users can directly read announcement records';
   END IF;
+  IF NOT has_column_privilege('authenticated','public.sports_public_announcements','title','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.sports_public_announcements','body','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.sports_public_announcements','updated_at','UPDATE')
+     OR has_column_privilege('authenticated','public.sports_public_announcements','is_public','UPDATE')
+     OR has_column_privilege('authenticated','public.sports_public_announcements','tenant_id','UPDATE')
+     OR NOT has_table_privilege('authenticated','public.sports_public_announcements','DELETE') THEN
+    RAISE EXCEPTION 'announcement manager edit/delete column privileges are missing or over-broad';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'sports_public_announcements'
+      AND policyname = 'sports_public_announcements_manager_update'
+      AND cmd = 'UPDATE'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'sports_public_announcements'
+      AND policyname = 'sports_public_announcements_manager_delete'
+      AND cmd = 'DELETE'
+  ) THEN
+    RAISE EXCEPTION 'tenant-scoped announcement manager policies are missing';
+  END IF;
 END;
 $$;
 
