@@ -468,6 +468,10 @@ DECLARE
   v_reason text := nullif(trim(coalesce(p_reason,'')), '');
   v_relation record;
   v_has_role_conflict boolean;
+  v_private_column text;
+  v_private_columns text[];
+  v_private_selects text[];
+  v_private_updates text[];
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships tm
@@ -591,16 +595,44 @@ BEGIN
       RAISE EXCEPTION 'private birth dates conflict; reconcile private identity data before merging' USING ERRCODE='23514';
     END IF;
 
-    INSERT INTO public.sports_member_private AS target
-      (tenant_id, member_id, birth_date, phone_encrypted, national_id_encrypted)
-    SELECT tenant_id, p_canonical_member_id, birth_date, phone_encrypted, national_id_encrypted
-    FROM public.sports_member_private
-    WHERE tenant_id = p_tenant_id AND member_id = p_source_member_id
-    ON CONFLICT (tenant_id, member_id) DO UPDATE
-      SET birth_date = coalesce(target.birth_date, EXCLUDED.birth_date),
-          phone_encrypted = coalesce(target.phone_encrypted, EXCLUDED.phone_encrypted),
-          national_id_encrypted = coalesce(target.national_id_encrypted, EXCLUDED.national_id_encrypted),
-          updated_at = now();
+    -- Private profile schemas differ across the historical migration chain and live
+    -- tenants. Copy only columns that exist, preserving canonical values and source data.
+    v_private_columns := ARRAY['tenant_id','member_id','birth_date'];
+    v_private_selects := ARRAY['tenant_id','$1','birth_date'];
+    v_private_updates := ARRAY['birth_date = coalesce(target.birth_date, EXCLUDED.birth_date)'];
+
+    FOR v_private_column IN
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='sports_member_private'
+        AND column_name IN ('phone_encrypted','national_id_encrypted','phone','national_id')
+      ORDER BY CASE column_name
+        WHEN 'phone_encrypted' THEN 1 WHEN 'national_id_encrypted' THEN 2
+        WHEN 'phone' THEN 3 WHEN 'national_id' THEN 4 ELSE 5 END
+    LOOP
+      v_private_columns := array_append(v_private_columns, format('%I',v_private_column));
+      v_private_selects := array_append(v_private_selects, format('%I',v_private_column));
+      v_private_updates := array_append(v_private_updates,
+        format('%1$I = coalesce(target.%1$I, EXCLUDED.%1$I)',v_private_column));
+    END LOOP;
+
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='sports_member_private'
+        AND column_name='updated_at'
+    ) THEN
+      v_private_updates := array_append(v_private_updates,'updated_at = now()');
+    END IF;
+
+    EXECUTE format(
+      'INSERT INTO public.sports_member_private AS target (%s) ' ||
+      'SELECT %s FROM public.sports_member_private ' ||
+      'WHERE tenant_id=$2 AND member_id=$3 ' ||
+      'ON CONFLICT (tenant_id, member_id) DO UPDATE SET %s',
+      array_to_string(v_private_columns, ', '),
+      array_to_string(v_private_selects, ', '),
+      array_to_string(v_private_updates, ', ')
+    ) USING p_canonical_member_id,p_tenant_id,p_source_member_id;
   END IF;
 
   -- Transfer operational associations. Historical/audit tables deliberately remain attached to
