@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase
     .from("sports_board_membership_terms")
-    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date,notes,created_at,sports_members!inner(full_name,sport_type,status)")
+    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date,notes,is_public,created_at,sports_members!inner(full_name,sport_type,status)")
     .eq("tenant_id", result.context.tenantId)
     .order("start_date", { ascending: false })
     .limit(500);
@@ -71,15 +71,27 @@ export async function PATCH(request: NextRequest) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
   const input = body as Record<string, unknown>;
   const id = typeof input.id === "string" ? input.id : "";
-  const endDate = typeof input.end_date === "string" ? input.end_date : "";
-  if (!UUID.test(id) || !isValidDateOnly(endDate)) return NextResponse.json({ error: "شناسه دوره یا تاریخ پایان معتبر نیست." }, { status: 400, headers: noStore });
+  const updates: Record<string, string | boolean> = {};
+  if ("end_date" in input) {
+    if (typeof input.end_date !== "string" || !isValidDateOnly(input.end_date))
+      return NextResponse.json({ error: "تاریخ پایان مسئولیت معتبر نیست." }, { status: 400, headers: noStore });
+    updates.end_date = input.end_date;
+  }
+  if ("is_public" in input) {
+    if (typeof input.is_public !== "boolean")
+      return NextResponse.json({ error: "وضعیت نمایش عمومی معتبر نیست." }, { status: 400, headers: noStore });
+    updates.is_public = input.is_public;
+  }
+  if (!UUID.test(id) || Object.keys(updates).length === 0)
+    return NextResponse.json({ error: "شناسه دوره یا اطلاعات تغییر معتبر نیست." }, { status: 400, headers: noStore });
 
-  const { data, error } = await result.context.supabase.from("sports_board_membership_terms")
-    .update({ end_date: endDate })
-    .eq("id", id).eq("tenant_id", result.context.tenantId).is("end_date", null)
-    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date")
+  let query = result.context.supabase.from("sports_board_membership_terms")
+    .update(updates).eq("id", id).eq("tenant_id", result.context.tenantId);
+  if (updates.end_date !== undefined || updates.is_public === true) query = query.is("end_date", null);
+  const { data, error } = await query
+    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date,is_public")
     .maybeSingle();
-  if (error) return NextResponse.json({ error: "پایان دوره مسئولیت ثبت نشد؛ تاریخ باید بعد از شروع دوره باشد." }, { status: 400, headers: noStore });
+  if (error) return NextResponse.json({ error: "تغییر دوره مسئولیت ثبت نشد؛ تاریخ پایان باید بعد از شروع دوره باشد." }, { status: 400, headers: noStore });
   if (!data) return NextResponse.json({ error: "دوره فعال در سازمان جاری پیدا نشد." }, { status: 404, headers: noStore });
   return NextResponse.json({ term: data }, { headers: noStore });
 }
