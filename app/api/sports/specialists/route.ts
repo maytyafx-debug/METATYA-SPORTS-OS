@@ -101,20 +101,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "فهرست رشته‌های مجاز معتبر نیست." }, { status: 400, headers: NO_STORE });
   }
   const permittedSports = [...new Set(rawSports.map((item) => (item as string).trim()).filter(Boolean))];
-  const insertResult = kind === "coach"
-    ? await context.supabase.from("sports_coach_profiles").insert({
-        tenant_id: context.tenantId, member_id: member.id, coach_code: code,
-        specialty, coaching_grade: grade, certificate_valid_until: validUntil,
-        professional_status: status,
-      }).select("id,member_id").single()
-    : await context.supabase.from("sports_referee_profiles").insert({
-        tenant_id: context.tenantId, member_id: member.id, referee_code: code,
-        referee_grade: grade, permitted_sports: permittedSports, card_valid_until: validUntil,
-        activity_status: status,
-      }).select("id,member_id").single();
-  const { data, error } = insertResult;
-  if (error) return NextResponse.json({ error: error.code === "23505" ? "این شخص قبلاً در این بانک تخصصی ثبت شده است." : "ثبت پرونده متخصص ناموفق بود." }, { status: error.code === "23505" ? 409 : 400, headers: NO_STORE });
-  return NextResponse.json({ profile_id: data.id, member_id: data.member_id }, { status: 201, headers: NO_STORE });
+  const memberId = member.id;
+  const { data: profileId, error } = await context.supabase.rpc("create_sports_specialist", {
+    p_tenant_id: context.tenantId,
+    p_kind: kind,
+    p_full_name: member.full_name,
+    p_phone: null,
+    p_sport_type: member.sport_type,
+    p_profile: {
+      code, specialty, grade, valid_until: validUntil, status,
+      permitted_sports: permittedSports,
+    },
+    p_member_id: memberId,
+  });
+  if (error || !profileId) return NextResponse.json({
+    error: error?.code === "23505" ? "این شخص قبلاً در این بانک تخصصی ثبت شده است." : "ثبت پرونده متخصص ناموفق بود.",
+  }, { status: error?.code === "23505" ? 409 : 400, headers: NO_STORE });
+  return NextResponse.json({ profile_id: profileId, member_id: memberId }, { status: 201, headers: NO_STORE });
 }
 
 export async function PATCH(request: NextRequest) {
