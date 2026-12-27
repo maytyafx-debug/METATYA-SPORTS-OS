@@ -1,5 +1,5 @@
 -- Strengthen tenant-safe links to the canonical member directory.
--- Reuse existing competition, coach and referee tables; do not create parallel directories.
+-- Reuse the existing canonical member, coach-profile and referee-profile tables; do not create parallel directories.
 BEGIN;
 
 CREATE UNIQUE INDEX IF NOT EXISTS sports_members_id_tenant_uidx
