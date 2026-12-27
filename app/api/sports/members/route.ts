@@ -42,20 +42,15 @@ export async function GET(req: NextRequest) {
     if (!["owner", "admin"].includes(context.role)) {
       return NextResponse.json({ error: "مشاهده شهرستان پرونده‌ها فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
     }
-    const privateProfiles = await Promise.all((data ?? []).map(async (member) => {
-      const { data: profile, error: profileError } = await context.supabase.rpc("get_sports_member_private_profile", {
-        p_member_id: member.id,
-        p_tenant_id: context.tenantId,
-      });
-      if (profileError) return { member_id: member.id, county: null, failed: true };
-      const row = Array.isArray(profile) ? profile[0] : profile;
-      return { member_id: member.id, county: typeof row?.county === "string" ? row.county : null, failed: false };
-    }));
-    if (privateProfiles.some((profile) => profile.failed)) {
-      return NextResponse.json({ error: "دریافت نام شهرستان برخی پرونده‌ها ناموفق بود؛ اطلاعات خصوصی به‌صورت ناقص نمایش داده نمی‌شود." }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
+    const { data: privateProfiles, error: privateProfilesError } = await context.supabase.rpc(
+      "list_sports_member_private_counties",
+      { p_tenant_id: context.tenantId },
+    );
+    if (privateProfilesError || !Array.isArray(privateProfiles)) {
+      return NextResponse.json({ error: "دریافت نام شهرستان پرونده‌ها ناموفق بود؛ اطلاعات خصوصی نمایش داده نمی‌شود." }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
     }
     return NextResponse.json(
-      { members: data ?? [], private_profiles: privateProfiles.map(({ member_id, county }) => ({ member_id, county })) },
+      { members: data ?? [], private_profiles: privateProfiles.map(({ member_id, county }: { member_id: string; county: string | null }) => ({ member_id, county })) },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   }
