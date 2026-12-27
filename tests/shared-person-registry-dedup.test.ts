@@ -22,7 +22,7 @@ test("one canonical person can hold athlete, coach and referee roles in shared t
   assert.match(roleMigration, /sports_specialist_profile_history/);
   assert.match(roleMigration, /sports_specialist_profile_audit/);
   assert.match(roleMigration, /GRANT SELECT, INSERT, UPDATE ON public\.sports_athlete_profiles/);
-  assert.match(roleMigration, /REVOKE DELETE, TRUNCATE ON public\.sports_athlete_profiles/);
+  assert.match(roleMigration, /REVOKE ALL ON public\.sports_athlete_profiles/);
 });
 
 test("canonical person records can be merged without deleting the source or losing an audit trail", () => {
