@@ -6,6 +6,7 @@ const provisionApi = readFileSync(new URL("../app/api/sports/member-accounts/pro
 const memberAccessPage = readFileSync(new URL("../app/member-access/page.tsx", import.meta.url), "utf8");
 const recoveryApi = readFileSync(new URL("../app/api/sports/member-accounts/provision/recover/route.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261227200000_durable_member_provisioning_saga.sql", import.meta.url), "utf8");
+const acceptApi = readFileSync(new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url), "utf8");
 
 test("provisioning persists a tenant-scoped operation before external Auth invitation", () => {
   const operationStart = provisionApi.indexOf('admin.rpc("start_sports_member_provisioning_operation"');
@@ -46,6 +47,9 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.match(migration, /WHERE state <> 'completed'/);
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.start_sports_member_provisioning_operation"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation"));
+  assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.accept_sports_member_invitation"));
+  assert.match(acceptApi, /rpc\("accept_sports_member_invitation"/);
+  assert.match(migration, /invitation_accepted/);
 });
 
 test("admin UI retains the same idempotency key after uncertain failures", () => {
