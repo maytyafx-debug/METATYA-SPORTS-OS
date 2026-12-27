@@ -851,7 +851,7 @@ export default function DashboardPage() {
                   {duplicateCandidates.every((candidate) => candidate.match_reason === "similar_name") && <div className="form-actions">
                     <button type="button" className="button button-quiet" disabled={busy} onClick={() => {
                       confirmDistinctPersonRef.current = true;
-                      document.getElementById("member-record-form")?.requestSubmit();
+                      document.querySelector<HTMLFormElement>("#member-record-form")?.requestSubmit();
                     }}>پس از بررسی، تأیید می‌کنم شخص جدیدی با نام مشابه است</button>
                   </div>}
                 </div>}
