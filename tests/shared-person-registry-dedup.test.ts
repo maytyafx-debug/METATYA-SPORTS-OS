@@ -41,7 +41,8 @@ test("duplicate registration is stopped before inserting a new person and return
   assert.match(adminPage, /پرونده‌های مشابه پیدا شدند/);
   assert.match(adminPage, /انتخاب پرونده موجود/);
   assert.match(adminPage, /تأیید می‌کنم شخص جدیدی با نام مشابه است/);
-  assert.match(membersApi, /confirm_distinct_person !== true/);
+  assert.match(membersApi, /confirm_distinct_person: input\.confirm_distinct_person === true/);
+  assert.match(migration, /coalesce\(p_confirm_distinct_person,false\) IS NOT TRUE/);
   assert.match(membersApi, /exactIdentityMatch/);
   assert.match(adminPage, /member_id=\$\{encodeURIComponent\(candidate\.member_id\)\}/);
 });
