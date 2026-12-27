@@ -72,21 +72,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, already_active: true }, { headers: noStore });
   }
 
-  const { data: activated, error: activationError } = await admin.from("sports_tenant_memberships")
-    .update({ status: "active" })
-    .eq("id", membership.id).eq("tenant_id", tenantId).eq("user_id", user.id)
-    .eq("role", "member").eq("status", "invited")
-    .select("id").maybeSingle();
-
-  if (activationError) {
-    return NextResponse.json({ error: "فعال‌سازی عضویت ناموفق بود؛ وضعیت دعوت نیازمند بررسی مدیر است." }, { status: 503, headers: noStore });
-  }
-  if (!activated) {
-    const { data: current, error: currentError } = await admin.from("sports_tenant_memberships")
-      .select("status,role").eq("id", membership.id).eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
-    if (currentError || current?.role !== "member" || current.status !== "active") {
-      return NextResponse.json({ error: "وضعیت عضویت تغییر کرده است؛ برای ادامه با مدیر سازمان تماس بگیرید." }, { status: 409, headers: noStore });
-    }
+  const { data: accepted, error: acceptanceError } = await admin.rpc("accept_sports_member_invitation", {
+    p_tenant_id: tenantId,
+    p_user_id: user.id,
+  });
+  if (acceptanceError || accepted !== true) {
+    return NextResponse.json({ error: "پذیرش دعوت و ثبت تاریخچه عضویت ناموفق بود؛ وضعیت نیازمند بررسی است." }, { status: 503, headers: noStore });
   }
 
   return NextResponse.json({ ok: true, already_active: false }, { headers: noStore });
