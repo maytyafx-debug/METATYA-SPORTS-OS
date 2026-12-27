@@ -361,7 +361,6 @@ SET search_path = pg_catalog, public
 AS $
 DECLARE
   v_role text;
-  v_name text;
   v_national_id text := nullif(trim(coalesce(p_national_id,'')), '');
   v_candidates jsonb := '[]'::jsonb;
   v_exact_identity_match boolean := false;
@@ -376,10 +375,6 @@ BEGIN
     RAISE EXCEPTION 'member creation access required' USING ERRCODE='42501';
   END IF;
 
-  v_name := lower(regexp_replace(
-    replace(replace(trim(coalesce(p_full_name,'')), 'ي', 'ی'), 'ك', 'ک'),
-    '[[:space:]‌]+', '', 'g'
-  ));
   IF char_length(trim(coalesce(p_full_name,''))) < 2
      OR char_length(trim(p_full_name)) > 150
      OR char_length(coalesce(p_sport_type,'')) > 100
@@ -466,8 +461,6 @@ DECLARE
   v_source_national_id text;
   v_canonical_national_id text;
   v_reason text := nullif(trim(coalesce(p_reason,'')), '');
-  v_table text;
-  v_column text;
   v_relation record;
   v_has_role_conflict boolean;
 BEGIN
