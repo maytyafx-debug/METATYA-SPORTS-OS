@@ -44,8 +44,8 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.match(migration, /GRANT SELECT, INSERT, UPDATE ON public\.sports_member_provisioning_operations TO service_role/);
   assert.match(migration, /UNIQUE \(tenant_id, idempotency_key\)/);
   assert.match(migration, /WHERE state <> 'completed'/);
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.start_sports_member_provisioning_operation/);
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\\.transition_sports_member_provisioning_operation/);
+  assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.start_sports_member_provisioning_operation"));
+  assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation"));
 });
 
 test("admin UI retains the same idempotency key after uncertain failures", () => {
