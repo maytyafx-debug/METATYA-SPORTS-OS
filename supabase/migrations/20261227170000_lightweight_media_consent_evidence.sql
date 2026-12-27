@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.sports_member_media_consents (
     cardinality(scopes) BETWEEN 1 AND 4
     AND scopes <@ ARRAY['public_name','event_photos','profile_photo','honors']::text[]
   ),
+  CONSTRAINT sports_member_media_consent_id_tenant_unique UNIQUE (id, tenant_id),
   CONSTRAINT sports_member_media_consent_member_tenant_fk
     FOREIGN KEY (member_id, tenant_id)
     REFERENCES public.sports_members(id, tenant_id) ON DELETE RESTRICT,
@@ -244,18 +245,20 @@ BEGIN
   SELECT p.birth_date INTO v_birth_date
   FROM public.sports_member_private p WHERE p.member_id=NEW.member_id;
 
-  IF v_birth_date IS NULL OR v_birth_date > (current_date - interval '18 years')::date THEN
-    IF NEW.guardian_consent_required IS NOT TRUE
-       OR NEW.guardian_consent_confirmed IS NOT TRUE
-       OR NOT EXISTS (
-         SELECT 1 FROM public.sports_member_media_consents c
-         WHERE c.tenant_id=NEW.tenant_id AND c.member_id=NEW.member_id
-           AND c.status='active' AND c.signer_role='guardian'
-           AND c.evidence_path IS NOT NULL AND 'profile_photo'=ANY(c.scopes)
-       ) THEN
-      RAISE EXCEPTION USING ERRCODE='23514',
-        MESSAGE='Minor profile publication requires current guardian-signed photo consent evidence';
-    END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_member_media_consents c
+    WHERE c.tenant_id=NEW.tenant_id AND c.member_id=NEW.member_id
+      AND c.status='active' AND c.evidence_path IS NOT NULL
+      AND 'profile_photo'=ANY(c.scopes)
+      AND CASE
+        WHEN v_birth_date IS NULL OR v_birth_date > (current_date - interval '18 years')::date
+          THEN c.signer_role='guardian' AND NEW.guardian_consent_required IS TRUE
+               AND NEW.guardian_consent_confirmed IS TRUE
+        ELSE c.signer_role='athlete'
+      END
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE='23514',
+      MESSAGE='Profile publication requires current signed profile-photo consent evidence';
   END IF;
   RETURN NEW;
 END;
@@ -287,7 +290,9 @@ AS $$
              SELECT 1 FROM public.sports_member_media_consents c
              WHERE c.tenant_id=r.tenant_id AND c.member_id=r.member_id
                AND c.status='active' AND 'public_name'=ANY(c.scopes)
-               AND (p.birth_date IS NULL OR p.birth_date > (current_date - interval '18 years')::date
+               AND (p.birth_date <= (current_date - interval '18 years')::date
+                 AND c.signer_role='athlete'
+                 OR (p.birth_date IS NULL OR p.birth_date > (current_date - interval '18 years')::date)
                  AND c.signer_role='guardian')
            ) THEN sm.full_name ELSE NULL END,
          CASE WHEN mp.consent_status='approved' AND mp.is_public
