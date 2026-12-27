@@ -292,8 +292,7 @@ AS $$
   UNION ALL
   SELECT 'result'::text,r.id,e.id,e.title,e.sport_type,e.event_date,
          e.location,r.score,r.rank,r.published_at,
-         CASE WHEN mp.consent_status='approved' AND mp.is_public
-           AND EXISTS (
+         CASE WHEN EXISTS (
              SELECT 1 FROM public.sports_member_media_consents c
              WHERE c.tenant_id=r.tenant_id AND c.member_id=r.member_id
                AND c.status='active' AND 'public_name'=ANY(c.scopes)
