@@ -50,7 +50,12 @@ export default function BoardManagementPage() {
       apiFetch("/api/sports/board/positions"),
       apiFetch("/api/sports/board"),
     ]);
-    setMembers((memberPayload.members ?? []).filter((item) => item.status === "active"));
+    const activeMembers = (memberPayload.members ?? []).filter((item) => item.status === "active");
+    setMembers(activeMembers);
+    const requestedMemberId = new URLSearchParams(window.location.search).get("member_id");
+    if (requestedMemberId && activeMembers.some((item) => item.id === requestedMemberId)) {
+      setMemberId(requestedMemberId);
+    }
     setPositions(positionPayload.positions ?? []);
     setTerms(termPayload.terms ?? []);
   }, [apiFetch, tenantId]);
