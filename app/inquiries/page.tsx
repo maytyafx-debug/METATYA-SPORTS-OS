@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import InquiryIdentityDocuments from "./inquiry-identity-documents";
 
 type Membership = {
   tenant_id: string;
@@ -19,6 +20,7 @@ type Inquiry = {
   is_minor: boolean;
   guardian_name: string | null;
   guardian_phone: string | null;
+  guardian_consent: boolean;
   status: "pending" | "under_review" | "needs_info" | "approved" | "rejected" | "closed";
   review_note: string | null;
   created_member_id: string | null;
@@ -45,6 +47,15 @@ export default function PublicInquiryManagementPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
+  const [eligibleMemberIds, setEligibleMemberIds] = useState<Set<string>>(new Set());
+  const updateEligibility = useCallback((memberId: string, eligible: boolean) => {
+    setEligibleMemberIds((current) => {
+      if (current.has(memberId) === eligible) return current;
+      const next = new Set(current);
+      if (eligible) next.add(memberId); else next.delete(memberId);
+      return next;
+    });
+  }, []);
 
   const loadInquiries = useCallback(async (activeTenant: string) => {
     if (!activeTenant) return;
@@ -175,7 +186,17 @@ export default function PublicInquiryManagementPage() {
                   <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
                   <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
                   <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
-                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل فرایند عضویت</p>}
+                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل بررسی مدارک و تأیید مسئول مجاز</p>}
+                  {isApproved && item.created_member_id && (
+                    <InquiryIdentityDocuments
+                      tenantId={tenantId}
+                      memberId={item.created_member_id}
+                      memberName={item.applicant_name}
+                      isMinor={item.is_minor}
+                      guardianConsent={item.guardian_consent}
+                      onEligibilityChange={updateEligibility}
+                    />
+                  )}
                   {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
                   {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
                 </div>
@@ -190,7 +211,7 @@ export default function PublicInquiryManagementPage() {
                   {isApproved && item.created_member_id && (
                     item.membership_activated_at
                       ? <span className="status-chip status-active">عضویت فعال و هویت تأییدشده</span>
-                      : <button className="button button-primary" disabled={busyId === item.id} onClick={() => void reviewIdentityAndActivate(item)}>تأیید هویت و فعال‌سازی</button>
+                      : <button className="button button-primary" disabled={busyId === item.id || !eligibleMemberIds.has(item.created_member_id)} onClick={() => void reviewIdentityAndActivate(item)}>{eligibleMemberIds.has(item.created_member_id) ? "تأیید نهایی و فعال‌سازی عضویت" : "پس از تأیید مدارک، فعال‌سازی"}</button>
                   )}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>
