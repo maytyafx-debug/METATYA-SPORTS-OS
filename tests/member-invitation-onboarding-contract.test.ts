@@ -34,7 +34,8 @@ test("invited athlete can enter the portal before sports membership activation",
     invitationApi,
     /from\("sports_members"\)[\s\S]{0,180}?\.eq\("status", "active"\)/,
   );
-  assert.match(invitationApi, /\.update\(\{ status: "active" \}\)/);
+  assert.match(invitationApi, /rpc\("accept_sports_member_invitation"/);
+  assert.doesNotMatch(invitationApi, /from\("sports_tenant_memberships"\)[\s\S]{0,300}?\.update\(/);
   assert.doesNotMatch(invitationApi, /from\("sports_members"\)[\s\S]{0,240}?\.update\(/);
 });
 
