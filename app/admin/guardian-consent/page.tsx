@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -83,7 +83,7 @@ export default function GuardianConsentPage() {
     setScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope]);
   }
 
-  async function createRequest(event: React.FormEvent) {
+  async function createRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!memberId || scopes.length === 0 || !tenantId) return;
     setBusy(true); setMessage("");
