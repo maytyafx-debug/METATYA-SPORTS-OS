@@ -1,0 +1,60 @@
+-- Isolated PostgreSQL assertions for durable member provisioning history.
+DO $$
+DECLARE
+  v_ops regclass := to_regclass('public.sports_member_provisioning_operations');
+  v_events regclass := to_regclass('public.sports_member_provisioning_events');
+  v_trigger_count integer;
+  v_definition text;
+BEGIN
+  IF v_ops IS NULL OR v_events IS NULL THEN
+    RAISE EXCEPTION 'durable provisioning operation tables are missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid=v_ops AND conname='sports_member_provisioning_idempotency_unique'
+      AND contype='u'
+  ) THEN
+    RAISE EXCEPTION 'tenant-scoped idempotency constraint is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid=v_ops AND conname='sports_member_provisioning_member_tenant_fk'
+      AND contype='f'
+  ) THEN
+    RAISE EXCEPTION 'member-to-tenant composite foreign key is missing';
+  END IF;
+
+  SELECT count(*) INTO v_trigger_count
+  FROM pg_trigger
+  WHERE tgrelid=v_events AND NOT tgisinternal
+    AND tgname='sports_member_provisioning_events_immutable';
+  IF v_trigger_count <> 1 THEN
+    RAISE EXCEPTION 'append-only event trigger is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.prevent_sports_member_provisioning_event_mutation()'::regprocedure)
+    INTO v_definition;
+  IF v_definition NOT LIKE '%append-only%' THEN
+    RAISE EXCEPTION 'event mutation guard is not fail-closed';
+  END IF;
+
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_ops)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_events) THEN
+    RAISE EXCEPTION 'provisioning tables must have RLS enabled';
+  END IF;
+
+  IF has_table_privilege('anon',v_ops,'SELECT')
+     OR has_table_privilege('authenticated',v_ops,'SELECT')
+     OR has_table_privilege('anon',v_events,'SELECT')
+     OR has_table_privilege('authenticated',v_events,'SELECT') THEN
+    RAISE EXCEPTION 'provisioning operation data must not be readable by public client roles';
+  END IF;
+
+  IF NOT has_table_privilege('service_role',v_ops,'INSERT,UPDATE')
+     OR NOT has_table_privilege('service_role',v_events,'INSERT') THEN
+    RAISE EXCEPTION 'server service role must be able to write provisioning state and events';
+  END IF;
+END;
+$$;
