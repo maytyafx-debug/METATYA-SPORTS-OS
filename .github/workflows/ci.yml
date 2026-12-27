@@ -12,6 +12,7 @@ on:
       - release/ilam-shooting-rc-2026-12-20
       - release/ilam-shooting-v1.0
       - feat/guardian-consent-workflow-v1-2026-12-27
+      - feat/federation-about-honors-shared-v1-2026-12-27
   pull_request:
     branches:
       - main
@@ -25,6 +26,7 @@ on:
       - fix/ilam-shooting-p0-hardening-2026-12-27
       - feat/shared-person-registry-dedup-v2-2026-12-27
       - feat/guardian-consent-workflow-v1-2026-12-27
+      - feat/federation-about-honors-shared-v1-2026-12-27
   workflow_dispatch:
 
 permissions:
