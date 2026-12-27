@@ -53,13 +53,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "فقط مالک یا مدیر سازمان مجاز است." }, { status: 403, headers: noStore });
   }
   const operationId = request.nextUrl.searchParams.get("operation_id")?.trim() ?? "";
-  if (!UUID.test(operationId)) {
-    return NextResponse.json({ error: "شناسه عملیات معتبر نیست." }, { status: 400, headers: noStore });
-  }
   let admin: ReturnType<typeof createSupabaseAdminClient>;
   try { admin = createSupabaseAdminClient(); }
   catch { return NextResponse.json({ error: "سرویس امن مدیریت حساب روی سرور پیکربندی نشده است." }, { status: 503, headers: noStore }); }
 
+  if (!operationId) {
+    const { data: operations, error: listError } = await admin.from("sports_member_provisioning_operations")
+      .select("id,member_id,state,last_error_code,created_at,updated_at")
+      .eq("tenant_id", context.tenantId).neq("state", "completed")
+      .order("created_at", { ascending: false }).limit(20);
+    if (listError) return NextResponse.json({ error: "فهرست عملیات باز قابل دریافت نیست." }, { status: 503, headers: noStore });
+    return NextResponse.json({ operations: operations ?? [] }, { headers: noStore });
+  }
+  if (!UUID.test(operationId)) {
+    return NextResponse.json({ error: "شناسه عملیات معتبر نیست." }, { status: 400, headers: noStore });
+  }
   const { data: operation, error } = await admin.from("sports_member_provisioning_operations")
     .select("id,member_id,state,auth_user_id,last_error_code,attempts,created_at,updated_at,completed_at")
     .eq("id", operationId).eq("tenant_id", context.tenantId).maybeSingle();
@@ -138,11 +146,17 @@ export async function POST(request: NextRequest) {
     .single();
   if (operationError || !operation) {
     const conflict = operationError?.code === "23505";
-    return NextResponse.json({
-      error: conflict
-        ? "برای این پرونده یک عملیات دعوت تکمیل‌نشده وجود دارد؛ ابتدا وضعیت همان عملیات را بررسی کنید."
-        : "ثبت پایدار عملیات دعوت ناموفق بود.",
-    }, { status: conflict ? 409 : 503, headers: noStore });
+    if (conflict) {
+      const { data: pending } = await admin.from("sports_member_provisioning_operations")
+        .select("id,state").eq("tenant_id", context.tenantId).eq("member_id", memberId)
+        .neq("state", "completed").maybeSingle();
+      return NextResponse.json({
+        operation_id: pending?.id,
+        state: pending?.state ?? "needs_review",
+        error: "برای این پرونده عملیات دعوت تکمیل‌نشده وجود دارد؛ همان عملیات را بازیابی کنید.",
+      }, { status: 409, headers: noStore });
+    }
+    return NextResponse.json({ error: "ثبت پایدار عملیات دعوت ناموفق بود." }, { status: 503, headers: noStore });
   }
 
   const op = operation as { id: string; tenant_id: string; state: ProvisionState };
