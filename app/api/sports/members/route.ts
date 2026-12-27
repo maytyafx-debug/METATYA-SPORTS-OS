@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
     .from("sports_members")
     .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null)
     .order("full_name", { ascending: true });
 
   if (error) {
@@ -90,6 +91,22 @@ export async function POST(req: NextRequest) {
   const category = input.category == null || input.category === "" ? null : input.category;
   if (category !== null && (typeof category !== "string" || category.trim().length > 100)) {
     return NextResponse.json({ error: "رده معتبر نیست." }, { status: 400 });
+  }
+
+  const { data: duplicateCandidates, error: duplicateError } = await context.supabase.rpc("find_sports_member_duplicate_candidates", {
+    p_tenant_id: context.tenantId,
+    p_full_name: fullName.trim(),
+    p_national_id: nationalId,
+  });
+  if (duplicateError) {
+    const status = duplicateError.code === "42501" ? 403 : 400;
+    return NextResponse.json({ error: duplicateError.message?.includes("checksum") ? "کد ملی از نظر رقم کنترل معتبر نیست." : "بررسی پرونده‌های مشابه انجام نشد." }, { status, headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (Array.isArray(duplicateCandidates) && duplicateCandidates.length > 0) {
+    return NextResponse.json({
+      error: "پرونده مشابه در بانک مرجع پیدا شد؛ پیش از ثبت شخص جدید، پرونده موجود را بررسی و انتخاب کنید.",
+      duplicateCandidates,
+    }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
   }
 
   const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
