@@ -62,6 +62,17 @@ BEGIN
     RAISE EXCEPTION 'one or more shared person registry functions are missing';
   END IF;
 
+  IF NOT public.is_valid_iranian_national_id('1234567891')
+     OR public.is_valid_iranian_national_id('1111111111') THEN
+    RAISE EXCEPTION 'Iranian national ID checksum validation is incorrect';
+  END IF;
+
+  IF public.normalize_sports_person_name('محمد رضایی')
+       <> public.normalize_sports_person_name('محمدرضایی')
+     OR public.sports_person_name_distance('محمدرضایی','محمذرضایی') <> 1 THEN
+    RAISE EXCEPTION 'Persian name normalization or typo matching is incorrect';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgname='sports_member_private_identity_unique_national_id'
