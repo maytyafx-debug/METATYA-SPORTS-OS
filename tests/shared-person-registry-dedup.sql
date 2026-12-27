@@ -103,6 +103,7 @@ DECLARE
   v_national_id text;
   v_phone text;
   v_name text;
+  v_change_reason text;
   v_candidate_count integer;
   v_candidate_reason text;
 BEGIN
@@ -137,8 +138,9 @@ BEGIN
   FROM public.sports_member_private_identity
   WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND member_id=v_member_id;
   SELECT phone INTO v_phone FROM public.sports_members WHERE id=v_member_id;
-  SELECT full_name INTO v_name FROM public.sports_members WHERE id=v_member_id;
-  IF v_national_id <> '1234567891' OR v_phone <> '09000000001' OR v_name <> 'محمد رضایی' THEN
+  SELECT full_name,change_reason INTO v_name,v_change_reason FROM public.sports_members WHERE id=v_member_id;
+  IF v_national_id <> '1234567891' OR v_phone <> '09000000001' OR v_name <> 'محمد رضایی'
+     OR char_length(coalesce(v_change_reason,'')) < 5 THEN
     RAISE EXCEPTION 'private profile edit or canonical record retrieval failed';
   END IF;
 
@@ -228,6 +230,8 @@ RESET ROLE;
 DO $person_merge_assertions$
 DECLARE
   v_merged_into uuid;
+  v_canonical_change_reason text;
+  v_source_change_reason text;
   v_canonical_national_id text;
   v_source_national_id text;
   v_honor_member uuid;
@@ -238,9 +242,13 @@ DECLARE
   v_candidate_count integer;
   v_candidate_id uuid;
 BEGIN
-  SELECT merged_into_member_id INTO v_merged_into
+  SELECT merged_into_member_id,change_reason INTO v_merged_into,v_source_change_reason
   FROM public.sports_members WHERE id='50000000-0000-4000-8000-000000000001';
-  IF v_merged_into <> '50000000-0000-4000-8000-000000000002' THEN
+  SELECT change_reason INTO v_canonical_change_reason
+  FROM public.sports_members WHERE id='50000000-0000-4000-8000-000000000002';
+  IF v_merged_into <> '50000000-0000-4000-8000-000000000002'
+     OR char_length(coalesce(v_source_change_reason,'')) < 5
+     OR char_length(coalesce(v_canonical_change_reason,'')) < 5 THEN
     RAISE EXCEPTION 'source record was not retained with canonical redirect';
   END IF;
 
