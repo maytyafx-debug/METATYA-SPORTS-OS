@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
     }
     if (!link) {
       const { error: linkInsertError } = await admin.from("sports_member_accounts").insert({
-        tenant_id: context.tenantId, member_id: operation.member_id, user_id: userId!, linked_by: operation.id,
+        tenant_id: context.tenantId, member_id: operation.member_id, user_id: userId!, linked_by: context.user.id,
       });
       if (linkInsertError) {
         await requireReview(admin, operation, context.user.id, "member_link_insert_failed");
