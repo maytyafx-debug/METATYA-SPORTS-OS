@@ -7,6 +7,7 @@ const PUBLIC_PAGE_PATHS = new Set([
   "/public",
   "/hall-of-fame",
   "/platform",
+  "/sports-os",
 ]);
 
 function isPublicPath(path: string): boolean {
