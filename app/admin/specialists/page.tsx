@@ -10,7 +10,7 @@ type Membership = { tenant_id: string; role: string; sports_tenants: { name: str
 type MemberOption = { id: string; full_name: string; sport_type: string | null; status: string };
 type Specialist = {
   id: string;
-  member_id: string;
+  member_id: string | null;
   coach_code?: string | null;
   specialty?: string | null;
   coaching_grade?: string | null;
@@ -25,10 +25,7 @@ type Specialist = {
   sports_members: { full_name: string; sport_type: string | null } | null;
 };
 
-const statusLabels: Record<string, string> = {
-  pending: "در انتظار بررسی", active: "فعال", inactive: "غیرفعال",
-  suspended: "تعلیق‌شده", expired: "منقضی",
-};
+const statusLabels: Record<string, string> = { active: "فعال", inactive: "غیرفعال" };
 
 export default function SpecialistsPage() {
   const router = useRouter();
@@ -121,7 +118,7 @@ export default function SpecialistsPage() {
     setGrade(""); setValidUntil(""); setPermittedSports(""); setStatus("active");
   }
   function editSpecialist(item: Specialist) {
-    setEditingId(item.id); setFullName(item.sports_members?.full_name ?? "");
+    setEditingId(item.id); setMemberId(item.member_id ?? ""); setFullName(item.sports_members?.full_name ?? "");
     setSportType(item.sports_members?.sport_type ?? "");
     setCode((kind === "coach" ? item.coach_code : item.referee_code) ?? "");
     setSpecialty(item.specialty ?? "");
@@ -155,7 +152,7 @@ export default function SpecialistsPage() {
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({
           ...(editingId ? { id: editingId } : {}),
-          kind, member_id: editingId ? null : (memberId || null), full_name: fullName, sport_type: sportType, code, specialty, grade,
+          kind, member_id: memberId || null, full_name: fullName, sport_type: sportType, code, specialty, grade,
           valid_until: validUntil || null,
           permitted_sports: permittedSports.split(/[،,]/).map((value) => value.trim()).filter(Boolean),
           status,
@@ -213,12 +210,12 @@ export default function SpecialistsPage() {
         <section className="admin-inquiry-section">
           <h2>{editingId ? "ویرایش پرونده" : isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
           <form className="form-grid" onSubmit={submit}>
-            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select value={memberId} onChange={(event) => {
+            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select required value={memberId} onChange={(event) => {
               const selected = memberOptions.find((item) => item.id === event.target.value);
               setMemberId(event.target.value);
               if (selected) { setFullName(selected.full_name); setSportType(selected.sport_type ?? ""); }
               else { setFullName(""); setSportType(""); }
-            }}><option value="">ثبت شخص جدید / انتخاب نشده</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>اگر شخص قبلاً در بانک اعضا ثبت شده، او را انتخاب کنید تا نقش جدید به همان پرونده متصل شود.</small></label>}
+            }}><option value="">انتخاب پرونده موجود از بانک اعضا (الزامی)</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>هر مربی یا داور باید به یک پرونده معتبر در بانک اعضا متصل باشد؛ شخص جدید را ابتدا در بانک اعضا ثبت کنید.</small></label>}
             <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} disabled={Boolean(memberId)} onChange={(event) => setFullName(event.target.value)} /></label>
             <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
             <label className="field"><span>کد پرونده</span><input maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} /></label>
