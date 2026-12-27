@@ -2,9 +2,10 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20]
+    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,9 +42,6 @@ jobs:
         run: |
           set -euo pipefail
           for file in supabase/migrations/*.sql; do
-            if [[ "$(basename "$file")" == 20261119105357_* ]]; then
-              psql -v ON_ERROR_STOP=1 -f tests/migration-replay-history-bridge.sql
-            fi
             if [[ "$(basename "$file")" == 20261119120000_* ]]; then
               psql -v ON_ERROR_STOP=1 -f tests/migration-replay-pre-security-seed.sql
             fi
@@ -54,7 +52,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
       - name: Verify private identity document RLS and audit
         run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
-      - name: Verify athlete honor submissions and record correction workflow
+      - name: Verify athlete honors and record correction workflow
         run: psql -v ON_ERROR_STOP=1 -f tests/athlete-record-workflow-security.sql
       - name: Verify lifecycle audit and safe record deletion
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-record-lifecycle-assertions.sql
@@ -62,6 +60,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-personnel-directory-assertions.sql
       - name: Verify privacy, tenant isolation and member history
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
+      - name: Verify minor athlete public profile guardian gate
+        run: psql -v ON_ERROR_STOP=1 -f tests/athlete-public-profile-guardian-guard.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify remaining finance, booking and announcement safeguards
