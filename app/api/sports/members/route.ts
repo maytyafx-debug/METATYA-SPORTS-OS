@@ -93,62 +93,50 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "رده معتبر نیست." }, { status: 400 });
   }
 
-  const { data: duplicateCandidates, error: duplicateError } = await context.supabase.rpc("find_sports_member_duplicate_candidates", {
-    p_tenant_id: context.tenantId,
-    p_full_name: fullName.trim(),
-    p_national_id: nationalId,
-  });
-  if (duplicateError) {
-    const status = duplicateError.code === "42501" ? 403 : 400;
-    return NextResponse.json({ error: duplicateError.message?.includes("checksum") ? "کد ملی از نظر رقم کنترل معتبر نیست." : "بررسی پرونده‌های مشابه انجام نشد." }, { status, headers: { "Cache-Control": "private, no-store" } });
-  }
-  if (Array.isArray(duplicateCandidates) && duplicateCandidates.length > 0) {
-    const exactIdentityMatch = duplicateCandidates.some((candidate) => candidate.match_reason === "verified_national_id");
-    if (exactIdentityMatch || input.confirm_distinct_person !== true) {
-      return NextResponse.json({
-        error: exactIdentityMatch
-          ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است؛ همان پرونده را انتخاب کنید."
-          : "نام مشابه در بانک مرجع وجود دارد؛ پرونده موجود را انتخاب کنید یا پس از بررسی تأیید کنید که شخص جدیدی است.",
-        duplicateCandidates,
-      }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
-    }
-  }
-
   const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
   if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
-  const { data, error } = await context.supabase
-    .from("sports_members")
-    .insert({
-      tenant_id: context.tenantId,
-      full_name: fullName.trim(),
-      sport_type: catalogue.label,
-      sport_catalogue_id: catalogue.id,
-      category: typeof category === "string" ? category.trim() : null,
-    })
-    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
-    .single();
+
+  const { data: created, error } = await context.supabase.rpc("create_sports_member_record", {
+    p_tenant_id: context.tenantId,
+    p_full_name: fullName.trim(),
+    p_sport_type: catalogue.label,
+    p_sport_catalogue_id: catalogue.id,
+    p_category: typeof category === "string" ? category.trim() : null,
+    p_phone: typeof phone === "string" ? phone.trim() : null,
+    p_county: typeof county === "string" ? county.trim() : null,
+    p_national_id: nationalId,
+    p_confirm_distinct_person: input.confirm_distinct_person === true,
+  });
 
   if (error) {
-    return NextResponse.json({ error: "ثبت عضو ناموفق بود." }, { status: 400 });
+    const status = error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400;
+    const message = error.message?.includes("checksum")
+      ? "کد ملی از نظر رقم کنترل معتبر نیست."
+      : error.message?.includes("already assigned")
+        ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است."
+        : "ثبت یکپارچه پرونده انجام نشد؛ هیچ پرونده ناقصی ایجاد نشده است.";
+    return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
   }
 
-  let privateProfileSaved = true;
-  let warning: string | undefined;
-  if (phone !== null || county !== null || nationalId !== null) {
-    const { error: privateError } = await context.supabase.rpc("save_sports_member_private_profile", {
-      p_member_id: data.id, p_tenant_id: context.tenantId,
-      p_phone: typeof phone === "string" ? phone.trim() : null,
-      p_county: typeof county === "string" ? county.trim() : null,
-      p_national_id: nationalId,
-    });
-    if (privateError) {
-      privateProfileSaved = false;
-      warning = "پرونده ایجاد شد، اما ذخیره اطلاعات تماس و کد ملی کامل نشد؛ همان پرونده را از حالت ویرایش تکمیل کنید.";
-    }
+  const result = created as {
+    created?: boolean;
+    member?: Record<string, unknown>;
+    privateProfileSaved?: boolean;
+    duplicateCandidates?: Array<Record<string, unknown>>;
+    exactIdentityMatch?: boolean;
+  };
+  if (result?.created !== true) {
+    const exactIdentityMatch = result?.exactIdentityMatch === true;
+    return NextResponse.json({
+      error: exactIdentityMatch
+        ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است؛ همان پرونده را انتخاب کنید."
+        : "نام مشابه در بانک مرجع وجود دارد؛ پرونده موجود را انتخاب کنید یا پس از بررسی تأیید کنید که شخص جدیدی است.",
+      duplicateCandidates: result?.duplicateCandidates ?? [],
+    }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
   }
 
   return NextResponse.json(
-    { member: data, privateProfileSaved, warning },
+    { member: result.member, privateProfileSaved: result.privateProfileSaved === true },
     { status: 201, headers: { "Cache-Control": "private, no-store" } },
   );
 }
