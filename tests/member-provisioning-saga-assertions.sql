@@ -48,6 +48,24 @@ BEGIN
     RAISE EXCEPTION 'event mutation guard is not fail-closed';
   END IF;
 
+  IF NOT has_function_privilege('service_role',
+       'public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'atomic provisioning start RPC grants are incorrect';
+  END IF;
+
+  IF NOT has_function_privilege('service_role',
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'atomic provisioning transition RPC grants are incorrect';
+  END IF;
+
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_ops)
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_events) THEN
     RAISE EXCEPTION 'provisioning tables must have RLS enabled';
