@@ -15,7 +15,7 @@ test("announcement manager supports editing, scheduling, filtering and safe draf
   assert.match(managerPage, /categoryFilter/);
   assert.match(managerPage, /statusFilter/);
   assert.match(managerPage, /removeDraft/);
-  assert.match(managerApi, /\.eq\("is_public",false\)/);
+  assert.match(managerApi, /\.eq\("is_public",\s*false\)/);
   assert.match(managerApi, /\.eq\("tenant_id", context\.tenantId\)/);
 });
 
