@@ -56,7 +56,83 @@ INSERT INTO public.sports_public_announcements(
   '10000000-0000-4000-8000-000000000001',
   'Synthetic expired article','Expired summary','Expired body','news',
   true,now()-interval '2 days',now()-interval '3 days',now()-interval '1 day'
+),
+(
+  '50000000-0000-4000-8000-000000000004',
+  '10000000-0000-4000-8000-000000000001',
+  'Synthetic manager editable draft','Editable summary','Editable draft body','notice',
+  false,NULL,NULL,NULL
+),
+(
+  '50000000-0000-4000-8000-000000000005',
+  '10000000-0000-4000-8000-000000000001',
+  'Synthetic manager deletable draft','Delete summary','Delete draft body','general',
+  false,NULL,NULL,NULL
 );
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
+UPDATE public.sports_public_announcements
+SET title='Synthetic manager edited draft', updated_at=now()
+WHERE id='50000000-0000-4000-8000-000000000004'
+  AND tenant_id='10000000-0000-4000-8000-000000000001';
+DELETE FROM public.sports_public_announcements
+WHERE id='50000000-0000-4000-8000-000000000005'
+  AND tenant_id='10000000-0000-4000-8000-000000000001'
+  AND is_public=false;
+DO $
+BEGIN
+  BEGIN
+    UPDATE public.sports_public_announcements SET is_public=true
+    WHERE id='50000000-0000-4000-8000-000000000004';
+    RAISE EXCEPTION 'manager could bypass publication RPC';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.sports_public_announcements
+    SET tenant_id='10000000-0000-4000-8000-000000000002'
+    WHERE id='50000000-0000-4000-8000-000000000004';
+    RAISE EXCEPTION 'manager could reassign announcement tenant';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  DELETE FROM public.sports_public_announcements
+  WHERE id='50000000-0000-4000-8000-000000000001';
+  IF FOUND THEN RAISE EXCEPTION 'manager deleted a published announcement'; END IF;
+END;
+$;
+RESET ROLE;
+
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_public_announcements
+    WHERE id='50000000-0000-4000-8000-000000000004'
+      AND title='Synthetic manager edited draft'
+  ) THEN RAISE EXCEPTION 'authorized manager edit did not persist'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.sports_public_announcements
+    WHERE id='50000000-0000-4000-8000-000000000005'
+  ) THEN RAISE EXCEPTION 'authorized manager draft deletion did not persist'; END IF;
+END;
+$;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000013',false);
+UPDATE public.sports_public_announcements
+SET title='Unauthorized member edit'
+WHERE id='50000000-0000-4000-8000-000000000004';
+DELETE FROM public.sports_public_announcements
+WHERE id='50000000-0000-4000-8000-000000000004';
+RESET ROLE;
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sports_public_announcements
+    WHERE id='50000000-0000-4000-8000-000000000004'
+      AND title='Synthetic manager edited draft'
+  ) THEN RAISE EXCEPTION 'non-manager changed or deleted an announcement'; END IF;
+END;
+$;
 
 SET ROLE anon;
 DO $$
