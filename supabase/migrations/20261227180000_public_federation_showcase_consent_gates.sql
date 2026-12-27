@@ -15,6 +15,9 @@ AS $$
     ELSE EXISTS (
       SELECT 1
       FROM public.sports_member_media_consents c
+      JOIN public.sports_members m
+        ON m.id=c.member_id AND m.tenant_id=c.tenant_id
+       AND m.status='active' AND m.merged_into_member_id IS NULL
       LEFT JOIN public.sports_member_private p ON p.member_id=c.member_id
       WHERE c.tenant_id=p_tenant_id
         AND c.member_id=p_member_id
