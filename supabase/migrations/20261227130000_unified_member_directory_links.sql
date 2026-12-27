@@ -1,6 +1,5 @@
 -- Strengthen tenant-safe links to the canonical member directory.
--- Reuse existing competition registrations and specialist profile tables; do not
--- create parallel roster, coach, or referee directories.
+-- Reuse existing competition, coach and referee tables; do not create parallel directories.
 BEGIN;
 
 CREATE UNIQUE INDEX IF NOT EXISTS sports_members_id_tenant_uidx
@@ -8,20 +7,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS sports_members_id_tenant_uidx
 CREATE UNIQUE INDEX IF NOT EXISTS sports_events_id_tenant_uidx
   ON public.sports_events (id, tenant_id);
 
--- Specialist profiles already use member_id as their canonical identity link.
--- Add explicit tenant-scoped constraints if an earlier migration did not.
+-- Legacy coach/referee directories are the canonical persisted personnel tables.
+-- Keep their member link nullable for existing records awaiting identity matching.
+ALTER TABLE public.sports_coaches ADD COLUMN IF NOT EXISTS member_id uuid;
+ALTER TABLE public.sports_referees ADD COLUMN IF NOT EXISTS member_id uuid;
+
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sports_coach_profiles_member_tenant_fk') THEN
-    ALTER TABLE public.sports_coach_profiles
-      ADD CONSTRAINT sports_coach_profiles_member_tenant_fk
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sports_coaches_member_tenant_fk') THEN
+    ALTER TABLE public.sports_coaches
+      ADD CONSTRAINT sports_coaches_member_tenant_fk
       FOREIGN KEY (member_id, tenant_id)
       REFERENCES public.sports_members (id, tenant_id)
       ON DELETE RESTRICT;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sports_referee_profiles_member_tenant_fk') THEN
-    ALTER TABLE public.sports_referee_profiles
-      ADD CONSTRAINT sports_referee_profiles_member_tenant_fk
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sports_referees_member_tenant_fk') THEN
+    ALTER TABLE public.sports_referees
+      ADD CONSTRAINT sports_referees_member_tenant_fk
       FOREIGN KEY (member_id, tenant_id)
       REFERENCES public.sports_members (id, tenant_id)
       ON DELETE RESTRICT;
@@ -57,10 +59,10 @@ BEGIN
 END
 $$;
 
-CREATE INDEX IF NOT EXISTS sports_coach_profiles_member_tenant_idx
-  ON public.sports_coach_profiles (tenant_id, member_id);
-CREATE INDEX IF NOT EXISTS sports_referee_profiles_member_tenant_idx
-  ON public.sports_referee_profiles (tenant_id, member_id);
+CREATE INDEX IF NOT EXISTS sports_coaches_member_tenant_idx
+  ON public.sports_coaches (tenant_id, member_id) WHERE member_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS sports_referees_member_tenant_idx
+  ON public.sports_referees (tenant_id, member_id) WHERE member_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sports_results_member_tenant_idx
   ON public.sports_results (tenant_id, member_id) WHERE member_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS sports_honors_member_tenant_idx
