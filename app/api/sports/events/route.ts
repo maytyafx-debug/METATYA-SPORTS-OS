@@ -4,6 +4,8 @@ import { canCreateEvent, canReadEvents } from "@/lib/tenancy/permissions";
 import { resolveSportCatalogueSelection } from "@/lib/sports/catalogue";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isMissingOptionalFeeColumns(error:{code?:string;message?:string}|null|undefined){return Boolean(error&&(error.code==="42703"||error.code==="PGRST204"||/registration_fee_(amount|currency)/i.test(error.message??"")));}
+
 function parseEvent(input:Record<string,unknown>) {
  const title=typeof input.title==="string"?input.title.trim():"";
  const eventDate=typeof input.event_date==="string"?input.event_date:"";
@@ -27,7 +29,13 @@ function parseEvent(input:Record<string,unknown>) {
 export async function GET(req:NextRequest) {
  const c=await resolveTenant(req); if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(!canReadEvents(c.role))return NextResponse.json({error:"اجازه مشاهده رویدادها را ندارید."},{status:403});
- const {data,error}=await c.supabase.from("sports_events").select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions,registration_fee_amount,registration_fee_currency").eq("tenant_id",c.tenantId).order("event_date");
+ const baseColumns="id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions";
+ const {data,error}=await c.supabase.from("sports_events").select(baseColumns+",registration_fee_amount,registration_fee_currency").eq("tenant_id",c.tenantId).order("event_date");
+ if(error&&isMissingOptionalFeeColumns(error)){
+  const fallback=await c.supabase.from("sports_events").select(baseColumns).eq("tenant_id",c.tenantId).order("event_date");
+  if(fallback.error)return NextResponse.json({error:"دریافت رویدادها ناموفق بود."},{status:500});
+  return NextResponse.json({events:(fallback.data??[]).map(event=>({...event,registration_fee_amount:null,registration_fee_currency:null}))},{headers:{"Cache-Control":"private, no-store"}});
+ }
  if(error)return NextResponse.json({error:"دریافت رویدادها ناموفق بود."},{status:500});
  return NextResponse.json({events:data??[]},{headers:{"Cache-Control":"private, no-store"}});
 }
@@ -38,7 +46,12 @@ export async function POST(req:NextRequest) {
  const input=body as Record<string,unknown>, parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
- const {data,error}=await c.supabase.from("sports_events").insert({tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).select("*").single();
+ const eventInsert={tenant_id:c.tenantId,title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null};
+ let {data,error}=await c.supabase.from("sports_events").insert({...eventInsert,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency}).select("*").single();
+ if(error&&isMissingOptionalFeeColumns(error)&&v.feeAmount===null&&v.feeCurrency===null){
+  const fallback=await c.supabase.from("sports_events").insert(eventInsert).select("*").single();
+  data=fallback.data;error=fallback.error;
+ }
  if(error){
   console.error("[sports-events] insert failed",{
    tenantId:c.tenantId,userId:c.user.id,code:error.code,message:error.message,details:error.details,hint:error.hint
@@ -64,7 +77,12 @@ export async function PATCH(req:NextRequest) {
  const parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
  const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
- const {data,error}=await c.supabase.from("sports_events").update({title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
+ const eventUpdate={title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null};
+ let {data,error}=await c.supabase.from("sports_events").update({...eventUpdate,registration_fee_amount:v.feeAmount,registration_fee_currency:v.feeCurrency}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
+ if(error&&isMissingOptionalFeeColumns(error)&&v.feeAmount===null&&v.feeCurrency===null){
+  const fallback=await c.supabase.from("sports_events").update(eventUpdate).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
+  data=fallback.data;error=fallback.error;
+ }
  if(error||!data)return NextResponse.json({error:"ویرایش رویداد ناموفق بود."},{status:400});
  return NextResponse.json({event:data},{headers:{"Cache-Control":"private, no-store"}});
 }
