@@ -18,8 +18,9 @@ export async function GET(request: NextRequest) {
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase
     .from("sports_board_membership_terms")
-    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date,notes,created_at,sports_members!inner(full_name,sport_type,status)")
+    .select("id,member_id,position_id,position_title_snapshot,start_date,end_date,notes,created_at,sports_members!inner(full_name,sport_type,status,merged_into_member_id)")
     .eq("tenant_id", result.context.tenantId)
+    .is("sports_members.merged_into_member_id", null)
     .order("start_date", { ascending: false })
     .limit(500);
   if (error) return NextResponse.json({ error: "دریافت سوابق هیئت‌رئیسه ناموفق بود." }, { status: 500, headers: noStore });
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   }
 
   const [member, position] = await Promise.all([
-    result.context.supabase.from("sports_members").select("id").eq("id", memberId).eq("tenant_id", result.context.tenantId).eq("status", "active").maybeSingle(),
+    result.context.supabase.from("sports_members").select("id").eq("id", memberId).eq("tenant_id", result.context.tenantId).eq("status", "active").is("merged_into_member_id", null).maybeSingle(),
     result.context.supabase.from("sports_board_positions").select("id,title").eq("id", positionId).eq("tenant_id", result.context.tenantId).eq("is_active", true).maybeSingle(),
   ]);
   if (member.error || position.error) return NextResponse.json({ error: "بررسی عضو یا سمت ناموفق بود." }, { status: 500, headers: noStore });
