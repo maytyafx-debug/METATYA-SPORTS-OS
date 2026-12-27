@@ -343,11 +343,10 @@ BEGIN
     RAISE EXCEPTION 'national ID checksum is invalid' USING ERRCODE='22023';
   END IF;
 
-  -- Serialize same-ID attempts so the duplicate check and identity write are atomic.
+  -- Serialize person creation within this tenant so name and ID checks cannot race.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant_id::text || ':person-create', 0));
   IF v_national_id IS NOT NULL THEN
     PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant_id::text || ':national-id:' || v_national_id, 0));
-  ELSE
-    PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant_id::text || ':person-name:' || v_name, 0));
   END IF;
 
   SELECT coalesce(jsonb_agg(to_jsonb(candidate)), '[]'::jsonb),
