@@ -18,13 +18,13 @@ test("announcement manager supports editing, scheduling, filtering and safe draf
   assert.match(managerPage, /removeDraft/);
   assert.match(managerApi, /\.eq\("is_public",\s*false\)/);
   assert.match(managerApi, /\.eq\("tenant_id", context\.tenantId\)/);
-  assert.match(managerApi, /updated_at: new Date\\(\\)\\.toISOString\\(\\)/);
+  assert.match(managerApi, /updated_at: new Date\(\)\.toISOString\(\)/);
   assert.match(managerPermissions, /FOR UPDATE TO authenticated/);
   assert.match(managerPermissions, /FOR DELETE TO authenticated/);
   assert.match(managerPermissions, /is_public = false/);
-  assert.match(managerPermissions, /GRANT UPDATE \\(title, summary, body, category, starts_at, expires_at, updated_at\\)/);
-  assert.match(managerPermissions, /GRANT DELETE ON public\\.sports_public_announcements TO authenticated/);
-  assert.doesNotMatch(managerPermissions, /GRANT UPDATE ON public\\.sports_public_announcements TO authenticated/);
+  assert.match(managerPermissions, /GRANT UPDATE \(title, summary, body, category, starts_at, expires_at, updated_at\)/);
+  assert.match(managerPermissions, /GRANT DELETE ON public\.sports_public_announcements TO authenticated/);
+  assert.doesNotMatch(managerPermissions, /GRANT UPDATE ON public\.sports_public_announcements TO authenticated/);
 });
 
 test("public news cards open full article pages and preserve publication metadata", () => {
