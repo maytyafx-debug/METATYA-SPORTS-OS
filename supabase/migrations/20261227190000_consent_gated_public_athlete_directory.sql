@@ -35,7 +35,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path=pg_catalog,public
-AS $
+AS $county$
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships tm
@@ -57,7 +57,7 @@ BEGIN
     AND m.merged_into_member_id IS NULL
   ORDER BY m.full_name;
 END;
-$;
+$county$;
 
 REVOKE ALL ON FUNCTION public.list_sports_member_private_counties(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.list_sports_member_private_counties(uuid) TO authenticated;
