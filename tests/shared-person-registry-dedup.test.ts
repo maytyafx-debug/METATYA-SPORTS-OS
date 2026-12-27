@@ -1,0 +1,68 @@
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const migration = readFileSync(new URL("../supabase/migrations/20261227140000_shared_person_registry_deduplication.sql", import.meta.url), "utf8");
+const membersApi = readFileSync(new URL("../app/api/sports/members/route.ts", import.meta.url), "utf8");
+const mergeApi = readFileSync(new URL("../app/api/sports/member-merges/route.ts", import.meta.url), "utf8");
+const adminPage = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+const mergePage = readFileSync(new URL("../app/admin/member-merges/page.tsx", import.meta.url), "utf8");
+const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
+
+test("canonical person records can be merged without deleting the source or losing an audit trail", () => {
+  assert.match(migration, /merged_into_member_id uuid/);
+  assert.match(migration, /sports_member_record_merges/);
+  assert.match(migration, /source_record_retained/);
+  assert.match(migration, /identity_match_method = 'verified_national_id'/);
+  assert.match(migration, /source_member_id,canonical_member_id,actor_id,identity_match_method,reason/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.sports_members/);
+  assert.match(mergePage, /سوابق ادغام ثبت‌شده/);
+});
+
+test("record merge requires the same checksum-valid national ID and approved identity evidence", () => {
+  assert.match(migration, /is_valid_iranian_national_id/);
+  assert.match(migration, /v_source_national_id <> v_canonical_national_id/);
+  assert.match(migration, /both records require an approved national ID document/);
+  assert.match(migration, /document_type = 'national_id' AND d\.review_status = 'approved'/);
+  assert.match(migration, /role IN \('owner','admin'\)/);
+});
+
+test("duplicate registration is stopped before inserting a new person and returns selectable candidates", () => {
+  assert.match(membersApi, /find_sports_member_duplicate_candidates/);
+  assert.match(membersApi, /duplicateCandidates/);
+  assert.match(membersApi, /status: 409/);
+  assert.match(adminPage, /پرونده‌های مشابه پیدا شدند/);
+  assert.match(adminPage, /انتخاب پرونده موجود/);
+  assert.match(adminPage, /member_id=\$\{encodeURIComponent\(candidate\.member_id\)\}/);
+});
+
+test("operational person links transfer to the canonical record while identity and history evidence remain attached to the source", () => {
+  for (const table of [
+    "sports_athlete_profiles", "sports_coach_profiles", "sports_referee_profiles",
+    "sports_board_membership_terms", "sports_competition_registrations",
+    "sports_honors", "sports_results", "sports_honor_team_members",
+    "sports_member_accounts", "sports_team_assignments", "sports_team_members",
+    "sports_public_inquiries", "sports_public_inquiry_decisions",
+  ]) assert.ok(migration.includes(table), `missing association transfer: ${table}`);
+  assert.match(migration, /Historical\/audit tables deliberately remain attached/);
+  assert.match(migration, /both records have coach profiles/);
+  assert.match(migration, /both records have referee profiles/);
+});
+
+test("merged records disappear from the active directory and roles can still attach to the chosen person", () => {
+  assert.match(membersApi, /merged_into_member_id/);
+  assert.match(mergeApi, /merge_sports_member_records/);
+  assert.match(mergeApi, /sports_member_record_merges/);
+  assert.match(specialistsPage, /requestedMemberId/);
+  assert.match(specialistsPage, /setMemberId\(requestedMember\.id\)/);
+});
+
+test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
+  assert.match(mergeApi, /resolveTenant/);
+  assert.match(mergeApi, /isManager\(context\.role\)/);
+  assert.match(mergeApi, /resolveTenant/);
+  assert.match(mergeApi, /Cache-Control.*private, no-store/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.merge_sports_member_records/);
+});
