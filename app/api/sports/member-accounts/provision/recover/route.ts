@@ -24,29 +24,19 @@ async function move(
   details: Record<string, string> = {},
   authUserId?: string,
 ) {
-  const update: Record<string, unknown> = {
-    state: next,
-    updated_at: new Date().toISOString(),
-    last_error_code: null,
-  };
-  if (authUserId) update.auth_user_id = authUserId;
-  if (next === "completed") update.completed_at = new Date().toISOString();
-  const { data, error } = await admin.from("sports_member_provisioning_operations")
-    .update(update).eq("id", operation.id).eq("tenant_id", operation.tenant_id)
-    .eq("state", operation.state).select("id").maybeSingle();
-  if (error || !data) return false;
-  const { error: eventError } = await admin.from("sports_member_provisioning_events").insert({
-    operation_id: operation.id,
-    tenant_id: operation.tenant_id,
-    actor_id: actorId,
-    event_type: "recovery_transition",
-    from_state: operation.state,
-    to_state: next,
-    safe_details: details,
+  const { data, error } = await admin.rpc("transition_sports_member_provisioning_operation", {
+    p_operation_id: operation.id,
+    p_tenant_id: operation.tenant_id,
+    p_expected_state: operation.state,
+    p_next_state: next,
+    p_actor_id: actorId,
+    p_safe_details: details,
+    p_auth_user_id: authUserId ?? null,
   });
+  if (error || data !== true) return false;
   operation.state = next;
   if (authUserId) operation.auth_user_id = authUserId;
-  return !eventError;
+  return true;
 }
 
 async function requireReview(
@@ -55,18 +45,7 @@ async function requireReview(
   actorId: string,
   errorCode: string,
 ) {
-  if (operation.state === "needs_review") {
-    await admin.from("sports_member_provisioning_operations")
-      .update({ last_error_code: errorCode, updated_at: new Date().toISOString() })
-      .eq("id", operation.id).eq("tenant_id", operation.tenant_id).eq("state", "needs_review");
-    await admin.from("sports_member_provisioning_events").insert({
-      operation_id: operation.id, tenant_id: operation.tenant_id, actor_id: actorId,
-      event_type: "recovery_blocked", from_state: "needs_review", to_state: "needs_review",
-      safe_details: { error_code: errorCode },
-    });
-  } else {
-    await move(admin, operation, actorId, "needs_review", { error_code: errorCode });
-  }
+  await move(admin, operation, actorId, "needs_review", { error_code: errorCode });
 }
 
 async function findInvitedUser(
