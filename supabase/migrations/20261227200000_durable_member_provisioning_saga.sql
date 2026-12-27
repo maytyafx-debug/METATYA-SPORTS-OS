@@ -30,10 +30,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_one_open_per_member
   ON public.sports_member_provisioning_operations(tenant_id, member_id)
   WHERE state <> 'completed';
 
-CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_invitation_accepted_once_idx
-  ON public.sports_member_provisioning_events(operation_id)
-  WHERE event_type='invitation_accepted';
-
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_tenant_member_created_idx
   ON public.sports_member_provisioning_operations(tenant_id, member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_state_updated_idx
@@ -55,6 +51,10 @@ CREATE TABLE IF NOT EXISTS public.sports_member_provisioning_events (
     REFERENCES public.sports_member_provisioning_operations(id, tenant_id)
     DEFERRABLE INITIALLY IMMEDIATE
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_invitation_accepted_once_idx
+  ON public.sports_member_provisioning_events(operation_id)
+  WHERE event_type='invitation_accepted';
 
 -- Enforce append-only event history even for privileged application paths.
 CREATE OR REPLACE FUNCTION public.prevent_sports_member_provisioning_event_mutation()
