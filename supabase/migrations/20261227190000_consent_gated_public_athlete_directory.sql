@@ -28,4 +28,38 @@ $$;
 REVOKE ALL ON FUNCTION public.get_public_sports_member_directory(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_member_directory(text) TO anon,authenticated;
 
+-- One manager-scoped lookup for the private county column avoids per-member RPC fan-out.
+CREATE OR REPLACE FUNCTION public.list_sports_member_private_counties(p_tenant_id uuid)
+RETURNS TABLE(member_id uuid, county text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    JOIN public.sports_tenants t ON t.id=tm.tenant_id
+    WHERE tm.tenant_id=p_tenant_id
+      AND tm.user_id=auth.uid()
+      AND tm.status='active'
+      AND t.status='active'
+      AND tm.role IN ('owner','admin')
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Active tenant manager permission required';
+  END IF;
+
+  RETURN QUERY
+  SELECT m.id, p.county::text
+  FROM public.sports_members m
+  LEFT JOIN public.sports_member_private p ON p.member_id=m.id
+  WHERE m.tenant_id=p_tenant_id
+    AND m.merged_into_member_id IS NULL
+  ORDER BY m.full_name;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.list_sports_member_private_counties(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.list_sports_member_private_counties(uuid) TO authenticated;
+
 COMMIT;
