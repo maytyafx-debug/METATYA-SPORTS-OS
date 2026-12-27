@@ -30,6 +30,7 @@ export default function MemberAccessPage() {
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [provisioningKey, setProvisioningKey] = useState("");
+  const [pendingOperationId, setPendingOperationId] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -112,16 +113,46 @@ export default function MemberAccessPage() {
         cache: "no-store",
       });
       const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string; operation_id?: string };
+      if (payload.operation_id && payload.state !== "completed") setPendingOperationId(payload.operation_id);
       if (!response.ok) throw new Error(payload.error || "ارسال دعوت‌نامه انجام نشد.");
       setMessage(payload.message || "وضعیت عملیات ثبت شد.");
       if (payload.state === "completed") {
         setNewEmail("");
         setMemberId("");
         setProvisioningKey("");
+        setPendingOperationId("");
         await load();
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ارسال دعوت‌نامه ورزشکار ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverProvisioning() {
+    if (!pendingOperationId || !tenantId) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/member-accounts/provision/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({ operation_id: pendingOperationId }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; message?: string; state?: string };
+      if (!response.ok) throw new Error(payload.error || "بازیابی عملیات انجام نشد.");
+      setMessage(payload.message || "وضعیت عملیات به‌روزرسانی شد.");
+      if (payload.state === "completed") {
+        setPendingOperationId("");
+        setProvisioningKey("");
+        setNewEmail("");
+        setMemberId("");
+        await load();
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "بازیابی عملیات ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -193,6 +224,13 @@ export default function MemberAccessPage() {
             </tbody></table></div>
           </section>
         </>
+      )}
+      {pendingOperationId && (
+        <section className="content-panel">
+          <div className="section-heading"><div><span className="eyebrow">PROVISIONING RECOVERY</span><h3>بازیابی عملیات دعوت</h3></div><span className="status-chip">نیازمند پیگیری</span></div>
+          <p className="module-note">شناسه عملیات: <code>{pendingOperationId}</code>. این اقدام فقط وضعیت دعوت، عضویت و اتصال موجود را تطبیق می‌دهد و دعوت یا حساب جدیدی را کورکورانه ایجاد نمی‌کند.</p>
+          <button className="button button-primary" type="button" disabled={busy} onClick={() => void recoverProvisioning()}>{busy ? "در حال بررسی…" : "بررسی و بازیابی امن عملیات"}</button>
+        </section>
       )}
       {message && <div className="notice" role="status">{message}</div>}
     </main>
