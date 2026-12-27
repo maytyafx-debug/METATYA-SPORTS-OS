@@ -87,8 +87,20 @@ AS $$
       AND h.is_archived IS FALSE
       AND h.submission_status='approved'
       AND h.consent_status <> 'revoked'
+      AND (
+        h.subject_kind='team'
+        OR (
+          h.member_id IS NOT NULL
+          AND public.has_active_member_media_consent(h.tenant_id,h.member_id,'honors')
+        )
+        OR (
+          h.member_id IS NULL
+          AND h.subject_name IS NULL
+          AND h.recipient_display IS NULL
+        )
+      )
   );
-$$;
+$;
 REVOKE ALL ON FUNCTION public.can_read_public_sports_honor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_read_public_sports_honor(uuid) TO anon,authenticated;
 
