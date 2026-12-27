@@ -188,8 +188,8 @@ ALTER TABLE public.sports_member_private_identity
 INSERT INTO public.sports_member_identity_documents
  (id,tenant_id,member_id,uploaded_by,document_type,storage_path,mime_type,file_size,original_file_name,review_status,reviewed_by,reviewed_at)
 VALUES
- ('50000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010','national_id','synthetic/source-id.pdf','application/pdf',1234,'source-id.pdf','approved','10000000-0000-4000-8000-000000000010',now()),
- ('50000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000010','national_id','synthetic/canonical-id.pdf','application/pdf',1234,'canonical-id.pdf','approved','10000000-0000-4000-8000-000000000010',now());
+ ('50000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000010','national_id','10000000-0000-4000-8000-000000000001/50000000-0000-4000-8000-000000000001/source-id.pdf','application/pdf',1234,'source-id.pdf','approved','10000000-0000-4000-8000-000000000010',now()),
+ ('50000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000010','national_id','10000000-0000-4000-8000-000000000001/50000000-0000-4000-8000-000000000002/canonical-id.pdf','application/pdf',1234,'canonical-id.pdf','approved','10000000-0000-4000-8000-000000000010',now());
 
 INSERT INTO public.sports_member_private
  (tenant_id,member_id,birth_date,phone_encrypted,national_id_encrypted)
@@ -204,7 +204,7 @@ INSERT INTO public.sports_referee_profiles(tenant_id,member_id)
 VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002');
 
 INSERT INTO public.sports_honors(tenant_id,member_id,honor_type,title,achievement_year)
-VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','individual','Synthetic merge honor',2026);
+VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','achievement','Synthetic merge honor',2026);
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
