@@ -49,8 +49,22 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_indexes
     WHERE schemaname='public' AND indexname='sports_competition_registrations_event_status_idx'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public' AND indexname='sports_coaches_member_tenant_uidx'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public' AND indexname='sports_referees_member_tenant_uidx'
   ) THEN
-    RAISE EXCEPTION 'competition roster lookup indexes are missing';
+    RAISE EXCEPTION 'member directory lookup/uniqueness indexes are missing';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated','public.sports_coaches','member_id','SELECT')
+     OR NOT has_column_privilege('authenticated','public.sports_coaches','member_id','INSERT')
+     OR NOT has_column_privilege('authenticated','public.sports_referees','member_id','SELECT')
+     OR NOT has_column_privilege('authenticated','public.sports_referees','member_id','INSERT')
+     OR NOT has_column_privilege('authenticated','public.sports_referees','permitted_sports','UPDATE') THEN
+    RAISE EXCEPTION 'least-privilege grants for specialist identity links are missing';
   END IF;
 
   IF to_regclass('public.sports_event_registrations') IS NOT NULL THEN
