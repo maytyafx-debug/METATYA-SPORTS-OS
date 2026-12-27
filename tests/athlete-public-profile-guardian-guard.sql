@@ -63,6 +63,9 @@ UPDATE public.sports_member_public_profiles
 SET is_public=false,consent_status='revoked',guardian_consent_confirmed=false
 WHERE tenant_id='10000000-0000-4000-8000-000000000001'
   AND member_id='10000000-0000-4000-8000-000000000030';
+DELETE FROM public.sports_member_public_profiles
+WHERE tenant_id='10000000-0000-4000-8000-000000000001'
+  AND member_id='10000000-0000-4000-8000-000000000030';
 
 -- Adult publication also requires their own signed form.
 UPDATE public.sports_member_private
