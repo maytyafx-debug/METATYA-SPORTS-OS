@@ -24,9 +24,6 @@ function optionalTextIsValid(value: unknown, max: number): boolean {
 function nullableText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
-function tableFor(kind: PersonnelKind) {
-  return kind === "coaches" ? "sports_coach_profiles" : "sports_referee_profiles";
-}
 function fieldsFor(kind: PersonnelKind) {
   return kind === "coaches"
     ? "id,tenant_id,member_id,coach_code,specialty,coaching_grade,certificate_valid_until,professional_status,created_at,updated_at"
@@ -109,27 +106,23 @@ export async function updatePersonnel(request: NextRequest, kind: PersonnelKind)
     return NextResponse.json({ error: "مشخصات پرونده معتبر نیستند." }, { status: 400 });
   }
 
-  const table = tableFor(kind);
   const currentResult = kind === "coaches"
     ? await context.supabase.from("sports_coach_profiles").select("id,member_id").eq("id", body.id).eq("tenant_id", context.tenantId).maybeSingle()
     : await context.supabase.from("sports_referee_profiles").select("id,member_id").eq("id", body.id).eq("tenant_id", context.tenantId).maybeSingle();
   if (currentResult.error) return NextResponse.json({ error: "بررسی پرونده ناموفق بود." }, { status: 400 });
   if (!currentResult.data) return NextResponse.json({ error: "پرونده پیدا نشد." }, { status: 404 });
 
-  const updates = kind === "coaches" ? {
-    coach_code: nullableText(body.credential_number),
-    specialty: nullableText(body.category),
-    coaching_grade: nullableText(body.credential_level),
-    ...(body.status !== undefined ? { professional_status: body.status } : {}),
-  } : {
-    referee_code: nullableText(body.credential_number),
-    referee_grade: nullableText(body.credential_level),
-    ...(body.status !== undefined ? { activity_status: body.status } : {}),
-  };
   const result = kind === "coaches"
-    ? await context.supabase.from("sports_coach_profiles").update(updates).eq("id", body.id).eq("tenant_id", context.tenantId).select(fieldsFor(kind)).maybeSingle()
+    ? await context.supabase.from("sports_coach_profiles").update({
+        coach_code: nullableText(body.credential_number),
+        specialty: nullableText(body.category),
+        coaching_grade: nullableText(body.credential_level),
+        ...(body.status !== undefined ? { professional_status: body.status } : {}),
+      }).eq("id", body.id).eq("tenant_id", context.tenantId).select(fieldsFor(kind)).maybeSingle()
     : await context.supabase.from("sports_referee_profiles").update({
-        ...updates,
+        referee_code: nullableText(body.credential_number),
+        referee_grade: nullableText(body.credential_level),
+        ...(body.status !== undefined ? { activity_status: body.status } : {}),
         ...(Array.isArray(body.permitted_sports) ? { permitted_sports: body.permitted_sports.filter((v): v is string => typeof v === "string") } : {}),
       }).eq("id", body.id).eq("tenant_id", context.tenantId).select(fieldsFor(kind)).maybeSingle();
   if (result.error) return NextResponse.json({ error: "ویرایش پرونده ناموفق بود." }, { status: 400 });
