@@ -337,6 +337,7 @@ BEGIN
     )
   ORDER BY
     CASE WHEN v_national_id IS NOT NULL AND pi.national_id = v_national_id THEN 0 ELSE 1 END,
+    public.sports_person_name_distance(sm.full_name, p_full_name),
     sm.full_name
   LIMIT 10;
 END;
