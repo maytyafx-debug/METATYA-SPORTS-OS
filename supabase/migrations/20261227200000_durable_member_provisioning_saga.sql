@@ -156,6 +156,78 @@ BEGIN
 END;
 $transition_provisioning$;
 
+CREATE OR REPLACE FUNCTION public.accept_sports_member_invitation(
+  p_tenant_id uuid,
+  p_user_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $accept_invitation$
+DECLARE
+  v_member_id uuid;
+  v_operation_id uuid;
+  v_status text;
+BEGIN
+  SELECT tm.status INTO v_status
+  FROM public.sports_tenant_memberships tm
+  JOIN public.sports_tenants t ON t.id=tm.tenant_id
+  WHERE tm.tenant_id=p_tenant_id
+    AND tm.user_id=p_user_id
+    AND tm.role='member'
+    AND t.status='active'
+  FOR UPDATE OF tm;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invited tenant membership not found' USING ERRCODE='P0002';
+  END IF;
+  IF v_status='active' THEN
+    RETURN true;
+  END IF;
+  IF v_status <> 'invited' THEN
+    RAISE EXCEPTION 'tenant membership is not awaiting invitation acceptance' USING ERRCODE='23514';
+  END IF;
+
+  SELECT ma.member_id INTO v_member_id
+  FROM public.sports_member_accounts ma
+  JOIN public.sports_members sm
+    ON sm.id=ma.member_id AND sm.tenant_id=ma.tenant_id
+  WHERE ma.tenant_id=p_tenant_id
+    AND ma.user_id=p_user_id
+    AND sm.status <> 'suspended'
+    AND sm.merged_into_member_id IS NULL
+  LIMIT 1;
+
+  IF v_member_id IS NULL THEN
+    RAISE EXCEPTION 'a valid linked member record is required' USING ERRCODE='23514';
+  END IF;
+
+  UPDATE public.sports_tenant_memberships
+  SET status='active'
+  WHERE tenant_id=p_tenant_id AND user_id=p_user_id
+    AND role='member' AND status='invited';
+
+  SELECT o.id INTO v_operation_id
+  FROM public.sports_member_provisioning_operations o
+  WHERE o.tenant_id=p_tenant_id
+    AND o.member_id=v_member_id
+    AND o.auth_user_id=p_user_id
+    AND o.state='completed'
+  ORDER BY o.completed_at DESC NULLS LAST
+  LIMIT 1;
+
+  IF v_operation_id IS NOT NULL THEN
+    INSERT INTO public.sports_member_provisioning_events
+      (operation_id,tenant_id,actor_id,event_type,from_state,to_state,safe_details)
+    VALUES
+      (v_operation_id,p_tenant_id,p_user_id,'invitation_accepted','invited','active','{}'::jsonb);
+  END IF;
+
+  RETURN true;
+END;
+$accept_invitation$;
+
 REVOKE ALL ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
@@ -163,6 +235,10 @@ REVOKE ALL ON FUNCTION public.transition_sports_member_provisioning_operation(uu
 GRANT EXECUTE ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
   TO service_role;
 GRANT EXECUTE ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
+  TO service_role;
+REVOKE ALL ON FUNCTION public.accept_sports_member_invitation(uuid,uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_sports_member_invitation(uuid,uuid)
   TO service_role;
 
 ALTER TABLE public.sports_member_provisioning_operations ENABLE ROW LEVEL SECURITY;
