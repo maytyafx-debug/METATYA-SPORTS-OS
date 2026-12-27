@@ -97,7 +97,18 @@ AS $$
       AND h.submission_status='approved'
       AND h.consent_status <> 'revoked'
       AND (
-        h.subject_kind='team'
+        (
+          h.subject_kind='team'
+          AND EXISTS (
+            SELECT 1 FROM public.sports_honor_team_members tm
+            WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM public.sports_honor_team_members tm
+            WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+              AND NOT public.has_active_member_media_consent(tm.tenant_id,tm.member_id,'honors')
+          )
+        )
         OR (
           h.member_id IS NOT NULL
           AND public.has_active_member_media_consent(h.tenant_id,h.member_id,'honors')
@@ -183,7 +194,17 @@ AS $$
       AND public.can_read_public_sports_honor_image(h.image_path)
       THEN h.image_path ELSE NULL END,
     CASE
-      WHEN h.subject_kind='team' THEN h.team_name
+      WHEN h.subject_kind='team'
+        AND EXISTS (
+          SELECT 1 FROM public.sports_honor_team_members tm
+          WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM public.sports_honor_team_members tm
+          WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+            AND NOT public.has_active_member_media_consent(tm.tenant_id,tm.member_id,'honors')
+        )
+        THEN h.team_name
       WHEN h.member_id IS NOT NULL
         AND public.has_active_member_media_consent(h.tenant_id,h.member_id,'honors')
         THEN m.full_name
@@ -220,7 +241,17 @@ AS $$
       AND public.can_read_public_sports_honor_image(h.image_path)
       THEN h.image_path ELSE NULL END,
     CASE
-      WHEN h.subject_kind='team' THEN h.team_name
+      WHEN h.subject_kind='team'
+        AND EXISTS (
+          SELECT 1 FROM public.sports_honor_team_members tm
+          WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM public.sports_honor_team_members tm
+          WHERE tm.tenant_id=h.tenant_id AND tm.honor_id=h.id
+            AND NOT public.has_active_member_media_consent(tm.tenant_id,tm.member_id,'honors')
+        )
+        THEN h.team_name
       WHEN h.member_id IS NOT NULL
         AND public.has_active_member_media_consent(h.tenant_id,h.member_id,'honors')
         THEN m.full_name
