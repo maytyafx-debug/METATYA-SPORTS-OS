@@ -206,6 +206,13 @@ VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-00000000
 INSERT INTO public.sports_referee_profiles(tenant_id,member_id)
 VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002');
 
+INSERT INTO public.sports_board_positions(id,tenant_id,title,is_active)
+VALUES ('50000000-0000-4000-8000-000000000021','10000000-0000-4000-8000-000000000001','Synthetic Secretary',true);
+INSERT INTO public.sports_board_membership_terms(tenant_id,member_id,position_id,position_title_snapshot,start_date,created_by)
+VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001',
+        '50000000-0000-4000-8000-000000000021','Synthetic Secretary','2026-01-01',
+        '10000000-0000-4000-8000-000000000010');
+
 INSERT INTO public.sports_honors(tenant_id,member_id,honor_type,title,achievement_year)
 VALUES ('10000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','achievement','Synthetic merge honor',2026);
 
@@ -272,8 +279,9 @@ BEGIN
     SELECT member_id FROM public.sports_athlete_profiles WHERE member_id='50000000-0000-4000-8000-000000000002'
     UNION ALL SELECT member_id FROM public.sports_coach_profiles WHERE member_id='50000000-0000-4000-8000-000000000002'
     UNION ALL SELECT member_id FROM public.sports_referee_profiles WHERE member_id='50000000-0000-4000-8000-000000000002'
+    UNION ALL SELECT member_id FROM public.sports_board_membership_terms WHERE member_id='50000000-0000-4000-8000-000000000002'
   ) roles;
-  IF v_role_count <> 3 THEN RAISE EXCEPTION 'multiple role profiles were not retained on the canonical person'; END IF;
+  IF v_role_count <> 4 THEN RAISE EXCEPTION 'athlete, coach, referee and board roles were not retained on the canonical person'; END IF;
 
   SELECT birth_date,phone_encrypted INTO v_private_birth_date,v_private_phone
   FROM public.sports_member_private
