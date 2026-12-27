@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 DO $$
 DECLARE
@@ -80,4 +80,4 @@ BEGIN
 END
 $$;
 
-\\echo 'Shared person registry deduplication assertions passed.'
+\echo 'Shared person registry deduplication assertions passed.'
