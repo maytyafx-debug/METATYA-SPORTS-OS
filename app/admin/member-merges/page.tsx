@@ -13,7 +13,7 @@ type Candidate = {
   sport_type: string | null;
   membership_number: string | null;
   status: string;
-  match_reason: "verified_national_id" | "similar_name";
+  match_reason: "national_id_match" | "similar_name";
 };
 
 export default function MemberMergesPage() {
@@ -29,7 +29,7 @@ export default function MemberMergesPage() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const verifiedCandidates = useMemo(() => candidates.filter((item) => item.match_reason === "verified_national_id"), [candidates]);
+  const identityMatchCandidates = useMemo(() => candidates.filter((item) => item.match_reason === "national_id_match"), [candidates]);
 
   useEffect(() => {
     let active = true;
@@ -137,16 +137,16 @@ export default function MemberMergesPage() {
       {candidates.length > 0 && <section className="admin-inquiry-section">
         <h2>۲. نتایج تطبیق</h2>
         <div className="table-wrap"><table><thead><tr><th>نام پرونده</th><th>شناسه عضویت</th><th>رشته</th><th>وضعیت تطبیق</th><th>وضعیت پرونده</th></tr></thead><tbody>
-          {candidates.map((item) => <tr key={item.member_id}><td>{item.full_name}</td><td>{item.membership_number ?? "—"}</td><td>{item.sport_type ?? "—"}</td><td>{item.match_reason === "verified_national_id" ? "شناسه ملی یکسان" : "نام مشابه؛ نیازمند بررسی"}</td><td>{item.status}</td></tr>)}
+          {candidates.map((item) => <tr key={item.member_id}><td>{item.full_name}</td><td>{item.membership_number ?? "—"}</td><td>{item.sport_type ?? "—"}</td><td>{item.match_reason === "national_id_match" ? "شناسه ملی یکسان" : "نام مشابه؛ نیازمند بررسی"}</td><td>{item.status}</td></tr>)}
         </tbody></table></div>
       </section>}
 
-      {verifiedCandidates.length >= 2 && <section className="admin-inquiry-section">
+      {identityMatchCandidates.length >= 2 && <section className="admin-inquiry-section">
         <h2>۳. ادغام کنترل‌شده</h2>
         <p>پرونده مرجع، پرونده‌ای است که باید پس از ادغام باقی بماند. پرونده مبدأ بایگانی ارجاعی می‌شود و سابقه آن حذف نخواهد شد.</p>
         <div className="form-grid">
-          <label className="field"><span>پرونده مبدأ</span><select value={sourceId} onChange={(event) => setSourceId(event.target.value)}><option value="">انتخاب پرونده مبدأ</option>{verifiedCandidates.map((item) => <option key={item.member_id} value={item.member_id}>{item.full_name} · {item.membership_number ?? item.member_id.slice(0, 8)}</option>)}</select></label>
-          <label className="field"><span>پرونده مرجع</span><select value={canonicalId} onChange={(event) => setCanonicalId(event.target.value)}><option value="">انتخاب پرونده مرجع</option>{verifiedCandidates.map((item) => <option key={item.member_id} value={item.member_id}>{item.full_name} · {item.membership_number ?? item.member_id.slice(0, 8)}</option>)}</select></label>
+          <label className="field"><span>پرونده مبدأ</span><select value={sourceId} onChange={(event) => setSourceId(event.target.value)}><option value="">انتخاب پرونده مبدأ</option>{identityMatchCandidates.map((item) => <option key={item.member_id} value={item.member_id}>{item.full_name} · {item.membership_number ?? item.member_id.slice(0, 8)}</option>)}</select></label>
+          <label className="field"><span>پرونده مرجع</span><select value={canonicalId} onChange={(event) => setCanonicalId(event.target.value)}><option value="">انتخاب پرونده مرجع</option>{identityMatchCandidates.map((item) => <option key={item.member_id} value={item.member_id}>{item.full_name} · {item.membership_number ?? item.member_id.slice(0, 8)}</option>)}</select></label>
           <label className="field field-wide"><span>دلیل مستند ادغام</span><textarea required minLength={8} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="مثلاً تطبیق دو پرونده بر اساس شناسه ملی و مدارک هویتی تأییدشده" /></label>
           <div className="form-actions"><button type="button" className="button button-primary" disabled={busy || !tenantId || !sourceId || !canonicalId || sourceId === canonicalId || reason.trim().length < 8} onClick={() => void merge()}>{busy ? "در حال ثبت…" : "انتقال ارتباطات و ثبت سابقه ادغام"}</button></div>
         </div>
