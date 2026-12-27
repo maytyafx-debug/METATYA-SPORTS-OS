@@ -103,10 +103,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: duplicateError.message?.includes("checksum") ? "کد ملی از نظر رقم کنترل معتبر نیست." : "بررسی پرونده‌های مشابه انجام نشد." }, { status, headers: { "Cache-Control": "private, no-store" } });
   }
   if (Array.isArray(duplicateCandidates) && duplicateCandidates.length > 0) {
-    return NextResponse.json({
-      error: "پرونده مشابه در بانک مرجع پیدا شد؛ پیش از ثبت شخص جدید، پرونده موجود را بررسی و انتخاب کنید.",
-      duplicateCandidates,
-    }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+    const exactIdentityMatch = duplicateCandidates.some((candidate) => candidate.match_reason === "verified_national_id");
+    if (exactIdentityMatch || input.confirm_distinct_person !== true) {
+      return NextResponse.json({
+        error: exactIdentityMatch
+          ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است؛ همان پرونده را انتخاب کنید."
+          : "نام مشابه در بانک مرجع وجود دارد؛ پرونده موجود را انتخاب کنید یا پس از بررسی تأیید کنید که شخص جدیدی است.",
+        duplicateCandidates,
+      }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+    }
   }
 
   const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
