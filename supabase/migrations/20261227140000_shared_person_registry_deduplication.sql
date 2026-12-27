@@ -610,6 +610,7 @@ BEGIN
       ('sports_results','member_id',true),
       ('sports_honor_team_members','member_id',true),
       ('sports_member_accounts','member_id',true),
+      ('sports_membership_renewal_requests','member_id',true),
       ('sports_team_assignments','member_id',true),
       ('sports_team_members','member_id',true),
       ('sports_public_inquiries','created_member_id',false),
