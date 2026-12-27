@@ -104,7 +104,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   v_phone text := nullif(trim(coalesce(p_phone,'')), '');
   v_county text := nullif(trim(coalesce(p_county,'')), '');
@@ -153,7 +153,7 @@ BEGIN
 
   RETURN jsonb_build_object('member_id', p_member_id, 'saved', true);
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.save_sports_member_private_profile(uuid,uuid,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_sports_member_private_profile(uuid,uuid,text,text,text) TO authenticated;
@@ -163,7 +163,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 BEGIN
   -- Access to this table is already restricted by forced RLS and manager-only policy.
   -- This trigger only enforces uniqueness, including for privileged service operations.
@@ -201,7 +201,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.enforce_unique_member_national_id() FROM PUBLIC, anon, authenticated;
 
@@ -217,12 +217,12 @@ LANGUAGE sql
 IMMUTABLE
 STRICT
 SET search_path = pg_catalog
-AS $
+AS $$
   SELECT lower(regexp_replace(
     replace(replace(trim(p_name), 'ي', 'ی'), 'ك', 'ک'),
     '[[:space:]‌ـ.,،-]+', '', 'g'
   ));
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.sports_person_name_distance(p_left text, p_right text)
 RETURNS integer
@@ -230,7 +230,7 @@ LANGUAGE plpgsql
 IMMUTABLE
 STRICT
 SET search_path = pg_catalog
-AS $
+AS $$
 DECLARE
   v_left text := public.normalize_sports_person_name(p_left);
   v_right text := public.normalize_sports_person_name(p_right);
@@ -262,7 +262,7 @@ BEGIN
   END LOOP;
   RETURN v_previous[v_right_len + 1];
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.normalize_sports_person_name(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.sports_person_name_distance(text,text) FROM PUBLIC, anon, authenticated;
@@ -358,7 +358,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   v_role text;
   v_national_id text := nullif(trim(coalesce(p_national_id,'')), '');
@@ -439,7 +439,7 @@ BEGIN
     'privateProfileSaved', true
   );
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.create_sports_member_record(uuid,text,text,uuid,text,text,text,text,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_sports_member_record(uuid,text,text,uuid,text,text,text,text,boolean) TO authenticated;
