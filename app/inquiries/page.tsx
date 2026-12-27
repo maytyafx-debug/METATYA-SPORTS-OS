@@ -213,6 +213,14 @@ export default function PublicInquiryManagementPage() {
                       ? <span className="status-chip status-active">عضویت فعال و هویت تأییدشده</span>
                       : <button className="button button-primary" disabled={busyId === item.id || !eligibleMemberIds.has(item.created_member_id)} onClick={() => void reviewIdentityAndActivate(item)}>{eligibleMemberIds.has(item.created_member_id) ? "تأیید نهایی و فعال‌سازی عضویت" : "پس از تأیید مدارک، فعال‌سازی"}</button>
                   )}
+                  {isApproved && item.created_member_id && (
+                    <Link
+                      className="button button-quiet"
+                      href={`/member-access?member_id=${encodeURIComponent(item.created_member_id)}`}
+                    >
+                      ارسال دعوت و اتصال حساب ورزشکار
+                    </Link>
+                  )}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>
               </article>
