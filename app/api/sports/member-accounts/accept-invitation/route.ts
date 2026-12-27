@@ -68,10 +68,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پرونده معتبر و قابل‌پذیرشی برای این دعوت پیدا نشد." }, { status: 409, headers: noStore });
   }
 
-  if (membership.status === "active") {
-    return NextResponse.json({ ok: true, already_active: true }, { headers: noStore });
-  }
-
+  const alreadyActive = membership.status === "active";
   const { data: accepted, error: acceptanceError } = await admin.rpc("accept_sports_member_invitation", {
     p_tenant_id: tenantId,
     p_user_id: user.id,
@@ -80,5 +77,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "پذیرش دعوت و ثبت تاریخچه عضویت ناموفق بود؛ وضعیت نیازمند بررسی است." }, { status: 503, headers: noStore });
   }
 
-  return NextResponse.json({ ok: true, already_active: false }, { headers: noStore });
+  return NextResponse.json({ ok: true, already_active: alreadyActive }, { headers: noStore });
 }
