@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     consent_status: publishable ? "approved" : consentConfirmed ? "pending" : "revoked",
     is_public: publishable, guardian_consent_required: guardianRequired,
     guardian_consent_confirmed: guardianConfirmed,
-    consent_confirmed_at: consentConfirmed && !guardianRequired ? new Date().toISOString() : null,
+    consent_confirmed_at: publishable ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(), updated_by: context.user.id,
   }, { onConflict: "tenant_id,member_id" }).select("member_id,consent_status,is_public,guardian_consent_required,guardian_consent_confirmed,updated_at").single();
   if (error || !data) {
