@@ -159,6 +159,11 @@ RESET ROLE;
 -- Supply temporary specialist relation fixtures only when the historical table
 -- migrations are absent from this repository replay chain. Existing live tables
 -- are never replaced or modified by this test.
+CREATE TABLE IF NOT EXISTS public.sports_athlete_profiles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL,
+  member_id uuid NOT NULL
+);
 CREATE TABLE IF NOT EXISTS public.sports_coach_profiles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL,
