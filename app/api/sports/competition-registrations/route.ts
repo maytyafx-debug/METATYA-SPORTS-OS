@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { hasTenantCapability } from "@/lib/tenancy/permissions";
+import { resolveCompetitionPaymentDecision } from "@/lib/competitions/registration-payment";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export async function GET(req:NextRequest){
@@ -52,11 +53,28 @@ export async function PATCH(req:NextRequest){
  const {data:existing,error:readError}=await c.supabase.from("sports_competition_registrations").select("id,status,event_id").eq("id",input.id).eq("tenant_id",c.tenantId).maybeSingle();
  if(readError||!existing)return NextResponse.json({error:"درخواست پیدا نشد."},{status:404});
  if(existing.status!=="pending")return NextResponse.json({error:"این درخواست قبلاً بررسی شده است."},{status:409});
+ let paymentDecision: ReturnType<typeof resolveCompetitionPaymentDecision> | null = null;
  if(input.status==="approved"){
-  const {data:event}=await c.supabase.from("sports_events").select("registration_capacity").eq("id",existing.event_id).eq("tenant_id",c.tenantId).maybeSingle();
-  if(event?.registration_capacity!==null&&event?.registration_capacity!==undefined){const {count}=await c.supabase.from("sports_competition_registrations").select("id",{count:"exact",head:true}).eq("tenant_id",c.tenantId).eq("event_id",existing.event_id).eq("status","approved");if((count??0)>=event.registration_capacity)return NextResponse.json({error:"ظرفیت مسابقه تکمیل شده؛ تأیید جدید ممکن نیست."},{status:409});}
+  const {data:event,error:eventError}=await c.supabase.from("sports_events")
+   .select("registration_capacity,registration_fee_amount,registration_fee_currency")
+   .eq("id",existing.event_id).eq("tenant_id",c.tenantId).maybeSingle();
+  if(eventError||!event)return NextResponse.json({error:"اطلاعات مسابقه برای بررسی تأیید در دسترس نیست."},{status:500});
+  paymentDecision=resolveCompetitionPaymentDecision(event.registration_fee_amount,event.registration_fee_currency);
+  if(event.registration_capacity!==null&&event.registration_capacity!==undefined){
+   const {count,error:countError}=await c.supabase.from("sports_competition_registrations")
+    .select("id",{count:"exact",head:true}).eq("tenant_id",c.tenantId)
+    .eq("event_id",existing.event_id).eq("status","approved");
+   if(countError)return NextResponse.json({error:"بررسی ظرفیت مسابقه ناموفق بود."},{status:500});
+   if((count??0)>=event.registration_capacity)return NextResponse.json({error:"ظرفیت مسابقه تکمیل شده؛ تأیید جدید ممکن نیست."},{status:409});
+  }
  }
- const {data,error}=await c.supabase.from("sports_competition_registrations").update({status:input.status,review_note:note||null,reviewed_by:c.user.id,reviewed_at:new Date().toISOString()}).eq("id",input.id).eq("tenant_id",c.tenantId).eq("status","pending").select("id,status,review_note,reviewed_at").maybeSingle();
+ const {data,error}=await c.supabase.from("sports_competition_registrations")
+  .update({status:input.status,review_note:note||null,reviewed_by:c.user.id,reviewed_at:new Date().toISOString()})
+  .eq("id",input.id).eq("tenant_id",c.tenantId).eq("status","pending")
+  .select("id,status,review_note,reviewed_at").maybeSingle();
  if(error||!data)return NextResponse.json({error:"ثبت نتیجه بررسی ناموفق بود."},{status:400});
- return NextResponse.json({registration:data},{headers:{"Cache-Control":"private, no-store"}});
+ return NextResponse.json({
+  registration:data,
+  ...(paymentDecision ? {payment:paymentDecision} : {}),
+ },{headers:{"Cache-Control":"private, no-store"}});
 }
