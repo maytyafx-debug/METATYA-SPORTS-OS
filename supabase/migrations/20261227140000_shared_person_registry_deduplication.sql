@@ -237,6 +237,14 @@ BEGIN
     RAISE EXCEPTION 'member directory access required' USING ERRCODE='42501';
   END IF;
 
+  IF v_national_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.sports_tenant_memberships tm
+    WHERE tm.tenant_id = p_tenant_id AND tm.user_id = auth.uid()
+      AND tm.status = 'active' AND tm.role IN ('owner','admin')
+  ) THEN
+    RAISE EXCEPTION 'private identity matching requires manager access' USING ERRCODE='42501';
+  END IF;
+
   v_name := lower(regexp_replace(
     replace(replace(trim(coalesce(p_full_name,'')), 'ي', 'ی'), 'ك', 'ک'),
     '[[:space:]‌]+', '', 'g'
