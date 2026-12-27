@@ -136,6 +136,13 @@ AS $$
         )
         OR
         (
+          h.subject_kind='person'
+          AND h.member_id IS NULL
+          AND h.subject_name IS NULL
+          AND h.recipient_display IS NULL
+        )
+        OR
+        (
           h.subject_kind='team'
           AND EXISTS (
             SELECT 1 FROM public.sports_honor_team_members tm
