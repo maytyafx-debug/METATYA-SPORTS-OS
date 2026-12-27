@@ -31,6 +31,7 @@ export default function MemberAccessPage() {
   const [newEmail, setNewEmail] = useState("");
   const [provisioningKey, setProvisioningKey] = useState("");
   const [pendingOperationId, setPendingOperationId] = useState("");
+  const [pendingOperationState, setPendingOperationState] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -60,9 +61,12 @@ export default function MemberAccessPage() {
       headers: { "x-tenant-id": tenantId }, cache: "no-store",
     });
     if (operationsResponse.ok) {
-      const operationsPayload = await operationsResponse.json() as { operations?: Array<{ id: string }> };
+      const operationsPayload = await operationsResponse.json() as { operations?: Array<{ id: string; state: string }> };
       const pending = operationsPayload.operations?.[0];
-      if (pending?.id) setPendingOperationId(pending.id);
+      if (pending?.id) {
+        setPendingOperationId(pending.id);
+        setPendingOperationState(pending.state);
+      }
     }
   }, [apiFetch, tenantId]);
 
@@ -121,7 +125,10 @@ export default function MemberAccessPage() {
         cache: "no-store",
       });
       const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string; operation_id?: string };
-      if (payload.operation_id && payload.state !== "completed") setPendingOperationId(payload.operation_id);
+      if (payload.operation_id && payload.state !== "completed") {
+        setPendingOperationId(payload.operation_id);
+        setPendingOperationState(payload.state ?? "needs_review");
+      }
       if (!response.ok) throw new Error(payload.error || "ارسال دعوت‌نامه انجام نشد.");
       setMessage(payload.message || "وضعیت عملیات ثبت شد.");
       if (payload.state === "completed") {
@@ -129,6 +136,7 @@ export default function MemberAccessPage() {
         setMemberId("");
         setProvisioningKey("");
         setPendingOperationId("");
+        setPendingOperationState("");
         await load();
       }
     } catch (error) {
@@ -150,10 +158,12 @@ export default function MemberAccessPage() {
         cache: "no-store",
       });
       const payload = await response.json() as { error?: string; message?: string; state?: string };
+      if (payload.state) setPendingOperationState(payload.state);
       if (!response.ok) throw new Error(payload.error || "بازیابی عملیات انجام نشد.");
       setMessage(payload.message || "وضعیت عملیات به‌روزرسانی شد.");
       if (payload.state === "completed") {
         setPendingOperationId("");
+        setPendingOperationState("");
         setProvisioningKey("");
         setNewEmail("");
         setMemberId("");
@@ -235,7 +245,7 @@ export default function MemberAccessPage() {
       )}
       {pendingOperationId && (
         <section className="content-panel">
-          <div className="section-heading"><div><span className="eyebrow">PROVISIONING RECOVERY</span><h3>بازیابی عملیات دعوت</h3></div><span className="status-chip">نیازمند پیگیری</span></div>
+          <div className="section-heading"><div><span className="eyebrow">PROVISIONING RECOVERY</span><h3>بازیابی عملیات دعوت</h3></div><span className="status-chip">{pendingOperationState === "needs_review" ? "نیازمند بررسی" : pendingOperationState === "started" ? "ثبت اولیه" : pendingOperationState === "invite_created" ? "دعوت ایجاد شده" : pendingOperationState === "membership_created" ? "عضویت سازمانی ثبت شده" : pendingOperationState === "linked" ? "اتصال ثبت شده" : "در حال پیگیری"}</span></div>
           <p className="module-note">شناسه عملیات: <code>{pendingOperationId}</code>. این اقدام فقط وضعیت دعوت، عضویت و اتصال موجود را تطبیق می‌دهد و دعوت یا حساب جدیدی را کورکورانه ایجاد نمی‌کند.</p>
           <button className="button button-primary" type="button" disabled={busy} onClick={() => void recoverProvisioning()}>{busy ? "در حال بررسی…" : "بررسی و بازیابی امن عملیات"}</button>
         </section>
