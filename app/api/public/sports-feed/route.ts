@@ -69,11 +69,43 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
-      if (!honor.image_path) return { ...honor, image_url: null };
+    const publicHonorRows = (honorsResult.data ?? []) as Array<Record<string, unknown>>;
+    const publicHonorIds = publicHonorRows.map((honor) => honor.id).filter((id): id is string => typeof id === "string");
+    const publicHonorNames = new Map<string, string>();
+    if (publicHonorIds.length) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data: tenant } = await admin.from("sports_tenants").select("id")
+          .eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (tenant?.id) {
+          const { data: linkedHonors } = await admin.from("sports_honors")
+            .select("id,member_id,consent_status,minor_subject,guardian_consent_confirmed")
+            .eq("tenant_id", tenant.id).eq("is_public", true).in("id", publicHonorIds);
+          const eligible = (linkedHonors ?? []).filter((honor) =>
+            typeof honor.member_id === "string" && honor.consent_status === "approved" &&
+            (!honor.minor_subject || honor.guardian_consent_confirmed));
+          const memberIds = [...new Set(eligible.map((honor) => honor.member_id as string))];
+          if (memberIds.length) {
+            const { data: linkedMembers } = await admin.from("sports_members").select("id,full_name")
+              .eq("tenant_id", tenant.id).in("id", memberIds);
+            const names = new Map((linkedMembers ?? []).map((member) => [member.id, member.full_name]));
+            for (const honor of eligible) {
+              const name = names.get(honor.member_id as string);
+              if (name) publicHonorNames.set(honor.id, name);
+            }
+          }
+        }
+      } catch {
+        publicHonorNames.clear();
+      }
+    }
+    const honors = await Promise.all(publicHonorRows.map(async (honor: Record<string, unknown>) => {
+      const linkedName = typeof honor.id === "string" ? publicHonorNames.get(honor.id) ?? null : null;
+      const imagePath = typeof honor.image_path === "string" ? honor.image_path : null;
+      if (!imagePath) return { ...honor, member_name: linkedName, subject_name: linkedName ?? honor.subject_name, recipient_display: linkedName ?? honor.recipient_display, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
-        .from("sports-honors").createSignedUrl(honor.image_path, 3600);
-      return { ...honor, image_url: signedError ? null : signed?.signedUrl ?? null };
+        .from("sports-honors").createSignedUrl(imagePath, 3600);
+      return { ...honor, member_name: linkedName, subject_name: linkedName ?? honor.subject_name, recipient_display: linkedName ?? honor.recipient_display, image_url: signedError ? null : signed?.signedUrl ?? null };
     }));
     return NextResponse.json({
       items,
