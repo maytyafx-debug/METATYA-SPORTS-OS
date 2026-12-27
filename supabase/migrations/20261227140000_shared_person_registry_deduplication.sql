@@ -144,7 +144,7 @@ BEGIN
       USING v_county, p_member_id, p_tenant_id;
   END IF;
 
-  INSERT INTO public.sports_member_private_identity
+  INSERT INTO public.sports_member_private_identity AS target
     (tenant_id, member_id, national_id, updated_at, updated_by)
   VALUES (p_tenant_id, p_member_id, v_national_id, now(), auth.uid())
   ON CONFLICT (tenant_id, member_id) DO UPDATE
