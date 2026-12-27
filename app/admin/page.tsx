@@ -88,6 +88,7 @@ const navigation = [
   { id: "overview", title: "داشبورد مرکزی", group: "مدیریت" },
   { id: "athletes", title: "بانک اطلاعات ورزشکاران", group: "بانک اطلاعات" },
   { id: "results", title: "مدیریت نتایج مسابقات", group: "عملیات" },
+  { id: "guardian-consent", title: "گردش رضایت سرپرست", group: "حریم خصوصی" },
   ...[...SPORTS_MODULES]
     .sort((left, right) => left.navigationOrder - right.navigationOrder)
     .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
@@ -98,6 +99,7 @@ const moduleRoutes = Object.fromEntries(
     "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
   ),
 ) as Record<string, string>;
+moduleRoutes["guardian-consent"] = "/admin/guardian-consent";
 
 const plannedModules = Object.fromEntries(
   SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
