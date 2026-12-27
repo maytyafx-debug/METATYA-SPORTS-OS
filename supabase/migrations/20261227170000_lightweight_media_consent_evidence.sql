@@ -145,7 +145,7 @@ BEGIN
      OR p_signer_role IS NULL OR p_signer_role NOT IN ('athlete','guardian') OR p_signed_on IS NULL
      OR p_signed_on > current_date OR p_evidence_path IS NULL
      OR p_evidence_path NOT LIKE p_tenant_id::text || '/' || p_member_id::text || '/%'
-     OR p_evidence_path !~* '[.](pdf|jpg|jpeg|png)    RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Signed consent evidence details are invalid';
+     OR p_evidence_path !~* '[.](pdf|jpg|jpeg|png)$' THEN
   END IF;
 
   IF NOT EXISTS (
