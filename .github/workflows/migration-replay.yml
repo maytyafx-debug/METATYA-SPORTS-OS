@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0]
   pull_request:
-    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0, feat/shared-person-registry-dedup-2026-12-27]
+    branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0, fix/ilam-shooting-p0-hardening-2026-12-27]
   workflow_dispatch:
 
 permissions:
