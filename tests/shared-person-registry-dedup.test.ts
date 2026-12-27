@@ -66,7 +66,8 @@ test("operational person links transfer to the canonical record while identity a
   assert.match(migration, /both records have referee profiles/);
   assert.match(migration, /sports_member_private/);
   assert.match(migration, /private birth dates conflict/);
-  assert.match(migration, /phone_encrypted = coalesce/);
+  assert.match(migration, /column_name IN \('phone_encrypted','national_id_encrypted','phone','national_id'\)/);
+  assert.match(migration, /coalesce\(target\.%1\$I, EXCLUDED\.%1\$I\)/);
   assert.match(migration, /source identity row remains untouched as historical evidence/);
   assert.doesNotMatch(migration, /\('sports_public_inquiries','created_member_id'/);
 });
