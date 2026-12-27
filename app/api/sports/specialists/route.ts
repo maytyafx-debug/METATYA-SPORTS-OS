@@ -125,8 +125,25 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ archived: true }, { headers: NO_STORE });
   }
 
-  const fullName = cleanText(input.full_name, 150);
-  const sportType = cleanText(input.sport_type, 100);
+  const requestedMemberId = input.member_id == null || input.member_id === "" ? null : input.member_id;
+  if (requestedMemberId !== null && (typeof requestedMemberId !== "string" || !UUID.test(requestedMemberId))) {
+    return NextResponse.json({ error: "شناسه پرونده عضو معتبر نیست." }, { status: 400 });
+  }
+  if (current.member_id && requestedMemberId !== current.member_id) {
+    return NextResponse.json({ error: "اتصال هویتی ثبت‌شده قابل تعویض از این فرم نیست؛ برای اصلاح هویت درخواست بررسی ثبت کنید." }, { status: 409 });
+  }
+  const effectiveMemberId = current.member_id ?? requestedMemberId;
+  let linkedMember: { id: string; full_name: string; sport_type: string | null } | null = null;
+  if (effectiveMemberId) {
+    const { data: member, error: memberError } = await context.supabase.from("sports_members")
+      .select("id,full_name,sport_type,status").eq("id", effectiveMemberId as string)
+      .eq("tenant_id", context.tenantId).maybeSingle();
+    if (memberError || !member) return NextResponse.json({ error: "پرونده عضو برای اتصال پیدا نشد." }, { status: 404 });
+    if (member.status !== "active") return NextResponse.json({ error: "اتصال نقش تخصصی فقط به پرونده عضو فعال مجاز است." }, { status: 409 });
+    linkedMember = member;
+  }
+  const fullName = linkedMember?.full_name ?? cleanText(input.full_name, 150);
+  const sportType = linkedMember?.sport_type ?? cleanText(input.sport_type, 100);
   const code = cleanText(input.code, 100);
   const grade = cleanText(input.grade, 120);
   const validUntil = input.valid_until === "" || input.valid_until == null ? null : input.valid_until;
@@ -139,13 +156,14 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "اطلاعات پرونده معتبر نیست." }, { status: 400 });
   }
   const permittedSports = [...new Set(rawSports.map((item) => (item as string).trim()).filter(Boolean))];
-  if (current.member_id) {
+  if (current.member_id && linkedMember) {
     const { data: updatedMember, error: memberUpdateError } = await context.supabase.from("sports_members")
       .update({ full_name: fullName, sport_type: sportType, change_reason: kind === "coach" ? "ویرایش پرونده مربی" : "ویرایش پرونده داور" })
       .eq("id", current.member_id).eq("tenant_id", context.tenantId).select("id").maybeSingle();
     if (memberUpdateError || !updatedMember) return NextResponse.json({ error: "اصلاح مشخصات پرونده اصلی عضو ناموفق بود." }, { status: 400 });
   }
   const updates = {
+    member_id: effectiveMemberId,
     full_name: fullName, sport_type: sportType, credential_number: code,
     credential_level: grade, category: kind === "coach" ? specialty : permittedSports.join("، ") || null,
     credential_valid_until: validUntil, status,
