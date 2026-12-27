@@ -11,6 +11,8 @@ const mergePage = readFileSync(new URL("../app/admin/member-merges/page.tsx", im
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
 const boardPage = readFileSync(new URL("../app/admin/board/page.tsx", import.meta.url), "utf8");
+const athletePage = readFileSync(new URL("../app/admin/athlete-profiles/page.tsx", import.meta.url), "utf8");
+const athleteApi = readFileSync(new URL("../app/api/sports/athlete-profiles/route.ts", import.meta.url), "utf8");
 
 test("one canonical person can hold athlete, coach and referee roles in shared tenant-scoped profile tables", () => {
   for (const table of ["sports_athlete_profiles", "sports_coach_profiles", "sports_referee_profiles"]) {
@@ -96,6 +98,13 @@ test("merged records disappear from the active directory and roles can still att
   assert.match(boardPage, /requestedMemberId/);
   assert.match(boardPage, /setMemberId\(requestedMemberId\)/);
   assert.match(adminPage, /\/admin\/board\?member_id=/);
+  assert.match(adminPage, /\/admin\/athlete-profiles\?member_id=/);
+  assert.match(athletePage, /انتخاب شخص از بانک مرجع/);
+  assert.match(athletePage, /\/api\/sports\/athlete-profiles/);
+  assert.match(athleteApi, /canManageMemberships/);
+  assert.match(athleteApi, /merged_into_member_id/);
+  assert.match(athleteApi, /member_id: member\.id/);
+  assert.match(athleteApi, /sports_athlete_profiles/);
 });
 
 test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
