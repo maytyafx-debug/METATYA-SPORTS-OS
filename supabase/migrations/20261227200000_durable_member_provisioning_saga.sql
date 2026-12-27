@@ -30,6 +30,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_one_open_per_member
   ON public.sports_member_provisioning_operations(tenant_id, member_id)
   WHERE state <> 'completed';
 
+CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_invitation_accepted_once_idx
+  ON public.sports_member_provisioning_events(operation_id)
+  WHERE event_type='invitation_accepted';
+
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_tenant_member_created_idx
   ON public.sports_member_provisioning_operations(tenant_id, member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_state_updated_idx
@@ -182,10 +186,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'invited tenant membership not found' USING ERRCODE='P0002';
   END IF;
-  IF v_status='active' THEN
-    RETURN true;
-  END IF;
-  IF v_status <> 'invited' THEN
+  IF v_status NOT IN ('invited','active') THEN
     RAISE EXCEPTION 'tenant membership is not awaiting invitation acceptance' USING ERRCODE='23514';
   END IF;
 
@@ -203,10 +204,12 @@ BEGIN
     RAISE EXCEPTION 'a valid linked member record is required' USING ERRCODE='23514';
   END IF;
 
-  UPDATE public.sports_tenant_memberships
-  SET status='active'
-  WHERE tenant_id=p_tenant_id AND user_id=p_user_id
-    AND role='member' AND status='invited';
+  IF v_status='invited' THEN
+    UPDATE public.sports_tenant_memberships
+    SET status='active'
+    WHERE tenant_id=p_tenant_id AND user_id=p_user_id
+      AND role='member' AND status='invited';
+  END IF;
 
   SELECT o.id INTO v_operation_id
   FROM public.sports_member_provisioning_operations o
@@ -217,7 +220,12 @@ BEGIN
   ORDER BY o.completed_at DESC NULLS LAST
   LIMIT 1;
 
-  IF v_operation_id IS NOT NULL THEN
+  IF v_operation_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM public.sports_member_provisioning_events e
+    WHERE e.operation_id=v_operation_id
+      AND e.event_type='invitation_accepted'
+  ) THEN
     INSERT INTO public.sports_member_provisioning_events
       (operation_id,tenant_id,actor_id,event_type,from_state,to_state,safe_details)
     VALUES
