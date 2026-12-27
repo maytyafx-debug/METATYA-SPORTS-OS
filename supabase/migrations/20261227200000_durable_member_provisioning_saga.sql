@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS public.sports_member_provisioning_operations (
     UNIQUE (id, tenant_id)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS sports_member_provisioning_one_open_per_member_idx
+  ON public.sports_member_provisioning_operations(tenant_id, member_id)
+  WHERE state <> 'completed';
+
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_tenant_member_created_idx
   ON public.sports_member_provisioning_operations(tenant_id, member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sports_member_provisioning_state_updated_idx
