@@ -25,3 +25,9 @@ test("a positive fee without currency is identified without blocking approval", 
     required: true, reason: "currency_missing", amount: 1500000, currency: null,
   });
 });
+
+test("an invalid legacy fee value is surfaced instead of blocking approval", () => {
+  assert.deepEqual(resolveCompetitionPaymentDecision(-1, "ریال"), {
+    required: false, reason: "invalid_fee", amount: null, currency: null,
+  });
+});
