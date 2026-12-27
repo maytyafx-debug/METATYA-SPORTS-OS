@@ -166,13 +166,8 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $
 BEGIN
-  IF auth.uid() IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.sports_tenant_memberships tm
-    WHERE tm.tenant_id = NEW.tenant_id AND tm.user_id = auth.uid()
-      AND tm.status = 'active' AND tm.role IN ('owner','admin')
-  ) THEN
-    RAISE EXCEPTION 'manager access required' USING ERRCODE='42501';
-  END IF;
+  -- Access to this table is already restricted by forced RLS and manager-only policy.
+  -- This trigger only enforces uniqueness, including for privileged service operations.
 
   IF NEW.national_id IS NULL THEN
     RETURN NEW;
