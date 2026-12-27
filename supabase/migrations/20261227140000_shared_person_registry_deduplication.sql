@@ -266,6 +266,12 @@ BEGIN
     RAISE EXCEPTION 'valid source, canonical record and merge reason are required' USING ERRCODE='22023';
   END IF;
 
+  -- Lock both rows in stable UUID order to avoid reverse-merge deadlocks.
+  PERFORM 1 FROM public.sports_members
+  WHERE tenant_id = p_tenant_id AND id IN (p_source_member_id, p_canonical_member_id)
+  ORDER BY id
+  FOR UPDATE;
+
   SELECT * INTO v_source FROM public.sports_members
   WHERE id = p_source_member_id AND tenant_id = p_tenant_id
   FOR UPDATE;
@@ -278,6 +284,13 @@ BEGIN
 
   IF v_source.merged_into_member_id IS NOT NULL OR v_canonical.merged_into_member_id IS NOT NULL THEN
     RAISE EXCEPTION 'a source or canonical record is already merged' USING ERRCODE='23514';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.sports_member_record_merges m
+    WHERE m.tenant_id = p_tenant_id AND m.canonical_member_id = p_source_member_id
+  ) THEN
+    RAISE EXCEPTION 'source record is already a canonical root; choose the root record' USING ERRCODE='23514';
   END IF;
 
   SELECT national_id INTO v_source_national_id
