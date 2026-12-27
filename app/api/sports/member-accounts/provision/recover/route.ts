@@ -215,11 +215,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const finalState = operation.state as State;
   return NextResponse.json({
     operation_id: operation.id,
-    state: operation.state,
+    state: finalState,
     user_id: userId,
-    message: operation.state === "completed"
+    message: finalState === "completed"
       ? "بازیابی عملیات با موفقیت انجام شد؛ دعوت، عضویت سازمانی و اتصال پرونده با هم تطبیق دارند."
       : "وضعیت عملیات به‌روزرسانی شد.",
   }, { headers: noStore });
