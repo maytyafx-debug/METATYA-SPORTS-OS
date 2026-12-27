@@ -35,11 +35,14 @@ CREATE INDEX IF NOT EXISTS sports_guardian_consent_requests_tenant_member_create
 CREATE TABLE IF NOT EXISTS public.sports_guardian_consent_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL,
-  request_id uuid NOT NULL REFERENCES public.sports_guardian_consent_requests(id) ON DELETE RESTRICT,
+  request_id uuid NOT NULL,
   event_type text NOT NULL CHECK (event_type IN ('request_created','request_cancelled')),
   actor_user_id uuid NOT NULL,
   event_at timestamptz NOT NULL DEFAULT now(),
-  details jsonb NOT NULL DEFAULT '{}'::jsonb
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  CONSTRAINT sports_guardian_consent_events_tenant_request_fk
+    FOREIGN KEY (request_id, tenant_id)
+    REFERENCES public.sports_guardian_consent_requests(id, tenant_id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS sports_guardian_consent_events_request_idx
