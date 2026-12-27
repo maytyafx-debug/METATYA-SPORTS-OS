@@ -17,6 +17,19 @@ async function validImage(file: File) {
   return false;
 }
 
+function requiresGuardian(birthDate: string | null | undefined) {
+  if (!birthDate) return true;
+  const parsed = new Date(`${birthDate}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return true;
+  const now = new Date();
+  let age = now.getUTCFullYear() - parsed.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < parsed.getUTCMonth() ||
+    (now.getUTCMonth() === parsed.getUTCMonth() && now.getUTCDate() < parsed.getUTCDate());
+  if (beforeBirthday) age -= 1;
+  return age < 18;
+}
+
 export async function GET(request: NextRequest) {
   const context = await resolveTenant(request);
   if (!context.ok) return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
@@ -40,12 +53,22 @@ export async function POST(request: NextRequest) {
   const memberId = form.get("member_id");
   const file = form.get("file");
   const consentConfirmed = form.get("consent_confirmed") === "true";
-  const guardianRequired = form.get("guardian_consent_required") === "true";
-  const guardianConfirmed = form.get("guardian_consent_confirmed") === "true";
   if (typeof memberId !== "string" || !UUID.test(memberId)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400, headers: noStore });
   const { data: member, error: memberError } = await context.supabase.from("sports_members")
     .select("id").eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
   if (memberError || !member) return NextResponse.json({ error: "پرونده عضو در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
+
+  // Never trust guardian status posted by the browser. Read the private birth date
+  // and fail closed when it is missing or unavailable.
+  const { data: privateMember, error: privateMemberError } = await context.supabase
+    .from("sports_member_private")
+    .select("birth_date")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  const guardianRequired = privateMemberError
+    ? true
+    : requiresGuardian(privateMember?.birth_date ?? null);
+  const guardianConfirmed = false;
 
   let newPath: string | null = null;
   if (file instanceof File && file.size > 0) {
@@ -66,18 +89,23 @@ export async function POST(request: NextRequest) {
     if (newPath) await context.supabase.storage.from(BUCKET).remove([newPath]);
     return NextResponse.json({ error: "برای تأیید انتشار، ابتدا تصویر ورزشکار را بارگذاری کنید." }, { status: 400, headers: noStore });
   }
-  const publishable = consentConfirmed && (!guardianRequired || guardianConfirmed) && Boolean(photoPath);
+  const publishable = consentConfirmed && !guardianRequired && Boolean(photoPath);
   const { data, error } = await context.supabase.from("sports_member_public_profiles").upsert({
     tenant_id: context.tenantId, member_id: memberId, photo_path: photoPath,
     consent_status: publishable ? "approved" : consentConfirmed ? "pending" : "revoked",
     is_public: publishable, guardian_consent_required: guardianRequired,
     guardian_consent_confirmed: guardianConfirmed,
-    consent_confirmed_at: consentConfirmed ? new Date().toISOString() : null,
+    consent_confirmed_at: consentConfirmed && !guardianRequired ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(), updated_by: context.user.id,
   }, { onConflict: "tenant_id,member_id" }).select("member_id,consent_status,is_public,guardian_consent_required,guardian_consent_confirmed,updated_at").single();
   if (error || !data) {
     if (newPath) await context.supabase.storage.from(BUCKET).remove([newPath]);
     return NextResponse.json({ error: "ذخیره وضعیت رضایت و تصویر ناموفق بود." }, { status: 400, headers: noStore });
   }
-  return NextResponse.json({ profile: data, message: publishable ? "تصویر و رضایت انتشار تأیید و برای نتایج رسمی قابل نمایش شد." : "اطلاعات ثبت شد؛ تا تکمیل رضایت لازم، تصویر عمومی نمایش داده نمی‌شود." }, { status: 200, headers: noStore });
+  const message = guardianRequired
+    ? "تصویر ذخیره شد؛ به‌دلیل زیر ۱۸ سال بودن یا نامشخص بودن تاریخ تولد، انتشار عمومی تا تکمیل فرایند معتبر رضایت ولیّ غیرفعال است."
+    : publishable
+      ? "تصویر و رضایت انتشار تأیید و برای نتایج رسمی قابل نمایش شد."
+      : "اطلاعات ثبت شد؛ تا تکمیل رضایت لازم، تصویر عمومی نمایش داده نمی‌شود.";
+  return NextResponse.json({ profile: data, message }, { status: 200, headers: noStore });
 }
