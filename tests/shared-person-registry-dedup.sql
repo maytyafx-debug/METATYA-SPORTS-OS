@@ -94,6 +94,8 @@ $$;
 
 -- Behavioral checks run only in the isolated migration-replay database.
 -- The pre-security seed provides this synthetic tenant and its manager account.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',false);
 DO $person_create_test$
 DECLARE
   v_result jsonb;
@@ -149,6 +151,7 @@ BEGIN
   END IF;
 END
 $person_create_test$;
+RESET ROLE;
 
 -- Supply temporary specialist relation fixtures only when the historical table
 -- migrations are absent from this repository replay chain. Existing live tables
