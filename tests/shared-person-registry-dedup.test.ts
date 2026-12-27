@@ -95,8 +95,10 @@ test("merged records disappear from the active directory and roles can still att
   assert.match(specialistsPage, /انتخاب پرونده موجود از بانک اعضا/);
   assert.match(specialistsApi, /p_member_id: memberId/);
   assert.match(specialistsApi, /member_id: memberId/);
+  assert.match(specialistsApi, /merged_into_member_id/);
   assert.match(boardPage, /requestedMemberId/);
   assert.match(boardPage, /setMemberId\(requestedMemberId\)/);
+  assert.match(membersApi, /is\("merged_into_member_id", null\)/);
   assert.match(adminPage, /\/admin\/board\?member_id=/);
   assert.match(adminPage, /\/admin\/athlete-profiles\?member_id=/);
   assert.match(athletePage, /انتخاب شخص از بانک مرجع/);
@@ -105,6 +107,7 @@ test("merged records disappear from the active directory and roles can still att
   assert.match(athleteApi, /merged_into_member_id/);
   assert.match(athleteApi, /member_id: member\.id/);
   assert.match(athleteApi, /sports_athlete_profiles/);
+  assert.match(athleteApi, /merged_into_member_id/);
 });
 
 test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
