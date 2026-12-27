@@ -14,9 +14,6 @@ type RecordBody = Record<string, unknown>;
 function isRecord(value: unknown): value is RecordBody {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
-function validReason(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length >= 5 && value.trim().length <= 500;
-}
 function optionalTextIsValid(value: unknown, max: number): boolean {
   return value === undefined || value === null || value === "" ||
     (typeof value === "string" && value.trim().length <= max);
@@ -93,7 +90,6 @@ export async function updatePersonnel(request: NextRequest, kind: PersonnelKind)
   if (!isRecord(body) || typeof body.id !== "string" || !UUID.test(body.id)) {
     return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
   }
-  if (!validReason(body.change_reason)) return NextResponse.json({ error: "برای ثبت تاریخچه، دلیل تغییر (حداقل ۵ نویسه) الزامی است." }, { status: 400 });
   if (body.status !== undefined && !["active", "inactive"].includes(String(body.status))) {
     return NextResponse.json({ error: "وضعیت پرونده معتبر نیست." }, { status: 400 });
   }
