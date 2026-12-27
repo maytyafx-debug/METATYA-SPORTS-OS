@@ -7,8 +7,7 @@ DECLARE
     'sports_coach_profiles',
     'sports_referee_profiles',
     'sports_results',
-    'sports_honors',
-    'sports_competition_registrations'
+    'sports_honors'
   ];
   v_fk text;
 BEGIN
@@ -31,7 +30,7 @@ BEGIN
     'sports_coach_profiles_member_id_tenant_id_fkey',
     'sports_referee_profiles_member_id_tenant_id_fkey',
     'sports_results_member_tenant_fk',
-    'sports_honors_member_tenant_fk',
+    'sports_honors_member_tenant_fk'
   ] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint
