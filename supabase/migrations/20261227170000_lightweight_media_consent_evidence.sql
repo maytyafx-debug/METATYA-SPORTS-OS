@@ -142,11 +142,19 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid media consent scopes';
   END IF;
   IF p_signer_name IS NULL OR char_length(trim(p_signer_name)) NOT BETWEEN 2 AND 150
-     OR p_signer_role NOT IN ('athlete','guardian') OR p_signed_on IS NULL
+     OR p_signer_role IS NULL OR p_signer_role NOT IN ('athlete','guardian') OR p_signed_on IS NULL
      OR p_signed_on > current_date OR p_evidence_path IS NULL
      OR p_evidence_path NOT LIKE p_tenant_id::text || '/' || p_member_id::text || '/%'
      OR p_evidence_path !~* '\\.(pdf|jpg|jpeg|png)$' THEN
     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Signed consent evidence details are invalid';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects o
+    WHERE o.bucket_id='sports-media-consent-evidence'
+      AND o.name=p_evidence_path
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE='23514', MESSAGE='Uploaded signed consent evidence file was not found';
   END IF;
 
   IF NOT EXISTS (
