@@ -45,6 +45,7 @@ BEGIN
     WHERE n.nspname='public'
       AND p.proname IN (
         'find_sports_member_duplicate_candidates',
+        'create_sports_member_record',
         'merge_sports_member_records'
       )
   LOOP
@@ -56,8 +57,8 @@ BEGIN
 
   IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='public' AND p.proname IN (
-        'is_valid_iranian_national_id','find_sports_member_duplicate_candidates','merge_sports_member_records'
-      )) <> 3 THEN
+        'is_valid_iranian_national_id','find_sports_member_duplicate_candidates','create_sports_member_record','merge_sports_member_records'
+      )) <> 4 THEN
     RAISE EXCEPTION 'one or more shared person registry functions are missing';
   END IF;
 
