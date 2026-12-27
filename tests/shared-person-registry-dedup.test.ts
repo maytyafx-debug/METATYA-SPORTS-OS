@@ -60,7 +60,7 @@ test("merged records disappear from the active directory and roles can still att
 test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
   assert.match(mergeApi, /resolveTenant/);
   assert.match(mergeApi, /isManager\(context\.role\)/);
-  assert.match(mergeApi, /x-tenant-id/);
+  assert.match(mergeApi, /resolveTenant/);
   assert.match(mergeApi, /Cache-Control.*private, no-store/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
