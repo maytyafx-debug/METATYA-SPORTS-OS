@@ -3,16 +3,16 @@
 DO $$
 DECLARE
   v_table text;
-  v_columns text[] := ARRAY[
-    'sports_coach_profiles',
-    'sports_referee_profiles',
+  v_tables text[] := ARRAY[
+    'sports_coaches',
+    'sports_referees',
     'sports_results',
     'sports_honors',
     'sports_competition_registrations'
   ];
   v_fk text;
 BEGIN
-  FOREACH v_table IN ARRAY v_columns LOOP
+  FOREACH v_table IN ARRAY v_tables LOOP
     IF to_regclass(format('public.%I', v_table)) IS NULL THEN
       RAISE EXCEPTION 'canonical member-linked table is missing: %', v_table;
     END IF;
@@ -28,8 +28,8 @@ BEGIN
   END LOOP;
 
   FOREACH v_fk IN ARRAY ARRAY[
-    'sports_coach_profiles_member_tenant_fk',
-    'sports_referee_profiles_member_tenant_fk',
+    'sports_coaches_member_tenant_fk',
+    'sports_referees_member_tenant_fk',
     'sports_results_member_tenant_fk',
     'sports_honors_member_tenant_fk',
     'sports_competition_registrations_member_tenant_fk',
