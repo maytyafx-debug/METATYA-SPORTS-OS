@@ -7,17 +7,18 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { tenant_id: string; role: string; sports_tenants: { id: string; name: string; status: string } | null };
 type Member = { id: string; full_name: string; status: string };
-type ConsentRequest = {
-  id: string; member_id: string; requested_scopes: string[]; status: string;
-  delivery_status: string; created_at: string; cancelled_at: string | null;
-  cancellation_reason: string | null;
+type MediaConsent = {
+  id: string; member_id: string; scopes: string[]; signer_name: string;
+  signer_role: "athlete" | "guardian"; signed_on: string; status: "active" | "revoked";
+  recorded_at: string; revoked_at: string | null; evidence_url: string | null;
 };
-type Payload = { error?: string; requests?: ConsentRequest[]; members?: Member[]; delivery?: { configured: boolean; status: string }; request_id?: string; message?: string };
+type Payload = { error?: string; members?: Member[]; consents?: MediaConsent[]; message?: string; consent_id?: string; revoked?: boolean };
 
 const scopeLabels: Record<string, string> = {
-  public_name: "نمایش نام عمومی",
-  photo: "انتشار تصویر",
-  honors: "نمایش افتخارات",
+  public_name: "نمایش نام در نتایج و خبرهای رسمی",
+  event_photos: "تصاویر عمومی رویدادها",
+  profile_photo: "تصویر پروفایل ورزشکار",
+  honors: "افتخارات و سوابق ورزشی",
 };
 
 export default function GuardianConsentPage() {
@@ -25,26 +26,30 @@ export default function GuardianConsentPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
-  const [requests, setRequests] = useState<ConsentRequest[]>([]);
+  const [consents, setConsents] = useState<MediaConsent[]>([]);
   const [memberId, setMemberId] = useState("");
-  const [scopes, setScopes] = useState<string[]>(["public_name"]);
+  const [signerName, setSignerName] = useState("");
+  const [signerRole, setSignerRole] = useState<"athlete" | "guardian">("guardian");
+  const [signedOn, setSignedOn] = useState(new Date().toISOString().slice(0, 10));
+  const [scopes, setScopes] = useState<string[]>(["public_name", "event_photos", "profile_photo", "honors"]);
+  const [evidence, setEvidence] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [deliveryConfigured, setDeliveryConfigured] = useState(false);
 
   const selected = useMemo(() => memberships.find((item) => item.tenant_id === tenantId), [memberships, tenantId]);
   const isManager = selected?.role === "owner" || selected?.role === "admin";
+  const memberName = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
+  const dateLabel = (value: string) => new Date(value).toLocaleDateString("fa-IR");
 
   const load = useCallback(async (id: string) => {
     if (!id) return;
-    const response = await fetch("/api/sports/guardian-consent", {
+    const response = await fetch("/api/sports/media-consents", {
       headers: { "x-tenant-id": id }, cache: "no-store",
     });
     const payload = await response.json() as Payload;
     if (!response.ok) throw new Error(payload.error || "دریافت اطلاعات ناموفق بود.");
     setMembers(payload.members ?? []);
-    setRequests(payload.requests ?? []);
-    setDeliveryConfigured(payload.delivery?.configured === true);
+    setConsents(payload.consents ?? []);
   }, []);
 
   useEffect(() => {
@@ -83,51 +88,56 @@ export default function GuardianConsentPage() {
     setScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope]);
   }
 
-  async function createRequest(event: FormEvent<HTMLFormElement>) {
+  async function saveConsent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!memberId || scopes.length === 0 || !tenantId) return;
+    if (!tenantId || !memberId || !signerName.trim() || !evidence || scopes.length === 0) return;
     setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/sports/guardian-consent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ member_id: memberId, scopes }),
+      const form = new FormData();
+      form.set("member_id", memberId);
+      form.set("signer_name", signerName.trim());
+      form.set("signer_role", signerRole);
+      form.set("signed_on", signedOn);
+      form.set("scopes", JSON.stringify(scopes));
+      form.set("evidence", evidence);
+      const response = await fetch("/api/sports/media-consents", {
+        method: "POST", headers: { "x-tenant-id": tenantId }, body: form,
       });
       const payload = await response.json() as Payload;
-      if (!response.ok) throw new Error(payload.error || "ثبت درخواست ناموفق بود.");
-      setMessage(payload.message || "درخواست ثبت شد.");
-      setMemberId("");
+      if (!response.ok) throw new Error(payload.error || "ثبت مجوز ناموفق بود.");
+      setMessage(payload.message || "مجوز رسانه‌ای ثبت شد.");
+      setMemberId(""); setSignerName(""); setEvidence(null);
+      setScopes(["public_name", "event_photos", "profile_photo", "honors"]);
       await load(tenantId);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "ثبت درخواست ناموفق بود.");
+      setMessage(error instanceof Error ? error.message : "ثبت مجوز ناموفق بود.");
     } finally { setBusy(false); }
   }
 
-  async function cancelRequest(requestId: string) {
+  async function revokeConsent(consentId: string) {
     if (!tenantId || busy) return;
+    if (!window.confirm("مجوز لغو شود؟ انتشارهای وابسته به آن متوقف می‌شوند و مدرک خصوصی برای سابقه نگهداری می‌شود.")) return;
     setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/sports/guardian-consent", {
+      const response = await fetch("/api/sports/media-consents", {
         method: "PATCH", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ action: "cancel", request_id: requestId }),
+        body: JSON.stringify({ action: "revoke", consent_id: consentId }),
       });
       const payload = await response.json() as Payload;
-      if (!response.ok) throw new Error(payload.error || "لغو درخواست ناموفق بود.");
-      setMessage("درخواست لغو شد؛ هیچ رضایت تأییدشده‌ای ایجاد نشده بود.");
+      if (!response.ok) throw new Error(payload.error || "لغو مجوز ناموفق بود.");
+      setMessage("مجوز لغو شد؛ انتشار تصویر پروفایل وابسته نیز متوقف شد.");
       await load(tenantId);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "لغو درخواست ناموفق بود.");
+      setMessage(error instanceof Error ? error.message : "لغو مجوز ناموفق بود.");
     } finally { setBusy(false); }
   }
-
-  const memberName = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
-  const dateLabel = (value: string) => new Date(value).toLocaleString("fa-IR");
 
   return (
     <main className="admin-page">
       <div className="admin-shell">
         <header className="page-header">
-          <div><span className="eyebrow">PRIVACY & GUARDIAN CONSENT</span><h1>گردش رضایت سرپرست</h1>
-            <p>ثبت درخواست محدود و مستند برای انتشار اطلاعات عمومی افراد زیر ۱۸ سال یا با سن نامشخص.</p></div>
+          <div><span className="eyebrow">MEDIA PERMISSIONS</span><h1>مدیریت مجوز انتشار رسانه‌ای ورزشکاران</h1>
+            <p>ثبت یک‌باره فرم امضاشده، تعیین دامنه مجوز و نگهداری امن مدرک برای همه رشته‌ها.</p></div>
           <Link className="button button-quiet" href="/admin">بازگشت به داشبورد</Link>
         </header>
 
@@ -140,49 +150,56 @@ export default function GuardianConsentPage() {
           </label>
         </section>}
 
-        {!isManager && tenantId && <div className="notice" role="status">این نسخه فقط برای مدیر یا مالک سازمان قابل استفاده است. مسئول اجرایی/دبیر تا زمان تعریف حساب کاربری و مجوز محدود، دسترسی اجرایی ندارد.</div>}
+        {!isManager && tenantId && <div className="notice" role="status">این بخش فقط برای مالک یا مدیر سازمان قابل استفاده است.</div>}
 
         {isManager && <>
           <section className="content-panel">
-            <div className="section-heading"><div><span className="eyebrow">NEW REQUEST</span><h2>ایجاد درخواست رضایت</h2></div></div>
-            <p className="module-note">درخواست فقط ثبت می‌شود. در حال حاضر سرویس ارسال و احراز هویت سرپرست متصل نیست؛ بنابراین هیچ لینک تأیید صادر یا هیچ رضایتی ثبت نمی‌شود.</p>
-            <form className="form-grid" onSubmit={createRequest}>
-              <label className="field field-wide"><span>پرونده مرجع عضو</span>
+            <div className="section-heading"><div><span className="eyebrow">ONE-TIME SIGNED FORM</span><h2>ثبت فرم رضایت امضاشده</h2></div></div>
+            <p className="module-note">فرم کاغذی یا دیجیتال امضاشده را بارگذاری کنید. برای افراد زیر ۱۸ سال یا با سن نامشخص، امضای سرپرست لازم است؛ برای بزرگسالان، امضای خود ورزشکار. سامانه فقط با وجود مدرک و دامنه مجاز، انتشار را فعال می‌کند.</p>
+            <form className="form-grid" onSubmit={saveConsent}>
+              <label className="field field-wide"><span>پرونده مرجع ورزشکار</span>
                 <select required value={memberId} onChange={(event) => setMemberId(event.target.value)}>
-                  <option value="">انتخاب عضو زیر ۱۸ سال یا با سن نامشخص</option>
+                  <option value="">انتخاب ورزشکار از بانک مرجع</option>
                   {members.filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}
                 </select>
               </label>
-              <fieldset className="field field-wide"><legend>دامنه دقیق رضایت درخواستی</legend>
+              <label className="field"><span>نام امضاکننده</span><input required minLength={2} maxLength={150} value={signerName} onChange={(event) => setSignerName(event.target.value)} /></label>
+              <label className="field"><span>امضاکننده</span>
+                <select value={signerRole} onChange={(event) => setSignerRole(event.target.value as "athlete" | "guardian")}>
+                  <option value="guardian">سرپرست قانونی</option><option value="athlete">خود ورزشکار</option>
+                </select>
+              </label>
+              <label className="field"><span>تاریخ امضای فرم</span><input type="date" required max={new Date().toISOString().slice(0, 10)} value={signedOn} onChange={(event) => setSignedOn(event.target.value)} /></label>
+              <fieldset className="field field-wide"><legend>دامنه مجوز (فقط موارد انتخاب‌شده)</legend>
                 {Object.entries(scopeLabels).map(([scope, label]) => <label key={scope} className="checkbox-field">
                   <input type="checkbox" checked={scopes.includes(scope)} onChange={() => toggleScope(scope)} /> {label}
                 </label>)}
               </fieldset>
-              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || scopes.length === 0}>ثبت درخواست در انتظار ارسال</button></div>
+              <label className="field field-wide"><span>مدرک امضاشده (PDF، JPG یا PNG؛ حداکثر ۸ مگابایت)</span>
+                <input required type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setEvidence(event.target.files?.[0] ?? null)} />
+              </label>
+              <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !signerName.trim() || !evidence || scopes.length === 0}>{busy ? "در حال ثبت…" : "ثبت مجوز و نگهداری مدرک"}</button></div>
             </form>
           </section>
 
           <section className="content-panel">
-            <div className="section-heading"><div><span className="eyebrow">AUDITABLE REQUESTS</span><h2>سوابق درخواست‌ها</h2></div></div>
-            <div className="notice" role="status">
-              وضعیت اتصال ارسال: {deliveryConfigured ? "متصل" : "تنظیم‌نشده"} — وضعیت تأیید سرپرست در این نسخه همیشه تأییدنشده باقی می‌ماند.
-            </div>
+            <div className="section-heading"><div><span className="eyebrow">CONSENT REGISTER</span><h2>سوابق مجوزها</h2></div><span className="status-chip">{consents.length.toLocaleString("fa-IR")} سابقه</span></div>
             <div className="record-list">
-              {requests.length ? requests.map((item) => <article className="record-row" key={item.id}>
+              {consents.length ? consents.map((item) => <article className="record-row" key={item.id}>
                 <div><strong>{memberName(item.member_id)}</strong>
-                  <small>{item.requested_scopes.map((scope) => scopeLabels[scope] ?? scope).join("، ")}</small>
-                  <small>ثبت: {dateLabel(item.created_at)} · {item.status === "cancelled" ? "لغوشده" : "در انتظار ارسال"}</small>
-                  <small>ارسال: {item.delivery_status === "provider_unconfigured" ? "سرویس ارسال متصل نیست" : item.delivery_status}</small>
-                  {item.cancellation_reason && <small>علت لغو: {item.cancellation_reason}</small>}
+                  <small>{item.scopes.map((scope) => scopeLabels[scope] ?? scope).join("، ")}</small>
+                  <small>امضاکننده: {item.signer_name} · {item.signer_role === "guardian" ? "سرپرست" : "ورزشکار"} · تاریخ امضا: {dateLabel(item.signed_on)}</small>
+                  <small>ثبت در سامانه: {dateLabel(item.recorded_at)} · {item.status === "active" ? "معتبر" : "لغوشده"}</small>
+                  {item.evidence_url && <a href={item.evidence_url} target="_blank" rel="noreferrer">مشاهده مدرک خصوصی (پیوند موقت)</a>}
                 </div>
-                {item.status === "pending_delivery" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void cancelRequest(item.id)}>لغو درخواست</button>}
-              </article>) : <p className="empty-cell">درخواستی ثبت نشده است.</p>}
+                {item.status === "active" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void revokeConsent(item.id)}>لغو مجوز</button>}
+              </article>) : <p className="empty-cell">هنوز مجوز رسانه‌ای ثبت نشده است.</p>}
             </div>
           </section>
         </>}
 
         {message && <div className="notice" role="status" aria-live="polite">{message}</div>}
-        <footer className="page-footer"><span>METATYA SPORTS MANAGEMENT OS</span><span>حریم خصوصی و رضایت آگاهانه</span></footer>
+        <footer className="page-footer"><span>METATYA SPORTS MANAGEMENT OS</span><span>مدرک خصوصی · دامنه مشخص · امکان لغو</span></footer>
       </div>
     </main>
   );
