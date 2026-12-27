@@ -12,6 +12,11 @@ BEGIN
   FROM pg_proc p
   WHERE p.oid='public.get_public_sports_member_directory(text)'::regprocedure;
 
+  IF pg_get_function_result('public.get_public_sports_member_directory(text)'::regprocedure)
+       <> 'TABLE(display_name text, sport_type text)' THEN
+    RAISE EXCEPTION 'Public directory return schema must contain only display name and sport type';
+  END IF;
+
   IF v_public_definition IS NULL
      OR v_public_definition NOT LIKE '%identity_review_status%'
      OR v_public_definition NOT LIKE '%membership_activated_at%'
