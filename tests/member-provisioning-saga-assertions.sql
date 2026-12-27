@@ -66,6 +66,15 @@ BEGIN
     RAISE EXCEPTION 'atomic provisioning transition RPC grants are incorrect';
   END IF;
 
+  IF NOT has_function_privilege('service_role',
+       'public.accept_sports_member_invitation(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.accept_sports_member_invitation(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.accept_sports_member_invitation(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'atomic invitation acceptance RPC grants are incorrect';
+  END IF;
+
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_ops)
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid=v_events) THEN
     RAISE EXCEPTION 'provisioning tables must have RLS enabled';
