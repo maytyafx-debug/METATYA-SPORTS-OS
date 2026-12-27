@@ -148,7 +148,7 @@ BEGIN
     (tenant_id, member_id, national_id, updated_at, updated_by)
   VALUES (p_tenant_id, p_member_id, v_national_id, now(), auth.uid())
   ON CONFLICT (tenant_id, member_id) DO UPDATE
-    SET national_id = EXCLUDED.national_id,
+    SET national_id = coalesce(EXCLUDED.national_id, target.national_id),
         updated_at = now(), updated_by = auth.uid();
 
   RETURN jsonb_build_object('member_id', p_member_id, 'saved', true);
@@ -384,6 +384,10 @@ BEGIN
     RAISE EXCEPTION 'member profile fields are invalid' USING ERRCODE='22023';
   END IF;
 
+  IF coalesce(p_confirm_distinct_person,false) IS TRUE AND v_role NOT IN ('owner','admin') THEN
+    RAISE EXCEPTION 'confirming a distinct person requires manager access' USING ERRCODE='42501';
+  END IF;
+
   IF (p_phone IS NOT NULL OR p_county IS NOT NULL OR v_national_id IS NOT NULL)
      AND v_role NOT IN ('owner','admin') THEN
     RAISE EXCEPTION 'private profile fields require manager access' USING ERRCODE='42501';
@@ -612,9 +616,7 @@ BEGIN
       ('sports_member_accounts','member_id',true),
       ('sports_membership_renewal_requests','member_id',true),
       ('sports_team_assignments','member_id',true),
-      ('sports_team_members','member_id',true),
-      ('sports_public_inquiries','created_member_id',false),
-      ('sports_public_inquiry_decisions','created_member_id',false)
+      ('sports_team_members','member_id',true)
     ) AS rel(table_name,column_name,tenant_scoped)
   LOOP
     IF to_regclass(format('public.%I', v_relation.table_name)) IS NOT NULL THEN
@@ -640,6 +642,16 @@ BEGIN
       merged_at = now(),
       merged_by = auth.uid()
   WHERE id = p_source_member_id AND tenant_id = p_tenant_id;
+
+  -- Keep the verified identifier discoverable from the canonical record after merge.
+  -- The source identity row remains untouched as historical evidence; the source has
+  -- already been marked merged, so the uniqueness trigger permits this canonical copy.
+  INSERT INTO public.sports_member_private_identity AS target
+    (tenant_id, member_id, national_id, updated_at, updated_by)
+  VALUES (p_tenant_id, p_canonical_member_id, v_source_national_id, now(), auth.uid())
+  ON CONFLICT (tenant_id, member_id) DO UPDATE
+    SET national_id = coalesce(target.national_id, EXCLUDED.national_id),
+        updated_at = now(), updated_by = auth.uid();
 
   RETURN jsonb_build_object(
     'merged', true,
