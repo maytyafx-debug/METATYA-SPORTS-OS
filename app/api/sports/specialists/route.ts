@@ -43,9 +43,11 @@ export async function GET(request: NextRequest) {
   const kind = request.nextUrl.searchParams.get("kind");
   if (!isKind(kind)) return NextResponse.json({ error: "نوع پرونده معتبر نیست." }, { status: 400, headers: NO_STORE });
 
+  const fields = kind === "coach"
+    ? "id,tenant_id,member_id,full_name,sport_type,credential_level,credential_number,category,notes,status,credential_valid_until,created_at"
+    : "id,tenant_id,member_id,full_name,sport_type,credential_level,credential_number,category,notes,status,credential_valid_until,permitted_sports,created_at";
   const { data, error } = await context.supabase.from(tableFor(kind))
-    .select("id,tenant_id,member_id,full_name,sport_type,credential_level,credential_number,category,notes,status,credential_valid_until,permitted_sports,created_at")
-    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    .select(fields).eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: "دریافت پرونده‌ها ناموفق بود." }, { status: 500, headers: NO_STORE });
   const memberIds = [...new Set((data ?? []).map((row) => row.member_id).filter((id): id is string => typeof id === "string"))];
   const { data: members, error: membersError } = memberIds.length
