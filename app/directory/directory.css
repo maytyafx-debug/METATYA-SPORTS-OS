@@ -1,0 +1,20 @@
+.public-athlete-directory-page{min-height:100vh;background:#f5f7fa;color:#172033;padding:24px;direction:rtl}
+.public-athlete-directory-page>header{max-width:1100px;margin:0 auto 28px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-weight:700}
+.public-athlete-directory-page a{color:#245b8f;text-decoration:none}
+.public-athlete-directory{max-width:1100px;margin:0 auto;background:#fff;border:1px solid #e3e8ef;border-radius:20px;padding:clamp(20px,4vw,40px);box-shadow:0 12px 36px rgba(20,40,70,.06)}
+.public-athlete-directory-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.public-athlete-directory-heading>div>span{font-size:11px;letter-spacing:1.2px;color:#52708d;font-weight:800}
+.public-athlete-directory-heading h1{font-size:clamp(24px,4vw,34px);margin:10px 0}
+.public-athlete-directory-heading p{max-width:720px;color:#58677a;line-height:2;margin:0}
+.public-athlete-directory-heading>strong{background:#edf3f8;border-radius:12px;padding:10px 14px;white-space:nowrap}
+.public-athlete-directory-search{display:grid;gap:8px;margin:28px 0;color:#46576a;font-size:14px}
+.public-athlete-directory-search input{border:1px solid #d5dee8;border-radius:10px;padding:13px 14px;font:inherit;max-width:460px;background:#fff;color:#172033}
+.public-athlete-directory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.public-athlete-directory-card{display:flex;align-items:center;gap:12px;border:1px solid #e6ebf0;border-radius:12px;padding:16px;min-height:76px}
+.public-athlete-directory-card>span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#edf3f8;color:#315d83;font-size:22px}
+.public-athlete-directory-card div{display:grid;gap:6px;min-width:0}
+.public-athlete-directory-card strong{font-size:15px}
+.public-athlete-directory-card small{color:#69788a}
+.public-athlete-directory-state{padding:24px 12px;color:#637286;text-align:center}
+.public-athlete-directory-privacy{margin:28px 0 0;padding-top:18px;border-top:1px solid #e8edf2;color:#69788a;font-size:13px;line-height:2}
+@media(max-width:600px){.public-athlete-directory-page{padding:14px}.public-athlete-directory-heading>strong{font-size:13px}}

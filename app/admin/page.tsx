@@ -19,6 +19,7 @@ type Member = {
   sport_type: string | null;
   sport_catalogue_id?: string | null;
   membership_number: string | null;
+  county?: string | null;
   category: string | null;
   status: string;
   identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected";
@@ -72,6 +73,7 @@ type Payload = {
   error?: string;
   duplicateCandidates?: DuplicateCandidate[];
   members?: Member[];
+  private_profiles?: Array<{ member_id: string; county: string | null }>;
   events?: SportEvent[];
   results?: SportResult[];
   teams?: SportTeam[];
@@ -211,7 +213,7 @@ export default function DashboardPage() {
     const requestId = ++dataRequestRef.current;
     const isManager = selected?.role === "owner" || selected?.role === "admin";
     const [memberRequest, eventRequest, resultRequest, teamRequest] = await Promise.allSettled([
-      apiFetch("/api/sports/members"),
+      apiFetch(isManager ? "/api/sports/members?include_private_counties=true" : "/api/sports/members"),
       apiFetch("/api/sports/events"),
       apiFetch("/api/sports/results"),
       isManager ? apiFetch("/api/sports/team-assignments") : Promise.resolve({ teams: [] } as Payload),
@@ -219,7 +221,13 @@ export default function DashboardPage() {
     if (requestId !== dataRequestRef.current || selectedTenantId !== tenantId) return;
 
     const failures: string[] = [];
-    if (memberRequest.status === "fulfilled") setMembers(memberRequest.value.members ?? []);
+    if (memberRequest.status === "fulfilled") {
+      const countyByMemberId = new Map((memberRequest.value.private_profiles ?? []).map((profile) => [profile.member_id, profile.county]));
+      setMembers((memberRequest.value.members ?? []).map((member) => ({
+        ...member,
+        ...(isManager ? { county: countyByMemberId.get(member.id) ?? null } : {}),
+      })));
+    }
     else failures.push("دریافت اعضا ناموفق بود: " + (memberRequest.reason instanceof Error ? memberRequest.reason.message : "خطای نامشخص"));
     if (eventRequest.status === "fulfilled") setEvents(eventRequest.value.events ?? []);
     else failures.push("دریافت رویدادها ناموفق بود: " + (eventRequest.reason instanceof Error ? eventRequest.reason.message : "خطای نامشخص"));
@@ -884,8 +892,8 @@ export default function DashboardPage() {
                   <div className="form-actions"><button className="button button-primary" disabled={busy || (Boolean(editingMemberId) && canManagePrivateProfile && !privateProfileLoaded)}>{editingMemberId ? "ذخیره ویرایش" : "ثبت پرونده عضو"}</button>{editingMemberId && <button type="button" className="button button-quiet" onClick={cancelMemberEdit} disabled={busy}>انصراف</button>}</div>
                 </form>
                 <div className="table-wrap">
-                  <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button>}{item.status !== "active" && item.identity_review_status === "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید هویت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                  <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>نام شهرستان</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{canManagePrivateProfile ? (item.county || "—") : "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button>}{item.status !== "active" && item.identity_review_status === "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید هویت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={7} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>

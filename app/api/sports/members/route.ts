@@ -38,6 +38,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });
   }
 
+  if (req.nextUrl.searchParams.get("include_private_counties") === "true") {
+    if (!["owner", "admin"].includes(context.role)) {
+      return NextResponse.json({ error: "مشاهده شهرستان پرونده‌ها فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    }
+    const { data: privateProfiles, error: privateProfilesError } = await context.supabase.rpc(
+      "list_sports_member_private_counties",
+      { p_tenant_id: context.tenantId },
+    );
+    if (privateProfilesError || !Array.isArray(privateProfiles)) {
+      return NextResponse.json({ error: "دریافت نام شهرستان پرونده‌ها ناموفق بود؛ اطلاعات خصوصی نمایش داده نمی‌شود." }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
+    }
+    return NextResponse.json(
+      { members: data ?? [], private_profiles: privateProfiles.map(({ member_id, county }: { member_id: string; county: string | null }) => ({ member_id, county })) },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   return NextResponse.json(
     { members: data ?? [] },
     { headers: { "Cache-Control": "private, no-store" } },

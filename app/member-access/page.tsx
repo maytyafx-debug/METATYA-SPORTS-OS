@@ -50,6 +50,10 @@ export default function MemberAccessPage() {
     setMembers(payload.members ?? []);
     setCandidates(payload.candidates ?? []);
     setLinks(payload.links ?? []);
+    const requestedMemberId = new URLSearchParams(window.location.search).get("member_id");
+    if (requestedMemberId && (payload.members ?? []).some((member) => member.id === requestedMemberId)) {
+      setMemberId(requestedMemberId);
+    }
   }, [apiFetch]);
 
   useEffect(() => {
