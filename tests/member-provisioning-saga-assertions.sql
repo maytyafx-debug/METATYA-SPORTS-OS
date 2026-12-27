@@ -66,6 +66,15 @@ BEGIN
     RAISE EXCEPTION 'atomic provisioning transition RPC grants are incorrect';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public'
+      AND indexname='sports_member_provisioning_invitation_accepted_once_idx'
+      AND indexdef LIKE '%WHERE (event_type = ''invitation_accepted''::text)%'
+  ) THEN
+    RAISE EXCEPTION 'invitation acceptance audit idempotency index is missing';
+  END IF;
+
   IF NOT has_function_privilege('service_role',
        'public.accept_sports_member_invitation(uuid,uuid)','EXECUTE')
      OR has_function_privilege('anon',
