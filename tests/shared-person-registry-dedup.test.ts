@@ -13,6 +13,8 @@ test("canonical person records can be merged without deleting the source or losi
   assert.match(migration, /merged_into_member_id uuid/);
   assert.match(migration, /sports_member_record_merges/);
   assert.match(migration, /source_record_retained/);
+  assert.match(migration, /INSERT INTO public\.sports_member_private_identity AS target/);
+  assert.match(migration, /national_id = coalesce\(target\.national_id, EXCLUDED\.national_id\)/);
   assert.match(migration, /identity_match_method = 'verified_national_id'/);
   assert.match(migration, /source_member_id,canonical_member_id,actor_id,identity_match_method,reason/);
   assert.doesNotMatch(migration, /DELETE FROM public\.sports_members/);
@@ -43,6 +45,7 @@ test("duplicate registration is stopped before inserting a new person and return
   assert.match(adminPage, /تأیید می‌کنم شخص جدیدی با نام مشابه است/);
   assert.match(membersApi, /confirm_distinct_person: input\.confirm_distinct_person === true/);
   assert.match(migration, /coalesce\(p_confirm_distinct_person,false\) IS NOT TRUE/);
+  assert.match(migration, /confirming a distinct person requires manager access/);
   assert.match(membersApi, /exactIdentityMatch/);
   assert.match(adminPage, /member_id=\$\{encodeURIComponent\(candidate\.member_id\)\}/);
 });
@@ -53,7 +56,6 @@ test("operational person links transfer to the canonical record while identity a
     "sports_board_membership_terms", "sports_competition_registrations",
     "sports_honors", "sports_results", "sports_honor_team_members",
     "sports_member_accounts", "sports_membership_renewal_requests", "sports_team_assignments", "sports_team_members",
-    "sports_public_inquiries", "sports_public_inquiry_decisions",
   ]) assert.ok(migration.includes(table), `missing association transfer: ${table}`);
   assert.match(migration, /Historical\/audit tables deliberately remain attached/);
   assert.match(migration, /both records have coach profiles/);
@@ -61,6 +63,8 @@ test("operational person links transfer to the canonical record while identity a
   assert.match(migration, /sports_member_private/);
   assert.match(migration, /private birth dates conflict/);
   assert.match(migration, /phone_encrypted = coalesce/);
+  assert.match(migration, /Keep the source identity row untouched as historical evidence/);
+  assert.doesNotMatch(migration, /\('sports_public_inquiries','created_member_id'/);
 });
 
 test("merged records disappear from the active directory and roles can still attach to the chosen person", () => {
@@ -69,6 +73,8 @@ test("merged records disappear from the active directory and roles can still att
   assert.match(mergeApi, /sports_member_record_merges/);
   assert.match(specialistsPage, /requestedMemberId/);
   assert.match(specialistsPage, /setMemberId\(requestedMember\.id\)/);
+  assert.match(specialistsPage, /انتخاب پرونده موجود از بانک اعضا/);
+  assert.match(specialistsPage, /p_member_id: memberId/);
 });
 
 test("merge and duplicate lookup APIs are tenant-scoped, manager-gated and non-cacheable", () => {
