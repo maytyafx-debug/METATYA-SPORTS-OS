@@ -10,7 +10,7 @@ import {
 
 export type PersonnelKind = "coaches" | "referees";
 const TABLES = { coaches: "sports_coaches", referees: "sports_referees" } as const;
-const FIELDS = "id,full_name,sport_catalogue_id,sport_type,credential_level,credential_number,category,notes,status,created_at,updated_at";
+const FIELDS = "id,member_id,full_name,sport_catalogue_id,sport_type,credential_level,credential_number,category,notes,status,created_at,updated_at";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type RecordBody = Record<string, unknown>;
@@ -61,9 +61,19 @@ export async function createPersonnel(request: NextRequest, kind: PersonnelKind)
   }
   const catalogue = await resolveSportCatalogueSelection(context.supabase, body.sport_catalogue_id, sportType);
   if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
+  const memberId = body.member_id == null || body.member_id === "" ? null : body.member_id;
+  if (memberId !== null && (typeof memberId !== "string" || !UUID.test(memberId))) {
+    return NextResponse.json({ error: "شناسه پرونده عضو معتبر نیست." }, { status: 400 });
+  }
+  if (typeof memberId === "string") {
+    const { data: member, error: memberError } = await context.supabase.from("sports_members")
+      .select("id").eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
+    if (memberError || !member) return NextResponse.json({ error: "پرونده عضو در همین سازمان پیدا نشد." }, { status: 404 });
+  }
 
   const { data, error } = await context.supabase.from(TABLES[kind]).insert({
     tenant_id: context.tenantId,
+    member_id: memberId,
     full_name: body.full_name.trim(),
     sport_catalogue_id: catalogue.id,
     sport_type: catalogue.label,
@@ -102,6 +112,18 @@ export async function updatePersonnel(request: NextRequest, kind: PersonnelKind)
   }
 
   const updates: Record<string, unknown> = { change_reason: body.change_reason.trim() };
+  if (body.member_id !== undefined) {
+    const memberId = body.member_id == null || body.member_id === "" ? null : body.member_id;
+    if (memberId !== null && (typeof memberId !== "string" || !UUID.test(memberId))) {
+      return NextResponse.json({ error: "شناسه پرونده عضو معتبر نیست." }, { status: 400 });
+    }
+    if (typeof memberId === "string") {
+      const { data: member, error: memberError } = await context.supabase.from("sports_members")
+        .select("id").eq("id", memberId).eq("tenant_id", context.tenantId).maybeSingle();
+      if (memberError || !member) return NextResponse.json({ error: "پرونده عضو در همین سازمان پیدا نشد." }, { status: 404 });
+    }
+    updates.member_id = memberId;
+  }
   if (body.full_name !== undefined) updates.full_name = (body.full_name as string).trim();
   if (body.sport_type !== undefined || body.sport_catalogue_id !== undefined) {
     const sportType = nullableText(body.sport_type);
