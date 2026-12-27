@@ -71,11 +71,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS sports_referees_member_tenant_uidx
 
 GRANT SELECT (member_id, credential_valid_until),
       INSERT (member_id, credential_valid_until),
-      UPDATE (credential_valid_until)
+      UPDATE (member_id, credential_valid_until)
   ON public.sports_coaches TO authenticated, service_role;
 GRANT SELECT (member_id, credential_valid_until, permitted_sports),
       INSERT (member_id, credential_valid_until, permitted_sports),
-      UPDATE (credential_valid_until, permitted_sports)
+      UPDATE (member_id, credential_valid_until, permitted_sports)
   ON public.sports_referees TO authenticated, service_role;
 CREATE INDEX IF NOT EXISTS sports_results_member_tenant_idx
   ON public.sports_results (tenant_id, member_id) WHERE member_id IS NOT NULL;
