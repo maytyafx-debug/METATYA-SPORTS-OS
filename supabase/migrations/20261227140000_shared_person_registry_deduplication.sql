@@ -289,6 +289,113 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.create_sports_member_record(
+  p_tenant_id uuid,
+  p_full_name text,
+  p_sport_type text,
+  p_sport_catalogue_id uuid,
+  p_category text,
+  p_phone text DEFAULT NULL,
+  p_county text DEFAULT NULL,
+  p_national_id text DEFAULT NULL,
+  p_confirm_distinct_person boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_role text;
+  v_name text;
+  v_national_id text := nullif(trim(coalesce(p_national_id,'')), '');
+  v_candidates jsonb := '[]'::jsonb;
+  v_exact_identity_match boolean := false;
+  v_member public.sports_members%ROWTYPE;
+BEGIN
+  SELECT tm.role INTO v_role
+  FROM public.sports_tenant_memberships tm
+  WHERE tm.tenant_id = p_tenant_id AND tm.user_id = auth.uid()
+    AND tm.status = 'active' AND tm.role IN ('owner','admin','staff')
+  LIMIT 1;
+  IF auth.uid() IS NULL OR v_role IS NULL THEN
+    RAISE EXCEPTION 'member creation access required' USING ERRCODE='42501';
+  END IF;
+
+  v_name := lower(regexp_replace(
+    replace(replace(trim(coalesce(p_full_name,'')), 'ي', 'ی'), 'ك', 'ک'),
+    '[[:space:]‌]+', '', 'g'
+  ));
+  IF char_length(trim(coalesce(p_full_name,''))) < 2
+     OR char_length(trim(p_full_name)) > 150
+     OR char_length(coalesce(p_sport_type,'')) > 100
+     OR char_length(coalesce(p_category,'')) > 100
+     OR char_length(coalesce(p_phone,'')) > 30
+     OR char_length(coalesce(p_county,'')) > 100 THEN
+    RAISE EXCEPTION 'member profile fields are invalid' USING ERRCODE='22023';
+  END IF;
+
+  IF (p_phone IS NOT NULL OR p_county IS NOT NULL OR v_national_id IS NOT NULL)
+     AND v_role NOT IN ('owner','admin') THEN
+    RAISE EXCEPTION 'private profile fields require manager access' USING ERRCODE='42501';
+  END IF;
+  IF v_national_id IS NOT NULL AND NOT public.is_valid_iranian_national_id(v_national_id) THEN
+    RAISE EXCEPTION 'national ID checksum is invalid' USING ERRCODE='22023';
+  END IF;
+
+  -- Serialize same-ID attempts so the duplicate check and identity write are atomic.
+  IF v_national_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant_id::text || ':national-id:' || v_national_id, 0));
+  ELSE
+    PERFORM pg_advisory_xact_lock(hashtextextended(p_tenant_id::text || ':person-name:' || v_name, 0));
+  END IF;
+
+  SELECT coalesce(jsonb_agg(to_jsonb(candidate)), '[]'::jsonb),
+         coalesce(bool_or(candidate.match_reason = 'verified_national_id'), false)
+    INTO v_candidates, v_exact_identity_match
+  FROM public.find_sports_member_duplicate_candidates(p_tenant_id, p_full_name, v_national_id) candidate;
+
+  IF jsonb_array_length(v_candidates) > 0
+     AND (v_exact_identity_match OR coalesce(p_confirm_distinct_person,false) IS NOT TRUE) THEN
+    RETURN jsonb_build_object(
+      'created', false,
+      'duplicateCandidates', v_candidates,
+      'exactIdentityMatch', v_exact_identity_match
+    );
+  END IF;
+
+  INSERT INTO public.sports_members
+    (tenant_id, full_name, sport_type, sport_catalogue_id, category)
+  VALUES
+    (p_tenant_id, trim(p_full_name), nullif(trim(coalesce(p_sport_type,'')), ''),
+     p_sport_catalogue_id, nullif(trim(coalesce(p_category,'')), ''))
+  RETURNING * INTO v_member;
+
+  IF p_phone IS NOT NULL OR p_county IS NOT NULL OR v_national_id IS NOT NULL THEN
+    PERFORM public.save_sports_member_private_profile(
+      v_member.id, p_tenant_id, p_phone, p_county, v_national_id
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'created', true,
+    'member', jsonb_build_object(
+      'id', v_member.id,
+      'full_name', v_member.full_name,
+      'sport_type', v_member.sport_type,
+      'sport_catalogue_id', v_member.sport_catalogue_id,
+      'membership_number', v_member.membership_number,
+      'category', v_member.category,
+      'status', v_member.status
+    ),
+    'privateProfileSaved', true
+  );
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.create_sports_member_record(uuid,text,text,uuid,text,text,text,text,boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_sports_member_record(uuid,text,text,uuid,text,text,text,text,boolean) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.merge_sports_member_records(
   p_tenant_id uuid,
   p_source_member_id uuid,
