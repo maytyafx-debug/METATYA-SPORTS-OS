@@ -50,7 +50,9 @@ export async function GET(request: NextRequest) {
   const { data, error } = await personnelQuery.select(fields)
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: "دریافت پرونده‌ها ناموفق بود." }, { status: 500, headers: NO_STORE });
-  const memberIds = [...new Set((data ?? []).map((row) => row.member_id).filter((id): id is string => typeof id === "string"))];
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const memberIds = [...new Set(rows.map((row: Record<string, unknown>) => row.member_id)
+    .filter((id: unknown): id is string => typeof id === "string"))];
   const { data: members, error: membersError } = memberIds.length
     ? await context.supabase.from("sports_members").select("id,full_name,sport_type")
         .eq("tenant_id", context.tenantId).in("id", memberIds)
@@ -58,7 +60,8 @@ export async function GET(request: NextRequest) {
   if (membersError) return NextResponse.json({ error: "اتصال پرونده متخصصان به بانک اعضا ناموفق بود." }, { status: 500, headers: NO_STORE });
   const memberMap = new Map((members ?? []).map((member) => [member.id, member]));
   return NextResponse.json({
-    specialists: (data ?? []).map((row) => mapRow(row, kind, row.member_id ? memberMap.get(row.member_id) ?? null : null)),
+    specialists: rows.map((row: Record<string, unknown>) =>
+      mapRow(row, kind, typeof row.member_id === "string" ? memberMap.get(row.member_id) ?? null : null)),
   }, { headers: NO_STORE });
 }
 
