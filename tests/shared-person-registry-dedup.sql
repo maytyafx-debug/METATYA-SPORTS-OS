@@ -44,7 +44,6 @@ BEGIN
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname='public'
       AND p.proname IN (
-        'is_valid_iranian_national_id',
         'find_sports_member_duplicate_candidates',
         'merge_sports_member_records'
       )
