@@ -153,7 +153,7 @@ RETURNS TABLE (
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $announcement_detail$
   SELECT a.id, a.title, a.summary, a.body, a.category,
          a.starts_at, a.expires_at, a.published_at, a.image_path
   FROM public.sports_public_announcements a
@@ -166,7 +166,7 @@ AS $
     AND (a.starts_at IS NULL OR a.starts_at <= now())
     AND (a.expires_at IS NULL OR a.expires_at > now())
   LIMIT 1;
-$;
+$announcement_detail$;
 REVOKE ALL ON FUNCTION public.get_public_sports_announcement_detail_v2(text, uuid)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_announcement_detail_v2(text, uuid)
