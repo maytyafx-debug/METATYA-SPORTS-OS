@@ -59,7 +59,36 @@ export async function GET(req: NextRequest) {
     }, { headers: NO_STORE });
   }
 
-  // Older preview environments remain readable, but cannot use review/publication actions.
+  // Some deployed databases have the review lifecycle columns but not the optional
+  // result image/category columns. Retry with the lifecycle contract before treating
+  // the workflow as unavailable.
+  if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
+    const compatible = await context.supabase.from("sports_results")
+      .select("id,member_id,team_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason,approval_status,reviewed_at,reviewed_by,review_reason", { count: "exact" })
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    if (!compatible.error) {
+      const rows = compatible.data ?? [];
+      const teamIds = [...new Set(rows.map((row) => row.team_id).filter((id): id is string => typeof id === "string"))];
+      const { data: teams, error: teamsError } = teamIds.length
+        ? await context.supabase.from("sports_teams").select("id,name").eq("tenant_id", context.tenantId).in("id", teamIds)
+        : { data: [], error: null };
+      if (teamsError) return NextResponse.json({ error: "دریافت نام تیم‌های نتایج ناموفق بود." }, { status: 500, headers: NO_STORE });
+      const teamNames = new Map((teams ?? []).map((team) => [team.id, team.name]));
+      return NextResponse.json({
+        results: rows.map((item) => ({
+          ...item,
+          category_label: null,
+          result_image_url: null,
+          team_name: item.team_id ? teamNames.get(item.team_id) ?? null : null,
+          medal_type: medalForRank(item.rank == null ? null : Number(item.rank)),
+        })),
+        total: compatible.count ?? rows.length,
+      }, { headers: NO_STORE });
+    }
+  }
+
+  // Older preview environments without review lifecycle columns remain readable,
+  // but cannot use review/publication actions.
   if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
     const legacyLifecycle = await context.supabase.from("sports_results")
       .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason", { count: "exact" })
