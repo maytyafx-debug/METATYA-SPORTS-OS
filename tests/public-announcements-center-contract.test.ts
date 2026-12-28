@@ -93,7 +93,7 @@ test("public content remains readable on the current legacy database schema", ()
   assert.match(publicFeedApi, /get_public_sports_announcements/);
   assert.match(publicFeedApi, /legacyAnnouncements/);
   assert.match(publicFeedApi, /get_public_sports_feed/);
-  assert.match(managerApi, /baseColumns \+ \",image_path\"/);
+  assert.match(managerApi, /baseColumns \+ ",image_path"/);
   assert.match(managerApi, /select\(baseColumns\)/);
   assert.match(publicDetailPage, /createSupabaseAdminClient/);
   assert.match(publicDetailPage, /\.eq\(\"tenant_id\", tenant\.id\)/);
