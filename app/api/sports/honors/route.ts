@@ -22,6 +22,13 @@ export async function GET(request: NextRequest) {
     .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,legacy_hall_of_fame_id,subject_kind,member_id,team_name,is_archived,submission_status,review_note,reviewed_at,reviewed_by")
     .eq("tenant_id", result.context.tenantId).eq("is_archived", false).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
+  const linkedMemberIds = [...new Set((data ?? []).map((honor) => honor.member_id).filter((id): id is string => typeof id === "string"))];
+  const { data: linkedMembers, error: linkedMembersError } = linkedMemberIds.length
+    ? await result.context.supabase.from("sports_members").select("id,full_name")
+        .eq("tenant_id", result.context.tenantId).in("id", linkedMemberIds)
+    : { data: [], error: null };
+  if (linkedMembersError) return NextResponse.json({ error: "اتصال افتخارات به بانک اطلاعات ورزشکاران ناموفق بود." }, { status: 500, headers: noStore });
+  const linkedNames = new Map((linkedMembers ?? []).map((member) => [member.id, member.full_name]));
   const honors = await Promise.all((data ?? []).map(async (honor) => {
     const [imageResult, documentResult] = await Promise.all([
       honor.image_path
@@ -31,8 +38,12 @@ export async function GET(request: NextRequest) {
         ? result.context!.supabase.storage.from("sports-honors").createSignedUrl(honor.document_path, 3600)
         : Promise.resolve({ data: null, error: null }),
     ]);
+    const canonicalName = honor.member_id ? linkedNames.get(honor.member_id) ?? null : null;
     return {
       ...honor,
+      member_name: canonicalName,
+      subject_name: canonicalName ?? honor.subject_name,
+      recipient_display: canonicalName ?? honor.recipient_display,
       image_preview_url: imageResult.error ? null : imageResult.data?.signedUrl ?? null,
       document_preview_url: documentResult.error ? null : documentResult.data?.signedUrl ?? null,
     };
@@ -84,6 +95,13 @@ export async function POST(request: NextRequest) {
   if (memberId !== null && (typeof memberId !== "string" || !UUID.test(memberId))) {
     return NextResponse.json({ error: "پرونده هویتی انتخاب‌شده معتبر نیست." }, { status: 400, headers: noStore });
   }
+  let linkedMemberName: string | null = null;
+  if (typeof memberId === "string") {
+    const { data: linkedMember, error: linkedMemberError } = await result.context.supabase.from("sports_members")
+      .select("id,full_name").eq("id", memberId).eq("tenant_id", result.context.tenantId).maybeSingle();
+    if (linkedMemberError || !linkedMember) return NextResponse.json({ error: "پرونده ورزشکار در بانک اطلاعات همین سازمان پیدا نشد." }, { status: 404, headers: noStore });
+    linkedMemberName = linkedMember.full_name;
+  }
   if (memberIds.length > 100 || memberIds.some((id) => typeof id !== "string" || !UUID.test(id))) {
     return NextResponse.json({ error: "فهرست اعضای تیم معتبر نیست." }, { status: 400, headers: noStore });
   }
@@ -106,7 +124,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await result.context.supabase.from("sports_honors").insert({
     tenant_id: result.context.tenantId, subject_kind: "person", member_id: memberId, honor_type: honorType, title, achievement_year: year,
     competition_name: competition, sport_type: catalogue.label, sport_catalogue_id: catalogue.id, achievement_level: level, description,
-    image_path: imagePath, document_path: documentPath, subject_name: subjectName ?? recipient,
+    image_path: imagePath, document_path: documentPath, subject_name: linkedMemberName ?? subjectName ?? recipient,
     recipient_display: recipient, consent_status: consent, achievement_date: achievementDate, medal_type: medalType,
     minor_subject: minor, guardian_consent_confirmed: guardian, created_by: result.context.user.id,
   }).select("id,title,is_public,achievement_year").single();
@@ -186,13 +204,20 @@ export async function PATCH(request: NextRequest) {
       (description !== null && description.length > 3000) || current.subject_kind === "team") {
       return NextResponse.json({ error: "اطلاعات ویرایش افتخار معتبر نیست؛ رکورد تیمی از این مسیر ویرایش نمی‌شود." }, { status: 400, headers: noStore });
     }
+    let linkedMemberName: string | null = null;
+    if (typeof memberId === "string") {
+      const { data: linkedMember, error: linkedMemberError } = await result.context.supabase.from("sports_members")
+        .select("id,full_name").eq("id", memberId).eq("tenant_id", result.context.tenantId).maybeSingle();
+      if (linkedMemberError || !linkedMember) return NextResponse.json({ error: "پرونده ورزشکار در بانک اطلاعات همین سازمان پیدا نشد." }, { status: 404, headers: noStore });
+      linkedMemberName = linkedMember.full_name;
+    }
     const catalogue = await resolveSportCatalogueSelection(result.context.supabase, input.sport_catalogue_id, sport);
     if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400, headers: noStore });
     const { data, error } = await result.context.supabase.from("sports_honors").update({
       honor_type: honorType, title, achievement_year: year, achievement_date: achievementDate,
       competition_name: competition, sport_type: catalogue.label, sport_catalogue_id: catalogue.id,
       achievement_level: level, medal_type: medalType, description, image_path: imagePath,
-      document_path: documentPath, subject_name: subjectName ?? recipient, recipient_display: recipient,
+      document_path: documentPath, subject_name: linkedMemberName ?? subjectName ?? recipient, recipient_display: linkedMemberName ?? recipient,
       consent_status: consent, minor_subject: minor, guardian_consent_confirmed: guardian,
       member_id: memberId,
     }).eq("id", input.id).eq("tenant_id", result.context.tenantId)

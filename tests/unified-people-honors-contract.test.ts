@@ -12,6 +12,7 @@ const privateProfileMigration = readFileSync(
   "utf8",
 );
 const specialistsApi = readFileSync(new URL("../app/api/sports/specialists/route.ts", import.meta.url), "utf8");
+const personnelDirectoryApi = readFileSync(new URL("../lib/sports/personnel-directory.ts", import.meta.url), "utf8");
 const specialistsPage = readFileSync(new URL("../app/admin/specialists/page.tsx", import.meta.url), "utf8");
 const honorsApi = readFileSync(new URL("../app/api/sports/honors/route.ts", import.meta.url), "utf8");
 const honorsPage = readFileSync(new URL("../app/honors/page.tsx", import.meta.url), "utf8");
@@ -43,9 +44,20 @@ test("specialist roles can attach to an existing tenant-scoped person instead of
   assert.match(migration, /p_member_id uuid/);
   assert.match(migration, /WHERE id = p_member_id AND tenant_id = p_tenant_id FOR UPDATE/);
   assert.match(migration, /REFERENCES public\.sports_members\(id, tenant_id\)/);
+  assert.match(specialistsApi, /rpc\("create_sports_specialist"/);
   assert.match(specialistsApi, /p_member_id: memberId/);
-  assert.match(specialistsApi, /change_reason:kind === "coach"/);
+  assert.match(specialistsApi, /sports_coach_profiles/);
+  assert.match(specialistsApi, /sports_referee_profiles/);
   assert.match(specialistsPage, /اتصال به پرونده هویتی موجود/);
+});
+
+test("specialist edits cannot leave a profile unlinked and legacy APIs support tenant-safe linking", () => {
+  assert.match(specialistsApi, /if \(!effectiveMemberId\)/);
+  assert.match(specialistsApi, /اتصال به یک عضو فعال الزامی است/);
+  assert.match(personnelDirectoryApi, /body\.member_id === undefined/);
+  assert.match(personnelDirectoryApi, /اتصال هویتی ثبت‌شده قابل تعویض یا حذف نیست/);
+  assert.match(personnelDirectoryApi, /\.eq\("tenant_id", context\.tenantId\)/);
+  assert.match(personnelDirectoryApi, /member_id: linkedMemberId/);
 });
 
 test("identity review is audited and activation is possible only after verified status", () => {

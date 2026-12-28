@@ -214,7 +214,7 @@ AS $$
     AND e.is_public = true
   ORDER BY published_at DESC NULLS LAST
   LIMIT 100;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_public_sports_feed_v2(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_sports_feed_v2(text) TO anon, authenticated;
 

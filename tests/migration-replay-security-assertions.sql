@@ -448,3 +448,46 @@ BEGIN
  END IF;
 END $$;
 \echo 'Canonical public sport catalogue and inquiry-reference assertions passed.'
+
+
+-- The historical 009 repair must produce a tenant-scoped history table without
+-- relying on the removed test-only bridge.
+DO $$
+DECLARE
+  v_tenant_not_null boolean;
+  v_tenant_fk boolean;
+  v_member_tenant_fk boolean;
+  v_null_rows integer;
+BEGIN
+  SELECT a.attnotnull INTO v_tenant_not_null
+  FROM pg_attribute a
+  WHERE a.attrelid = 'public.sports_member_history'::regclass
+    AND a.attname = 'tenant_id'
+    AND NOT a.attisdropped;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.sports_member_history'::regclass
+      AND conname = 'sports_member_history_tenant_id_fkey'
+      AND contype = 'f'
+  ) INTO v_tenant_fk;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.sports_member_history'::regclass
+      AND conname = 'sports_member_history_member_tenant_fk'
+      AND contype = 'f'
+  ) INTO v_member_tenant_fk;
+
+  SELECT count(*) INTO v_null_rows
+  FROM public.sports_member_history
+  WHERE tenant_id IS NULL;
+
+  IF NOT coalesce(v_tenant_not_null, false)
+     OR NOT v_tenant_fk
+     OR NOT v_member_tenant_fk
+     OR v_null_rows <> 0 THEN
+    RAISE EXCEPTION 'member history tenant repair is incomplete';
+  END IF;
+END
+$$;

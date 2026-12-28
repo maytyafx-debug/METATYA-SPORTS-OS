@@ -41,6 +41,8 @@ type SportResult = {
   member_id: string | null;
   team_id?: string | null;
   team_name?: string | null;
+  member_name?: string | null;
+  member_photo_url?: string | null;
   medal_type?: "gold" | "silver" | "bronze" | null;
   event_id: string;
   score: number | null;
@@ -808,7 +810,7 @@ export default function DashboardPage() {
                 <section className="content-panel" id="athletes">
                 <div className="section-heading">
                   <div><span className="eyebrow">PEOPLE DIRECTORY</span><h3>بانک اطلاعات ورزشکاران و اعضا</h3></div>
-                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/admin/identity-documents" className="button button-quiet">بررسی مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
+                  <div className="form-actions"><span className="status-chip status-live">اتصال به API موجود</span><Link href="/inquiries" className="button button-primary">درخواست‌های عضویت و پرونده‌ها</Link><Link href="/admin/identity-documents" className="button button-quiet">صف کامل مدارک هویتی</Link><Link href="/admin/athlete-submissions" className="button button-quiet">بررسی سوابق ورزشکاران</Link><Link href="/admin/member-record-requests" className="button button-quiet">درخواست‌های اصلاح</Link></div>
                 </div>
                 <form className="form-grid" onSubmit={editingMemberId ? saveMemberEdit : submitMember}>
                   <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={memberName} onChange={(event) => setMemberName(event.target.value)} /></label>
@@ -879,7 +881,7 @@ export default function DashboardPage() {
                     <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{[...pastEvents, ...events.filter((item) => item.id === resultEvent && !pastEvents.some((past) => past.id === item.id))].map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
-                     <label className="field"><span>رده / ماده مسابقه</span><input maxLength="120" value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
+                     <label className="field"><span>رده / ماده مسابقه</span><input maxLength={120} value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
                     <label className="field"><span>تصویر نتیجه (مدال، سکو یا تصویر مجاز؛ مستقل از عکس پرسنلی)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setResultImageFile(event.target.files?.[0] ?? null); setResultImagePermission(false); }} /></label>
                     {resultImageFile && <label className="field field-wide"><span><input type="checkbox" checked={resultImagePermission} onChange={(event) => setResultImagePermission(event.target.checked)} /> مجاز بودن انتشار این تصویر را تأیید می‌کنم؛ اگر چهره ورزشکار قابل‌شناسایی است، رضایت خود او یا سرپرستش اخذ شده است.</span></label>}
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>
@@ -901,7 +903,8 @@ export default function DashboardPage() {
                     return (
                       <article className="record-row" key={item.id}>
                         <div>
-                          <strong>{item.team_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
+                          {item.member_photo_url && <img src={item.member_photo_url} alt={item.member_name || "تصویر ورزشکار"} width={44} height={44} style={{ borderRadius: "50%", objectFit: "cover" }} />}
+                          <strong>{item.team_name || item.member_name || (item.member_id ? memberNameById(item.member_id) : item.team_id ? teamNameById(item.team_id) : "موضوع نتیجه نامشخص")} — {eventTitleById(item.event_id)}</strong>
                           <small>{item.notes || "بدون توضیحات تکمیلی"} · {statusLabel}</small>
                         </div>
                         <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
