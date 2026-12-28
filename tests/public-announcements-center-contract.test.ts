@@ -41,7 +41,7 @@ test("announcement drafts persist before image upload and remain recoverable on 
   assert.match(managerApi, /code === "42501"/);
   assert.match(managerApi, /code === "42703"/);
   assert.match(managerApi, /imagePath\.startsWith\(context\.tenantId \+ "\/" \+ input\.id/);
-  assert.match(managerApi, /select\("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path"\)/);
+  assert.match(managerApi, /\.select\(columns \+ \(imagePath \? ",image_path" : ""\)\)/);
 });
 
 test("announcement image storage is private, tenant-scoped and limited to five megabytes", () => {
