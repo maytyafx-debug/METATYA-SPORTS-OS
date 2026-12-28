@@ -38,6 +38,9 @@ test("announcement drafts persist before image upload and remain recoverable on 
   assert.match(imageApi, /sports-announcement-images/);
   assert.match(imageApi, /createSupabaseAdminClient/);
   assert.match(imageApi, /resolveTenant/);
+  assert.match(imageApi, /uuid\.test\(context\.tenantId\)/);
+  assert.match(managerPage, /tenantUuid\.test\(tenantId\)/);
+  assert.match(managerPage, /نام سازمان نباید به‌جای شناسه UUID ارسال شود/);
   assert.match(imageApi, /canManageMemberships/);
   assert.match(imageApi, /file\.size > maxFileSize/);
   assert.match(imageApi, /\.update\(\{ image_path:/);
