@@ -6,6 +6,7 @@ import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import PublicFederationShowcase, { SportsTopicRotation } from "./public-federation-showcase";
 import PublicSportsGallery from "./gallery-feed";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
 export const dynamic = "force-dynamic";
 export const metadata={title:"هیئت تیراندازی استان ایلام | پورتال رسمی",description:"پایگاه رسمی اطلاع‌رسانی هیئت تیراندازی استان ایلام"};
@@ -26,6 +27,29 @@ export default async function PublicSportsPortalPage(){
           completed_events: Number(row.completed_events ?? 0),
           active_clubs: Number(row.active_clubs ?? 0),
         };
+      } else {
+        // Older production schemas do not yet expose the aggregate stats RPC.
+        // Use tenant-scoped server-side counts only; no member data leaves the server.
+        const admin = createSupabaseAdminClient();
+        const { data: tenant } = await admin.from("sports_tenants")
+          .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (tenant?.id) {
+          const [members, events, clubs] = await Promise.all([
+            admin.from("sports_members").select("id", { count: "exact", head: true })
+              .eq("tenant_id", tenant.id).eq("status", "active"),
+            admin.from("sports_events").select("id", { count: "exact", head: true })
+              .eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true).not("published_at", "is", null),
+            admin.from("sports_public_directory").select("id", { count: "exact", head: true })
+              .eq("tenant_id", tenant.id).eq("entry_type", "club").eq("is_public", true).not("published_at", "is", null),
+          ]);
+          if (!members.error && !events.error && !clubs.error) {
+            portalStats = {
+              active_members: members.count ?? 0,
+              completed_events: events.count ?? 0,
+              active_clubs: clubs.count ?? 0,
+            };
+          }
+        }
       }
     } catch { portalStats = null; }
     try {

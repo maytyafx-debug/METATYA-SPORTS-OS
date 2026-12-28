@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { formatSportsDateTime } from "@/lib/sports/date-time";
 
 type FeedItem = {
   item_type: "event" | "result"; item_id: string; event_id?: string | null; title: string;
@@ -11,7 +13,7 @@ type FeedItem = {
 };
 type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
-  starts_at: string | null; published_at: string | null;
+  starts_at: string | null; published_at: string | null; image_url?: string | null;
 };
 type DirectoryEntry = {
   id: string; entry_type: "club" | "facility"; name: string; sport_type: string | null;
@@ -116,8 +118,14 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
         <article className="public-feed-card" key={item.id}>
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
-          <strong>{item.title}</strong><p>{item.summary}</p>
-          {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+          {item.image_url && <Image className="public-honor-image" src={item.image_url} alt={item.title} width={900} height={520} unoptimized loading="lazy" />}
+          <h3><Link href={"/news/" + item.id}>{item.title}</Link></h3>
+          <p>{item.summary}</p>
+          <div className="public-announcement-meta">
+            {item.published_at && <time dateTime={item.published_at}>انتشار: {formatSportsDateTime(item.published_at)}</time>}
+            {item.starts_at && <small>شروع نمایش: {formatSportsDateTime(item.starts_at)}</small>}
+          </div>
+          <Link className="public-announcement-more" href={"/news/" + item.id}>متن کامل خبر ←</Link>
         </article>
       ))}
     </div>
@@ -186,7 +194,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   );
 
   return <div className="public-feed-list">
-    <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong>{item.title}</strong><p>{item.summary}</p></article>)}</section>
+    <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong><Link href={"/news/" + item.id}>{item.title}</Link></strong><p>{item.summary}</p><Link className="public-announcement-more" href={"/news/" + item.id}>متن کامل ←</Link></article>)}</section>
     <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
   </div>;
 }
