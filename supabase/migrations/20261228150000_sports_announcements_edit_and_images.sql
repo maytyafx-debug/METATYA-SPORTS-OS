@@ -52,6 +52,7 @@ USING (
   AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
   AND EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
+    JOIN public.sports_tenants t ON t.id = m.tenant_id AND t.status = 'active'
     WHERE m.tenant_id = split_part(name, '/', 1)::uuid
       AND m.user_id = (SELECT auth.uid())
       AND m.status = 'active' AND m.role IN ('owner','admin')
@@ -67,6 +68,7 @@ WITH CHECK (
   AND split_part(name, '/', 2) ~* '^[0-9a-f-]{8}-[0-9a-f-]{4}-[1-8][0-9a-f-]{3}-[89ab][0-9a-f-]{3}-[0-9a-f-]{12}$'
   AND EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
+    JOIN public.sports_tenants t ON t.id = m.tenant_id AND t.status = 'active'
     WHERE m.tenant_id = split_part(name, '/', 1)::uuid
       AND m.user_id = (SELECT auth.uid())
       AND m.status = 'active' AND m.role IN ('owner','admin')
@@ -86,6 +88,7 @@ USING (
   AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
   AND EXISTS (
     SELECT 1 FROM public.sports_tenant_memberships m
+    JOIN public.sports_tenants t ON t.id = m.tenant_id AND t.status = 'active'
     WHERE m.tenant_id = split_part(name, '/', 1)::uuid
       AND m.user_id = (SELECT auth.uid())
       AND m.status = 'active' AND m.role IN ('owner','admin')
