@@ -443,3 +443,22 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .public-podium-card .public-honor-image,
   .public-podium-card .public-honor-placeholder { grid-row: span 3; width: 88px; height: 88px; }
 }
+
+
+/* Official announcement editor: full text, editing actions and responsive media */
+.announcement-full-text { margin: 10px 0; color: #dce9e1; }
+.announcement-full-text summary { cursor: pointer; color: #9deac5; }
+.announcement-full-text p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
+.announcement-list-card { align-items: flex-start; }
+.announcement-card-actions, .announcement-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.announcement-editor-actions button { justify-self: start; }
+.announcement-editor-actions .button-quiet { border-color: rgba(255,255,255,.18); background: transparent; }
+.announcement-editor input[type="file"] { padding: 9px; }
+.public-announcement-image { display: block; width: min(100%, 860px); height: auto; max-height: 480px; object-fit: contain; border-radius: 14px; margin: 8px auto; }
+.public-announcement-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 2; color: #d5e1da; }
+@media (max-width: 640px) {
+  .announcement-card-actions { width: 100%; }
+  .announcement-card-actions button { flex: 1 1 100%; }
+  .announcement-editor-actions { align-items: stretch; }
+  .announcement-editor-actions button { width: 100%; }
+}
