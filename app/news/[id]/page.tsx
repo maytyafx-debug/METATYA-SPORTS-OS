@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatSportsDateTime } from "@/lib/sports/date-time";
 import "@/app/portal/shooting-hall.css";
 
@@ -44,19 +45,50 @@ export default async function PublicAnnouncementDetailPage({
       p_tenant_slug: tenantSlug,
       p_announcement_id: id,
     });
-    if (error) notFound();
-    const row = Array.isArray(data) ? data[0] : data;
-    announcement = (row ?? null) as AnnouncementDetail | null;
+    if (!error) {
+      const row = Array.isArray(data) ? data[0] : data;
+      announcement = (row ?? null) as AnnouncementDetail | null;
+    }
   } catch {
-    notFound();
+    // Legacy database fallback is handled below.
+  }
+  if (!announcement) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: tenant, error: tenantError } = await admin.from("sports_tenants")
+        .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+      if (tenantError || !tenant) notFound();
+      const legacyColumns = "id,title,summary,body,category,starts_at,expires_at,published_at";
+      let result = await admin.from("sports_public_announcements")
+        .select(legacyColumns + ",image_path")
+        .eq("id", id).eq("tenant_id", tenant.id).eq("is_public", true)
+        .not("published_at", "is", null).maybeSingle();
+      if (result.error && (result.error.code === "42703" || result.error.code === "PGRST204" || result.error.code === "PGRST_SCHEMA_CACHE")) {
+        result = await admin.from("sports_public_announcements")
+          .select(legacyColumns)
+          .eq("id", id).eq("tenant_id", tenant.id).eq("is_public", true)
+          .not("published_at", "is", null).maybeSingle();
+      }
+      if (result.error || !result.data) notFound();
+      announcement = { ...result.data, image_path: "image_path" in result.data ? result.data.image_path : null } as AnnouncementDetail;
+    } catch {
+      notFound();
+    }
   }
   if (!announcement) notFound();
+  const now = Date.now();
+  if ((announcement.starts_at && Date.parse(announcement.starts_at) > now) ||
+      (announcement.expires_at && Date.parse(announcement.expires_at) <= now)) notFound();
   let imageUrl: string | null = null;
   if (announcement.image_path) {
-    const supabase = createSupabasePublicClient();
-    const { data: signed } = await supabase.storage.from("sports-announcement-images")
-      .createSignedUrl(announcement.image_path, 3600);
-    imageUrl = signed?.signedUrl ?? null;
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: signed } = await admin.storage.from("sports-announcement-images")
+        .createSignedUrl(announcement.image_path, 3600);
+      imageUrl = signed?.signedUrl ?? null;
+    } catch {
+      imageUrl = null;
+    }
   }
 
   return (
