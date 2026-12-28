@@ -125,3 +125,51 @@ export async function PATCH(request: NextRequest) {
   if (!data) return NextResponse.json({ error: "محتوا در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
   return NextResponse.json({ announcement: data }, { headers: noStore });
 }
+
+
+export async function DELETE(request: NextRequest) {
+  const result = await managerContext(request);
+  if (!result.context) return result.response!;
+  const context = result.context;
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id || !uuid.test(id)) {
+    return NextResponse.json({ error: "شناسه پیش‌نویس معتبر نیست." }, { status: 400, headers: noStore });
+  }
+
+  const base = context.supabase.from("sports_public_announcements");
+  let draft: { id: string; image_path?: string | null } | null = null;
+  const withImage = await base.select("id,image_path")
+    .eq("id", id).eq("tenant_id", context.tenantId)
+    .eq("is_public", false).is("published_at", null).maybeSingle();
+  if (withImage.error && (withImage.error.code === "42703" || withImage.error.code === "PGRST204" || withImage.error.code === "PGRST_SCHEMA_CACHE")) {
+    const legacy = await context.supabase.from("sports_public_announcements").select("id")
+      .eq("id", id).eq("tenant_id", context.tenantId)
+      .eq("is_public", false).is("published_at", null).maybeSingle();
+    if (legacy.error) {
+      return NextResponse.json({ error: "بررسی پیش‌نویس ناموفق بود. کد خطا: " + legacy.error.code }, { status: 500, headers: noStore });
+    }
+    draft = legacy.data;
+  } else if (withImage.error) {
+    return NextResponse.json({ error: "بررسی پیش‌نویس ناموفق بود. کد خطا: " + withImage.error.code }, { status: 500, headers: noStore });
+  } else {
+    draft = withImage.data;
+  }
+  if (!draft) return NextResponse.json({ error: "پیش‌نویس قابل حذف در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
+
+  const { data, error } = await context.supabase.from("sports_public_announcements").delete()
+    .eq("id", id).eq("tenant_id", context.tenantId)
+    .eq("is_public", false).is("published_at", null)
+    .select("id").maybeSingle();
+  if (error) {
+    return NextResponse.json({ error: "حذف پیش‌نویس انجام نشد. کد خطا: " + error.code }, { status: 500, headers: noStore });
+  }
+  if (!data) return NextResponse.json({ error: "پیش‌نویس قابل حذف در این سازمان پیدا نشد." }, { status: 404, headers: noStore });
+
+  let imageCleanupPending = false;
+  if (draft.image_path && draft.image_path.startsWith(context.tenantId + "/" + id + "/")) {
+    const { error: storageError } = await context.supabase.storage
+      .from("sports-announcement-images").remove([draft.image_path]);
+    imageCleanupPending = Boolean(storageError);
+  }
+  return NextResponse.json({ deleted: true, imageCleanupPending }, { headers: noStore });
+}
