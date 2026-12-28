@@ -14,9 +14,9 @@ async function managerContext(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const result = await managerContext(request);
-  if (!result.context) return result.response!;
-  const context = result.context;
+  const authResult = await managerContext(request);
+  if (!authResult.context) return authResult.response!;
+  const context = authResult.context;
   const baseColumns = "id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at";
   let result = await context.supabase.from("sports_public_announcements")
     .select(baseColumns + ",image_path")
