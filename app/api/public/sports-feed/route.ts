@@ -16,14 +16,22 @@ export async function GET() {
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    if (announcementResult.error || directoryResult.error || honorsResult.error) {
-      return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
-    }
-    const legacyFeed = feedV2Result.error
-      ? await supabase.rpc("get_public_sports_feed", { p_tenant_slug: tenantSlug })
-      : null;
+    const [legacyFeed, legacyAnnouncements] = await Promise.all([
+      feedV2Result.error
+        ? supabase.rpc("get_public_sports_feed", { p_tenant_slug: tenantSlug })
+        : Promise.resolve(null),
+      announcementResult.error
+        ? supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug })
+        : Promise.resolve(null),
+    ]);
     if (feedV2Result.error && legacyFeed?.error) {
       return NextResponse.json({ error: "دریافت نتایج رسمی درگاه ممکن نیست." }, { status: 503, headers });
+    }
+    if (announcementResult.error && legacyAnnouncements?.error) {
+      return NextResponse.json({ error: "دریافت اخبار و اطلاعیه‌های رسمی ممکن نیست." }, { status: 503, headers });
+    }
+    if (directoryResult.error || honorsResult.error) {
+      return NextResponse.json({ error: "دریافت بخش‌های باشگاه‌ها یا تالار افتخارات ممکن نیست." }, { status: 503, headers });
     }
     const rawItems = feedV2Result.error
       ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
@@ -69,7 +77,9 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const announcementRows = (announcementResult.data ?? []) as Array<Record<string, unknown>>;
+    const announcementRows = (announcementResult.error
+      ? (legacyAnnouncements?.data ?? [])
+      : (announcementResult.data ?? [])) as Array<Record<string, unknown>>;
     let announcements = announcementRows.map((item) => ({ ...item, image_url: null as string | null }));
     const imageRows = announcementRows.filter((item) => typeof item.image_path === "string");
     if (imageRows.length) {
