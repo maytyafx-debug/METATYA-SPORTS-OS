@@ -13,8 +13,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#020806",
-  "theme_color": "#00f0a0",
+  "background_color": "#0a100d",
+  "theme_color": "#0a100d",
   "icons": [
     {
       "src": "/icons/shooting-app-192.png",
