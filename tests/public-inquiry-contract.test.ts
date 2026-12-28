@@ -8,6 +8,7 @@ const reviewMigration = read("../supabase/migrations/20261228090000_public_inqui
 const reviewRoute = read("../app/api/sports/public-inquiries/route.ts");
 const publicRoute = read("../app/api/public/sports-inquiries/route.ts");
 const catalogueRoute = read("../app/api/public/sports-catalogue/route.ts");
+const registrationForm = read("../app/portal/registration-form.tsx");
 const inquiryPage = read("../app/inquiries/page.tsx");
 const intakeMigration = read("../supabase/migrations/20261123143000_public_sports_inquiries.sql");
 
@@ -37,6 +38,8 @@ test("public intake validates consent and delegates canonical selection to the R
   assert.match(publicRoute, /p_sport_catalogue_id:\s*sportCatalogueId/);
   assert.match(publicRoute, /text\(body\.website\)/);
   assert.match(catalogueRoute, /list_public_sports_catalogue/);
+  assert.match(registrationForm, /sports\.slice\(0, 8\)/);
+  assert.doesNotMatch(registrationForm, /const quickSports =/);
 });
 
 test("intake throttling and member activation remain separate", () => {
