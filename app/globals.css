@@ -414,12 +414,18 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .topbar-menu{position:relative}
 .topbar-menu>summary{list-style:none}
 .topbar-menu>summary::-webkit-details-marker{display:none}
-.topbar-menu-panel{z-index:20;max-height:min(70vh,560px);overflow:auto}
+.topbar-menu-panel{position:absolute;top:calc(100% + 8px);inset-inline-end:0;z-index:30;width:min(760px,calc(100vw - 32px));max-height:min(72vh,640px);overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#091713;box-shadow:0 18px 48px #0009}
+.topbar-menu-group{display:grid;align-content:start;gap:8px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:#0d1b18}
+.topbar-menu-group>strong{color:#78d9a8;font-size:10px}
+.topbar-menu-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.topbar-menu-links .button{display:flex;align-items:center;justify-content:flex-start;min-width:0;min-height:38px;padding:8px 10px;white-space:normal;text-align:right;line-height:1.6}
+#athletes,#events-calendar,#results{scroll-margin-top:22px}
 @media(max-width:760px){
  .dashboard-accordion>summary{padding:14px}
  .accordion-action{font-size:9px}
  .topbar-actions{flex-wrap:wrap;justify-content:flex-start}
- .topbar-menu-panel{inset-inline-start:0;inset-inline-end:auto;max-width:min(92vw,360px)}
+ .topbar-menu-panel{inset-inline-start:0;inset-inline-end:auto;width:min(92vw,440px);max-width:92vw;grid-template-columns:1fr}
+ .topbar-menu-links{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 
