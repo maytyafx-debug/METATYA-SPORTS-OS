@@ -17,11 +17,17 @@ export async function GET(request: NextRequest) {
   const result = await managerContext(request);
   if (!result.context) return result.response!;
   const context = result.context;
-  const { data, error } = await context.supabase.from("sports_public_announcements")
-    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path")
+  const baseColumns = "id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at";
+  let result = await context.supabase.from("sports_public_announcements")
+    .select(baseColumns + ",image_path")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
-  if (error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ announcements: data ?? [] }, { headers: noStore });
+  if (result.error && (result.error.code === "42703" || result.error.code === "PGRST204" || result.error.code === "PGRST_SCHEMA_CACHE")) {
+    result = await context.supabase.from("sports_public_announcements")
+      .select(baseColumns)
+      .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
+  }
+  if (result.error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود. کد خطا: " + (result.error.code || "UNKNOWN") }, { status: 500, headers: noStore });
+  return NextResponse.json({ announcements: result.data ?? [] }, { headers: noStore });
 }
 
 function parseContent(input: Record<string, unknown>) {
@@ -53,7 +59,7 @@ export async function POST(request: NextRequest) {
   if (!fields) return NextResponse.json({ error: "عنوان، خلاصه، متن، دسته یا بازه زمانی معتبر نیست." }, { status: 400, headers: noStore });
   const { data, error } = await context.supabase.from("sports_public_announcements").insert({
     tenant_id: context.tenantId, ...fields, created_by: context.user.id,
-  }).select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path").single();
+  }).select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at").single();
   if (error) {
     const code = error.code || "UNKNOWN";
     if (code === "42501") return NextResponse.json({ error: "مجوز ثبت محتوا برای این سازمان تأیید نشد؛ نقش مالک یا مدیر سازمان را بررسی کنید." }, { status: 403, headers: noStore });
@@ -95,11 +101,23 @@ export async function PATCH(request: NextRequest) {
   if (imagePath !== null && (imagePath.length > 500 || !imagePath.startsWith(context.tenantId + "/" + input.id + "/") || imagePath.includes(".."))) {
     return NextResponse.json({ error: "مسیر تصویر معتبر نیست." }, { status: 400, headers: noStore });
   }
+  const updateFields = {
+    ...fields,
+    ...(imagePath ? { image_path: imagePath } : {}),
+    updated_at: new Date().toISOString(),
+  };
+  const columns = "id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at";
   const { data, error } = await context.supabase.from("sports_public_announcements")
-    .update({ ...fields, image_path: imagePath, updated_at: new Date().toISOString() })
+    .update(updateFields)
     .eq("id", input.id).eq("tenant_id", context.tenantId)
-    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path").maybeSingle();
-  if (error) return NextResponse.json({ error: "ذخیره اصلاحات انجام نشد." }, { status: 400, headers: noStore });
+    .select(columns + (imagePath ? ",image_path" : "")).maybeSingle();
+  if (error) {
+    const code = error.code || "UNKNOWN";
+    if (imagePath && (code === "42703" || code === "PGRST204" || code === "PGRST_SCHEMA_CACHE")) {
+      return NextResponse.json({ error: "ذخیره متن انجام شد، اما ستون تصویر هنوز در پایگاه داده نصب نشده است. اجرای مهاجرت تصویر لازم است." }, { status: 503, headers: noStore });
+    }
+    return NextResponse.json({ error: "ذخیره اصلاحات انجام نشد. کد خطا: " + code }, { status: 400, headers: noStore });
+  }
   if (!data) return NextResponse.json({ error: "محتوا در سازمان فعال پیدا نشد." }, { status: 404, headers: noStore });
   return NextResponse.json({ announcement: data }, { headers: noStore });
 }
