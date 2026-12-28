@@ -59,18 +59,32 @@ export default async function PublicAnnouncementDetailPage({
         .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
       if (tenantError || !tenant) notFound();
       const legacyColumns = "id,title,summary,body,category,starts_at,expires_at,published_at";
-      let result = await admin.from("sports_public_announcements")
+      const withImage = await admin.from("sports_public_announcements")
         .select(legacyColumns + ",image_path")
         .eq("id", id).eq("tenant_id", tenant.id).eq("is_public", true)
         .not("published_at", "is", null).maybeSingle();
-      if (result.error && (result.error.code === "42703" || result.error.code === "PGRST204" || result.error.code === "PGRST_SCHEMA_CACHE")) {
-        result = await admin.from("sports_public_announcements")
+      let row: Record<string, unknown> | null = withImage.data as unknown as Record<string, unknown> | null;
+      let readError = withImage.error;
+      if (readError && (readError.code === "42703" || readError.code === "PGRST204" || readError.code === "PGRST_SCHEMA_CACHE")) {
+        const legacy = await admin.from("sports_public_announcements")
           .select(legacyColumns)
           .eq("id", id).eq("tenant_id", tenant.id).eq("is_public", true)
           .not("published_at", "is", null).maybeSingle();
+        row = legacy.data as unknown as Record<string, unknown> | null;
+        readError = legacy.error;
       }
-      if (result.error || !result.data) notFound();
-      announcement = { ...result.data, image_path: "image_path" in result.data ? result.data.image_path : null } as AnnouncementDetail;
+      if (readError || !row) notFound();
+      announcement = {
+        id: String(row.id),
+        title: String(row.title),
+        summary: String(row.summary),
+        body: String(row.body),
+        category: row.category as AnnouncementDetail["category"],
+        starts_at: typeof row.starts_at === "string" ? row.starts_at : null,
+        expires_at: typeof row.expires_at === "string" ? row.expires_at : null,
+        published_at: typeof row.published_at === "string" ? row.published_at : null,
+        image_path: typeof row.image_path === "string" ? row.image_path : null,
+      };
     } catch {
       notFound();
     }
