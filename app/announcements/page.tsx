@@ -22,7 +22,6 @@ type Announcement = {
 };
 type StatusFilter = "all" | "draft" | "published" | "scheduled" | "expired";
 
-const announcementImageBucket = "sports-announcement-images";
 
 const labels: Record<Announcement["category"], string> = {
   news: "خبر",
@@ -169,7 +168,6 @@ export default function AnnouncementManagementPage() {
     const wasEditing = Boolean(editingId);
     let savedId = editingId;
     try {
-      const supabase = createSupabaseBrowserClient();
       const startsAtIso = startsAt ? fromSportsDateTimeLocal(startsAt) : null;
       const expiresAtIso = expiresAt ? fromSportsDateTimeLocal(expiresAt) : null;
       if ((startsAt && !startsAtIso) || (expiresAt && !expiresAtIso)) throw new Error("تاریخ شروع یا پایان معتبر نیست.");
@@ -191,12 +189,23 @@ export default function AnnouncementManagementPage() {
       }
       let imagePath = currentImage || null;
       if (imageFile) {
-        const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : imageFile.type === "image/avif" ? "avif" : "jpg";
-        const objectPath = `${tenantId}/${id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from(announcementImageBucket).upload(objectPath, imageFile, { contentType: imageFile.type, upsert: false });
-        if (uploadError) throw new Error("پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد: " + uploadError.message);
-        imagePath = objectPath;
-        setCurrentImage(objectPath);
+        const uploadForm = new FormData();
+        uploadForm.set("announcement_id", String(id));
+        uploadForm.set("file", imageFile);
+        const uploadResponse = await fetch("/api/sports/announcements/image", {
+          method: "POST",
+          headers: { "x-tenant-id": tenantId },
+          body: uploadForm,
+        });
+        const uploadPayload = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok) {
+          throw new Error(uploadPayload.error || "متن ذخیره شد، اما بارگذاری تصویر انجام نشد.");
+        }
+        if (typeof uploadPayload.image_path !== "string") {
+          throw new Error("تصویر بارگذاری شد، اما مسیر ذخیره آن تأیید نشد.");
+        }
+        imagePath = uploadPayload.image_path;
+        setCurrentImage(imagePath);
         setImageFile(null);
       }
       if (wasEditing || hasNewImage) {
