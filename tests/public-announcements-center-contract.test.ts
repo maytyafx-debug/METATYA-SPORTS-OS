@@ -8,6 +8,8 @@ const detailPage = readFileSync(new URL("../app/news/[id]/page.tsx", import.meta
 const migration = readFileSync(new URL("../supabase/migrations/20261228010000_public_announcement_detail_rpc.sql", import.meta.url), "utf8");
 const managerPermissions = readFileSync(new URL("../supabase/migrations/20261228020000_announcement_manager_edit_delete_rls.sql", import.meta.url), "utf8");
 const managerApi = readFileSync(new URL("../app/api/sports/announcements/route.ts", import.meta.url), "utf8");
+const publicFeedApi = readFileSync(new URL("../app/api/public/sports-feed/route.ts", import.meta.url), "utf8");
+const publicDetailPage = readFileSync(new URL("../app/news/[id]/page.tsx", import.meta.url), "utf8");
 
 test("announcement manager supports editing, scheduling, filtering and safe draft deletion", () => {
   assert.match(managerPage, /method: "PATCH"/);
@@ -85,4 +87,16 @@ test("PWA uses the federation background and a non-caching installable service w
   assert.match(serviceWorker, /addEventListener\("fetch"/);
   assert.match(serviceWorker, /event\.respondWith\(fetch\(request\)\)/);
   assert.doesNotMatch(serviceWorker, /caches\.open|cache\.put|cache\.add/i);
+});
+
+test("public content remains readable on the current legacy database schema", () => {
+  assert.match(publicFeedApi, /get_public_sports_announcements/);
+  assert.match(publicFeedApi, /legacyAnnouncements/);
+  assert.match(publicFeedApi, /get_public_sports_feed/);
+  assert.match(managerApi, /baseColumns \+ \",image_path\"/);
+  assert.match(managerApi, /select\(baseColumns\)/);
+  assert.match(publicDetailPage, /createSupabaseAdminClient/);
+  assert.match(publicDetailPage, /\.eq\(\"tenant_id\", tenant\.id\)/);
+  assert.match(publicDetailPage, /\.eq\(\"is_public\", true\)/);
+  assert.match(publicDetailPage, /announcement\.expires_at/);
 });
