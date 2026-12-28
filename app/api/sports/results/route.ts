@@ -285,8 +285,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "برای ابطال نتیجه منتشرشده، ابتدا لغو انتشار را ثبت کنید." }, { status: 409, headers: NO_STORE });
     }
     const { data, error } = await context.supabase.from("sports_results").update({
-      status: "voided", voided_at: new Date().toISOString(), voided_by: context.user.id,
-      void_reason: reason, change_reason: reason,
+      status: "voided", change_reason: reason,
     }).eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
       .eq("is_public", false)
       .select("id,status,is_public,voided_at,voided_by,void_reason").maybeSingle();
