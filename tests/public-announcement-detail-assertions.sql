@@ -18,6 +18,33 @@ BEGIN
      OR NOT has_table_privilege('authenticated','public.sports_public_announcements','DELETE') THEN
     RAISE EXCEPTION 'announcement manager edit/delete column privileges are missing or over-broad';
   END IF;
+  IF NOT has_column_privilege('authenticated','public.sports_public_announcements','image_path','UPDATE')
+     OR NOT has_function_privilege('anon','public.get_public_sports_announcement_detail_v2(text,uuid)','EXECUTE')
+     OR NOT has_function_privilege('anon','public.get_public_sports_announcements_full(text)','EXECUTE') THEN
+    RAISE EXCEPTION 'announcement image column or public image metadata RPC grants are missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id = 'sports-announcement-images'
+      AND public = false
+      AND file_size_limit = 5242880
+      AND allowed_mime_types @> ARRAY['image/jpeg','image/png','image/webp','image/avif']
+  ) THEN
+    RAISE EXCEPTION 'private announcement image bucket or upload limits are missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'sports_announcement_images_manager_insert'
+      AND cmd = 'INSERT'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'sports_announcement_images_public_select'
+      AND cmd = 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'tenant-scoped announcement image storage policies are missing';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
