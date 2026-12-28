@@ -21,9 +21,8 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
-const SUBMISSION_ENABLED = false;
+const SUBMISSION_ENABLED = true;
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
-const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
 
 export default function RegistrationForm() {
   const [form, setForm] = useState<FormState>(initialState);
@@ -139,14 +138,14 @@ export default function RegistrationForm() {
           if (selected) {
             setForm(current => ({ ...current, sportCatalogueId: selected.id, sportType: selected.name_fa }));
           } else {
-            setForm(current => ({ ...current, sportCatalogueId: "" }));
+            setForm(current => ({ ...current, sportCatalogueId: "", sportType: "" }));
           }
         }}>
           <option value="__custom__">انتخاب سریع / سایر رشته‌ها</option>
           {sports.map(item => <option key={item.id} value={item.id}>{item.name_fa}</option>)}
         </select>
         <div className="public-sport-quick-picks" aria-label="انتخاب سریع رشته‌های پرکاربرد">
-          {quickSports.map(name => <button key={name} type="button" className={form.sportType === name ? "public-sport-chip is-selected" : "public-sport-chip"} onClick={() => chooseSport(name)}>{name}</button>)}
+          {sports.slice(0, 8).map(item => <button key={item.id} type="button" className={form.sportCatalogueId === item.id ? "public-sport-chip is-selected" : "public-sport-chip"} onClick={() => chooseSport(item.name_fa)}>{item.name_fa}</button>)}
         </div>
         {!form.sportCatalogueId && <label>نام رشته انتخاب‌شده *<input required minLength={2} maxLength={100} value={form.sportType} onChange={event => update("sportType", event.target.value)} placeholder="مثلاً فوتبال، والیبال یا رشته دیگر" /></label>}
         {catalogueMessage && <small className="public-form-privacy">{catalogueMessage}</small>}

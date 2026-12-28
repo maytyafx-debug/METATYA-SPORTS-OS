@@ -16,3 +16,18 @@ test("editing a member restores and persists the selected sport catalogue entry"
   assert.match(memberApi, /resolveSportCatalogueSelection\([\s\S]*?input\.sport_catalogue_id[\s\S]*?sportType/);
   assert.match(memberApi, /updates\.sport_catalogue_id = catalogue\.id/);
 });
+
+
+test("member edits require and clearly report the audited change-reason column", () => {
+  assert.match(memberApi, /updates\.change_reason = "ویرایش پرونده از پنل مدیریت"/);
+  assert.match(memberApi, /missingAuditColumn/);
+  assert.match(memberApi, /مهاجرت تکمیلی پرونده اعضا/);
+});
+
+test("result review lifecycle remains available when only optional image/category columns are absent", () => {
+  const resultApi = readFileSync(new URL("../app/api/sports/results/route.ts", import.meta.url), "utf8");
+  assert.match(resultApi, /Retry with the lifecycle contract/);
+  assert.match(resultApi, /approval_status,reviewed_at,reviewed_by,review_reason/);
+  assert.match(resultApi, /category_label: null/);
+  assert.match(resultApi, /result_image_url: null/);
+});

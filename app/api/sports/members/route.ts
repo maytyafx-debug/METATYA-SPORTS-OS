@@ -244,7 +244,14 @@ export async function PATCH(req: NextRequest) {
   const { data, error } = await context.supabase.from("sports_members").update(updates)
     .eq("id", input.id).eq("tenant_id", context.tenantId)
     .select("id,full_name,sport_type,membership_number,category,status").maybeSingle();
-  if (error) return NextResponse.json({ error: "ویرایش پرونده انجام نشد." }, { status: 400 });
+  if (error) {
+    const missingAuditColumn = error.code === "42703" && /change_reason/i.test(error.message ?? "");
+    return NextResponse.json({
+      error: missingAuditColumn
+        ? "ساختار پایگاه داده برای ثبت امن تاریخچه ویرایش آماده نیست؛ مهاجرت تکمیلی پرونده اعضا باید اجرا شود."
+        : "ویرایش پرونده انجام نشد؛ دسترسی و ساختار اطلاعات را بررسی کنید.",
+    }, { status: 400 });
+  }
   if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
   return NextResponse.json({ member: data }, { headers: { "Cache-Control": "private, no-store" } });
 }

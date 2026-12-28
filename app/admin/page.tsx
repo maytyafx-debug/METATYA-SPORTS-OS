@@ -655,6 +655,19 @@ export default function DashboardPage() {
     return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
   }
 
+  function openDashboardSection(sectionId: string) {
+    const dailyOperations = document.getElementById("daily-operations") as HTMLDetailsElement | null;
+    if (dailyOperations && ["athletes", "events-calendar", "results"].includes(sectionId)) {
+      dailyOperations.open = true;
+    }
+    const shortcutMenu = document.querySelector(".topbar-menu") as HTMLDetailsElement | null;
+    if (shortcutMenu) shortcutMenu.open = false;
+    window.history.replaceState(null, "", `/admin#${sectionId}`);
+    window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
   const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
   const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
@@ -699,28 +712,49 @@ export default function DashboardPage() {
             <details className="topbar-menu">
               <summary className="button button-quiet">میان‌برها</summary>
               <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
-                <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
-                <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
-                <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
-                <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
-                <Link href="/honors" className="button button-quiet">مدیریت افتخارات و تالار افتخارات</Link>
-                <Link href="/admin/board" className="button button-quiet">مدیریت هیئت‌رئیسه</Link>
-                <Link href="/admin#results" className="button button-quiet">مدیریت نتایج مسابقات</Link>
-                <Link href="/admin/gallery" className="button button-quiet">مدیریت گالری تصاویر مسابقات</Link>
-                <Link href="/admin/public-contact" className="button button-quiet">مدیریت اطلاعات تماس هیئت</Link>
-                <Link href="/admin#athletes" className="button button-quiet">بانک اطلاعات ورزشکاران</Link>
-                <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
-                <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
-                <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
-                <Link href="/membership-renewals" className="button button-quiet">مدیریت تمدید عضویت</Link>
-                <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
-                <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
-                <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
-                <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
-                <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
-                <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
-                <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
-                <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+                <section className="topbar-menu-group">
+                  <strong>پرونده و اعضا</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
+                    <Link href="/admin#athletes" className="button button-quiet" onClick={(event) => { event.preventDefault(); openDashboardSection("athletes"); }}>بانک اطلاعات ورزشکاران</Link>
+                    <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
+                    <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
+                    <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
+                    <Link href="/membership-renewals" className="button button-quiet">تمدید عضویت</Link>
+                    <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>مسابقات و خدمات</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/admin#results" className="button button-quiet" onClick={(event) => { event.preventDefault(); openDashboardSection("results"); }}>مدیریت نتایج مسابقات</Link>
+                    <Link href="/admin/competitions" className="button button-quiet">مدیریت مسابقات و ثبت‌نام</Link>
+                    <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
+                    <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
+                    <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>محتوا و سازمان</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
+                    <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
+                    <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
+                    <Link href="/honors" className="button button-quiet">افتخارات و تالار افتخارات</Link>
+                    <Link href="/admin/board" className="button button-quiet">مدیریت هیئت‌رئیسه</Link>
+                    <Link href="/admin/gallery" className="button button-quiet">گالری تصاویر مسابقات</Link>
+                    <Link href="/admin/public-contact" className="button button-quiet">اطلاعات تماس هیئت</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>توسعه و مراجع</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
+                    <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
+                    <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
+                    <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+                  </div>
+                </section>
               </nav>
             </details>
             {memberships.length > 1 && (
@@ -879,7 +913,7 @@ export default function DashboardPage() {
                     <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{[...pastEvents, ...events.filter((item) => item.id === resultEvent && !pastEvents.some((past) => past.id === item.id))].map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
-                     <label className="field"><span>رده / ماده مسابقه</span><input maxLength="120" value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
+                     <label className="field"><span>رده / ماده مسابقه</span><input maxLength={120} value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
                     <label className="field"><span>تصویر نتیجه (مدال، سکو یا تصویر مجاز؛ مستقل از عکس پرسنلی)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setResultImageFile(event.target.files?.[0] ?? null); setResultImagePermission(false); }} /></label>
                     {resultImageFile && <label className="field field-wide"><span><input type="checkbox" checked={resultImagePermission} onChange={(event) => setResultImagePermission(event.target.checked)} /> مجاز بودن انتشار این تصویر را تأیید می‌کنم؛ اگر چهره ورزشکار قابل‌شناسایی است، رضایت خود او یا سرپرستش اخذ شده است.</span></label>}
                     <label className="field field-wide"><span>توضیحات</span><input maxLength={2000} value={resultNotes} onChange={(event) => setResultNotes(event.target.value)} /></label>

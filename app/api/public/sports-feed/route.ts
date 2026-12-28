@@ -12,7 +12,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
       supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_full", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
@@ -69,6 +69,12 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
+    const announcements = await Promise.all((announcementResult.data ?? []).map(async (announcement: { image_path?: string | null }) => {
+      if (!announcement.image_path) return { ...announcement, image_url: null };
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("sports-announcement-images").createSignedUrl(announcement.image_path, 3600);
+      return { ...announcement, image_url: signedError ? null : signed?.signedUrl ?? null };
+    }));
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
@@ -77,7 +83,7 @@ export async function GET() {
     }));
     return NextResponse.json({
       items,
-      announcements: announcementResult.data ?? [],
+      announcements,
       directory: directoryResult.data ?? [],
       honors,
     }, { headers });
