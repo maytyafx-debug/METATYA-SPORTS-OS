@@ -73,3 +73,16 @@ test("public article detail RPC returns only published content in its visibility
   assert.match(migration, /REVOKE ALL ON FUNCTION/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION/);
 });
+
+const serviceWorker = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+const manifest = readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8");
+
+test("PWA uses the federation background and a non-caching installable service worker", () => {
+  assert.match(manifest, /"background_color": "#0a100d"/);
+  assert.match(manifest, /"theme_color": "#0a100d"/);
+  assert.match(manifest, /"sizes": "192x192"/);
+  assert.match(manifest, /"sizes": "512x512"/);
+  assert.match(serviceWorker, /addEventListener\("fetch"/);
+  assert.match(serviceWorker, /event\.respondWith\(fetch\(request\)\)/);
+  assert.doesNotMatch(serviceWorker, /caches\.open|cache\.put|cache\.add/i);
+});
