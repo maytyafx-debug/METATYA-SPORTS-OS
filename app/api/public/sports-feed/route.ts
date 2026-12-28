@@ -12,7 +12,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
       supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_full", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
@@ -69,6 +69,15 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
+    const announcementRows = (announcementResult.data ?? []) as Array<Record<string, unknown>>;
+    const announcementAdmin = createSupabaseAdminClient();
+    const announcements = await Promise.all(announcementRows.map(async (item) => {
+      const imagePath = typeof item.image_path === "string" ? item.image_path : null;
+      if (!imagePath) return { ...item, image_url: null };
+      const { data: signed, error: signedError } = await announcementAdmin.storage
+        .from("sports-announcement-images").createSignedUrl(imagePath, 3600);
+      return { ...item, image_url: signedError ? null : signed?.signedUrl ?? null };
+    }));
     const publicHonorRows = (honorsResult.data ?? []) as Array<Record<string, unknown>>;
     // The public honors RPC now returns canonical names and image paths only
     // when the matching signed honors-scope evidence is active.
@@ -81,7 +90,7 @@ export async function GET() {
     }));
     return NextResponse.json({
       items,
-      announcements: announcementResult.data ?? [],
+      announcements,
       directory: directoryResult.data ?? [],
       honors,
     }, { headers });
