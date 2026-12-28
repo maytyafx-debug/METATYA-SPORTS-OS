@@ -110,7 +110,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.review_sports_public_inquiry(uuid, uuid, text, text)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.review_sports_public_inquiry(uuid, uuid, text, text)
   TO authenticated, service_role;
 
