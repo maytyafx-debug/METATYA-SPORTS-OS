@@ -18,16 +18,20 @@ export async function GET(request: NextRequest) {
   if (!authResult.context) return authResult.response!;
   const context = authResult.context;
   const baseColumns = "id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at";
-  let result = await context.supabase.from("sports_public_announcements")
+  const withImage = await context.supabase.from("sports_public_announcements")
     .select(baseColumns + ",image_path")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
-  if (result.error && (result.error.code === "42703" || result.error.code === "PGRST204" || result.error.code === "PGRST_SCHEMA_CACHE")) {
-    result = await context.supabase.from("sports_public_announcements")
+  let announcementRows: unknown[] = (withImage.data ?? []) as unknown[];
+  let readError = withImage.error;
+  if (readError && (readError.code === "42703" || readError.code === "PGRST204" || readError.code === "PGRST_SCHEMA_CACHE")) {
+    const legacy = await context.supabase.from("sports_public_announcements")
       .select(baseColumns)
       .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
+    announcementRows = (legacy.data ?? []) as unknown[];
+    readError = legacy.error;
   }
-  if (result.error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود. کد خطا: " + (result.error.code || "UNKNOWN") }, { status: 500, headers: noStore });
-  return NextResponse.json({ announcements: result.data ?? [] }, { headers: noStore });
+  if (readError) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود. کد خطا: " + (readError.code || "UNKNOWN") }, { status: 500, headers: noStore });
+  return NextResponse.json({ announcements: announcementRows }, { headers: noStore });
 }
 
 function parseContent(input: Record<string, unknown>) {
