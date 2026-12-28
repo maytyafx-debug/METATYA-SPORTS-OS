@@ -43,7 +43,7 @@ test("announcement drafts persist before image upload and remain recoverable on 
   assert.match(imageApi, /\.update\(\{ image_path:/);
   assert.match(managerPage, /imageFile\.size > 5 \* 1024 \* 1024/);
   assert.match(managerPage, /setItems\(\(current\) => \[payload\.announcement/);
-  assert.match(managerPage, /پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد/);
+  assert.match(managerPage, /const prefix = wasEditing \? "ویرایش متن ذخیره نشد؛ " : "پیش‌نویس متن ذخیره شد؛ "/);
   assert.match(managerPage, /if \(savedId\)[\s\S]*await load\(tenantId\)/);
   assert.match(managerPage, /image_path: imagePath/);
   assert.match(managerApi, /code === "42501"/);
