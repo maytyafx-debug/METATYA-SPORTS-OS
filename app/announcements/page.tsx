@@ -99,6 +99,8 @@ export default function AnnouncementManagementPage() {
       setMessage("فرمت تصویر معتبر نیست یا حجم آن بیش از ۵ مگابایت است."); return;
     }
     setSaving(true); setMessage("");
+    const wasEditing = Boolean(editingId);
+    let savedId = editingId;
     try {
       const supabase = createSupabaseBrowserClient();
       const dateFields = {
@@ -107,6 +109,7 @@ export default function AnnouncementManagementPage() {
       };
       const fields = { title, summary, body, category, ...dateFields };
       let id = editingId;
+      const hasNewImage = Boolean(imageFile);
       if (!id) {
         const response = await fetch("/api/sports/announcements", {
           method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
@@ -115,27 +118,36 @@ export default function AnnouncementManagementPage() {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "ثبت پیش‌نویس انجام نشد.");
         id = payload.announcement.id;
+        savedId = id;
+        setEditingId(id);
+        setItems((current) => [payload.announcement as Announcement, ...current.filter((item) => item.id !== id)]);
       }
       let imagePath = currentImage || null;
       if (imageFile) {
         const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : imageFile.type === "image/avif" ? "avif" : "jpg";
         const path = `${tenantId}/${id}/${crypto.randomUUID()}.${extension}`;
         const { error: uploadError } = await supabase.storage.from(bucket).upload(path, imageFile, { contentType: imageFile.type, upsert: false });
-        if (uploadError) throw new Error("بارگذاری تصویر انجام نشد: " + uploadError.message);
+        if (uploadError) throw new Error("پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد: " + uploadError.message);
         imagePath = path;
+        setCurrentImage(path);
+        setImageFile(null);
       }
-      if (editingId || imageFile) {
+      if (wasEditing || hasNewImage) {
         const response = await fetch("/api/sports/announcements", {
           method: "PATCH", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
           body: JSON.stringify({ id, ...fields, image_path: imagePath }),
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "ذخیره تغییرات انجام نشد.");
+        if (!response.ok) throw new Error("پیش‌نویس ذخیره شد، اما اتصال تغییرات/تصویر انجام نشد: " + (payload.error || "خطای نامشخص"));
       }
       await load(tenantId);
       resetEditor();
-      setMessage(editingId ? "اصلاحات محتوا ذخیره شد." : "پیش‌نویس ذخیره شد.");
+      setMessage(wasEditing ? "اصلاحات محتوا ذخیره شد." : "پیش‌نویس ذخیره شد.");
     } catch (error) {
+      if (savedId) {
+        setEditingId(savedId);
+        try { await load(tenantId); } catch { /* Keep the locally confirmed draft visible. */ }
+      }
       setMessage(error instanceof Error ? error.message : "ذخیره محتوا ناموفق بود.");
     } finally { setSaving(false); }
   }
