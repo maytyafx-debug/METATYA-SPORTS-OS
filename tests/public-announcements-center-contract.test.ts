@@ -29,6 +29,31 @@ test("announcement manager supports editing, scheduling, filtering and safe draf
   assert.doesNotMatch(managerPermissions, /GRANT UPDATE ON public\.sports_public_announcements TO authenticated/);
 });
 
+test("announcement drafts persist before image upload and remain recoverable on upload failure", () => {
+  assert.match(managerPage, /sports-announcement-images/);
+  assert.match(managerPage, /imageFile\.size > 5 \* 1024 \* 1024/);
+  assert.match(managerPage, /setItems\(\(current\) => \[payload\.announcement/);
+  assert.match(managerPage, /پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد/);
+  assert.match(managerPage, /if \(savedId\)[\s\S]*await load\(tenantId\)/);
+  assert.match(managerPage, /image_path: imagePath/);
+  assert.match(managerApi, /code === "42501"/);
+  assert.match(managerApi, /code === "42703"/);
+  assert.match(managerApi, /imagePath\.startsWith\(context\.tenantId \+ "\/" \+ input\.id/);
+  assert.match(managerApi, /select\("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path"\)/);
+});
+
+test("announcement image storage is private, tenant-scoped and limited to five megabytes", () => {
+  const imageMigration = readFileSync(new URL("../supabase/migrations/20261228150000_sports_announcements_edit_and_images.sql", import.meta.url), "utf8");
+  assert.match(imageMigration, /ADD COLUMN IF NOT EXISTS image_path text/);
+  assert.match(imageMigration, /sports-announcement-images', 'sports-announcement-images', false, 5242880/);
+  assert.match(imageMigration, /sports_announcement_images_manager_insert/);
+  assert.match(imageMigration, /sports_announcement_images_public_select/);
+  assert.match(imageMigration, /get_public_sports_announcements_full/);
+  assert.match(imageMigration, /get_public_sports_announcement_detail_v2/);
+  assert.match(imageMigration, /GRANT UPDATE \(title, summary, body, category, starts_at, expires_at, image_path, updated_at\)/);
+  assert.doesNotMatch(imageMigration, /DROP TABLE|DELETE FROM/i);
+});
+
 test("public news cards open full article pages and preserve publication metadata", () => {
   assert.match(publicFeed, /href=\{["']\/news\/["'] \+ item\.id\}/);
   assert.match(publicFeed, /formatSportsDateTime\(item\.published_at\)/);
