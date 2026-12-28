@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
     .from("sports_members")
     .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null)
     .order("full_name", { ascending: true });
 
   if (error) {
@@ -94,39 +95,48 @@ export async function POST(req: NextRequest) {
 
   const catalogue = await resolveSportCatalogueSelection(context.supabase, input.sport_catalogue_id, sportType);
   if (!catalogue.ok) return NextResponse.json({ error: catalogue.error }, { status: 400 });
-  const { data, error } = await context.supabase
-    .from("sports_members")
-    .insert({
-      tenant_id: context.tenantId,
-      full_name: fullName.trim(),
-      sport_type: catalogue.label,
-      sport_catalogue_id: catalogue.id,
-      category: typeof category === "string" ? category.trim() : null,
-    })
-    .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status")
-    .single();
+
+  const { data: created, error } = await context.supabase.rpc("create_sports_member_record", {
+    p_tenant_id: context.tenantId,
+    p_full_name: fullName.trim(),
+    p_sport_type: catalogue.label,
+    p_sport_catalogue_id: catalogue.id,
+    p_category: typeof category === "string" ? category.trim() : null,
+    p_phone: typeof phone === "string" ? phone.trim() : null,
+    p_county: typeof county === "string" ? county.trim() : null,
+    p_national_id: nationalId,
+    p_confirm_distinct_person: input.confirm_distinct_person === true,
+  });
 
   if (error) {
-    return NextResponse.json({ error: "ثبت عضو ناموفق بود." }, { status: 400 });
+    const status = error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400;
+    const message = error.message?.includes("checksum")
+      ? "کد ملی از نظر رقم کنترل معتبر نیست."
+      : error.message?.includes("already assigned")
+        ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است."
+        : "ثبت یکپارچه پرونده انجام نشد؛ هیچ پرونده ناقصی ایجاد نشده است.";
+    return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
   }
 
-  let privateProfileSaved = true;
-  let warning: string | undefined;
-  if (phone !== null || county !== null || nationalId !== null) {
-    const { error: privateError } = await context.supabase.rpc("save_sports_member_private_profile", {
-      p_member_id: data.id, p_tenant_id: context.tenantId,
-      p_phone: typeof phone === "string" ? phone.trim() : null,
-      p_county: typeof county === "string" ? county.trim() : null,
-      p_national_id: nationalId,
-    });
-    if (privateError) {
-      privateProfileSaved = false;
-      warning = "پرونده ایجاد شد، اما ذخیره اطلاعات تماس و کد ملی کامل نشد؛ همان پرونده را از حالت ویرایش تکمیل کنید.";
-    }
+  const result = created as {
+    created?: boolean;
+    member?: Record<string, unknown>;
+    privateProfileSaved?: boolean;
+    duplicateCandidates?: Array<Record<string, unknown>>;
+    exactIdentityMatch?: boolean;
+  };
+  if (result?.created !== true) {
+    const exactIdentityMatch = result?.exactIdentityMatch === true;
+    return NextResponse.json({
+      error: exactIdentityMatch
+        ? "این شناسه ملی قبلاً به پرونده مرجع دیگری متصل است؛ همان پرونده را انتخاب کنید."
+        : "نام مشابه در بانک مرجع وجود دارد؛ پرونده موجود را انتخاب کنید یا پس از بررسی تأیید کنید که شخص جدیدی است.",
+      duplicateCandidates: result?.duplicateCandidates ?? [],
+    }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
   }
 
   return NextResponse.json(
-    { member: data, privateProfileSaved, warning },
+    { member: result.member, privateProfileSaved: result.privateProfileSaved === true },
     { status: 201, headers: { "Cache-Control": "private, no-store" } },
   );
 }
@@ -143,6 +153,13 @@ export async function PATCH(req: NextRequest) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار اطلاعات معتبر نیست." }, { status: 400 });
   const input = body as Record<string, unknown>;
   if (typeof input.id !== "string" || !MEMBER_UUID.test(input.id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+
+  const { data: canonicalMember, error: canonicalMemberError } = await context.supabase
+    .from("sports_members").select("id")
+    .eq("id", input.id).eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null).maybeSingle();
+  if (canonicalMemberError) return NextResponse.json({ error: "بررسی پرونده مرجع ناموفق بود." }, { status: 500 });
+  if (!canonicalMember) return NextResponse.json({ error: "پرونده مرجع فعال در سازمان جاری پیدا نشد." }, { status: 404 });
   if (input.action === "private_profile") {
     if (!["owner", "admin"].includes(context.role)) {
       return NextResponse.json({ error: "مدیریت اطلاعات خصوصی فقط برای مدیر یا مالک سازمان مجاز است." }, { status: 403 });
@@ -242,7 +259,7 @@ export async function PATCH(req: NextRequest) {
   updates.change_reason = "ویرایش پرونده از پنل مدیریت";
 
   const { data, error } = await context.supabase.from("sports_members").update(updates)
-    .eq("id", input.id).eq("tenant_id", context.tenantId)
+    .eq("id", input.id).eq("tenant_id", context.tenantId).is("merged_into_member_id", null)
     .select("id,full_name,sport_type,membership_number,category,status").maybeSingle();
   if (error) return NextResponse.json({ error: "ویرایش پرونده انجام نشد." }, { status: 400 });
   if (!data) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404 });
@@ -255,6 +272,13 @@ export async function DELETE(req: NextRequest) {
   if (!canArchiveMember(context.role)) return NextResponse.json({ error: "اجازه بایگانی پرونده عضو را ندارید." }, { status: 403 });
   const id = req.nextUrl.searchParams.get("id");
   if (!id || !MEMBER_UUID.test(id)) return NextResponse.json({ error: "شناسه پرونده معتبر نیست." }, { status: 400 });
+
+  const { data: canonicalMember, error: canonicalMemberError } = await context.supabase
+    .from("sports_members").select("id")
+    .eq("id", id).eq("tenant_id", context.tenantId)
+    .is("merged_into_member_id", null).maybeSingle();
+  if (canonicalMemberError) return NextResponse.json({ error: "بررسی پرونده مرجع ناموفق بود." }, { status: 500 });
+  if (!canonicalMember) return NextResponse.json({ error: "پرونده مرجع فعال در سازمان جاری پیدا نشد." }, { status: 404 });
 
   // Archive through the audited status RPC; never update status directly from the API.
   const { data, error } = await context.supabase.rpc("set_sports_member_status", {

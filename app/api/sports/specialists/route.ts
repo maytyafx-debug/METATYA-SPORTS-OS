@@ -61,10 +61,11 @@ export async function GET(request: NextRequest) {
     .filter((id: unknown): id is string => typeof id === "string"))];
   const { data: members, error: membersError } = memberIds.length
     ? await context.supabase.from("sports_members").select("id,full_name,sport_type")
-        .eq("tenant_id", context.tenantId).in("id", memberIds)
+        .eq("tenant_id", context.tenantId).is("merged_into_member_id", null).in("id", memberIds)
     : { data: [], error: null };
   if (membersError) return NextResponse.json({ error: "اتصال پرونده متخصصان به بانک اعضا ناموفق بود." }, { status: 500, headers: NO_STORE });
   const memberMap = new Map((members ?? []).map((member) => [member.id, member]));
+  rows = rows.filter((row: Record<string, unknown>) => typeof row.member_id !== "string" || memberMap.has(row.member_id));
   return NextResponse.json({
     specialists: rows.map((row: Record<string, unknown>) =>
       mapRow(row, kind, typeof row.member_id === "string" ? memberMap.get(row.member_id) ?? null : null)),
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "برای جلوگیری از پرونده تکراری، ابتدا شخص را از بانک اطلاعات اعضا انتخاب کنید." }, { status: 400, headers: NO_STORE });
   }
   const { data: member, error: memberError } = await context.supabase.from("sports_members")
-    .select("id,full_name,sport_type,status").eq("id", input.member_id).eq("tenant_id", context.tenantId).maybeSingle();
+    .select("id,full_name,sport_type,status").eq("id", input.member_id).eq("tenant_id", context.tenantId).is("merged_into_member_id", null).maybeSingle();
   if (memberError || !member) return NextResponse.json({ error: "پرونده عضو در همین سازمان پیدا نشد." }, { status: 404, headers: NO_STORE });
   if (member.status !== "active") return NextResponse.json({ error: "اتصال نقش تخصصی فقط به پرونده عضو فعال مجاز است." }, { status: 409, headers: NO_STORE });
 
@@ -135,6 +136,13 @@ export async function PATCH(request: NextRequest) {
   const { data: current, error: readError } = currentResult;
   if (readError) return NextResponse.json({ error: "بررسی پرونده ناموفق بود." }, { status: 400, headers: NO_STORE });
   if (!current) return NextResponse.json({ error: "پرونده در سازمان فعال پیدا نشد." }, { status: 404, headers: NO_STORE });
+  if (current.member_id) {
+    const { data: activeMember, error: activeMemberError } = await context.supabase.from("sports_members")
+      .select("id").eq("id", current.member_id).eq("tenant_id", context.tenantId)
+      .is("merged_into_member_id", null).maybeSingle();
+    if (activeMemberError) return NextResponse.json({ error: "بررسی پرونده مرجع ناموفق بود." }, { status: 500, headers: NO_STORE });
+    if (!activeMember) return NextResponse.json({ error: "این نقش به پرونده ادغام‌شده متصل است و فقط در تاریخچه نگهداری می‌شود." }, { status: 409, headers: NO_STORE });
+  }
   if (input.action === "archive") {
     const archiveResult = kind === "coach"
       ? await context.supabase.from("sports_coach_profiles").update({ professional_status: "inactive" }).eq("id", input.id).eq("tenant_id", context.tenantId).select("id").maybeSingle()
@@ -159,7 +167,7 @@ export async function PATCH(request: NextRequest) {
   if (effectiveMemberId) {
     const { data: member, error: memberError } = await context.supabase.from("sports_members")
       .select("id,full_name,sport_type,status").eq("id", effectiveMemberId as string)
-      .eq("tenant_id", context.tenantId).maybeSingle();
+      .eq("tenant_id", context.tenantId).is("merged_into_member_id", null).maybeSingle();
     if (memberError || !member) return NextResponse.json({ error: "پرونده عضو برای اتصال پیدا نشد." }, { status: 404 });
     if (member.status !== "active") return NextResponse.json({ error: "اتصال نقش تخصصی فقط به پرونده عضو فعال مجاز است." }, { status: 409 });
     linkedMember = member;
