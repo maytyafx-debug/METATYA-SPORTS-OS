@@ -49,3 +49,15 @@ test("intake throttling and member activation remain separate", () => {
   assert.match(inquiryPage, /membership_activated_at/);
   assert.match(inquiryPage, /پرونده تا تکمیل فرایند عضویت و اتصال امن حساب، غیرفعال باقی می‌ماند/);
 });
+
+
+test("inquiry queue exposes document readiness and explains activation gates", () => {
+  assert.match(reviewRoute, /sports_member_identity_documents/);
+  assert.match(reviewRoute, /identity_document_status/);
+  assert.match(reviewRoute, /guardian_consent_document_status/);
+  assert.match(reviewRoute, /approved guardian consent/);
+  assert.match(reviewRoute, /approved identity document/);
+  assert.match(inquiryPage, /رفتن به صف بررسی مدارک هویتی/);
+  assert.match(inquiryPage, /item\.identity_document_status !== "approved"/);
+  assert.match(inquiryPage, /item\.guardian_consent_document_status !== "approved"/);
+});
