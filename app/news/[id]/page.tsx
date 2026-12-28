@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { formatSportsDateTime } from "@/lib/sports/date-time";
@@ -15,6 +16,7 @@ type AnnouncementDetail = {
   starts_at: string | null;
   expires_at: string | null;
   published_at: string | null;
+  image_path: string | null;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -38,7 +40,7 @@ export default async function PublicAnnouncementDetailPage({
   let announcement: AnnouncementDetail | null = null;
   try {
     const supabase = createSupabasePublicClient();
-    const { data, error } = await supabase.rpc("get_public_sports_announcement_detail", {
+    const { data, error } = await supabase.rpc("get_public_sports_announcement_detail_v2", {
       p_tenant_slug: tenantSlug,
       p_announcement_id: id,
     });
@@ -49,6 +51,13 @@ export default async function PublicAnnouncementDetailPage({
     notFound();
   }
   if (!announcement) notFound();
+  let imageUrl: string | null = null;
+  if (announcement.image_path) {
+    const supabase = createSupabasePublicClient();
+    const { data: signed } = await supabase.storage.from("sports-announcement-images")
+      .createSignedUrl(announcement.image_path, 3600);
+    imageUrl = signed?.signedUrl ?? null;
+  }
 
   return (
     <main className="public-portal shooting-portal" dir="rtl">
@@ -57,6 +66,7 @@ export default async function PublicAnnouncementDetailPage({
         <span className="shooting-kicker">LATEST NEWS · OFFICIAL PUBLICATION</span>
         <p className="public-announcement-category">{categoryLabels[announcement.category]}</p>
         <h1>{announcement.title}</h1>
+        {imageUrl && <Image className="public-honor-image" src={imageUrl} alt={announcement.title} width={1200} height={675} unoptimized priority />}
         <p className="public-announcement-summary">{announcement.summary}</p>
         <div className="public-announcement-meta">
           {announcement.published_at && <time dateTime={announcement.published_at}>تاریخ انتشار: {formatSportsDateTime(announcement.published_at)}</time>}
