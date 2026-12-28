@@ -70,14 +70,25 @@ export async function GET() {
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
     const announcementRows = (announcementResult.data ?? []) as Array<Record<string, unknown>>;
-    const announcementAdmin = createSupabaseAdminClient();
-    const announcements = await Promise.all(announcementRows.map(async (item) => {
-      const imagePath = typeof item.image_path === "string" ? item.image_path : null;
-      if (!imagePath) return { ...item, image_url: null };
-      const { data: signed, error: signedError } = await announcementAdmin.storage
-        .from("sports-announcement-images").createSignedUrl(imagePath, 3600);
-      return { ...item, image_url: signedError ? null : signed?.signedUrl ?? null };
-    }));
+    let announcements = announcementRows.map((item) => ({ ...item, image_url: null as string | null }));
+    const imageRows = announcementRows.filter((item) => typeof item.image_path === "string");
+    if (imageRows.length) {
+      try {
+        const announcementAdmin = createSupabaseAdminClient();
+        const signed = await Promise.all(imageRows.map(async (item) => {
+          const path = item.image_path as string;
+          const { data, error } = await announcementAdmin.storage.from("sports-announcement-images").createSignedUrl(path, 3600);
+          return [item.id, error ? null : data?.signedUrl ?? null] as const;
+        }));
+        const imageUrls = new Map(signed);
+        announcements = announcementRows.map((item) => ({
+          ...item,
+          image_url: typeof item.id === "string" ? imageUrls.get(item.id) ?? null : null,
+        }));
+      } catch {
+        // Public text remains available if optional image signing is unavailable.
+      }
+    }
     const publicHonorRows = (honorsResult.data ?? []) as Array<Record<string, unknown>>;
     // The public honors RPC now returns canonical names and image paths only
     // when the matching signed honors-scope evidence is active.
