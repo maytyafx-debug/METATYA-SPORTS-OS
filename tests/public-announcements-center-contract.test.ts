@@ -10,7 +10,7 @@ const managerPermissions = readFileSync(new URL("../supabase/migrations/20261228
 const managerApi = readFileSync(new URL("../app/api/sports/announcements/route.ts", import.meta.url), "utf8");
 
 test("announcement manager supports editing, scheduling, filtering and safe draft deletion", () => {
-  assert.match(managerPage, /action: "update"/);
+  assert.match(managerPage, /method: "PATCH"/);
   assert.match(managerPage, /starts_at: startsAtIso/);
   assert.match(managerPage, /expires_at: expiresAtIso/);
   assert.match(managerPage, /categoryFilter/);
