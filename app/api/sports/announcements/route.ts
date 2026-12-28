@@ -54,7 +54,13 @@ export async function POST(request: NextRequest) {
   const { data, error } = await context.supabase.from("sports_public_announcements").insert({
     tenant_id: context.tenantId, ...fields, created_by: context.user.id,
   }).select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path").single();
-  if (error) return NextResponse.json({ error: "ثبت اطلاعیه انجام نشد." }, { status: 400, headers: noStore });
+  if (error) {
+    const code = error.code || "UNKNOWN";
+    if (code === "42501") return NextResponse.json({ error: "مجوز ثبت محتوا برای این سازمان تأیید نشد؛ نقش مالک یا مدیر سازمان را بررسی کنید." }, { status: 403, headers: noStore });
+    if (code === "23503" || code === "23514" || code === "22P02") return NextResponse.json({ error: "اطلاعات ثبت محتوا با ساختار پایگاه داده سازگار نیست. کد خطا: " + code }, { status: 400, headers: noStore });
+    if (code === "42703" || code === "PGRST204" || code === "PGRST_SCHEMA_CACHE") return NextResponse.json({ error: "ساختار ماژول محتوا نیازمند اجرای مهاجرت تکمیلی است. کد خطا: " + code }, { status: 503, headers: noStore });
+    return NextResponse.json({ error: "ثبت اطلاعیه انجام نشد. کد خطا: " + code }, { status: 500, headers: noStore });
+  }
   return NextResponse.json({ announcement: data }, { status: 201, headers: noStore });
 }
 
