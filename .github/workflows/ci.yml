@@ -19,6 +19,7 @@ on:
       - feat/athlete-services-dashboard-integration-v1
       - feat/metatya-unified-athlete-topshooter-services-v1
       - release/ilam-shooting-rc-2026-12-20
+      - release/ilam-shooting-v1.0
   workflow_dispatch:
 
 permissions:
