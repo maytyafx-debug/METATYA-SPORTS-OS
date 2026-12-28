@@ -23,6 +23,8 @@ type Announcement = {
 type StatusFilter = "all" | "draft" | "published" | "scheduled" | "expired";
 
 
+const tenantUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 const labels: Record<Announcement["category"], string> = {
   news: "خبر",
   notice: "اطلاعیه",
@@ -161,6 +163,10 @@ export default function AnnouncementManagementPage() {
   async function saveAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantId) return;
+    if (!tenantUuid.test(tenantId)) {
+      setMessage("شناسه داخلی سازمان معتبر نیست؛ نام سازمان نباید به‌جای شناسه UUID ارسال شود. سازمان را دوباره از فهرست عضویت‌های مجاز انتخاب کنید.");
+      return;
+    }
     if (imageFile && (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
       setMessage("فرمت تصویر معتبر نیست یا حجم آن بیش از ۵ مگابایت است."); return;
     }
