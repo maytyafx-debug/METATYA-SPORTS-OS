@@ -8,6 +8,7 @@ const detailPage = readFileSync(new URL("../app/news/[id]/page.tsx", import.meta
 const migration = readFileSync(new URL("../supabase/migrations/20261228010000_public_announcement_detail_rpc.sql", import.meta.url), "utf8");
 const managerPermissions = readFileSync(new URL("../supabase/migrations/20261228020000_announcement_manager_edit_delete_rls.sql", import.meta.url), "utf8");
 const managerApi = readFileSync(new URL("../app/api/sports/announcements/route.ts", import.meta.url), "utf8");
+const imageApi = readFileSync(new URL("../app/api/sports/announcements/image/route.ts", import.meta.url), "utf8");
 const publicFeedApi = readFileSync(new URL("../app/api/public/sports-feed/route.ts", import.meta.url), "utf8");
 const publicDetailPage = readFileSync(new URL("../app/news/[id]/page.tsx", import.meta.url), "utf8");
 
@@ -32,7 +33,14 @@ test("announcement manager supports editing, scheduling, filtering and safe draf
 });
 
 test("announcement drafts persist before image upload and remain recoverable on upload failure", () => {
-  assert.match(managerPage, /sports-announcement-images/);
+  assert.match(managerPage, /\/api\/sports\/announcements\/image/);
+  assert.doesNotMatch(managerPage, /storage\.from\(announcementImageBucket\)\.upload/);
+  assert.match(imageApi, /sports-announcement-images/);
+  assert.match(imageApi, /createSupabaseAdminClient/);
+  assert.match(imageApi, /resolveTenant/);
+  assert.match(imageApi, /canManageMemberships/);
+  assert.match(imageApi, /file\.size > maxFileSize/);
+  assert.match(imageApi, /\.update\(\{ image_path:/);
   assert.match(managerPage, /imageFile\.size > 5 \* 1024 \* 1024/);
   assert.match(managerPage, /setItems\(\(current\) => \[payload\.announcement/);
   assert.match(managerPage, /پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد/);
