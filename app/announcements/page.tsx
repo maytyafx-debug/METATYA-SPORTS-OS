@@ -199,13 +199,15 @@ export default function AnnouncementManagementPage() {
         });
         const uploadPayload = await uploadResponse.json().catch(() => ({}));
         if (!uploadResponse.ok) {
-          throw new Error(uploadPayload.error || "متن ذخیره شد، اما بارگذاری تصویر انجام نشد.");
+          const prefix = wasEditing ? "ویرایش متن ذخیره نشد؛ " : "پیش‌نویس متن ذخیره شد؛ ";
+          throw new Error(prefix + (uploadPayload.error || "بارگذاری تصویر انجام نشد."));
         }
         if (typeof uploadPayload.image_path !== "string") {
           throw new Error("تصویر بارگذاری شد، اما مسیر ذخیره آن تأیید نشد.");
         }
-        imagePath = uploadPayload.image_path;
-        setCurrentImage(imagePath);
+        const uploadedPath: string = uploadPayload.image_path;
+        imagePath = uploadedPath;
+        setCurrentImage(uploadedPath);
         setImageFile(null);
       }
       if (wasEditing || hasNewImage) {
@@ -214,7 +216,10 @@ export default function AnnouncementManagementPage() {
           body: JSON.stringify({ id, ...fields, image_path: imagePath }),
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error("پیش‌نویس ذخیره شد، اما اتصال تغییرات/تصویر انجام نشد: " + (payload.error || "خطای نامشخص"));
+        if (!response.ok) {
+          const prefix = wasEditing ? "ذخیره اصلاحات محتوا کامل نشد: " : "پیش‌نویس ذخیره شد، اما تکمیل ثبت محتوا انجام نشد: ";
+          throw new Error(prefix + (payload.error || "خطای نامشخص"));
+        }
       }
       await load(tenantId);
       resetForm();
