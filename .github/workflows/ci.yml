@@ -16,6 +16,7 @@ on:
       - feat/admin-management-lifecycle-v1-2026-12-27
       - feat/public-membership-people-directory-pr136-2026-12-27
       - feat/member-provisioning-saga-issue43-2026-12-27
+      - feat/news-announcements-center-pr138-2026-12-28
   pull_request:
     branches:
       - main
