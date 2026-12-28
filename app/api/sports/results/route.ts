@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
       tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
       score, rank, notes, is_public: false, published_at: null,
     }).select("id,member_id,event_id,score,rank,notes,is_public,published_at").single();
-    data = legacy.data ? { ...legacy.data, team_id: null, status: "active", approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null } : null;
+    data = legacy.data ? { ...legacy.data, team_id: null, category_label: null, status: "active", approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null } : null;
     error = legacy.error;
   }
   if (error) {
