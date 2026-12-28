@@ -186,7 +186,10 @@ export async function POST(req: NextRequest) {
     error = legacy.error;
   }
   if (error) {
-    if (isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
+    if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) return migrationPending();
+    if (error.code === "42501") return NextResponse.json({ error: "مجوزهای ثبت نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
+    if (error.code === "23503") return NextResponse.json({ error: "ارتباط ورزشکار، تیم یا مسابقه با سازمان فعال معتبر نیست." }, { status: 409, headers: NO_STORE });
+    if (error.code === "23514") return NextResponse.json({ error: "اطلاعات نتیجه با قواعد ثبت مسابقه سازگار نیست." }, { status: 409, headers: NO_STORE });
     return NextResponse.json({ error: "ثبت نتیجه ناموفق بود؛ ارتباط ورزشکار/تیم و رویداد با سازمان را بررسی کنید." }, { status: 400, headers: NO_STORE });
   }
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(rank) } }, { status: 201, headers: NO_STORE });
@@ -351,7 +354,10 @@ export async function PATCH(req: NextRequest) {
     .eq("approval_status", current.approval_status)
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
   if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
-  if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ دلیل تغییر و ارتباط عضو و رویداد را بررسی کنید." }, { status: 400, headers: NO_STORE });
+  if (error?.code === "42501") return NextResponse.json({ error: "مجوزهای اصلاح نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
+  if (error?.code === "23503") return NextResponse.json({ error: "ارتباط عضو یا مسابقه با سازمان فعال معتبر نیست؛ شناسه‌ها را بررسی کنید." }, { status: 409, headers: NO_STORE });
+  if (error?.code === "23514") return NextResponse.json({ error: "اصلاح با قواعد گردش نتیجه سازگار نیست؛ وضعیت نتیجه و دلیل تغییر را بررسی کنید." }, { status: 409, headers: NO_STORE });
+  if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ خطای ذخیره‌سازی در پایگاه داده رخ داد." }, { status: 400, headers: NO_STORE });
   if (!data) return NextResponse.json({ error: "وضعیت نتیجه هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409, headers: NO_STORE });
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(data.rank == null ? null : Number(data.rank)) } }, { headers: NO_STORE });
 }
