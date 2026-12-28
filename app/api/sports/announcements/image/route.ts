@@ -14,6 +14,12 @@ export async function POST(request: NextRequest) {
   if (!context.ok) {
     return NextResponse.json({ error: context.error }, { status: context.status, headers: noStore });
   }
+  if (!uuid.test(context.tenantId)) {
+    return NextResponse.json(
+      { error: "شناسه داخلی سازمان معتبر نیست؛ نام نمایشی سازمان نباید به‌جای UUID ارسال شود." },
+      { status: 400, headers: noStore },
+    );
+  }
   if (!canManageMemberships(context.role)) {
     return NextResponse.json(
       { error: "فقط مدیر یا مالک سازمان اجازه بارگذاری تصویر را دارد." },
