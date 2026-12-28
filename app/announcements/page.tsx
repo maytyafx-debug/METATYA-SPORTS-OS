@@ -18,8 +18,11 @@ type Announcement = {
   is_public: boolean;
   published_at: string | null;
   created_at: string;
+  image_path?: string | null;
 };
 type StatusFilter = "all" | "draft" | "published" | "scheduled" | "expired";
+
+const announcementImageBucket = "sports-announcement-images";
 
 const labels: Record<Announcement["category"], string> = {
   news: "خبر",
@@ -50,6 +53,8 @@ export default function AnnouncementManagementPage() {
   const [category, setCategory] = useState<Announcement["category"]>("notice");
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [currentImage, setCurrentImage] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | Announcement["category"]>("all");
@@ -136,6 +141,8 @@ export default function AnnouncementManagementPage() {
     setCategory("notice");
     setStartsAt("");
     setExpiresAt("");
+    setImageFile(null);
+    setCurrentImage("");
   }
 
   function editAnnouncement(item: Announcement) {
@@ -146,6 +153,8 @@ export default function AnnouncementManagementPage() {
     setCategory(item.category);
     setStartsAt(item.starts_at ? toSportsDateTimeLocal(item.starts_at) : "");
     setExpiresAt(item.expires_at ? toSportsDateTimeLocal(item.expires_at) : "");
+    setCurrentImage(item.image_path ?? "");
+    setImageFile(null);
     setMessage("محتوای انتخاب‌شده برای ویرایش بارگذاری شد.");
     document.getElementById("announcement-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -153,40 +162,61 @@ export default function AnnouncementManagementPage() {
   async function saveAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantId) return;
-    setSaving(true);
-    setMessage("");
+    if (imageFile && (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
+      setMessage("فرمت تصویر معتبر نیست یا حجم آن بیش از ۵ مگابایت است."); return;
+    }
+    setSaving(true); setMessage("");
+    const wasEditing = Boolean(editingId);
+    let savedId = editingId;
     try {
+      const supabase = createSupabaseBrowserClient();
       const startsAtIso = startsAt ? fromSportsDateTimeLocal(startsAt) : null;
       const expiresAtIso = expiresAt ? fromSportsDateTimeLocal(expiresAt) : null;
-      if ((startsAt && !startsAtIso) || (expiresAt && !expiresAtIso)) {
-        throw new Error("تاریخ شروع یا پایان معتبر نیست.");
+      if ((startsAt && !startsAtIso) || (expiresAt && !expiresAtIso)) throw new Error("تاریخ شروع یا پایان معتبر نیست.");
+      if (startsAtIso && expiresAtIso && Date.parse(expiresAtIso) <= Date.parse(startsAtIso)) throw new Error("زمان پایان باید بعد از زمان شروع باشد.");
+      const fields = { title, summary, body, category, starts_at: startsAtIso, expires_at: expiresAtIso };
+      let id = editingId;
+      const hasNewImage = Boolean(imageFile);
+      if (!id) {
+        const response = await fetch("/api/sports/announcements", {
+          method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+          body: JSON.stringify(fields),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "ثبت پیش‌نویس انجام نشد.");
+        id = payload.announcement.id;
+        savedId = id;
+        setEditingId(id);
+        setItems((current) => [payload.announcement as Announcement, ...current.filter((item) => item.id !== id)]);
       }
-      if (startsAtIso && expiresAtIso && Date.parse(expiresAtIso) <= Date.parse(startsAtIso)) {
-        throw new Error("زمان پایان باید بعد از زمان شروع باشد.");
+      let imagePath = currentImage || null;
+      if (imageFile) {
+        const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : imageFile.type === "image/avif" ? "avif" : "jpg";
+        const objectPath = `${tenantId}/${id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from(announcementImageBucket).upload(objectPath, imageFile, { contentType: imageFile.type, upsert: false });
+        if (uploadError) throw new Error("پیش‌نویس ذخیره شد، اما بارگذاری تصویر انجام نشد: " + uploadError.message);
+        imagePath = objectPath;
+        setCurrentImage(objectPath);
+        setImageFile(null);
       }
-      const response = await fetch("/api/sports/announcements", {
-        method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({
-          ...(editingId ? { id: editingId, action: "update" } : {}),
-          title,
-          summary,
-          body,
-          category,
-          starts_at: startsAtIso,
-          expires_at: expiresAtIso,
-        }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "ذخیره محتوا انجام نشد.");
-      resetForm();
+      if (wasEditing || hasNewImage) {
+        const response = await fetch("/api/sports/announcements", {
+          method: "PATCH", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+          body: JSON.stringify({ id, ...fields, image_path: imagePath }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error("پیش‌نویس ذخیره شد، اما اتصال تغییرات/تصویر انجام نشد: " + (payload.error || "خطای نامشخص"));
+      }
       await load(tenantId);
-      setMessage(editingId ? "ویرایش محتوا ذخیره شد." : "پیش‌نویس با موفقیت ذخیره شد.");
+      resetForm();
+      setMessage(wasEditing ? "ویرایش محتوا ذخیره شد." : "پیش‌نویس ذخیره شد.");
     } catch (error) {
+      if (savedId) {
+        setEditingId(savedId);
+        try { await load(tenantId); } catch { /* Keep locally confirmed draft visible. */ }
+      }
       setMessage(error instanceof Error ? error.message : "ذخیره محتوا ناموفق بود.");
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   }
 
   async function togglePublish(item: Announcement) {
@@ -300,6 +330,9 @@ export default function AnnouncementManagementPage() {
             <label>شروع نمایش (اختیاری)<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label>
             <label>پایان نمایش (اختیاری)<input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label>
           </div>
+          <label>تصویر خبر (JPG، PNG، WebP یا AVIF؛ حداکثر ۵ مگابایت)<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)} /></label>
+          {currentImage && !imageFile && <small>برای این محتوا تصویر ثبت شده است؛ انتخاب تصویر جدید آن را جایگزین می‌کند.</small>}
+          {imageFile && <small>تصویر انتخاب‌شده: {imageFile.name}</small>}
           <div className="form-actions">
             <button type="submit" disabled={saving || !tenantId}>{saving ? "در حال ذخیره…" : editingId ? "ذخیره اصلاحات" : "ذخیره پیش‌نویس"}</button>
             {editingId && <button type="button" className="button button-quiet" disabled={saving} onClick={resetForm}>انصراف از ویرایش</button>}
