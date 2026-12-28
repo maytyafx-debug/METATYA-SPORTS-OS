@@ -118,4 +118,24 @@ REVOKE ALL ON FUNCTION public.get_public_sports_announcements_full(text)
 GRANT EXECUTE ON FUNCTION public.get_public_sports_announcements_full(text)
   TO anon, authenticated;
 
+
+DROP POLICY IF EXISTS sports_announcement_images_public_select ON storage.objects;
+CREATE POLICY sports_announcement_images_public_select ON storage.objects
+FOR SELECT TO anon, authenticated
+USING (
+  bucket_id = 'sports-announcement-images'
+  AND EXISTS (
+    SELECT 1 FROM public.sports_public_announcements a
+    JOIN public.sports_tenants t ON t.id = a.tenant_id
+    WHERE a.image_path = name
+      AND a.tenant_id::text = split_part(name, '/', 1)
+      AND a.id::text = split_part(name, '/', 2)
+      AND a.is_public = true
+      AND a.published_at IS NOT NULL
+      AND (a.starts_at IS NULL OR a.starts_at <= now())
+      AND (a.expires_at IS NULL OR a.expires_at > now())
+      AND t.status = 'active'
+  )
+);
+
 COMMIT;
