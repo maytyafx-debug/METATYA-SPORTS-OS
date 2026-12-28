@@ -21,7 +21,7 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
-const SUBMISSION_ENABLED = false;
+const SUBMISSION_ENABLED = true;
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
 
