@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 type TenantMembership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Announcement = {
   id: string; title: string; summary: string; body: string; category: "news" | "notice" | "general";
-  starts_at: string | null; expires_at: string | null; is_public: boolean; published_at: string | null; created_at: string;
+  starts_at: string | null; expires_at: string | null; is_public: boolean; published_at: string | null; created_at: string; image_url?: string | null;
 };
 const labels = { news: "خبر", notice: "اطلاعیه", general: "عمومی" };
 
@@ -27,6 +27,7 @@ export default function AnnouncementManagementPage() {
   const [category, setCategory] = useState<Announcement["category"]>("notice");
   const [startsAt, setStartsAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   const load = useCallback(async (id: string) => {
     if (!id) return;
@@ -90,9 +91,19 @@ export default function AnnouncementManagementPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "ثبت اطلاعیه انجام نشد.");
-      setTitle(""); setSummary(""); setBody(""); setStartsAt(""); setExpiresAt("");
+      let imageMessage = "";
+      if (imageFile && payload.announcement?.id) {
+        const form = new FormData();
+        form.set("announcement_id", payload.announcement.id);
+        form.set("file", imageFile);
+        const imageResponse = await fetch("/api/sports/announcements/image", { method: "POST", headers: { "x-tenant-id": tenantId }, body: form });
+        const imagePayload = await imageResponse.json();
+        if (!imageResponse.ok) imageMessage = " متن خبر ذخیره شد، اما تصویر بارگذاری نشد: " + (imagePayload.error || "خطای نامشخص");
+      }
+      setTitle(""); setSummary(""); setBody(""); setStartsAt(""); setExpiresAt(""); setImageFile(null);
+      const picker = document.getElementById("announcement-image") as HTMLInputElement | null; if (picker) picker.value = "";
       await load(tenantId);
-      setMessage("اطلاعیه ذخیره شد و تا زمان تأیید مدیر منتشر نخواهد شد.");
+      setMessage(imageMessage || "خبر/اطلاعیه ذخیره شد و تا زمان تأیید مدیر منتشر نخواهد شد.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت اطلاعیه ناموفق بود.");
     } finally { setSaving(false); }
@@ -129,6 +140,7 @@ export default function AnnouncementManagementPage() {
         <label>عنوان<input required minLength={3} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>خلاصه<input required minLength={3} maxLength={500} value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
         <label>متن کامل<textarea required minLength={3} maxLength={12000} rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>تصویر خبر یا اطلاعیه (اختیاری، JPG/PNG/WebP/AVIF تا ۸ مگابایت)<input id="announcement-image" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setImageFile(event.target.files?.[0] ?? null)} /></label>
         <label>دسته‌بندی<select value={category} onChange={(event) => setCategory(event.target.value as Announcement["category"])}><option value="notice">اطلاعیه</option><option value="news">خبر</option><option value="general">عمومی</option></select></label>
         <div className="announcement-dates"><label>شروع نمایش (اختیاری)<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label><label>پایان نمایش (اختیاری)<input type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></div>
         <button type="submit" disabled={saving}>{saving ? "در حال ذخیره…" : "ذخیره پیش‌نویس"}</button>
@@ -137,7 +149,7 @@ export default function AnnouncementManagementPage() {
         <h2>محتوای ثبت‌شده</h2>
         {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card" key={item.id}>
-            <div><strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
+            <div>{item.image_url && <img src={item.image_url} alt={"تصویر " + item.title} style={{ width: 180, maxHeight: 120, objectFit: "cover", borderRadius: 8 }} />}<strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
             <button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
           </article>
         ))}
