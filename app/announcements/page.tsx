@@ -19,7 +19,7 @@ async function readApiPayload(response: Response): Promise<ApiPayload> {
   try {
     return JSON.parse(raw) as ApiPayload;
   } catch {
-    const detail = raw.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180);
+    const detail = raw.replace(/<[^>]*>/g, " ").split("\\n").join(" ").trim().slice(0, 180);
     throw new Error(
       `پاسخ سرویس معتبر نبود (HTTP ${response.status}${response.statusText ? " " + response.statusText : ""}). ${detail || "پاسخ خالی یا غیر JSON دریافت شد."}`
     );
@@ -111,8 +111,13 @@ export default function AnnouncementManagementPage() {
         form.set("announcement_id", payload.announcement.id);
         form.set("file", imageFile);
         const imageResponse = await fetch("/api/sports/announcements/image", { method: "POST", headers: { "x-tenant-id": tenantId }, body: form });
-        const imagePayload = await readApiPayload(imageResponse);
-        if (!imageResponse.ok) imageMessage = " متن خبر ذخیره شد، اما تصویر بارگذاری نشد: " + (imagePayload.error || "خطای نامشخص");
+        let imagePayload: ApiPayload = {};
+        try {
+          imagePayload = await readApiPayload(imageResponse);
+        } catch (error) {
+          imageMessage = " متن خبر ذخیره شد، اما پاسخ بارگذاری تصویر معتبر نبود: " + (error instanceof Error ? error.message : "خطای نامشخص");
+        }
+        if (!imageMessage && !imageResponse.ok) imageMessage = " متن خبر ذخیره شد، اما تصویر بارگذاری نشد: " + (imagePayload.error || "خطای نامشخص");
       }
       setTitle(""); setSummary(""); setBody(""); setStartsAt(""); setExpiresAt(""); setImageFile(null);
       const picker = document.getElementById("announcement-image") as HTMLInputElement | null; if (picker) picker.value = "";
