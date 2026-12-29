@@ -15,10 +15,16 @@ function changeReason(value: unknown) {
 function medalForRank(rank: number | null) {
   return rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : null;
 }
+function isMissingResultColumn(error: { code?: string; message?: string } | null | undefined) {
+  const code = error?.code?.toUpperCase();
+  const message = error?.message ?? "";
+  return code === "42703" || code === "PGRST204" ||
+    /column .* does not exist|could not find the .* column .* schema cache/i.test(message);
+}
 function migrationPending() {
   return NextResponse.json({
-    error: "مهاجرت گردش تأیید نتایج هنوز روی این محیط اجرا نشده است؛ هیچ تغییری اعمال نشد.",
-    lifecycleMigrationPending: true,
+    error: "ساختار پایگاه داده نتایج کامل نیست؛ مهاجرت ستون‌های رده/تصویر و گردش تأیید باید در محیط مجاز اعمال شود. هیچ تغییری ثبت نشد.",
+    resultSchemaMigrationPending: true,
   }, { status: 409, headers: NO_STORE });
 }
 
@@ -60,7 +66,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Older preview environments remain readable, but cannot use review/publication actions.
-  if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) {
+  if (isMissingResultColumn(error)) {
     const legacyLifecycle = await context.supabase.from("sports_results")
       .select("id,member_id,event_id,score,rank,notes,created_at,is_public,published_at,status,change_reason,voided_at,void_reason", { count: "exact" })
       .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
@@ -176,7 +182,7 @@ export async function POST(req: NextRequest) {
     change_reason: "ثبت اولیه نتیجه؛ پیش‌نویس برای بررسی",
   }).select("id,member_id,team_id,event_id,score,rank,category_label,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
 
-  if (error && !isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
+  if (error && !isTeamResult && isMissingResultColumn(error)) {
     if (categoryLabel !== null) return migrationPending();
     const legacy = await context.supabase.from("sports_results").insert({
       tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
@@ -186,7 +192,7 @@ export async function POST(req: NextRequest) {
     error = legacy.error;
   }
   if (error) {
-    if (error.code === "42703" || /column .* does not exist/i.test(error.message ?? "")) return migrationPending();
+    if (isMissingResultColumn(error)) return migrationPending();
     if (error.code === "42501") return NextResponse.json({ error: "مجوزهای ثبت نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
     if (error.code === "23503") return NextResponse.json({ error: "ارتباط ورزشکار، تیم یا مسابقه با سازمان فعال معتبر نیست." }, { status: 409, headers: NO_STORE });
     if (error.code === "23514") return NextResponse.json({ error: "اطلاعات نتیجه با قواعد ثبت مسابقه سازگار نیست." }, { status: 409, headers: NO_STORE });
@@ -230,7 +236,7 @@ export async function PATCH(req: NextRequest) {
     .select("id,event_id,member_id,team_id,status,is_public,approval_status")
     .eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
   if (currentError) {
-    if (currentError.code === "42703" || /column .* does not exist/i.test(currentError.message ?? "")) return migrationPending();
+    if (isMissingResultColumn(currentError)) return migrationPending();
     return NextResponse.json({ error: "بررسی نتیجه پیش از تغییر ناموفق بود." }, { status: 500, headers: NO_STORE });
   }
   if (!current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404, headers: NO_STORE });
@@ -353,7 +359,7 @@ export async function PATCH(req: NextRequest) {
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .eq("approval_status", current.approval_status)
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
-  if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
+  if (isMissingResultColumn(error)) return migrationPending();
   if (error?.code === "42501") return NextResponse.json({ error: "مجوزهای اصلاح نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
   if (error?.code === "23503") return NextResponse.json({ error: "ارتباط عضو یا مسابقه با سازمان فعال معتبر نیست؛ شناسه‌ها را بررسی کنید." }, { status: 409, headers: NO_STORE });
   if (error?.code === "23514") return NextResponse.json({ error: "اصلاح با قواعد گردش نتیجه سازگار نیست؛ وضعیت نتیجه و دلیل تغییر را بررسی کنید." }, { status: 409, headers: NO_STORE });
