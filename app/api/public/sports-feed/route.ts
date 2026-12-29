@@ -16,13 +16,15 @@ export async function GET() {
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    const legacyFeed = feedV2Result.error
+    const feedErrorCode = feedV2Result.error?.code;
+    const legacyFallbackAllowed = feedV2Result.error && (feedErrorCode === "PGRST202" || feedErrorCode === "42883");
+    const legacyFeed = legacyFallbackAllowed
       ? await supabase.rpc("get_public_sports_feed", { p_tenant_slug: tenantSlug })
       : null;
-    const feedUnavailable = Boolean(feedV2Result.error && legacyFeed?.error);
+    const feedUnavailable = Boolean(feedV2Result.error && (!legacyFallbackAllowed || legacyFeed?.error));
     const rawItems = feedUnavailable
       ? []
-      : feedV2Result.error
+      : legacyFallbackAllowed
         ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
         : (feedV2Result.data ?? []);
     let profileMedia: Map<string, string> = new Map();
