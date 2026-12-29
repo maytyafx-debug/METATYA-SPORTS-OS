@@ -54,6 +54,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
       - name: Verify result API write privileges
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-results-api-privileges-assertions.sql
+      - name: Verify public event gallery storage, RLS and RPC
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-event-gallery-assertions.sql
       - name: Verify private identity document RLS and audit
         run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
       - name: Verify athlete honor submissions and record correction workflow
