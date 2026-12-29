@@ -694,6 +694,7 @@ export default function DashboardPage() {
             <h1>سامانه مدیریت هیئت ورزشی استان ایلام</h1>
           </div>
           <div className="topbar-actions"> 
+            <Link href="/admin/competition-day" className="button button-primary">میز عملیات مسابقه</Link>
             <Link href="/public-portal" className="button button-primary">مرکز مدیریت درگاه عمومی</Link>
             <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <details className="topbar-menu">
