@@ -31,7 +31,9 @@ export async function GET() {
       try {
         const admin = createSupabaseAdminClient();
         const { data: signedRows, error: signedError } = await admin.storage.from("sports-athlete-profiles").createSignedUrls(profilePaths, 300);
-        if (!signedError) profileMedia = new Map((signedRows ?? []).filter((row) => row.signedUrl).map((row) => [row.path, row.signedUrl]));
+        if (!signedError) {
+          for (const row of signedRows ?? []) if (row.signedUrl) profileMedia.set(row.path, row.signedUrl);
+        }
       } catch {
         profileMedia = new Map();
       }
@@ -51,7 +53,8 @@ export async function GET() {
           if (uniquePaths.length) {
             const { data: signedRows, error: signedError } = await admin.storage.from("sports-result-images").createSignedUrls(uniquePaths, 300);
             if (!signedError) {
-              const signedByPath = new Map((signedRows ?? []).filter((row) => row.signedUrl).map((row) => [row.path, row.signedUrl]));
+              const signedByPath = new Map<string, string>();
+              for (const row of signedRows ?? []) if (row.signedUrl) signedByPath.set(row.path, row.signedUrl);
               for (const row of paths) {
                 const signedUrl = signedByPath.get(row.path);
                 if (signedUrl) resultMedia.set(row.id, signedUrl);
@@ -78,8 +81,12 @@ export async function GET() {
         const uniquePaths = [...new Set(announcementPaths.map((item: { path: string }) => item.path))];
         const { data: signedRows, error: signedError } = await admin.storage.from("sports-announcement-images").createSignedUrls(uniquePaths, 1800);
         if (!signedError) {
-          const signedByPath = new Map((signedRows ?? []).filter((row) => row.signedUrl).map((row) => [row.path, row.signedUrl]));
-          announcementMedia = new Map(announcementPaths.map((item: { id: string; path: string }) => [item.id, signedByPath.get(item.path) ?? ""]).filter((entry) => entry[1]));
+          const signedByPath = new Map<string, string>();
+          for (const row of signedRows ?? []) if (row.signedUrl) signedByPath.set(row.path, row.signedUrl);
+          for (const item of announcementPaths) {
+            const signedUrl = signedByPath.get(item.path);
+            if (signedUrl) announcementMedia.set(item.id, signedUrl);
+          }
         }
       } catch { announcementMedia = new Map(); }
     }
@@ -91,9 +98,13 @@ export async function GET() {
     const honorPaths = [...new Set(honorRows.filter((honor: { image_path?: string | null }) => honor.image_path).map((honor: { image_path: string }) => honor.image_path))];
     const honorMedia = new Map<string, string>();
     if (honorPaths.length) {
-      const { data: signedRows, error: signedError } = await supabase.storage.from("sports-honors").createSignedUrls(honorPaths, 3600);
-      if (!signedError) {
-        for (const row of signedRows ?? []) if (row.signedUrl) honorMedia.set(row.path, row.signedUrl);
+      try {
+        const { data: signedRows, error: signedError } = await supabase.storage.from("sports-honors").createSignedUrls(honorPaths, 3600);
+        if (!signedError) {
+          for (const row of signedRows ?? []) if (row.signedUrl) honorMedia.set(row.path, row.signedUrl);
+        }
+      } catch {
+        // Keep the rest of the public feed available when image signing is degraded.
       }
     }
     const honors = honorRows.map((honor: { image_path?: string | null }) => ({
