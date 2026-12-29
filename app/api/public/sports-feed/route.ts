@@ -12,7 +12,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
       supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
@@ -69,6 +69,23 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
+    const announcementRows = announcementResult.data ?? [];
+    let announcementMedia: Map<string, string> = new Map();
+    const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
+    if (announcementPaths.length) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const signed = await Promise.all(announcementPaths.map(async (item: { id: string; path: string }) => {
+          const { data } = await admin.storage.from("sports-announcement-images").createSignedUrl(item.path, 1800);
+          return [item.id, data?.signedUrl ?? ""] as const;
+        }));
+        announcementMedia = new Map(signed.filter((entry) => entry[1]));
+      } catch { announcementMedia = new Map(); }
+    }
+    const announcements = announcementRows.map((item: Record<string, unknown>) => {
+      const { image_path, ...safeItem } = item;
+      return { ...safeItem, image_url: typeof image_path === "string" ? announcementMedia.get(String(item.id)) ?? null : null };
+    });
     const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
@@ -77,7 +94,7 @@ export async function GET() {
     }));
     return NextResponse.json({
       items,
-      announcements: announcementResult.data ?? [],
+      announcements,
       directory: directoryResult.data ?? [],
       honors,
     }, { headers });

@@ -12,6 +12,7 @@ type FeedAnnouncement = {
   summary?: string | null;
   published_at?: string | null;
   created_at?: string | null;
+  image_url?: string | null;
 };
 type DirectoryEntry = {
   id: string;
@@ -86,7 +87,7 @@ export default async function PublicWebsitePage() {
           <div className="hall-recent-list">
             {announcements.map((item) => (
               <article key={item.id}>
-                <div><strong>{item.title || "اطلاعیه رسمی"}</strong><span>{item.summary || "جزئیات این اطلاعیه در محتوای رسمی هیئت ثبت شده است."}</span></div>
+                <div>{item.image_url ? <img src={item.image_url} alt={"تصویر " + (item.title || "اطلاعیه رسمی")} style={{ width: "100%", maxWidth: 420, maxHeight: 220, objectFit: "cover", borderRadius: 10, marginBottom: 12 }} /> : null}<strong>{item.title || "اطلاعیه رسمی"}</strong><span>{item.summary || "جزئیات این اطلاعیه در محتوای رسمی هیئت ثبت شده است."}</span></div>
                 {item.published_at || item.created_at ? <time dateTime={item.published_at || item.created_at || undefined}>{new Date(item.published_at || item.created_at || "").toLocaleDateString("fa-IR")}</time> : null}
               </article>
             ))}

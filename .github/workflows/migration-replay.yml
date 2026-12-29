@@ -2,7 +2,7 @@ name: Migration replay and security integration
 
 on:
   push:
-    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20]
+    branches: [main, feat/sports-os-complete-product-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0]
   pull_request:
     branches: [main, feat/sports-os-complete-product-v1, feat/athlete-services-dashboard-integration-v1, feat/metatya-unified-athlete-topshooter-services-v1, release/ilam-shooting-rc-2026-12-20, release/ilam-shooting-v1.0]
 
@@ -52,6 +52,10 @@ jobs:
           done
       - name: Verify shared team and result schema in isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f tests/team-results-migration-assertions.sql
+      - name: Verify result API write privileges
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-results-api-privileges-assertions.sql
+      - name: Verify public event gallery storage, RLS and RPC
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-event-gallery-assertions.sql
       - name: Verify private identity document RLS and audit
         run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
       - name: Verify athlete honor submissions and record correction workflow
@@ -66,6 +70,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
       - name: Verify remaining finance, booking and announcement safeguards
         run: psql -v ON_ERROR_STOP=1 -f tests/remaining-module-security-assertions.sql
+      - name: Verify private announcement images and public feed
+        run: psql -v ON_ERROR_STOP=1 -f tests/sports-announcement-images-assertions.sql
       - name: Verify dues tariffs, invoice privacy and manual receipt workflow
         run: psql -v ON_ERROR_STOP=1 -f tests/dues-management-assertions.sql
       - name: Verify organization, correspondence and asset support registries
