@@ -59,6 +59,10 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='sports_result_images_manager_update' AND cmd='UPDATE'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
       AND policyname='sports_result_images_manager_delete'
   ) THEN
     RAISE EXCEPTION 'tenant-scoped result image storage policies are incomplete';
