@@ -26,6 +26,37 @@ type Honor = {
 };
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
+type PublicSportsPayload = {
+  items?: FeedItem[];
+  announcements?: Announcement[];
+  directory?: DirectoryEntry[];
+  honors?: Honor[];
+  error?: string;
+};
+
+// Several portal sections consume the same public feed. Coalesce their requests
+// so one page view does not issue five identical database/storage workloads.
+let publicFeedCache: { expiresAt: number; promise: Promise<PublicSportsPayload> } | null = null;
+
+function getPublicSportsFeed(): Promise<PublicSportsPayload> {
+  const now = Date.now();
+  if (publicFeedCache && publicFeedCache.expiresAt > now) return publicFeedCache.promise;
+
+  const promise = fetch("/api/public/sports-feed", { cache: "no-store" })
+    .then(async (response) => {
+      const payload = await response.json() as PublicSportsPayload;
+      if (!response.ok) throw new Error(payload.error || "feed unavailable");
+      return payload;
+    })
+    .catch((error) => {
+      if (publicFeedCache?.promise === promise) publicFeedCache = null;
+      throw error;
+    });
+
+  publicFeedCache = { expiresAt: now + 30_000, promise };
+  return promise;
+}
+
 const honorLabels: Record<Honor["honor_type"], string> = {
   championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد",
 };
@@ -56,12 +87,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         .finally(() => { if (active) setLoading(false); });
       return () => { active = false; };
     }
-    fetch("/api/public/sports-feed", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed unavailable");
-        return response.json();
-      })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+    getPublicSportsFeed()
+      .then((payload) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
