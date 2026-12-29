@@ -18,10 +18,15 @@ export async function GET(request: NextRequest) {
   if (!result.context) return result.response!;
   const context = result.context;
   const { data, error } = await context.supabase.from("sports_public_announcements")
-    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at")
+    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  return NextResponse.json({ announcements: data ?? [] }, { headers: noStore });
+  const announcements = await Promise.all((data ?? []).map(async (item) => {
+    if (!item.image_path) return { ...item, image_url: null, image_path: undefined };
+    const { data: signed, error: signedError } = await context.supabase.storage.from("sports-announcement-images").createSignedUrl(item.image_path, 300);
+    return { ...item, image_url: signedError ? null : signed?.signedUrl ?? null, image_path: undefined };
+  }));
+  return NextResponse.json({ announcements }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
