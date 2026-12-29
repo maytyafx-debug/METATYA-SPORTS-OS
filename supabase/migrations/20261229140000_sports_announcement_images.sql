@@ -18,6 +18,29 @@ BEGIN
 END;
 $$;
 
+-- The existing announcement migration intentionally revokes table-wide UPDATE.
+-- Grant only image_path updates and constrain them to the manager's active tenant.
+GRANT UPDATE (image_path) ON public.sports_public_announcements TO authenticated;
+DROP POLICY IF EXISTS sports_public_announcements_image_update ON public.sports_public_announcements;
+CREATE POLICY sports_public_announcements_image_update
+ON public.sports_public_announcements FOR UPDATE TO authenticated
+USING (EXISTS (
+  SELECT 1 FROM public.sports_tenant_memberships m
+  JOIN public.sports_tenants t ON t.id=m.tenant_id
+  WHERE m.tenant_id=sports_public_announcements.tenant_id
+    AND m.user_id=(SELECT auth.uid())
+    AND m.status='active' AND t.status='active'
+    AND m.role IN ('owner','admin')
+))
+WITH CHECK (EXISTS (
+  SELECT 1 FROM public.sports_tenant_memberships m
+  JOIN public.sports_tenants t ON t.id=m.tenant_id
+  WHERE m.tenant_id=sports_public_announcements.tenant_id
+    AND m.user_id=(SELECT auth.uid())
+    AND m.status='active' AND t.status='active'
+    AND m.role IN ('owner','admin')
+));
+
 INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 VALUES ('sports-announcement-images','sports-announcement-images',false,8388608,
         ARRAY['image/jpeg','image/png','image/webp','image/avif'])
@@ -31,8 +54,7 @@ ON storage.objects FOR SELECT TO authenticated
 USING (
   bucket_id='sports-announcement-images'
   AND EXISTS (
-    SELECT 1
-    FROM public.sports_public_announcements a
+    SELECT 1 FROM public.sports_public_announcements a
     JOIN public.sports_tenant_memberships m ON m.tenant_id=a.tenant_id
     WHERE a.tenant_id::text=split_part(name,'/',1)
       AND a.id::text=split_part(name,'/',2)
@@ -47,8 +69,7 @@ ON storage.objects FOR INSERT TO authenticated
 WITH CHECK (
   bucket_id='sports-announcement-images'
   AND EXISTS (
-    SELECT 1
-    FROM public.sports_public_announcements a
+    SELECT 1 FROM public.sports_public_announcements a
     JOIN public.sports_tenant_memberships m ON m.tenant_id=a.tenant_id
     WHERE a.tenant_id::text=split_part(name,'/',1)
       AND a.id::text=split_part(name,'/',2)
@@ -63,8 +84,7 @@ ON storage.objects FOR UPDATE TO authenticated
 USING (
   bucket_id='sports-announcement-images'
   AND EXISTS (
-    SELECT 1
-    FROM public.sports_public_announcements a
+    SELECT 1 FROM public.sports_public_announcements a
     JOIN public.sports_tenant_memberships m ON m.tenant_id=a.tenant_id
     WHERE a.tenant_id::text=split_part(name,'/',1)
       AND a.id::text=split_part(name,'/',2)
@@ -75,8 +95,7 @@ USING (
 WITH CHECK (
   bucket_id='sports-announcement-images'
   AND EXISTS (
-    SELECT 1
-    FROM public.sports_public_announcements a
+    SELECT 1 FROM public.sports_public_announcements a
     JOIN public.sports_tenant_memberships m ON m.tenant_id=a.tenant_id
     WHERE a.tenant_id::text=split_part(name,'/',1)
       AND a.id::text=split_part(name,'/',2)
@@ -91,8 +110,7 @@ ON storage.objects FOR DELETE TO authenticated
 USING (
   bucket_id='sports-announcement-images'
   AND EXISTS (
-    SELECT 1
-    FROM public.sports_public_announcements a
+    SELECT 1 FROM public.sports_public_announcements a
     JOIN public.sports_tenant_memberships m ON m.tenant_id=a.tenant_id
     WHERE a.tenant_id::text=split_part(name,'/',1)
       AND a.id::text=split_part(name,'/',2)
@@ -115,6 +133,7 @@ AS $$
   WHERE t.slug=trim(coalesce(p_tenant_slug,''))
     AND t.status='active'
     AND a.is_public=true
+    AND a.published_at IS NOT NULL
     AND (a.starts_at IS NULL OR a.starts_at<=now())
     AND (a.expires_at IS NULL OR a.expires_at>now())
   ORDER BY a.published_at DESC NULLS LAST
