@@ -19,35 +19,201 @@ CREATE POLICY sports_event_gallery_manager_update
 ON storage.objects FOR UPDATE TO authenticated
 USING (
   bucket_id = 'sports-event-gallery'
-  AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
-  AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
-  AND EXISTS (
-    SELECT 1 FROM public.sports_tenant_memberships m
-    WHERE m.tenant_id = split_part(name, '/', 1)::uuid
-      AND m.user_id = (SELECT auth.uid())
-      AND m.status = 'active' AND m.role IN ('owner','admin')
-  )
-  AND EXISTS (
-    SELECT 1 FROM public.sports_events e
-    WHERE e.id = split_part(name, '/', 2)::uuid
-      AND e.tenant_id = split_part(name, '/', 1)::uuid
-  )
+  AND CASE
+    WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
+CREATE POLICY sports_result_images_manager_update
+ON storage.objects FOR UPDATE TO authenticated
+USING (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+)
+WITH CHECK (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+);
+
+COMMIT;
+
+     AND split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
+CREATE POLICY sports_result_images_manager_update
+ON storage.objects FOR UPDATE TO authenticated
+USING (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+)
+WITH CHECK (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+);
+
+COMMIT;
+
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      JOIN public.sports_events e
+        ON e.tenant_id = m.tenant_id
+       AND e.id = split_part(name, '/', 2)::uuid
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
 )
 WITH CHECK (
   bucket_id = 'sports-event-gallery'
-  AND split_part(name, '/', 1) ~* '^[0-9a-f-]{36}$'
-  AND split_part(name, '/', 2) ~* '^[0-9a-f-]{36}$'
-  AND EXISTS (
-    SELECT 1 FROM public.sports_tenant_memberships m
-    WHERE m.tenant_id = split_part(name, '/', 1)::uuid
-      AND m.user_id = (SELECT auth.uid())
-      AND m.status = 'active' AND m.role IN ('owner','admin')
-  )
-  AND EXISTS (
-    SELECT 1 FROM public.sports_events e
-    WHERE e.id = split_part(name, '/', 2)::uuid
-      AND e.tenant_id = split_part(name, '/', 1)::uuid
-  )
+  AND CASE
+    WHEN split_part(name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
+CREATE POLICY sports_result_images_manager_update
+ON storage.objects FOR UPDATE TO authenticated
+USING (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+)
+WITH CHECK (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+);
+
+COMMIT;
+
+     AND split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
+CREATE POLICY sports_result_images_manager_update
+ON storage.objects FOR UPDATE TO authenticated
+USING (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+)
+WITH CHECK (
+  bucket_id = 'sports-result-images'
+  AND CASE
+    WHEN (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     AND (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_results r
+      JOIN public.sports_tenant_memberships m ON m.tenant_id = r.tenant_id
+      WHERE r.tenant_id = ((storage.foldername(name))[1])::uuid
+        AND r.id = ((storage.foldername(name))[2])::uuid
+        AND r.status = 'active'
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
+);
+
+COMMIT;
+
+    THEN EXISTS (
+      SELECT 1 FROM public.sports_tenant_memberships m
+      JOIN public.sports_events e
+        ON e.tenant_id = m.tenant_id
+       AND e.id = split_part(name, '/', 2)::uuid
+      WHERE m.tenant_id = split_part(name, '/', 1)::uuid
+        AND m.user_id = (SELECT auth.uid())
+        AND m.status = 'active' AND m.role IN ('owner','admin')
+    )
+    ELSE false
+  END
 );
 
 DROP POLICY IF EXISTS sports_result_images_manager_update ON storage.objects;
