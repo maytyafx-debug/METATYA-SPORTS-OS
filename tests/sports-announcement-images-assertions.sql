@@ -29,9 +29,16 @@ BEGIN
     RAISE EXCEPTION 'public announcement image feed RPC or grants are missing';
   END IF;
 
-  IF NOT has_table_privilege('authenticated','public.sports_public_announcements','UPDATE')
-     OR has_table_privilege('anon','public.sports_public_announcements','SELECT') THEN
-    RAISE EXCEPTION 'announcement image metadata grants are unsafe';
+  IF NOT has_column_privilege('authenticated','public.sports_public_announcements','image_path','UPDATE')
+     OR has_column_privilege('anon','public.sports_public_announcements','image_path','SELECT') THEN
+    RAISE EXCEPTION 'announcement image_path column grants are unsafe';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='sports_public_announcements'
+      AND policyname='sports_public_announcements_image_update' AND cmd='UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'tenant-manager announcement image update policy is missing';
   END IF;
 
   IF NOT EXISTS (
