@@ -2,7 +2,7 @@ import Link from "next/link";
 
 const operations = [
   { title: "ثبت و انتشار نتایج مسابقه", description: "ثبت امتیاز، رتبه و رده؛ بارگذاری تصویر نتیجه و ارسال برای تأیید انتشار.", href: "/admin#results", action: "ورود به مدیریت نتایج" },
-  { title: "بررسی مدارک و فعال‌سازی ورزشکار", description: "مشاهده مدارک، ثبت نتیجه بررسی و فعال‌سازی عضویت فقط پس از تکمیل شرایط پرونده.", href: "/admin/identity-documents", action: "ورود به بررسی مدارک" },
+  { title: "بررسی پرونده و فعال‌سازی ورزشکار", description: "از فهرست ورزشکاران، هویت را بررسی و فقط پس از تکمیل مدارک و شرایط لازم عضویت را فعال کنید.", href: "/admin#athletes", action: "ورود به بانک ورزشکاران", secondaryHref: "/admin/identity-documents", secondaryAction: "صف بررسی مدارک هویتی" },
   { title: "گالری تصاویر مسابقه", description: "انتخاب مسابقه تکمیل‌شده، بارگذاری تصویر، ثبت شرح و مدیریت تصاویر منتشرشده.", href: "/admin/gallery", action: "ورود به گالری" },
   { title: "اخبار و اطلاعیه‌های تصویری", description: "ثبت خبر یا اطلاعیه همراه تصویر، ذخیره پیش‌نویس و انتشار پس از بررسی.", href: "/announcements", action: "ورود به تحریریه" },
 ];
@@ -28,6 +28,7 @@ export default function CompetitionDayOperationsPage() {
                 <h2>{item.title}</h2>
                 <p>{item.description}</p>
                 <Link href={item.href} className="button button-primary">{item.action}</Link>
+                {"secondaryHref" in item && item.secondaryHref ? <p><Link href={item.secondaryHref}>{item.secondaryAction}</Link></p> : null}
               </div>
             </article>
           ))}
