@@ -68,6 +68,13 @@ BEGIN
     RAISE EXCEPTION 'gallery manager or public access policies are incomplete';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'storage.objects'::regclass AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'storage.objects RLS is not enabled in the integration environment';
+  END IF;
+
   IF to_regclass('public.sports_event_media_history') IS NULL THEN
     RAISE EXCEPTION 'append-only gallery media audit table is missing';
   END IF;
