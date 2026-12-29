@@ -12,6 +12,20 @@ type Announcement = {
 };
 const labels = { news: "خبر", notice: "اطلاعیه", general: "عمومی" };
 
+type ApiPayload = { error?: string; announcements?: Announcement[]; announcement?: { id?: string }; image_url?: string | null };
+
+async function readApiPayload(response: Response): Promise<ApiPayload> {
+  const raw = await response.text();
+  try {
+    return JSON.parse(raw) as ApiPayload;
+  } catch {
+    const detail = raw.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180);
+    throw new Error(
+      `پاسخ سرویس معتبر نبود (HTTP ${response.status}${response.statusText ? " " + response.statusText : ""}). ${detail || "پاسخ خالی یا غیر JSON دریافت شد."}`
+    );
+  }
+}
+
 export default function AnnouncementManagementPage() {
   const router = useRouter();
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
@@ -34,7 +48,7 @@ export default function AnnouncementManagementPage() {
     const response = await fetch("/api/sports/announcements", {
       headers: { "x-tenant-id": id }, cache: "no-store",
     });
-    const payload = await response.json();
+    const payload = await readApiPayload(response);
     if (response.status === 401) { router.replace("/login"); return; }
     if (!response.ok) throw new Error(payload.error || "دریافت اطلاعیه‌ها ناموفق بود.");
     setItems(payload.announcements ?? []);
@@ -89,7 +103,7 @@ export default function AnnouncementManagementPage() {
           expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
         }),
       });
-      const payload = await response.json();
+      const payload = await readApiPayload(response);
       if (!response.ok) throw new Error(payload.error || "ثبت اطلاعیه انجام نشد.");
       let imageMessage = "";
       if (imageFile && payload.announcement?.id) {
@@ -97,7 +111,7 @@ export default function AnnouncementManagementPage() {
         form.set("announcement_id", payload.announcement.id);
         form.set("file", imageFile);
         const imageResponse = await fetch("/api/sports/announcements/image", { method: "POST", headers: { "x-tenant-id": tenantId }, body: form });
-        const imagePayload = await imageResponse.json();
+        const imagePayload = await readApiPayload(imageResponse);
         if (!imageResponse.ok) imageMessage = " متن خبر ذخیره شد، اما تصویر بارگذاری نشد: " + (imagePayload.error || "خطای نامشخص");
       }
       setTitle(""); setSummary(""); setBody(""); setStartsAt(""); setExpiresAt(""); setImageFile(null);
@@ -117,7 +131,7 @@ export default function AnnouncementManagementPage() {
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
         body: JSON.stringify({ id: item.id, publish: !item.is_public }),
       });
-      const payload = await response.json();
+      const payload = await readApiPayload(response);
       if (!response.ok) throw new Error(payload.error || "تغییر وضعیت انتشار انجام نشد.");
       await load(tenantId);
       setMessage(item.is_public ? "انتشار اطلاعیه لغو شد." : "اطلاعیه در درگاه عمومی منتشر شد.");
