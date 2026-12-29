@@ -19,7 +19,7 @@ async function readApiPayload(response: Response): Promise<ApiPayload> {
   try {
     return JSON.parse(raw) as ApiPayload;
   } catch {
-    const detail = raw.replace(/<[^>]*>/g, " ").split("\\n").join(" ").trim().slice(0, 180);
+    const detail = raw.replace(/<[^>]*>/g, " ").split(String.fromCharCode(10)).join(" ").trim().slice(0, 180);
     throw new Error(
       `پاسخ سرویس معتبر نبود (HTTP ${response.status}${response.statusText ? " " + response.statusText : ""}). ${detail || "پاسخ خالی یا غیر JSON دریافت شد."}`
     );
