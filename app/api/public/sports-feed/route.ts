@@ -24,12 +24,14 @@ export async function GET() {
 
   try {
     const supabase = await createSupabaseServerClient();
-    // Run the independent public RPCs in sequence to avoid a burst of
-    // simultaneous PostgREST connections when the pool is already pressured.
-    const feedV2Result = await supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug });
-    const announcementResult = await supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug });
-    const directoryResult = await supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug });
-    const honorsResult = await supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug });
+    // These read-only public RPCs are independent; run them together to
+    // minimize the portal critical-path latency.
+    const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
+      supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
+    ]);
     const canUseLegacyFeed = feedV2Result.error
       && ["PGRST202", "42883"].includes(feedV2Result.error.code ?? "");
     const legacyFeed = canUseLegacyFeed
