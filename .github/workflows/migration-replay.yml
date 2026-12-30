@@ -58,6 +58,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/sports-event-gallery-assertions.sql
       - name: Verify private identity document RLS and audit
         run: psql -v ON_ERROR_STOP=1 -f tests/member-identity-documents-security.sql
+      - name: Verify durable member provisioning saga and immutable audit
+        run: psql -v ON_ERROR_STOP=1 -f tests/member-provisioning-saga-assertions.sql
       - name: Verify athlete honor submissions and record correction workflow
         run: psql -v ON_ERROR_STOP=1 -f tests/athlete-record-workflow-security.sql
       - name: Verify lifecycle audit and safe record deletion
