@@ -179,7 +179,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
             const podium = group.filter((item) => item.rank === 1 || item.rank === 2 || item.rank === 3)
               .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
             const otherResults = group.filter((item) => ![1, 2, 3].includes(item.rank ?? 0));
-            return <section className="public-feed-group" key={group[0].event_id || group[0].item_id}>
+            return <section className="public-feed-group" key={String(group[0].event_id || group[0].item_id) + "::" + String(group[0].category_label || "unspecified")}>
               <h3>{group[0].title}</h3>
               <p className="public-feed-muted">{group[0].sport_type || "رشته ورزشی"} · {new Date(group[0].event_date).toLocaleDateString("fa-IR")} · {group[0].category_label || "رده: اعلام‌نشده"}</p>
               {podium.length > 0 ? <div className="public-podium-grid">
