@@ -51,6 +51,8 @@ test("provisioning events are append-only and client roles cannot read operation
   assert.match(migration, /WHERE state <> 'completed'/);
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.start_sports_member_provisioning_operation"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation"));
+  assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.claim_sports_member_provisioning_recovery"));
+  assert.ok(migration.includes("recovery_claim_expires_at"));
   assert.ok(migration.includes("CREATE OR REPLACE FUNCTION public.accept_sports_member_invitation"));
   assert.ok(migration.includes("sports_member_provisioning_invitation_accepted_once_idx"));
   assert.ok(migration.includes("IF v_status NOT IN ('invited','active')"));
@@ -69,6 +71,8 @@ test("admin UI retains the same idempotency key after uncertain failures", () =>
 
 test("recovery reconciles Auth metadata and resumes membership and link stages", () => {
   assert.match(recoveryApi, /admin\.auth\.admin\.listUsers/);
+  assert.match(recoveryApi, /claim_sports_member_provisioning_recovery/);
+  assert.match(recoveryApi, /p_claim_token: claimToken/);
   assert.match(recoveryApi, /invited_tenant_id === operation\.tenant_id/);
   assert.match(recoveryApi, /invited_member_id === operation\.member_id/);
   assert.match(recoveryApi, /operation\.state === "invite_created"/);
