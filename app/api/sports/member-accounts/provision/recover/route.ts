@@ -23,6 +23,7 @@ async function move(
   next: State,
   details: Record<string, string> = {},
   authUserId?: string,
+  claimToken?: string,
 ) {
   const { data, error } = await admin.rpc("transition_sports_member_provisioning_operation", {
     p_operation_id: operation.id,
@@ -32,6 +33,7 @@ async function move(
     p_actor_id: actorId,
     p_safe_details: details,
     p_auth_user_id: authUserId ?? null,
+    p_claim_token: claimToken ?? null,
   });
   if (error || data !== true) return false;
   operation.state = next;
@@ -44,8 +46,9 @@ async function requireReview(
   operation: Operation,
   actorId: string,
   errorCode: string,
+  claimToken?: string,
 ) {
-  await move(admin, operation, actorId, "needs_review", { error_code: errorCode });
+  await move(admin, operation, actorId, "needs_review", { error_code: errorCode }, undefined, claimToken);
 }
 
 async function findInvitedUser(
@@ -99,10 +102,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ operation_id: operation.id, state: operation.state, user_id: operation.auth_user_id, message: "این عملیات قبلاً تکمیل شده است." }, { headers: noStore });
   }
 
+  const claimToken = crypto.randomUUID();
+  const { data: claimed, error: claimError } = await admin.rpc("claim_sports_member_provisioning_recovery", {
+    p_operation_id: operation.id,
+    p_tenant_id: operation.tenant_id,
+    p_actor_id: context.user.id,
+    p_claim_token: claimToken,
+  });
+  if (claimError || claimed !== true) {
+    return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "این عملیات هم‌زمان در حال بازیابی است یا مهلت قفل آن هنوز تمام نشده است؛ از اجرای موازی جلوگیری شد." }, { status: 409, headers: noStore });
+  }
+
   const { data: member, error: memberError } = await admin.from("sports_members")
     .select("id,status").eq("id", operation.member_id).eq("tenant_id", context.tenantId).maybeSingle();
   if (memberError || !member || member.status === "suspended") {
-    await requireReview(admin, operation, context.user.id, "member_unavailable");
+    await requireReview(admin, operation, context.user.id, "member_unavailable", claimToken);
     return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "پرونده در این سازمان معتبر یا قابل‌دعوت نیست." }, { status: 409, headers: noStore });
   }
 
@@ -115,18 +129,18 @@ export async function POST(request: NextRequest) {
       metadata.sports_os_invited !== true ||
       metadata.invited_tenant_id !== operation.tenant_id ||
       metadata.invited_member_id !== operation.member_id) {
-      await requireReview(admin, operation, context.user.id, "auth_identity_mismatch");
+      await requireReview(admin, operation, context.user.id, "auth_identity_mismatch", claimToken);
       return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "هویت حساب با مشخصات ثبت‌شده عملیات تطبیق ندارد." }, { status: 409, headers: noStore });
     }
   } else {
     let matches: Array<{ id: string }>;
     try { matches = await findInvitedUser(admin, operation); }
     catch {
-      await requireReview(admin, operation, context.user.id, "auth_user_reconciliation_failed");
+      await requireReview(admin, operation, context.user.id, "auth_user_reconciliation_failed", claimToken);
       return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بازیابی امن هویت دعوت‌شده ناموفق بود؛ دعوت مجدد خودکار انجام نشد." }, { status: 503, headers: noStore });
     }
     if (matches.length !== 1) {
-      await requireReview(admin, operation, context.user.id, matches.length > 1 ? "multiple_auth_matches" : "auth_identity_not_found");
+      await requireReview(admin, operation, context.user.id, matches.length > 1 ? "multiple_auth_matches" : "auth_identity_not_found", claimToken);
       return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: matches.length > 1
         ? "چند حساب با فراداده دعوت یکسان پیدا شد؛ بررسی دستی لازم است."
         : "حساب دعوت‌شده به‌طور قطعی بازیابی نشد؛ برای جلوگیری از دعوت تکراری، ارسال مجدد انجام نشد." }, { status: 409, headers: noStore });
@@ -135,7 +149,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (operation.state === "started" || operation.state === "needs_review") {
-    if (!await move(admin, operation, context.user.id, "invite_created", { reconciled: "auth_metadata_match" }, userId!)) {
+    if (!await move(admin, operation, context.user.id, "invite_created", { reconciled: "auth_metadata_match" }, userId!, claimToken)) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت نتیجه بازیابی دعوت ناموفق بود." }, { status: 503, headers: noStore });
     }
   }
@@ -143,7 +157,7 @@ export async function POST(request: NextRequest) {
   const { data: membership, error: membershipReadError } = await admin.from("sports_tenant_memberships")
     .select("role,status").eq("tenant_id", context.tenantId).eq("user_id", userId!).maybeSingle();
   if (membershipReadError) {
-    await requireReview(admin, operation, context.user.id, "membership_lookup_failed");
+    await requireReview(admin, operation, context.user.id, "membership_lookup_failed", claimToken);
     return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی عضویت سازمانی ناموفق بود." }, { status: 503, headers: noStore });
   }
   if (!membership) {
@@ -151,15 +165,15 @@ export async function POST(request: NextRequest) {
       tenant_id: context.tenantId, user_id: userId!, role: "member", status: "invited",
     });
     if (insertError) {
-      await requireReview(admin, operation, context.user.id, "membership_insert_failed");
+      await requireReview(admin, operation, context.user.id, "membership_insert_failed", claimToken);
       return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "ثبت عضویت سازمانی ناموفق بود؛ داده‌های موجود حفظ شدند." }, { status: 409, headers: noStore });
     }
   } else if (membership.role !== "member" || !["invited", "active"].includes(membership.status)) {
-    await requireReview(admin, operation, context.user.id, "membership_state_conflict");
+    await requireReview(admin, operation, context.user.id, "membership_state_conflict", claimToken);
     return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "وضعیت یا نقش عضویت با دعوت سازگار نیست." }, { status: 409, headers: noStore });
   }
   if (operation.state === "invite_created") {
-    if (!await move(admin, operation, context.user.id, "membership_created")) {
+    if (!await move(admin, operation, context.user.id, "membership_created", {}, undefined, claimToken)) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت مرحله عضویت در تاریخچه ناموفق بود." }, { status: 503, headers: noStore });
     }
   }
@@ -167,7 +181,7 @@ export async function POST(request: NextRequest) {
   const { data: link, error: linkReadError } = await admin.from("sports_member_accounts")
     .select("user_id").eq("tenant_id", context.tenantId).eq("member_id", operation.member_id).maybeSingle();
   if (linkReadError) {
-    await requireReview(admin, operation, context.user.id, "member_link_lookup_failed");
+    await requireReview(admin, operation, context.user.id, "member_link_lookup_failed", claimToken);
     return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "بررسی اتصال پرونده ناموفق بود." }, { status: 503, headers: noStore });
   }
   if (!link) {
@@ -175,21 +189,21 @@ export async function POST(request: NextRequest) {
       tenant_id: context.tenantId, member_id: operation.member_id, user_id: userId!, linked_by: context.user.id,
     });
     if (linkInsertError) {
-      await requireReview(admin, operation, context.user.id, "member_link_insert_failed");
+      await requireReview(admin, operation, context.user.id, "member_link_insert_failed", claimToken);
       return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "اتصال پرونده ناموفق بود؛ عضویت و هویت موجود حذف نشدند." }, { status: 409, headers: noStore });
     }
   } else if (link.user_id !== userId) {
-    await requireReview(admin, operation, context.user.id, "member_link_conflict");
+    await requireReview(admin, operation, context.user.id, "member_link_conflict", claimToken);
     return NextResponse.json({ operation_id: operation.id, state: "needs_review", error: "پرونده به حساب دیگری متصل است؛ تغییر خودکار انجام نشد." }, { status: 409, headers: noStore });
   }
   if (operation.state === "membership_created") {
-    if (!await move(admin, operation, context.user.id, "linked")) {
+    if (!await move(admin, operation, context.user.id, "linked", {}, undefined, claimToken)) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت مرحله اتصال در تاریخچه ناموفق بود." }, { status: 503, headers: noStore });
     }
   }
 
   if (operation.state === "linked") {
-    if (!await move(admin, operation, context.user.id, "completed")) {
+    if (!await move(admin, operation, context.user.id, "completed", {}, undefined, claimToken)) {
       return NextResponse.json({ operation_id: operation.id, state: operation.state, error: "ثبت پایان عملیات ناموفق بود." }, { status: 503, headers: noStore });
     }
   }
