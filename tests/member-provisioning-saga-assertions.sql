@@ -60,9 +60,9 @@ BEGIN
   IF NOT has_function_privilege('service_role',
        'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)','EXECUTE')
      OR has_function_privilege('anon',
-       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE')
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)','EXECUTE')
      OR has_function_privilege('authenticated',
-       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE') THEN
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'atomic provisioning transition RPC grants are incorrect';
   END IF;
 
