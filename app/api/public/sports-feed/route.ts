@@ -105,12 +105,31 @@ export async function GET() {
       const { image_path, ...safeItem } = item;
       return { ...safeItem, image_url: typeof image_path === "string" ? announcementMedia.get(String(item.id)) ?? null : null };
     });
-    const honors = await mapWithConcurrency((honorsResult.error ? [] : honorsResult.data ?? []), 4, async (honor: { image_path?: string | null }) => {
-      if (!honor.image_path) return { ...honor, image_url: null };
-      const { data: signed, error: signedError } = await supabase.storage
-        .from("sports-honors").createSignedUrl(honor.image_path, 3600);
-      return { ...honor, image_url: signedError ? null : signed?.signedUrl ?? null };
+    const honorRows = honorsResult.error ? [] : honorsResult.data ?? [];
+    let honors: Array<Record<string, unknown>> = honorRows.map((honor: Record<string, unknown>) => {
+      const { image_path: _imagePath, ...safeHonor } = honor;
+      return { ...safeHonor, image_url: null };
     });
+    if (honorRows.length) {
+      try {
+        // Honor images live in a private bucket; sign them with the server-only
+        // service-role client and never expose the underlying storage path.
+        const admin = createSupabaseAdminClient();
+        honors = await mapWithConcurrency(honorRows, 4, async (honor: Record<string, unknown>) => {
+          const { image_path: imagePath, ...safeHonor } = honor;
+          if (typeof imagePath !== "string" || !imagePath) return { ...safeHonor, image_url: null };
+          const { data: signed, error: signedError } = await admin.storage
+            .from("sports-honors").createSignedUrl(imagePath, 3600);
+          return { ...safeHonor, image_url: signedError ? null : signed?.signedUrl ?? null };
+        });
+      } catch {
+        // Keep public honor records available even if private media signing fails.
+        honors = honorRows.map((honor: Record<string, unknown>) => {
+          const { image_path: _imagePath, ...safeHonor } = honor;
+          return { ...safeHonor, image_url: null };
+        });
+      }
+    }
     return NextResponse.json({
       items,
       announcements,
