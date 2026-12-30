@@ -14,6 +14,8 @@ test("public inquiry review is tenant-scoped and restricted to active managers",
   assert.match(review, /manager\.role IN \('owner', 'admin'\)/i);
   assert.match(review, /FOR UPDATE/i);
   assert.match(review, /sports_public_inquiry_decisions/i);
+  assert.match(review, /idempotent\x27, true/i);
+  assert.match(review, /closed inquiry cannot be changed/i);
 });
 
 test("approval creates an inactive member and does not activate the account", () => {
