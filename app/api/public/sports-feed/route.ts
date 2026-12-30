@@ -44,7 +44,7 @@ export async function GET() {
     let profileMedia: Map<string, string> = new Map();
     const profilePaths: string[] = [...new Set<string>(rawItems
       .map((item: Record<string, unknown>) => item.photo_path)
-      .filter((path): path is string => typeof path === "string" && path.length > 0))];
+      .filter((path: unknown): path is string => typeof path === "string" && path.length > 0))];
     if (profilePaths.length) {
       try {
         const admin = createSupabaseAdminClient();
