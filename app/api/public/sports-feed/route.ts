@@ -60,8 +60,10 @@ export async function GET() {
       }
     }
     let resultMedia: Map<string, string> = new Map();
-    const publicResultIds = rawItems.filter((item: Record<string, unknown>) => item.item_type === "result")
-      .map((item: Record<string, unknown>) => item.item_id).filter((id: unknown): id is string => typeof id === "string").filter((id: string, index: number, all: string[]) => all.indexOf(id) === index);
+    const publicResultIds = [...new Set(rawItems
+      .filter((item: Record<string, unknown>) => item.item_type === "result")
+      .map((item: Record<string, unknown>) => item.item_id)
+      .filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
     if (publicResultIds.length) {
       try {
         const admin = createSupabaseAdminClient();
