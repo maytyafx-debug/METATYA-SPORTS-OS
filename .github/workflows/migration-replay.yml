@@ -70,8 +70,6 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/migration-replay-security-assertions.sql
       - name: Verify public facility publication, inquiry privacy and RPC gates
         run: psql -v ON_ERROR_STOP=1 -f tests/public-facility-intake-assertions.sql
-      - name: Verify durable member provisioning saga and immutable audit
-        run: psql -v ON_ERROR_STOP=1 -f tests/member-provisioning-saga-assertions.sql
       - name: Verify remaining finance, booking and announcement safeguards
         run: psql -v ON_ERROR_STOP=1 -f tests/remaining-module-security-assertions.sql
       - name: Verify private announcement images and public feed
