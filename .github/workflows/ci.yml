@@ -47,6 +47,8 @@ jobs:
         run: npm run lint
       - name: Tenant authorization and volleyball scoring tests
         run: npm test
+      - name: Member provisioning saga contract tests
+        run: node --experimental-strip-types --test tests/member-provisioning-saga-contract.test.ts
       - name: Production dependency audit
         run: npm audit --omit=dev
       - name: Production build
