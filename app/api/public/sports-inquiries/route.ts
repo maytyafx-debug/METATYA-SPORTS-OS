@@ -1,5 +1,5 @@
+import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type InquiryBody = {
   fullName?: unknown;
@@ -16,6 +16,7 @@ type InquiryBody = {
 };
 
 const noStore = { "Cache-Control": "private, no-store" };
+const RPC_TIMEOUT_MS = 12_000;
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -36,10 +37,14 @@ function validPhone(value: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  // Server-side gate: the UI flag alone must never authorize public writes.
+  // Public intake is enabled only in the explicitly approved production environment.
   if (process.env.SPORTS_PUBLIC_REGISTRATION_ENABLED !== "true") {
-    return NextResponse.json({ error: "ثبت‌نام عمومی در این محیط فعال نشده است." }, { status: 503, headers: noStore });
+    return NextResponse.json(
+      { error: "ثبت‌نام عمومی در این محیط فعال نشده است." },
+      { status: 503, headers: noStore },
+    );
   }
+
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 8192) {
     return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413, headers: noStore });
@@ -93,12 +98,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "اطلاعات سرپرست فقط برای متقاضی زیر ۱۸ سال ثبت می‌شود." }, { status: 400, headers: noStore });
   }
 
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim();
+
+  if (!tenantSlug || !supabaseUrl || !supabaseKey) {
+    console.error("[public-sports-inquiry] Missing public service configuration.");
+    return NextResponse.json({ error: "درگاه ثبت درخواست به‌درستی پیکربندی نشده است." }, { status: 503, headers: noStore });
+  }
+
+  // This endpoint is intentionally anonymous. Avoid the SSR cookie/session client:
+  // the RPC is SECURITY DEFINER and grants execution to anon, so no user session is needed.
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      fetch: (input, init) => fetch(input, {
+        ...init,
+        signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+      }),
+    },
+  });
+
   try {
-    const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-    if (!tenantSlug) {
-      return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
-    }
-    const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("submit_sports_public_inquiry_with_catalogue", {
       p_tenant_slug: tenantSlug,
       p_applicant_name: fullName,
@@ -114,17 +142,37 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      return NextResponse.json({ error: "ثبت درخواست در حال حاضر ممکن نیست. لطفاً بعداً دوباره تلاش کنید." }, { status: 503, headers: noStore });
+      // Do not log applicant data, contact details, or request payloads.
+      console.error("[public-sports-inquiry] RPC rejected.", { code: error.code });
+      return NextResponse.json(
+        { error: "ذخیره درخواست انجام نشد. لطفاً چند دقیقه دیگر دوباره تلاش کنید." },
+        { status: 503, headers: noStore },
+      );
     }
+
     if (!data) {
-      return NextResponse.json({ error: "برای این شماره تماس در ۲۴ ساعت گذشته تعداد درخواست مجاز ثبت شده است." }, { status: 429, headers: noStore });
+      return NextResponse.json(
+        { error: "برای این شماره تماس در ۲۴ ساعت گذشته تعداد درخواست مجاز ثبت شده است." },
+        { status: 429, headers: noStore },
+      );
     }
 
     return NextResponse.json(
       { message: "درخواست شما ثبت شد و پس از بررسی مسئول مربوط پیگیری می‌شود." },
       { status: 201, headers: noStore },
     );
-  } catch {
-    return NextResponse.json({ error: "سرویس ثبت درخواست هنوز پیکربندی نشده است." }, { status: 503, headers: noStore });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    console.error("[public-sports-inquiry] RPC transport failed.", {
+      reason: timedOut ? "timeout" : "transport",
+    });
+    return NextResponse.json(
+      {
+        error: timedOut
+          ? "پاسخ پایگاه داده در زمان مجاز دریافت نشد؛ درخواست ذخیره نشده است."
+          : "ارتباط با سرویس ثبت درخواست برقرار نشد؛ لطفاً بعداً تلاش کنید.",
+      },
+      { status: 503, headers: noStore },
+    );
   }
 }
