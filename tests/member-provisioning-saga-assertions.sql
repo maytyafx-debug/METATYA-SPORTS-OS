@@ -58,7 +58,7 @@ BEGIN
   END IF;
 
   IF NOT has_function_privilege('service_role',
-       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE')
+       'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)','EXECUTE')
      OR has_function_privilege('anon',
        'public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)','EXECUTE')
      OR has_function_privilege('authenticated',
@@ -73,6 +73,15 @@ BEGIN
       AND indexdef LIKE '%WHERE (event_type = ''invitation_accepted''::text)%'
   ) THEN
     RAISE EXCEPTION 'invitation acceptance audit idempotency index is missing';
+  END IF;
+
+  IF NOT has_function_privilege('service_role',
+       'public.claim_sports_member_provisioning_recovery(uuid,uuid,uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.claim_sports_member_provisioning_recovery(uuid,uuid,uuid,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.claim_sports_member_provisioning_recovery(uuid,uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'recovery claim RPC grants are incorrect';
   END IF;
 
   IF NOT has_function_privilege('service_role',
