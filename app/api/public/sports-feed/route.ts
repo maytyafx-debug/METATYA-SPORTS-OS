@@ -42,7 +42,9 @@ export async function GET() {
         ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
         : (feedV2Result.data ?? []);
     let profileMedia: Map<string, string> = new Map();
-    const profilePaths = [...new Set(rawItems.filter((item: { photo_path?: string | null }) => item.photo_path).map((item: { photo_path: string }) => item.photo_path))];
+    const profilePaths: string[] = [...new Set<string>(rawItems
+      .map((item: Record<string, unknown>) => item.photo_path)
+      .filter((path): path is string => typeof path === "string" && path.length > 0))];
     if (profilePaths.length) {
       try {
         const admin = createSupabaseAdminClient();
