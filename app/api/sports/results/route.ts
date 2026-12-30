@@ -41,10 +41,16 @@ export async function GET(req: NextRequest) {
     const imagePaths = [...new Set(rows.map((row) => row.result_image_path).filter((path): path is string => typeof path === "string" && path.length > 0))];
     const imageUrls = new Map<string, string>();
     if (imagePaths.length) {
-      const signedImages = await Promise.all(imagePaths.map(async (path) => {
-        const { data: signed } = await context.supabase.storage.from("sports-result-images").createSignedUrl(path, 300);
-        return [path, signed?.signedUrl ?? ""] as const;
-      }));
+      // Bound storage signing fan-out so large result histories do not create
+      // an unbounded burst of concurrent requests.
+      const signedImages: Array<readonly [string, string]> = [];
+      for (let offset = 0; offset < imagePaths.length; offset += 4) {
+        const batch = imagePaths.slice(offset, offset + 4);
+        signedImages.push(...await Promise.all(batch.map(async (path) => {
+          const { data: signed } = await context.supabase.storage.from("sports-result-images").createSignedUrl(path, 300);
+          return [path, signed?.signedUrl ?? ""] as const;
+        })));
+      }
       for (const [path, url] of signedImages) if (url) imageUrls.set(path, url);
     }
     const teamIds = [...new Set(rows.map((row) => row.team_id).filter((id): id is string => typeof id === "string"))];
