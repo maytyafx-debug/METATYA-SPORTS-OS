@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS public.sports_member_provisioning_operations (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   completed_at timestamptz,
+  recovery_claim_token uuid,
+  recovery_claimed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  recovery_claim_expires_at timestamptz,
   CONSTRAINT sports_member_provisioning_member_tenant_fk
     FOREIGN KEY (member_id, tenant_id)
     REFERENCES public.sports_members(id, tenant_id) ON DELETE CASCADE,
@@ -104,6 +107,50 @@ BEGIN
 END;
 $start_provisioning$;
 
+
+CREATE OR REPLACE FUNCTION public.claim_sports_member_provisioning_recovery(
+  p_operation_id uuid,
+  p_tenant_id uuid,
+  p_actor_id uuid,
+  p_claim_token uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $claim_recovery$
+DECLARE
+  v_claimed_id uuid;
+BEGIN
+  IF p_claim_token IS NULL OR p_actor_id IS NULL THEN
+    RAISE EXCEPTION 'recovery claim identity is required' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.sports_member_provisioning_operations
+  SET recovery_claim_token = p_claim_token,
+      recovery_claimed_by = p_actor_id,
+      recovery_claim_expires_at = now() + interval '3 minutes',
+      updated_at = now()
+  WHERE id = p_operation_id
+    AND tenant_id = p_tenant_id
+    AND state <> 'completed'
+    AND (recovery_claim_expires_at IS NULL OR recovery_claim_expires_at <= now())
+  RETURNING id INTO v_claimed_id;
+
+  IF v_claimed_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.sports_member_provisioning_events
+    (operation_id, tenant_id, actor_id, event_type, from_state, to_state, safe_details)
+  VALUES
+    (p_operation_id, p_tenant_id, p_actor_id, 'recovery_claimed', NULL, 'claimed',
+     jsonb_build_object('lease_seconds', 180));
+
+  RETURN true;
+END;
+$claim_recovery$;
+
 CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operation(
   p_operation_id uuid,
   p_tenant_id uuid,
@@ -111,7 +158,8 @@ CREATE OR REPLACE FUNCTION public.transition_sports_member_provisioning_operatio
   p_next_state text,
   p_actor_id uuid,
   p_safe_details jsonb DEFAULT '{}'::jsonb,
-  p_auth_user_id uuid DEFAULT NULL
+  p_auth_user_id uuid DEFAULT NULL,
+  p_claim_token uuid DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -139,10 +187,14 @@ BEGIN
       auth_user_id = coalesce(p_auth_user_id, auth_user_id),
       last_error_code = nullif(p_safe_details->>'error_code', ''),
       updated_at = now(),
-      completed_at = CASE WHEN p_next_state = 'completed' THEN now() ELSE completed_at END
+      completed_at = CASE WHEN p_next_state = 'completed' THEN now() ELSE completed_at END,
+      recovery_claim_token = CASE WHEN p_next_state IN ('completed','needs_review') THEN NULL ELSE recovery_claim_token END,
+      recovery_claimed_by = CASE WHEN p_next_state IN ('completed','needs_review') THEN NULL ELSE recovery_claimed_by END,
+      recovery_claim_expires_at = CASE WHEN p_next_state IN ('completed','needs_review') THEN NULL ELSE recovery_claim_expires_at END
   WHERE id = p_operation_id
     AND tenant_id = p_tenant_id
     AND state = p_expected_state
+    AND (recovery_claim_token IS NULL OR recovery_claim_token = p_claim_token)
   RETURNING id INTO v_updated_id;
 
   IF v_updated_id IS NULL THEN
@@ -238,11 +290,15 @@ $accept_invitation$;
 
 REVOKE ALL ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
   FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
+REVOKE ALL ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_sports_member_provisioning_recovery(uuid,uuid,uuid,uuid)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.start_sports_member_provisioning_operation(uuid,uuid,uuid,text,uuid)
   TO service_role;
-GRANT EXECUTE ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid)
+GRANT EXECUTE ON FUNCTION public.transition_sports_member_provisioning_operation(uuid,uuid,text,text,uuid,jsonb,uuid,uuid)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_sports_member_provisioning_recovery(uuid,uuid,uuid,uuid)
   TO service_role;
 REVOKE ALL ON FUNCTION public.accept_sports_member_invitation(uuid,uuid)
   FROM PUBLIC, anon, authenticated;
