@@ -13,6 +13,7 @@ const Icon=({children}:{children:React.ReactNode})=><span className="shoot-icon"
 export default async function PublicSportsPortalPage(){
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
   let boardMembers: PublicBoardMember[] = [];
+  let publicContacts: { president_phone: string | null; secretary_phone: string | null; telegram_url: string | null; instagram_url: string | null; bale_url: string | null } | null = null;
   const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
 
   if (tenantSlug) {
