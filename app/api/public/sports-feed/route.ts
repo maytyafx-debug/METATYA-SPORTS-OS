@@ -10,12 +10,12 @@ export async function GET() {
 
   try {
     const supabase = await createSupabaseServerClient();
-    const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
-      supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
-    ]);
+    // Run the independent public RPCs in sequence to avoid a burst of
+    // simultaneous PostgREST connections when the pool is already pressured.
+    const feedV2Result = await supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug });
+    const announcementResult = await supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug });
+    const directoryResult = await supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug });
+    const honorsResult = await supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug });
     const canUseLegacyFeed = feedV2Result.error
       && ["PGRST202", "42883"].includes(feedV2Result.error.code ?? "");
     const legacyFeed = canUseLegacyFeed
@@ -28,7 +28,7 @@ export async function GET() {
         ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
         : (feedV2Result.data ?? []);
     let profileMedia: Map<string, string> = new Map();
-    const profilePaths = rawItems.filter((item: { photo_path?: string | null }) => item.photo_path).map((item: { photo_path: string }) => item.photo_path);
+    const profilePaths = [...new Set(rawItems.filter((item: { photo_path?: string | null }) => item.photo_path).map((item: { photo_path: string }) => item.photo_path))];
     if (profilePaths.length) {
       try {
         const admin = createSupabaseAdminClient();
@@ -43,7 +43,7 @@ export async function GET() {
     }
     let resultMedia: Map<string, string> = new Map();
     const publicResultIds = rawItems.filter((item: Record<string, unknown>) => item.item_type === "result")
-      .map((item: Record<string, unknown>) => item.item_id).filter((id: unknown): id is string => typeof id === "string");
+      .map((item: Record<string, unknown>) => item.item_id).filter((id: unknown): id is string => typeof id === "string").filter((id: string, index: number, all: string[]) => all.indexOf(id) === index);
     if (publicResultIds.length) {
       try {
         const admin = createSupabaseAdminClient();
