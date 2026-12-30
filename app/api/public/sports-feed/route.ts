@@ -16,18 +16,17 @@ export async function GET() {
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    if (announcementResult.error || directoryResult.error || honorsResult.error) {
-      return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
-    }
-    const legacyFeed = feedV2Result.error
+    const canUseLegacyFeed = feedV2Result.error
+      && ["PGRST202", "42883"].includes(feedV2Result.error.code ?? "");
+    const legacyFeed = canUseLegacyFeed
       ? await supabase.rpc("get_public_sports_feed", { p_tenant_slug: tenantSlug })
       : null;
-    if (feedV2Result.error && legacyFeed?.error) {
-      return NextResponse.json({ error: "دریافت نتایج رسمی درگاه ممکن نیست." }, { status: 503, headers });
-    }
-    const rawItems = feedV2Result.error
-      ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
-      : (feedV2Result.data ?? []);
+    const feedUnavailable = Boolean(feedV2Result.error && (!canUseLegacyFeed || legacyFeed?.error));
+    const rawItems = feedUnavailable
+      ? []
+      : feedV2Result.error
+        ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
+        : (feedV2Result.data ?? []);
     let profileMedia: Map<string, string> = new Map();
     const profilePaths = rawItems.filter((item: { photo_path?: string | null }) => item.photo_path).map((item: { photo_path: string }) => item.photo_path);
     if (profilePaths.length) {
@@ -69,7 +68,7 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const announcementRows = announcementResult.data ?? [];
+    const announcementRows = announcementResult.error ? [] : announcementResult.data ?? [];
     let announcementMedia: Map<string, string> = new Map();
     const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
@@ -86,7 +85,7 @@ export async function GET() {
       const { image_path, ...safeItem } = item;
       return { ...safeItem, image_url: typeof image_path === "string" ? announcementMedia.get(String(item.id)) ?? null : null };
     });
-    const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
+    const honors = await Promise.all((honorsResult.error ? [] : honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
         .from("sports-honors").createSignedUrl(honor.image_path, 3600);
@@ -95,8 +94,14 @@ export async function GET() {
     return NextResponse.json({
       items,
       announcements,
-      directory: directoryResult.data ?? [],
+      directory: directoryResult.error ? [] : directoryResult.data ?? [],
       honors,
+      errors: {
+        feed: feedUnavailable,
+        announcements: Boolean(announcementResult.error),
+        directory: Boolean(directoryResult.error),
+        honors: Boolean(honorsResult.error),
+      },
     }, { headers });
   } catch {
     return NextResponse.json({ error: "سرویس محتوای عمومی پیکربندی نشده است." }, { status: 503, headers });
