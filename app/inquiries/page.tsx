@@ -191,6 +191,7 @@ export default function PublicInquiryManagementPage() {
                       {item.is_minor && <>{" · "}رضایت ثبت‌شده سرپرست: {item.guardian_consent === true ? "بله" : "خیر"}{" · "}مدرک رضایت: {documentStatusLabels[item.guardian_consent_document_status ?? "missing"]}</>}
                     </div>
                     <p className="module-note"><Link href="/admin/identity-documents">رفتن به صف بررسی مدارک هویتی و رضایت سرپرست</Link></p>
+                    <p className="module-note"><Link href={`/member-access?member_id=${encodeURIComponent(item.created_member_id)}`}>ارسال دعوت‌نامه و اتصال همین پرونده</Link></p>
                   </>}
                   {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
                   {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
