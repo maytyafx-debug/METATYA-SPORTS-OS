@@ -18,32 +18,37 @@ export default async function PublicSportsPortalPage(){
   if (tenantSlug) {
     try {
       const publicClient = createSupabasePublicClient();
-      const { data, error } = await publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!error && row) {
-        portalStats = {
-          active_members: Number(row.active_members ?? 0),
-          completed_events: Number(row.completed_events ?? 0),
-          active_clubs: Number(row.active_clubs ?? 0),
-        };
-      }
-    } catch { portalStats = null; }
-    try {
-      const publicClient = createSupabasePublicClient();
-      const { data, error } = await publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });
-      if (!error && Array.isArray(data)) boardMembers = data as PublicBoardMember[];
-    } catch { boardMembers = []; }
-  }
+      const [statsResult, boardResult, contactsResult] = await Promise.allSettled([
+        publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug }),
+        publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug }),
+        publicClient.rpc("get_public_sports_tenant_contacts", { p_tenant_slug: tenantSlug }),
+      ]);
 
-  let publicContacts: { president_phone: string | null; secretary_phone: string | null; telegram_url: string | null; instagram_url: string | null; bale_url: string | null } | null = null;
-  if (tenantSlug) {
-    try {
-      const supabase = createSupabasePublicClient();
-      const { data, error } = await supabase.rpc("get_public_sports_tenant_contacts", { p_tenant_slug: tenantSlug });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!error && row) publicContacts = row;
+      if (statsResult.status === "fulfilled" && !statsResult.value.error) {
+        const row = Array.isArray(statsResult.value.data)
+          ? statsResult.value.data[0]
+          : statsResult.value.data;
+        if (row) {
+          portalStats = {
+            active_members: Number(row.active_members ?? 0),
+            completed_events: Number(row.completed_events ?? 0),
+            active_clubs: Number(row.active_clubs ?? 0),
+          };
+        }
+      }
+
+      if (boardResult.status === "fulfilled" && !boardResult.value.error && Array.isArray(boardResult.value.data)) {
+        boardMembers = boardResult.value.data as PublicBoardMember[];
+      }
+
+      if (contactsResult.status === "fulfilled" && !contactsResult.value.error) {
+        const row = Array.isArray(contactsResult.value.data)
+          ? contactsResult.value.data[0]
+          : contactsResult.value.data;
+        if (row) publicContacts = row;
+      }
     } catch {
-      publicContacts = null;
+      // Keep the public portal available even if its optional summary data is unavailable.
     }
   }
   return <main className="public-portal shooting-portal" dir="rtl">
