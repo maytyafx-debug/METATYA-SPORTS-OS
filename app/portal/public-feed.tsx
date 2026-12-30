@@ -73,6 +73,10 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setUnavailable(false);
+    setCatalogueUnavailable(false);
+    setFeedErrors({});
     if (section === "disciplines") {
       fetch("/api/public/sports-catalogue", { cache: "no-store" })
         .then(async (response) => {
@@ -97,7 +101,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       .catch(() => { if (active) setUnavailable(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [section]);
 
   if (loading) return <div className="public-empty-state"><strong>در حال دریافت اطلاعات رسمی…</strong></div>;
   if (unavailable) return <div className="public-empty-state"><strong>محتوای رسمی در دسترس نیست.</strong><small>اتصال سرویس انتشار عمومی هنوز در محیط اجرا پیکربندی نشده است.</small></div>;
