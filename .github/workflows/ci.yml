@@ -10,6 +10,7 @@ on:
       - feat/sports-os-complete-product-v1
       - feat/metatya-unified-athlete-topshooter-services-v1
       - release/ilam-shooting-rc-2026-12-20
+      - fix/public-feed-request-dedup-2026-12-30
   pull_request:
     branches:
       - main
