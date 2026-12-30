@@ -4,6 +4,20 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const headers = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" };
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  const batchSize = Math.max(1, Math.floor(concurrency));
+  for (let offset = 0; offset < items.length; offset += batchSize) {
+    const batch = items.slice(offset, offset + batchSize);
+    results.push(...await Promise.all(batch.map(mapper)));
+  }
+  return results;
+}
+
 export async function GET() {
   const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
   if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers });
@@ -32,10 +46,10 @@ export async function GET() {
     if (profilePaths.length) {
       try {
         const admin = createSupabaseAdminClient();
-        const signed = await Promise.all(profilePaths.map(async (path: string) => {
+        const signed = await mapWithConcurrency(profilePaths, 4, async (path: string) => {
           const { data } = await admin.storage.from("sports-athlete-profiles").createSignedUrl(path, 300);
           return [path, data?.signedUrl ?? ""] as const;
-        }));
+        });
         profileMedia = new Map(signed);
       } catch {
         profileMedia = new Map();
@@ -52,10 +66,10 @@ export async function GET() {
           const { data: resultRows } = await admin.from("sports_results").select("id,result_image_path")
             .eq("tenant_id", tenant.id).eq("is_public", true).eq("status", "active").in("id", publicResultIds);
           const paths = (resultRows ?? []).filter((row) => row.result_image_path).map((row) => ({ id: row.id, path: row.result_image_path as string }));
-          const signed = await Promise.all(paths.map(async (row) => {
+          const signed = await mapWithConcurrency(paths, 4, async (row) => {
             const { data } = await admin.storage.from("sports-result-images").createSignedUrl(row.path, 300);
             return [row.id, data?.signedUrl ?? ""] as const;
-          }));
+          });
           resultMedia = new Map(signed.filter((entry) => entry[1]));
         }
       } catch {
@@ -74,10 +88,10 @@ export async function GET() {
     if (announcementPaths.length) {
       try {
         const admin = createSupabaseAdminClient();
-        const signed = await Promise.all(announcementPaths.map(async (item: { id: string; path: string }) => {
+        const signed = await mapWithConcurrency(announcementPaths, 4, async (item: { id: string; path: string }) => {
           const { data } = await admin.storage.from("sports-announcement-images").createSignedUrl(item.path, 1800);
           return [item.id, data?.signedUrl ?? ""] as const;
-        }));
+        });
         announcementMedia = new Map(signed.filter((entry) => entry[1]));
       } catch { announcementMedia = new Map(); }
     }
@@ -85,12 +99,12 @@ export async function GET() {
       const { image_path, ...safeItem } = item;
       return { ...safeItem, image_url: typeof image_path === "string" ? announcementMedia.get(String(item.id)) ?? null : null };
     });
-    const honors = await Promise.all((honorsResult.error ? [] : honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
+    const honors = await mapWithConcurrency((honorsResult.error ? [] : honorsResult.data ?? []), 4, async (honor: { image_path?: string | null }) => {
       if (!honor.image_path) return { ...honor, image_url: null };
       const { data: signed, error: signedError } = await supabase.storage
         .from("sports-honors").createSignedUrl(honor.image_path, 3600);
       return { ...honor, image_url: signedError ? null : signed?.signedUrl ?? null };
-    }));
+    });
     return NextResponse.json({
       items,
       announcements,
@@ -103,7 +117,8 @@ export async function GET() {
         honors: Boolean(honorsResult.error),
       },
     }, { headers });
-  } catch {
-    return NextResponse.json({ error: "سرویس محتوای عمومی پیکربندی نشده است." }, { status: 503, headers });
+  } catch (error) {
+    console.error("[public-sports-feed] request failed", error instanceof Error ? error.message : "unknown error");
+    return NextResponse.json({ error: "سرویس محتوای عمومی موقتاً در دسترس نیست." }, { status: 503, headers });
   }
 }
