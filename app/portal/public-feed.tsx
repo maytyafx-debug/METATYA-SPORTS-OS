@@ -25,6 +25,33 @@ type Honor = {
   image_url: string | null; recipient_display: string | null;
 };
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
+type PublicFeedPayload = {
+  items?: FeedItem[];
+  announcements?: Announcement[];
+  directory?: DirectoryEntry[];
+  honors?: Honor[];
+  errors?: { feed?: boolean; announcements?: boolean; directory?: boolean; honors?: boolean };
+};
+
+let publicFeedCache: { expiresAt: number; payload: PublicFeedPayload } | null = null;
+let publicFeedRequest: Promise<PublicFeedPayload> | null = null;
+
+async function loadPublicFeed(): Promise<PublicFeedPayload> {
+  if (publicFeedCache && publicFeedCache.expiresAt > Date.now()) return publicFeedCache.payload;
+  if (!publicFeedRequest) {
+    publicFeedRequest = fetch("/api/public/sports-feed", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("feed unavailable");
+        return await response.json() as PublicFeedPayload;
+      })
+      .then((payload) => {
+        publicFeedCache = { payload, expiresAt: Date.now() + 30_000 };
+        return payload;
+      })
+      .finally(() => { publicFeedRequest = null; });
+  }
+  return publicFeedRequest;
+}
 
 const honorLabels: Record<Honor["honor_type"], string> = {
   championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد",
@@ -42,6 +69,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   const [catalogueUnavailable, setCatalogueUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [feedErrors, setFeedErrors] = useState<NonNullable<PublicFeedPayload["errors"]>>({});
 
   useEffect(() => {
     let active = true;
@@ -56,17 +84,14 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         .finally(() => { if (active) setLoading(false); });
       return () => { active = false; };
     }
-    fetch("/api/public/sports-feed", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed unavailable");
-        return response.json();
-      })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+    loadPublicFeed()
+      .then((payload) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
           setDirectory(payload.directory ?? []);
           setHonors(payload.honors ?? []);
+          setFeedErrors(payload.errors ?? {});
         }
       })
       .catch(() => { if (active) setUnavailable(true); })
@@ -93,6 +118,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
     return groups;
   }, {}));
 
+  if (section === "honors" && feedErrors.honors) return <div className="public-empty-state"><strong>تالار افتخارات موقتاً در دسترس نیست.</strong><small>اطلاعات سایر بخش‌ها در صورت دسترس‌بودن همچنان نمایش داده می‌شود.</small></div>;
+
   if (section === "honors") return (
     <div className="public-honors-grid">
       {honors.length === 0 ? <div className="public-empty-state"><strong>هنوز افتخار تأییدشده‌ای برای نمایش ثبت نشده است.</strong><small>پس از ثبت و تأیید جام‌ها، کاپ‌ها، مدال‌ها و عناوین قهرمانی، ویترین به‌صورت خودکار به‌روزرسانی می‌شود.</small></div> : honors.map((honor) => (
@@ -111,6 +138,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
     </div>
   );
 
+  if (section === "news" && feedErrors.announcements) return <div className="public-empty-state"><strong>اخبار و اطلاعیه‌ها موقتاً در دسترس نیست.</strong></div>;
+
   if (section === "news") return (
     <div className="public-feed-list">
       {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
@@ -123,6 +152,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
     </div>
   );
 
+  if (section === "calendar" && feedErrors.feed) return <div className="public-empty-state"><strong>تقویم مسابقات موقتاً در دسترس نیست.</strong></div>;
+
   if (section === "calendar") return (
     <div className="public-feed-list">
       {events.length === 0 ? <p className="public-feed-muted">در حال حاضر رویداد یا مسابقه منتشرشده‌ای در تقویم وجود ندارد.</p> : (
@@ -133,6 +164,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       )}
     </div>
   );
+
+  if (section === "results" && feedErrors.feed) return <div className="public-empty-state"><strong>نتایج مسابقات موقتاً در دسترس نیست.</strong></div>;
 
   if (section === "results") return (
     <div className="public-feed-list">
@@ -167,6 +200,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       <small className="public-data-note">فقط نتایج تأییدشده و رسماً منتشرشده نمایش داده می‌شوند. نام و تصویر ورزشکار صرفاً با رضایت تأییدشده و در صورت لزوم رضایت سرپرست نمایش داده می‌شود.</small>
     </div>
   );
+
+  if (section === "directory" && feedErrors.directory) return <div className="public-empty-state"><strong>فهرست باشگاه‌ها و مراکز موقتاً در دسترس نیست.</strong></div>;
 
   if (section === "directory") return (
     <div className="public-feed-list">
