@@ -12,7 +12,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
       supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_v3", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
