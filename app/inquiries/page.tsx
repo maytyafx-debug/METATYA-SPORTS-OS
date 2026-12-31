@@ -165,8 +165,8 @@ export default function PublicInquiryManagementPage() {
       {!tenantId && manageable.length > 1 && <div className="notice">برای مشاهده درخواست‌ها یک سازمان را انتخاب کنید.</div>}
       {loading ? <div className="loading-card">در حال دریافت درخواست‌ها…</div> : tenantId ? (
         <section className="inquiry-list">
-          <div className="inquiry-list-heading"><div><span className="eyebrow">REVIEW QUEUE</span><h2>صف بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست</span></div>
-          {inquiries.length === 0 ? <p className="empty-cell">درخواستی برای این سازمان ثبت نشده است.</p> : inquiries.map((item) => {
+          <div className="inquiry-list-heading"><div><span className="eyebrow">OPEN REVIEW QUEUE</span><h2>درخواست‌های نیازمند بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست باز</span></div>
+          {inquiries.length === 0 ? <p className="empty-cell">درخواستِ باز و نیازمند بررسی برای این سازمان وجود ندارد. پرونده ورزشکاران فعال در این صف نمایش داده نمی‌شود.</p> : inquiries.map((item) => {
             const isTerminal = item.status === "closed" || item.status === "rejected";
             const isApproved = item.status === "approved";
             return (
