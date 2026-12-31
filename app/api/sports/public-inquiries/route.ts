@@ -13,19 +13,29 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "فقط مدیر سازمان اجازه بررسی درخواست‌های عمومی را دارد." }, { status: 403, headers: noStore });
   }
 
-  const { data, error } = await context.supabase
-    .from("sports_public_inquiries")
-    .select("id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at")
-    .eq("tenant_id", context.tenantId)
-    // This endpoint is a review queue, not the athlete directory.
-    // Keep only requests that still require an administrative decision.
-    .in("status", ["pending", "under_review", "needs_info", "approved"])
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const inquirySelection = "id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at";
+  // Fetch undecided requests separately so older approved/activated records
+  // can never crowd pending requests out of the review queue.
+  const [pendingResult, approvedResult] = await Promise.all([
+    context.supabase.from("sports_public_inquiries")
+      .select(inquirySelection)
+      .eq("tenant_id", context.tenantId)
+      .in("status", ["pending", "under_review", "needs_info"])
+      .order("created_at", { ascending: false })
+      .limit(50),
+    context.supabase.from("sports_public_inquiries")
+      .select(inquirySelection)
+      .eq("tenant_id", context.tenantId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
 
-  if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
+  if (pendingResult.error || approvedResult.error) {
+    return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
+  }
 
-  const rows = data ?? [];
+  const rows = [...(pendingResult.data ?? []), ...(approvedResult.data ?? [])];
   const memberIds = [...new Set(rows.map((row) => row.created_member_id).filter((id): id is string => Boolean(id)))];
   const memberStates = new Map<string, { identity_review_status: string | null; membership_activated_at: string | null }>();
   if (memberIds.length) {
@@ -51,10 +61,13 @@ export async function GET(request: NextRequest) {
   });
 
   return NextResponse.json({
-    inquiries: openRequests.map((row) => ({
-      ...row,
-      ...(row.created_member_id ? memberStates.get(row.created_member_id) ?? {} : {}),
-    })),
+    inquiries: openRequests
+      .sort((left, right) => right.created_at.localeCompare(left.created_at))
+      .slice(0, 50)
+      .map((row) => ({
+        ...row,
+        ...(row.created_member_id ? memberStates.get(row.created_member_id) ?? {} : {}),
+      })),
   }, { headers: noStore });
 }
 
