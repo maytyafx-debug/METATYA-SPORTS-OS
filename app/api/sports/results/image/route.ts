@@ -90,7 +90,17 @@ export async function DELETE(request: NextRequest) {
   if (error || !result) return NextResponse.json({ error: "نتیجه پیدا نشد." }, { status: 404, headers: noStore });
   if (result.status !== "active") return NextResponse.json({ error: "نتیجه باطل‌شده قابل ویرایش نیست." }, { status: 409, headers: noStore });
   const { data: updated, error: updateError } = await context.supabase.from("sports_results")
-    .update({ result_image_path: null, change_reason: "تصویر نتیجه از نمایش حذف شد." })
+    .update({
+      result_image_path: null,
+      change_reason: "تصویر نتیجه حذف شد؛ نتیجه برای بررسی مجدد به صف بازگشت.",
+      is_public: false,
+      published_at: null,
+      published_by: null,
+      approval_status: "pending",
+      reviewed_at: null,
+      reviewed_by: null,
+      review_reason: null,
+    })
     .eq("id", resultId).eq("tenant_id", context.tenantId).eq("status", "active")
     .select("id").maybeSingle();
   if (updateError || !updated) return NextResponse.json({ error: "حذف تصویر از نتیجه ناموفق بود." }, { status: 400, headers: noStore });
