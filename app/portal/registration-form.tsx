@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import "./registration-glass.css";
 
 type FormState = {
   fullName: string;
@@ -111,7 +112,7 @@ export default function RegistrationForm() {
   }
 
   return (
-    <form className="public-form" onSubmit={submit}>
+    <form className="public-form glass-registration" onSubmit={submit}>
       <div className="public-form-title"><strong>ثبت‌نام سریع ورزشکار</strong><span>همه موارد ستاره‌دار الزامی است</span></div>
 
       <section className="public-registration-step">
