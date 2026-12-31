@@ -44,9 +44,7 @@ GRANT UPDATE (
   change_reason
 ) ON TABLE public.sports_events TO authenticated;
 
--- Keep tenant reassignment and direct status insertion unavailable to clients.
-REVOKE INSERT (tenant_id) ON TABLE public.sports_events
-  FROM PUBLIC, anon, authenticated;
+-- Keep direct status insertion and tenant reassignment on UPDATE unavailable.
 REVOKE INSERT (status) ON TABLE public.sports_events
   FROM PUBLIC, anon, authenticated;
 REVOKE UPDATE (tenant_id) ON TABLE public.sports_events
