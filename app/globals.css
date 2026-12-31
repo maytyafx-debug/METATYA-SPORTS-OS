@@ -437,3 +437,26 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .public-podium-card .public-honor-image,
   .public-podium-card .public-honor-placeholder { grid-row: span 3; width: 88px; height: 88px; }
 }
+
+
+/* News management editor and grouped manager navigation */
+.announcement-editor{display:grid;gap:14px}
+.announcement-editor>label{display:grid;gap:7px;min-width:0}
+.announcement-editor input,.announcement-editor textarea,.announcement-editor select{width:100%;min-width:0}
+.announcement-editor-actions,.announcement-admin-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.announcement-image-preview{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.announcement-image-preview img,.announcement-admin-image{width:min(100%,260px);max-height:170px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.announcement-admin-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}
+.announcement-admin-content{display:grid;gap:8px;min-width:0}
+.announcement-admin-content>p{margin:0}
+.announcement-admin-full-details{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.announcement-admin-full-details>summary{cursor:pointer;font-weight:750;color:var(--accent-strong)}
+.announcement-admin-full-details>div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2;margin:10px 0}
+.announcement-admin-full-details>small{display:block;margin-top:5px;color:var(--muted)}
+.shortcut-menu{direction:rtl;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(920px,calc(100vw - 32px));max-height:min(76vh,720px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.shortcut-group{display:grid;align-content:start;gap:4px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+.shortcut-group h3{margin:0 0 5px;padding:0 0 8px;border-bottom:1px solid var(--line);font-size:12px;font-weight:850;color:var(--text)}
+.shortcut-group a{display:flex;align-items:center;min-height:36px;padding:7px 9px;border-radius:8px;color:var(--text);text-decoration:none;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.shortcut-group a:hover,.shortcut-group a:focus-visible{background:var(--accent-soft);color:var(--accent-strong);outline:2px solid transparent}
+@media(max-width:900px){.shortcut-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.shortcut-menu{grid-template-columns:1fr;width:min(92vw,420px);max-height:70vh;padding:9px}.shortcut-group{padding:9px}.shortcut-group a{min-height:40px;font-size:12px}.announcement-admin-card{grid-template-columns:1fr}.announcement-admin-actions{width:100%}.announcement-admin-actions button{flex:1 1 auto}}
