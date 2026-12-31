@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import MotionEffects from "./motion-effects";
 import PwaInstall from "./pwa-install";
 import "./globals.css";
+import "./site-glass.css";
 
 export const metadata: Metadata = {
   title: "METATYA SPORT OS | ورزش استان ایلام",
@@ -34,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
+        <MotionEffects />
         <PwaInstall />
       </body>
     </html>
