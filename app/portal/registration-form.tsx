@@ -11,41 +11,39 @@ type FormState = {
   isMinor: boolean;
   guardianName: string;
   guardianPhone: string;
-  guardianConsent: boolean;
   consent: boolean;
   website: string;
 };
 
 const initialState: FormState = {
   fullName: "", sportType: "", sportCatalogueId: "", city: "", phone: "", isMinor: false,
-  guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
+  guardianName: "", guardianPhone: "", consent: false, website: "",
 };
 
 // Enable only in an explicitly isolated/test deployment after privacy and storage checks.
 const SUBMISSION_ENABLED = process.env.NEXT_PUBLIC_SPORTS_PUBLIC_REGISTRATION_ENABLED === "true";
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
-const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
+const fallbackSports = ["تیراندازی", "فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی"];
+const OTHER_SPORT = "__other__";
+const phonePattern = /^[0-9۰-۹٠-٩+()\-\s]{8,20}$/;
 
 export default function RegistrationForm() {
   const [form, setForm] = useState<FormState>(initialState);
   const [sports, setSports] = useState<SportOption[]>([]);
-  const [catalogueMessage, setCatalogueMessage] = useState("");
-  const [step, setStep] = useState(1);
+  const [otherSport, setOtherSport] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
-  const [validationMessage, setValidationMessage] = useState("");
 
   useEffect(() => {
     let active = true;
     fetch("/api/public/sports-catalogue", { cache: "no-store" })
       .then(async response => {
-        const payload = await response.json() as { catalogue?: SportOption[]; error?: string };
-        if (!response.ok) throw new Error(payload.error || "دریافت فهرست رشته‌ها ناموفق بود.");
-        if (active) setSports(payload.catalogue ?? []);
+        const payload = await response.json() as { catalogue?: SportOption[] };
+        if (active && response.ok) setSports(payload.catalogue ?? []);
       })
-      .catch(error => {
-        if (active) setCatalogueMessage(error instanceof Error ? error.message : "فهرست رشته‌ها در دسترس نیست؛ می‌توانید رشته را دستی انتخاب کنید.");
+      .catch(() => {
+        // The built-in list and manual entry keep the form usable without the catalogue.
       });
     return () => { active = false; };
   }, []);
@@ -54,63 +52,55 @@ export default function RegistrationForm() {
     setForm(current => ({ ...current, [key]: value }));
   }
 
-  function chooseSport(name: string) {
-    const found = sports.find(item => item.name_fa.trim() === name.trim());
-    setForm(current => ({ ...current, sportType: found?.name_fa ?? name, sportCatalogueId: found?.id ?? "" }));
-    setValidationMessage("");
+  const sportNames = sports.length ? sports.map(item => item.name_fa) : fallbackSports;
+
+  function chooseSport(value: string) {
+    setOtherSport(value === OTHER_SPORT);
+    const found = sports.find(item => item.name_fa === value);
+    setForm(current => ({
+      ...current,
+      sportType: value === OTHER_SPORT ? "" : value,
+      sportCatalogueId: found?.id ?? "",
+    }));
   }
 
-  function validateStep(currentStep: number) {
-    if (currentStep === 1) {
-      if (form.fullName.trim().length < 2) return "نام و نام خانوادگی را وارد کنید.";
-      if (!/^[0-9۰-۹٠-٩+()\-\s]{8,20}$/.test(form.phone.trim())) return "شماره تماس معتبر وارد کنید.";
-      if (form.sportType.trim().length < 2) return "رشته ورزشی را انتخاب یا وارد کنید.";
-    }
-    if (currentStep === 2) {
-      if (form.city.trim().length < 2) return "شهرستان محل سکونت را وارد کنید.";
-      if (form.isMinor && form.guardianName.trim().length < 2) return "نام ولی یا سرپرست قانونی را وارد کنید.";
-      if (form.isMinor && !/^[0-9۰-۹٠-٩+()\-\s]{8,20}$/.test(form.guardianPhone.trim())) return "شماره تماس ولی یا سرپرست را بررسی کنید.";
-    }
+  function validate() {
+    if (form.fullName.trim().length < 2) return "نام و نام خانوادگی را وارد کنید.";
+    if (!phonePattern.test(form.phone.trim())) return "شماره تماس معتبر وارد کنید.";
+    if (form.sportType.trim().length < 2) return "رشته ورزشی را انتخاب کنید.";
+    if (form.city.trim().length < 2) return "شهرستان محل سکونت را وارد کنید.";
+    if (form.isMinor && form.guardianName.trim().length < 2) return "نام ولی یا سرپرست را وارد کنید.";
+    if (form.isMinor && !phonePattern.test(form.guardianPhone.trim())) return "شماره تماس ولی یا سرپرست را بررسی کنید.";
+    if (!form.consent) return "برای ارسال، تأیید رضایت لازم است.";
     return "";
-  }
-
-  function nextStep() {
-    const error = validateStep(step);
-    if (error) {
-      setValidationMessage(error);
-      return;
-    }
-    setValidationMessage("");
-    setStep(value => Math.min(3, value + 1));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!SUBMISSION_ENABLED || busy) return;
-    const stepError = validateStep(1) || validateStep(2);
-    if (stepError) {
-      setValidationMessage(stepError);
-      setStep(validateStep(1) ? 1 : 2);
-      return;
-    }
-    if (!form.consent || (form.isMinor && !form.guardianConsent)) {
-      setValidationMessage("برای ارسال درخواست، تأیید اطلاعات و رضایت لازم است.");
+    setSuccess(false);
+    const error = validate();
+    if (error) {
+      setMessage(error);
       return;
     }
     setBusy(true);
     setMessage("");
-    setSuccess(false);
-    setValidationMessage("");
     try {
       const response = await fetch("/api/public/sports-inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          guardianName: form.isMinor ? form.guardianName : "",
+          guardianPhone: form.isMinor ? form.guardianPhone : "",
+          guardianConsent: form.isMinor && form.consent,
+        }),
       });
       const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) throw new Error(payload.error || "ارسال درخواست انجام نشد.");
       setForm(initialState);
-      setStep(1);
+      setOtherSport(false);
       setSuccess(true);
       setMessage(payload.message || "درخواست شما ثبت شد و پس از بررسی مسئول مربوط پیگیری می‌شود.");
     } catch (error) {
@@ -120,78 +110,41 @@ export default function RegistrationForm() {
     }
   }
 
-  const field = (label: string, value: string) => <div className="public-form-review-row"><span>{label}</span><strong>{value || "—"}</strong></div>;
-
   return (
     <form className="public-form" onSubmit={submit}>
-      <div className="public-form-title"><strong>ثبت‌نام سریع ورزشکار</strong><span>فرم مشترک همه رشته‌های ورزشی</span></div>
-      <div className="public-registration-progress" aria-label={`مرحله ${step} از ۳`}>
-        <div className="public-registration-progress-label"><strong>مرحله {step} از ۳</strong><span>{step === 1 ? "اطلاعات پایه" : step === 2 ? "اطلاعات تکمیلی" : "بازبینی و ارسال"}</span></div>
-        <div className="public-registration-progress-track">{[1, 2, 3].map(item => <span key={item} className={item <= step ? "is-active" : ""} />)}</div>
-      </div>
+      <div className="public-form-title"><strong>ثبت‌نام سریع ورزشکار</strong><span>همه موارد ستاره‌دار الزامی است</span></div>
 
-      {step === 1 && <section className="public-registration-step">
-        <label>نام و نام خانوادگی *<input required minLength={2} maxLength={120} value={form.fullName} onChange={event => update("fullName", event.target.value)} autoComplete="name" placeholder="نام کامل ورزشکار" /></label>
-        <label>شماره تماس *<input required type="tel" inputMode="tel" maxLength={20} value={form.phone} onChange={event => update("phone", event.target.value)} autoComplete="tel" placeholder="شماره همراه برای پیگیری" /></label>
-        <label>رشته ورزشی *</label>
-        <select value={form.sportCatalogueId || "__custom__"} onChange={event => {
-          const id = event.target.value;
-          const selected = sports.find(item => item.id === id);
-          if (selected) {
-            setForm(current => ({ ...current, sportCatalogueId: selected.id, sportType: selected.name_fa }));
-          } else {
-            setForm(current => ({ ...current, sportCatalogueId: "" }));
-          }
-        }}>
-          <option value="__custom__">انتخاب سریع / سایر رشته‌ها</option>
-          {sports.map(item => <option key={item.id} value={item.id}>{item.name_fa}</option>)}
-        </select>
-        <div className="public-sport-quick-picks" aria-label="انتخاب سریع رشته‌های پرکاربرد">
-          {quickSports.map(name => <button key={name} type="button" className={form.sportType === name ? "public-sport-chip is-selected" : "public-sport-chip"} onClick={() => chooseSport(name)}>{name}</button>)}
-        </div>
-        {!form.sportCatalogueId && <label>نام رشته انتخاب‌شده *<input required minLength={2} maxLength={100} value={form.sportType} onChange={event => update("sportType", event.target.value)} placeholder="مثلاً فوتبال، والیبال یا رشته دیگر" /></label>}
-        {catalogueMessage && <small className="public-form-privacy">{catalogueMessage}</small>}
-      </section>}
+      <section className="public-registration-step">
+        <label>نام و نام خانوادگی *<input required minLength={2} maxLength={120} value={form.fullName} onChange={event => update("fullName", event.target.value)} autoComplete="name" /></label>
+        <label>شماره تماس *<input required type="tel" inputMode="tel" maxLength={20} value={form.phone} onChange={event => update("phone", event.target.value)} autoComplete="tel" /></label>
+        <label>رشته ورزشی *
+          <select required value={otherSport ? OTHER_SPORT : form.sportType} onChange={event => chooseSport(event.target.value)}>
+            <option value="">انتخاب کنید</option>
+            {sportNames.map(name => <option key={name} value={name}>{name}</option>)}
+            <option value={OTHER_SPORT}>سایر</option>
+          </select>
+        </label>
+        {otherSport && <label>نام رشته *<input required minLength={2} maxLength={100} value={form.sportType} onChange={event => update("sportType", event.target.value)} /></label>}
+        <label>شهرستان *<input required minLength={2} maxLength={100} value={form.city} onChange={event => update("city", event.target.value)} /></label>
 
-      {step === 2 && <section className="public-registration-step">
-        <label>شهرستان محل سکونت *<input required minLength={2} maxLength={100} value={form.city} onChange={event => update("city", event.target.value)} placeholder="نام شهرستان" /></label>
         <label className="public-check"><input type="checkbox" checked={form.isMinor} onChange={event => {
-          update("isMinor", event.target.checked);
-          if (!event.target.checked) {
-            update("guardianName", "");
-            update("guardianPhone", "");
-            update("guardianConsent", false);
-          }
+          // Consent wording changes with age, so it must be given again.
+          setForm(current => ({ ...current, isMinor: event.target.checked, consent: false }));
         }} /><span>ورزشکار زیر ۱۸ سال است</span></label>
         {form.isMinor && <>
-          <div className="public-guardian-note">برای متقاضی زیر ۱۸ سال، اطلاعات و تأیید ولی یا سرپرست قانونی لازم است.</div>
-          <label>نام و نام خانوادگی ولی یا سرپرست *<input required minLength={2} maxLength={120} value={form.guardianName} onChange={event => update("guardianName", event.target.value)} /></label>
+          <label>نام ولی یا سرپرست *<input required minLength={2} maxLength={120} value={form.guardianName} onChange={event => update("guardianName", event.target.value)} /></label>
           <label>شماره تماس ولی یا سرپرست *<input required type="tel" inputMode="tel" maxLength={20} value={form.guardianPhone} onChange={event => update("guardianPhone", event.target.value)} /></label>
         </>}
-      </section>}
 
-      {step === 3 && <section className="public-registration-step">
-        <div className="public-form-review">
-          {field("نام و نام خانوادگی", form.fullName)}
-          {field("شماره تماس", form.phone)}
-          {field("رشته ورزشی", form.sportType)}
-          {field("شهرستان", form.city)}
-          {field("وضعیت سنی", form.isMinor ? "زیر ۱۸ سال" : "۱۸ سال و بیشتر")}
-          {form.isMinor && field("ولی یا سرپرست", form.guardianName)}
-        </div>
-        {form.isMinor && <label className="public-check"><input required type="checkbox" checked={form.guardianConsent} onChange={event => update("guardianConsent", event.target.checked)} /><span>به‌عنوان ولی یا سرپرست قانونی، با ارسال این درخواست موافقم.</span></label>}
-        <label className="public-check"><input required type="checkbox" checked={form.consent} onChange={event => update("consent", event.target.checked)} /><span>اطلاعات را بررسی کرده‌ام و با استفاده از اطلاعات تماس برای پیگیری همین درخواست موافقم.</span></label>
-        <small className="public-form-privacy">ارسال این فرم، درخواست اولیه است و به‌معنای تأیید نهایی عضویت نیست. اطلاعات تماس در صفحات عمومی نمایش داده نمی‌شود.</small>
-      </section>}
+        <label className="public-check"><input required type="checkbox" checked={form.consent} onChange={event => update("consent", event.target.checked)} /><span>{form.isMinor
+          ? "ولی یا سرپرست قانونی هستم و با ثبت این درخواست و تماس برای پیگیری آن موافقم."
+          : "با تماس برای پیگیری این درخواست موافقم."}</span></label>
+      </section>
 
       <label className="public-honeypot" aria-hidden="true">وب‌سایت<input tabIndex={-1} autoComplete="off" value={form.website} onChange={event => update("website", event.target.value)} /></label>
       {!SUBMISSION_ENABLED && <p className="public-form-message" role="status">ارسال درخواست فعلاً فعال نیست و پس از تکمیل بررسی‌های حفاظت داده فعال می‌شود.</p>}
-      {validationMessage && <p className="public-form-message" role="alert">{validationMessage}</p>}
       <div className="public-registration-actions">
-        {step > 1 && <button type="button" className="public-registration-back" disabled={busy} onClick={() => { setValidationMessage(""); setStep(value => value - 1); }}>مرحله قبل</button>}
-        {step < 3
-          ? <button type="button" className="public-primary-action public-submit" onClick={nextStep}>ادامه</button>
-          : <button className="public-primary-action public-submit" disabled={busy || !SUBMISSION_ENABLED}>{busy ? "در حال ثبت…" : "ثبت درخواست و دریافت پیگیری"}</button>}
+        <button className="public-primary-action public-submit" disabled={busy || !SUBMISSION_ENABLED}>{busy ? "در حال ثبت…" : "ثبت‌نام"}</button>
       </div>
       {message && <p className={success ? "public-form-message success" : "public-form-message"} role="status">{message}</p>}
     </form>
