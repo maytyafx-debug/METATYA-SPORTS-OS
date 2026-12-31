@@ -1,0 +1,28 @@
+/* Public portal motion effects. Every rule is scoped to portal class names. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Stagger: the audience cards enter one after another. */
+  .shooting-audience-access > * { animation: portal-rise .55s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .shooting-audience-access > :nth-child(2) { animation-delay: .12s; }
+  .shooting-audience-access > :nth-child(3) { animation-delay: .24s; }
+
+  /* Spring: a press squeezes, the release overshoots back. */
+  .public-portal .public-primary-action,
+  .public-portal .shooting-more {
+    transition: scale .45s cubic-bezier(.34, 1.56, .64, 1), border-radius .35s ease;
+  }
+  .public-portal .public-primary-action:not(:disabled):active,
+  .public-portal .shooting-more:active { scale: .95; }
+
+  /* Morph: the main button turns into a pill while hovered, pressed or focused. */
+  .public-portal .public-primary-action:not(:disabled):is(:hover, :active, :focus-visible) { border-radius: 999px; }
+  .public-portal .public-form-message.success { animation: portal-pop .5s cubic-bezier(.34, 1.56, .64, 1); }
+
+  /* 3D tilt: the angles are set by motion-effects.tsx. */
+  .public-portal .shooting-audience-card {
+    transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform .25s ease;
+  }
+}
+
+@keyframes portal-rise { from { opacity: 0; translate: 0 18px; } }
+@keyframes portal-pop { from { opacity: 0; scale: .85; } }

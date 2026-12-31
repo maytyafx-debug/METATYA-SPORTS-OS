@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import MotionEffects from "./motion-effects";
 import PwaInstall from "./pwa-install";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
+        <MotionEffects />
         <PwaInstall />
       </body>
     </html>
