@@ -205,7 +205,19 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   );
 
   return <div className="public-feed-list">
-    <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card" key={item.id}><strong>{item.title}</strong><p>{item.summary}</p></article>)}</section>
+    <section className="public-feed-group">
+      <h3>اخبار و اطلاعیه‌ها</h3>
+      {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.slice(0, 3).map((item) => (
+        <article className="public-feed-card public-announcement-card" key={item.id}>
+          {item.image_url && <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" />}
+          <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
+          <strong>{item.title}</strong>
+          <p className="public-announcement-summary">{item.summary}</p>
+          {item.body && <div className="public-announcement-body">{item.body.split(/\\r?\\n/).map((paragraph, index) => paragraph.trim() ? <p key={index}>{paragraph}</p> : null)}</div>}
+          <small>{item.published_at ? "تاریخ انتشار: " + new Date(item.published_at).toLocaleString("fa-IR") : ""}{item.starts_at ? " · زمان اجرا/نمایش: " + new Date(item.starts_at).toLocaleString("fa-IR") : ""}</small>
+        </article>
+      ))}
+    </section>
     <section className="public-feed-group"><h3>رویدادهای پیش‌رو و منتشرشده</h3>{events.slice(0, 3).map((item) => <article className="public-feed-card" key={item.item_id}><strong>{item.title}</strong><p>{item.sport_type || "رشته ورزشی"} · {new Date(item.event_date).toLocaleDateString("fa-IR")} · {item.location || "محل اعلام نشده"}</p></article>)}</section>
   </div>;
 }
