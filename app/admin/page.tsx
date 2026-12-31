@@ -141,6 +141,7 @@ export default function DashboardPage() {
   const [identityDocumentFile, setIdentityDocumentFile] = useState<File | null>(null);
   const [privateProfileLoaded, setPrivateProfileLoaded] = useState(false);
   const [eventTitle, setEventTitle] = useState("");
+  const [eventLocation, setEventLocation] = useState("");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingResultId, setEditingResultId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState("");
@@ -556,11 +557,13 @@ export default function DashboardPage() {
         sport_type: eventSportType.trim() || null,
         sport_catalogue_id: eventSportCatalogueId || null,
         event_date: date,
+        location: eventLocation.trim() || null,
         is_public: eventIsPublic,
       }) });
       setEventTitle("");
       setEditingEventId(null);
       setEventDate("");
+      setEventLocation("");
       setEventIsPublic(false);
       setEventSportType("");
       setEventSportCatalogueId("");
@@ -897,11 +900,12 @@ export default function DashboardPage() {
                   <SportCatalogueField tenantId={tenantId} value={eventSportCatalogueId} onChange={(id, name) => { setEventSportCatalogueId(id); setEventSportType(name); }} />
                   {!eventSportCatalogueId && <label className="field"><span>رشته یا حوزه رویداد (متن آزاد)</span><input maxLength={100} value={eventSportType} onChange={(event) => setEventSportType(event.target.value)} /></label>}
                   <label className="field"><span>تاریخ و ساعت</span><input type="datetime-local" required value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>
+                  <label className="field"><span>محل برگزاری</span><input maxLength={200} value={eventLocation} onChange={(event) => setEventLocation(event.target.value)} placeholder="نام سالن، باشگاه یا شهر" /></label>
                   <label className="field"><span><input type="checkbox" checked={eventIsPublic} onChange={(event) => setEventIsPublic(event.target.checked)} /> نمایش عمومی رویداد</span></label>
-                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventIsPublic(false); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
+                  <div className="form-actions"><button className="button button-primary" disabled={busy}>{editingEventId ? "ذخیره اصلاحات رویداد" : "ثبت رویداد"}</button>{editingEventId && <button type="button" className="button button-quiet" onClick={() => { setEditingEventId(null); setEventTitle(""); setEventDate(""); setEventLocation(""); setEventIsPublic(false); setEventSportType(""); setEventSportCatalogueId(""); }}>انصراف</button>}</div>
                 </form>
                 <div className="record-list">
-                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}</small></div><time>{formatSportsDate(item.event_date)}</time><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventIsPublic(item.is_public === true); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "completed" && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("آیا برگزاری این رویداد پایان یافته است؟")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"complete"})}); await loadData(); setMessage("رویداد تکمیل‌شده ثبت شد؛ امکان انتشار نتایج آن فراهم است."); } catch(e) { setMessage(e instanceof Error ? e.message : "ثبت اتمام رویداد ناموفق بود."); } })()}>ثبت اتمام رویداد</button>}{item.status !== "cancelled" && item.status !== "completed" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
+                  {events.length ? events.map((item) => <article className="record-row" key={item.id}><div><strong>{item.title}</strong><small>{item.sport_type || "حوزه عمومی"}{item.location ? " · " + item.location : ""}</small></div><time>{formatSportsDate(item.event_date)}</time><small className="status-chip">{item.status === "completed" ? "اتمام‌یافته" : item.status === "cancelled" ? "لغوشده" : item.is_public ? "منتشرشده" : "پیش‌نویس"}</small><button type="button" className="button button-quiet" onClick={() => { setEditingEventId(item.id); setEventTitle(item.title); setEventDate(toSportsDateTimeLocal(item.event_date)); setEventLocation(item.location ?? ""); setEventIsPublic(item.is_public === true); setEventSportType(item.sport_type ?? ""); setEventSportCatalogueId(""); document.getElementById("events-calendar")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>{(selected?.role === "owner" || selected?.role === "admin") && item.status !== "completed" && item.status !== "cancelled" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("آیا برگزاری این رویداد پایان یافته است؟")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"complete"})}); await loadData(); setMessage("رویداد تکمیل‌شده ثبت شد؛ امکان انتشار نتایج آن فراهم است."); } catch(e) { setMessage(e instanceof Error ? e.message : "ثبت اتمام رویداد ناموفق بود."); } })()}>ثبت اتمام رویداد</button>}{item.status !== "cancelled" && item.status !== "completed" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void (async () => { if (!window.confirm("این رویداد لغو شود؟ سوابق حفظ می‌شوند.")) return; try { await apiFetch("/api/sports/events", {method:"PATCH",body:JSON.stringify({id:item.id,action:"cancel"})}); await loadData(); setMessage("رویداد لغو شد؛ سوابق حفظ شدند."); } catch(e) { setMessage(e instanceof Error ? e.message : "لغو رویداد ناموفق بود."); } })()}>لغو رویداد</button>}</article>) : <p className="empty-cell">رویدادی ثبت نشده است.</p>}
                 </div>
                 <div className="form-actions"><Link className="button button-primary" href="/admin/competitions">مدیریت کامل مسابقات و بررسی درخواست‌های ثبت‌نام</Link></div>
               </section>
