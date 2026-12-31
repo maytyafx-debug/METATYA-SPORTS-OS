@@ -17,8 +17,11 @@ export async function GET(request: NextRequest) {
     .from("sports_public_inquiries")
     .select("id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at")
     .eq("tenant_id", context.tenantId)
+    // This endpoint is a review queue, not the athlete directory.
+    // Keep only requests that still require an administrative decision.
+    .in("status", ["pending", "under_review", "needs_info", "approved"])
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(50);
 
   if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
 
@@ -40,8 +43,15 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const openRequests = rows.filter((row) => {
+    // Approved requests remain visible only until their newly created member
+    // has completed identity review and membership activation.
+    if (row.status !== "approved" || !row.created_member_id) return true;
+    return !memberStates.get(row.created_member_id)?.membership_activated_at;
+  });
+
   return NextResponse.json({
-    inquiries: rows.map((row) => ({
+    inquiries: openRequests.map((row) => ({
       ...row,
       ...(row.created_member_id ? memberStates.get(row.created_member_id) ?? {} : {}),
     })),
