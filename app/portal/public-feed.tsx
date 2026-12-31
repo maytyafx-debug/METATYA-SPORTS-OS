@@ -11,7 +11,7 @@ type FeedItem = {
 };
 type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
-  starts_at: string | null; published_at: string | null;
+  starts_at: string | null; published_at: string | null; body?: string | null; image_url?: string | null;
 };
 type DirectoryEntry = {
   id: string; entry_type: "club" | "facility"; name: string; sport_type: string | null;
@@ -114,10 +114,13 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
   if (section === "news") return (
     <div className="public-feed-list">
       {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
-        <article className="public-feed-card" key={item.id}>
+        <article className="public-feed-card public-announcement-card" key={item.id}>
+          {item.image_url && <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" />}
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
-          <strong>{item.title}</strong><p>{item.summary}</p>
-          {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+          <strong>{item.title}</strong>
+          <p className="public-announcement-summary">{item.summary}</p>
+          {item.body && <div className="public-announcement-body">{item.body.split(/\\r?\\n/).map((paragraph, index) => paragraph.trim() ? <p key={index}>{paragraph}</p> : null)}</div>}
+          <small>{item.published_at ? "تاریخ انتشار: " + new Date(item.published_at).toLocaleString("fa-IR") : ""}{item.starts_at ? " · زمان اجرا/نمایش: " + new Date(item.starts_at).toLocaleString("fa-IR") : ""}</small>
         </article>
       ))}
     </div>
