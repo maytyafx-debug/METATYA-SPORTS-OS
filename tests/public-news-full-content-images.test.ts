@@ -41,3 +41,17 @@ test("public feed requests are deduplicated and briefly cached across portal sec
   assert.match(publicFeedUi, /expiresAt: Date\.now\(\) \+ 30_000/);
   assert.match(publicFeedUi, /loadPublicFeed\(\)/);
 });
+
+test("latest-news dashboard cards do not discard full article body or image", () => {
+  assert.match(publicFeedUi, /announcements\.slice\(0, 3\)\.map/);
+  assert.match(publicFeedUi, /public-announcement-image/);
+  assert.match(publicFeedUi, /public-announcement-body/);
+});
+
+test("announcement management exposes full text and publication metadata", () => {
+  const adminPage = readFileSync(new URL("../app/announcements/page.tsx", import.meta.url), "utf8");
+  assert.match(adminPage, /مشاهده متن کامل و جزئیات/);
+  assert.match(adminPage, /item\.body/);
+  assert.match(adminPage, /تاریخ انتشار/);
+  assert.match(adminPage, /پایان نمایش/);
+});
