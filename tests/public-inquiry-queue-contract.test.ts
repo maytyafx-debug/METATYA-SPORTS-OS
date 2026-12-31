@@ -6,7 +6,7 @@ const route = readFileSync(new URL("../app/api/sports/public-inquiries/route.ts"
 const page = readFileSync(new URL("../app/inquiries/page.tsx", import.meta.url), "utf8");
 
 test("public inquiry review queue reads only unresolved requests, never the athlete directory", () => {
-  assert.match(route, /from\("sports_public_inquiries"\)[\s\S]*?\.in\("status", \["pending", "under_review", "needs_info", "approved"\]\)/);
+  assert.match(route, /\.in\("status", \["pending", "under_review", "needs_info"\]\)/);\n  assert.match(route, /\.eq\("status", "approved"\)/);\n  assert.match(route, /Promise\.all\(\[/);
   assert.doesNotMatch(route, /from\("sports_members"\)[\s\S]*?\.select\([^)]*full_name/);
 });
 
