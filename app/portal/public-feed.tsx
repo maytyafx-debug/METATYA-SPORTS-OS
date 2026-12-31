@@ -119,7 +119,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
           <strong>{item.title}</strong>
           <p className="public-announcement-summary">{item.summary}</p>
-          {item.body && <div className="public-announcement-body">{item.body.split(/\\r?\\n/).map((paragraph, index) => paragraph.trim() ? <p key={index}>{paragraph}</p> : null)}</div>}
+          {item.body && <div className="public-announcement-body">{item.body.split(/\r?\n/).map((paragraph, index) => paragraph.trim() ? <p key={index}>{paragraph}</p> : null)}</div>}
           <small>{item.published_at ? "تاریخ انتشار: " + new Date(item.published_at).toLocaleString("fa-IR") : ""}{item.starts_at ? " · زمان اجرا/نمایش: " + new Date(item.starts_at).toLocaleString("fa-IR") : ""}</small>
         </article>
       ))}
