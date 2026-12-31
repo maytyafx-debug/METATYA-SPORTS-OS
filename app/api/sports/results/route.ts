@@ -21,6 +21,22 @@ function isMissingResultColumn(error: { code?: string; message?: string } | null
   return code === "42703" || code === "PGRST204" ||
     /column .* does not exist|could not find the .* column .* schema cache/i.test(message);
 }
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]);
+    }
+  }));
+  return results;
+}
 function migrationPending() {
   return NextResponse.json({
     error: "ساختار پایگاه داده نتایج کامل نیست؛ مهاجرت ستون‌های رده/تصویر و گردش تأیید باید در محیط مجاز اعمال شود. هیچ تغییری ثبت نشد.",
@@ -35,16 +51,16 @@ export async function GET(req: NextRequest) {
 
   const { data, error, count } = await context.supabase.from("sports_results")
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,result_image_path,created_at,is_public,published_at,status,change_reason,voided_at,void_reason,approval_status,reviewed_at,reviewed_by,review_reason", { count: "exact" })
-    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false });
+    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
   if (!error) {
     const rows = data ?? [];
     const imagePaths = [...new Set(rows.map((row) => row.result_image_path).filter((path): path is string => typeof path === "string" && path.length > 0))];
     const imageUrls = new Map<string, string>();
     if (imagePaths.length) {
-      const signedImages = await Promise.all(imagePaths.map(async (path) => {
+      const signedImages = await mapWithConcurrency(imagePaths, 6, async (path) => {
         const { data: signed } = await context.supabase.storage.from("sports-result-images").createSignedUrl(path, 300);
         return [path, signed?.signedUrl ?? ""] as const;
-      }));
+      });
       for (const [path, url] of signedImages) if (url) imageUrls.set(path, url);
     }
     const teamIds = [...new Set(rows.map((row) => row.team_id).filter((id): id is string => typeof id === "string"))];
