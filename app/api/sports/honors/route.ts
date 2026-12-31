@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const result = await manager(request);
   if (!result.context) return result.response!;
   const { data, error } = await result.context.supabase.from("sports_honors")
-    .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,legacy_hall_of_fame_id,subject_kind,member_id,team_name,is_archived,submission_status,review_note,reviewed_at,reviewed_by")
+    .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,subject_kind,member_id,team_name,is_archived,submission_status,review_note,reviewed_at,reviewed_by")
     .eq("tenant_id", result.context.tenantId).eq("is_archived", false).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
   const honors = await Promise.all((data ?? []).map(async (honor) => {
