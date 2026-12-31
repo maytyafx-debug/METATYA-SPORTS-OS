@@ -437,3 +437,25 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
   .public-podium-card .public-honor-image,
   .public-podium-card .public-honor-placeholder { grid-row: span 3; width: 88px; height: 88px; }
 }
+
+/* Admin shortcuts: anchored, bounded, readable and responsive dropdown */
+.topbar-menu{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
+.topbar-menu>summary{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.topbar-menu>summary::after{content:"⌄";font-size:14px;line-height:1;transition:transform .16s ease}
+.topbar-menu[open]>summary::after{transform:rotate(180deg)}
+.topbar-menu-panel.shortcut-menu{position:absolute;top:calc(100% + 10px);inset-inline-end:0;inset-inline-start:auto;z-index:1000;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(820px,calc(100vw - 32px));min-width:0;max-height:min(72vh,680px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line,#dce8dc);border-radius:16px;background:var(--surface,#fff);box-shadow:0 18px 48px rgba(12,35,22,.22);direction:rtl;align-items:stretch}
+.shortcut-group{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;min-width:0;padding:12px;border:1px solid var(--line,#dce8dc);border-radius:12px;background:var(--surface,#fff)}
+.shortcut-group h3{display:flex;align-items:center;gap:8px;min-height:34px;margin:0 0 5px;padding:0 0 9px;border-bottom:1px solid var(--line,#dce8dc);font-size:13px;font-weight:850;line-height:1.6;color:var(--text,#183b28)}
+.shortcut-group h3::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--accent,#269653)}
+.shortcut-group a{display:flex;align-items:center;min-height:36px;min-width:0;padding:7px 9px;border-radius:8px;color:var(--text,#183b28);text-decoration:none;font-size:12px;line-height:1.7;overflow-wrap:anywhere;transition:background .14s ease,color .14s ease}
+.shortcut-group a:hover,.shortcut-group a:focus-visible{background:var(--accent-soft,#e8f7e8);color:var(--accent-strong,#176b3a);outline:2px solid transparent}
+.shortcut-group a:focus-visible{outline-color:var(--accent,#269653);outline-offset:1px}
+@media(max-width:760px){
+ .topbar-actions{gap:8px}
+ .topbar-menu{position:static}
+ .topbar-menu-panel.shortcut-menu{position:absolute;top:calc(100% + 8px);inset-inline:4vw auto;width:92vw;max-width:440px;max-height:70vh;grid-template-columns:1fr;gap:9px;padding:10px;border-radius:14px}
+ .shortcut-group{padding:10px}
+ .shortcut-group a{min-height:40px;font-size:13px}
+}
+@media(min-width:761px) and (max-width:980px){.topbar-menu-panel.shortcut-menu{grid-template-columns:1fr;width:min(520px,calc(100vw - 32px))}}
+@media(prefers-reduced-motion:reduce){.topbar-menu>summary::after,.shortcut-group a{transition:none}}
