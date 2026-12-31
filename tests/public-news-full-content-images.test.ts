@@ -55,3 +55,8 @@ test("announcement management exposes full text and publication metadata", () =>
   assert.match(adminPage, /تاریخ انتشار/);
   assert.match(adminPage, /پایان نمایش/);
 });
+
+test("dashboard news body splits on actual newline characters", () => {
+  assert.match(publicFeedUi, /item\.body\.split\(\/\\r\?\\n\/\)/);
+  assert.doesNotMatch(publicFeedUi, /item\.body\.split\(\/\\\\r\?\\\\n\/\)/);
+});
