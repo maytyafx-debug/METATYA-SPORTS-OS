@@ -460,3 +460,6 @@ td{padding:12px 11px;border-top:1px solid var(--line);color:#d7e4dc}
 .shortcut-group a:hover,.shortcut-group a:focus-visible{background:var(--accent-soft);color:var(--accent-strong);outline:2px solid transparent}
 @media(max-width:900px){.shortcut-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.shortcut-menu{grid-template-columns:1fr;width:min(92vw,420px);max-height:70vh;padding:9px}.shortcut-group{padding:9px}.shortcut-group a{min-height:40px;font-size:12px}.announcement-admin-card{grid-template-columns:1fr}.announcement-admin-actions{width:100%}.announcement-admin-actions button{flex:1 1 auto}}
+
+.topbar-menu-panel.shortcut-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;inset-inline-start:auto;z-index:1000}
+@media(max-width:760px){.topbar-menu{position:relative}.topbar-menu-panel.shortcut-menu{top:calc(100% + 8px);inset-inline-end:0;inset-inline-start:auto;width:min(92vw,420px)}}
