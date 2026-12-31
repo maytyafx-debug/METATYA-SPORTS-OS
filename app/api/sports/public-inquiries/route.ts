@@ -13,16 +13,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "فقط مدیر سازمان اجازه بررسی درخواست‌های عمومی را دارد." }, { status: 403, headers: noStore });
   }
 
-  const { data, error } = await context.supabase
-    .from("sports_public_inquiries")
-    .select("id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at")
-    .eq("tenant_id", context.tenantId)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
-
-  const rows = data ?? [];
+  const inquirySelection = "id,applicant_name,sport_type,city,contact_phone,is_minor,guardian_consent,guardian_name,guardian_phone,status,review_note,created_member_id,created_at,reviewed_at";
+  const [pendingResult, approvedResult] = await Promise.all([
+    context.supabase.from("sports_public_inquiries").select(inquirySelection)
+      .eq("tenant_id", context.tenantId).in("status", ["pending", "under_review", "needs_info"])
+      .order("created_at", { ascending: false }).limit(50),
+    context.supabase.from("sports_public_inquiries").select(inquirySelection)
+      .eq("tenant_id", context.tenantId).eq("status", "approved")
+      .order("created_at", { ascending: false }).limit(200),
+  ]);
+  if (pendingResult.error || approvedResult.error) {
+    return NextResponse.json({ error: "دریافت درخواست‌ها ناموفق بود." }, { status: 500, headers: noStore });
+  }
+  const rows = [...(pendingResult.data ?? []), ...(approvedResult.data ?? [])];
   const memberIds = [...new Set(rows.map((row) => row.created_member_id).filter((id): id is string => Boolean(id)))];
   const memberStates = new Map<string, { identity_review_status: string | null; membership_activated_at: string | null }>();
   if (memberIds.length) {
@@ -40,11 +43,49 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const openRequests = rows.filter((row) => {
+    if (row.status !== "approved" || !row.created_member_id) return true;
+    return !memberStates.get(row.created_member_id)?.membership_activated_at;
+  });
+
+  const documentStates = new Map<string, { identity: string[]; guardian: string[] }>();
+  if (memberIds.length) {
+    const { data: documents, error: documentsError } = await context.supabase
+      .from("sports_member_identity_documents")
+      .select("member_id,document_type,review_status")
+      .eq("tenant_id", context.tenantId)
+      .in("member_id", memberIds)
+      .in("document_type", ["national_id", "birth_certificate", "guardian_consent"]);
+    if (documentsError) {
+      return NextResponse.json({ error: "دریافت وضعیت مدارک لازم برای عضویت ناموفق بود." }, { status: 500, headers: noStore });
+    }
+    for (const document of documents ?? []) {
+      const state = documentStates.get(document.member_id) ?? { identity: [], guardian: [] };
+      if (document.document_type === "guardian_consent") state.guardian.push(document.review_status);
+      else state.identity.push(document.review_status);
+      documentStates.set(document.member_id, state);
+    }
+  }
+
+  const summarizeDocuments = (statuses: string[] = []) => {
+    if (statuses.includes("approved")) return "approved";
+    if (statuses.includes("pending")) return "pending";
+    if (statuses.includes("needs_reupload")) return "needs_reupload";
+    if (statuses.includes("rejected")) return "rejected";
+    return "missing";
+  };
+
   return NextResponse.json({
-    inquiries: rows.map((row) => ({
-      ...row,
-      ...(row.created_member_id ? memberStates.get(row.created_member_id) ?? {} : {}),
-    })),
+    inquiries: openRequests.sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 50).map((row) => {
+      const memberId = row.created_member_id;
+      const documents = memberId ? documentStates.get(memberId) : undefined;
+      return {
+        ...row,
+        ...(memberId ? memberStates.get(memberId) ?? {} : {}),
+        identity_document_status: summarizeDocuments(documents?.identity),
+        guardian_consent_document_status: summarizeDocuments(documents?.guardian),
+      };
+    }),
   }, { headers: noStore });
 }
 
@@ -93,11 +134,23 @@ export async function PATCH(request: NextRequest) {
     });
     if (identityError) {
       const status = identityError.code === "P0002" ? 404 : identityError.code === "42501" ? 403 : 400;
-      return NextResponse.json({
-        error: status === 404
-          ? "پرونده عضو در سازمان فعال پیدا نشد."
-          : "فعال‌سازی انجام نشد؛ مدارک هویتی و رضایت سرپرست (در صورت نیاز) باید ابتدا تأیید شوند.",
-      }, { status, headers: noStore });
+      const databaseMessage = String(identityError.message ?? "").toLowerCase();
+      const errorMessage = status === 404
+        ? "پرونده عضو در سازمان فعال پیدا نشد."
+        : status === 403
+          ? "دسترسی لازم برای بررسی این پرونده وجود ندارد."
+          : databaseMessage.includes("approved guardian consent")
+            ? "برای متقاضی زیر ۱۸ سال، مدرک رضایت سرپرست باید در بخش «بررسی مدارک هویتی» تأیید شود."
+            : databaseMessage.includes("guardian consent")
+              ? "رضایت سرپرست برای این پرونده ثبت نشده است؛ ابتدا رضایت را دریافت و بررسی کنید."
+              : databaseMessage.includes("approved identity document")
+                ? "ابتدا تصویر کارت ملی یا شناسنامه را در بخش «بررسی مدارک هویتی» تأیید کنید."
+                : databaseMessage.includes("identity must be verified")
+                  ? "ابتدا بررسی هویت را تکمیل کنید؛ سپس فعال‌سازی انجام می‌شود."
+                  : databaseMessage.includes("already active")
+                    ? "این عضویت قبلاً فعال شده است؛ فهرست را به‌روزرسانی کنید."
+                    : "فعال‌سازی انجام نشد. وضعیت مدارک و شرایط عضویت را بررسی کنید.";
+      return NextResponse.json({ error: errorMessage }, { status, headers: noStore });
     }
     const { data: memberState, error: memberStateError } = await context.supabase
       .from("sports_members")
