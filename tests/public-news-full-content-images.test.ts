@@ -17,6 +17,8 @@ const announcementMigration = readFileSync(
 
 test("public news API requests the full-content RPC and signs private announcement images", () => {
   assert.match(publicFeedApi, /get_public_sports_announcements_v3/);
+  assert.match(publicFeedApi, /get_public_sports_announcements_v2/);
+  assert.match(publicFeedApi, /sports_public_announcements/);
   assert.match(publicFeedApi, /sports-announcement-images/);
   assert.match(publicFeedApi, /image_url:/);
 });
