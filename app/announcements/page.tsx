@@ -149,7 +149,20 @@ export default function AnnouncementManagementPage() {
         <h2>محتوای ثبت‌شده</h2>
         {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card" key={item.id}>
-            <div>{item.image_url && <img src={item.image_url} alt={"تصویر " + item.title} style={{ width: 180, maxHeight: 120, objectFit: "cover", borderRadius: 8 }} />}<strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p><small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small></div>
+            <div>
+              {item.image_url && <img src={item.image_url} alt={"تصویر " + item.title} style={{ width: 240, maxHeight: 150, objectFit: "cover", borderRadius: 8 }} />}
+              <strong>{item.title}</strong>
+              <p>{labels[item.category]} · {item.summary}</p>
+              <details className="announcement-admin-full-details">
+                <summary>مشاهده متن کامل و جزئیات</summary>
+                <div style={{ whiteSpace: "pre-wrap", lineHeight: 2, marginTop: 10 }}>{item.body}</div>
+                <small>تاریخ ایجاد: {new Date(item.created_at).toLocaleString("fa-IR")}</small>
+                {item.published_at && <small>تاریخ انتشار: {new Date(item.published_at).toLocaleString("fa-IR")}</small>}
+                {item.starts_at && <small>شروع نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
+                {item.expires_at && <small>پایان نمایش: {new Date(item.expires_at).toLocaleString("fa-IR")}</small>}
+              </details>
+              <small>{item.is_public ? "منتشرشده" : "پیش‌نویس خصوصی"}</small>
+            </div>
             <button disabled={busy === item.id} onClick={() => void togglePublish(item)}>{busy === item.id ? "در حال ثبت…" : item.is_public ? "لغو انتشار" : "تأیید و انتشار"}</button>
           </article>
         ))}
