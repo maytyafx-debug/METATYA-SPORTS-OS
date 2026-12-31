@@ -96,6 +96,9 @@ test("members can read only event/result feeds, not the general member directory
   assert.equal(canReadMembers("member"), false);
   assert.equal(canReadEvents("member"), true);
   assert.equal(canReadResults("member"), true);
+  assert.equal(permissionCapabilities.hasTenantCapability("member", "competitions:read"), true);
+  assert.equal(permissionCapabilities.hasTenantCapability("member", "competitions:apply"), true);
+  assert.equal(permissionCapabilities.hasTenantCapability("member", "competitions:review"), false);
   assert.equal(canCreateMember("member"), false);
   assert.equal(canCreateEvent("member"), false);
   assert.equal(canCreateResult("member"), false);
