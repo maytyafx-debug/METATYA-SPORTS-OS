@@ -205,7 +205,7 @@ export default function AnnouncementManagementPage() {
                 <summary>نمایش متن کامل و جزئیات انتشار</summary>
                 <div>{item.body}</div>
                 <small>ایجاد: {new Date(item.created_at).toLocaleString("fa-IR")}</small>
-                {item.published_at && <small>انتشار: {new Date(item.published_at).toLocaleString("fa-IR")}</small>}
+                {item.published_at && <small>تاریخ انتشار: {new Date(item.published_at).toLocaleString("fa-IR")}</small>}
                 {item.starts_at && <small>شروع نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
                 {item.expires_at && <small>پایان نمایش: {new Date(item.expires_at).toLocaleString("fa-IR")}</small>}
               </details>
