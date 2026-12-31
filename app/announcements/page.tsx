@@ -39,15 +39,17 @@ export default function AnnouncementManagementPage() {
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
 
-  const load = useCallback(async (id: string) => {
-    if (!id) return;
+  const load = useCallback(async (id: string): Promise<Announcement[]> => {
+    if (!id) return [];
     const response = await fetch("/api/sports/announcements", {
       headers: { "x-tenant-id": id }, cache: "no-store",
     });
     const payload = await response.json();
-    if (response.status === 401) { router.replace("/login"); return; }
+    if (response.status === 401) { router.replace("/login"); throw new Error("نشست شما منقضی شده است؛ دوباره وارد شوید."); }
     if (!response.ok) throw new Error(payload.error || "دریافت اطلاعیه‌ها ناموفق بود.");
-    setItems(payload.announcements ?? []);
+    const announcements = (payload.announcements ?? []) as Announcement[];
+    setItems(announcements);
+    return announcements;
   }, [router]);
 
   useEffect(() => {
@@ -148,9 +150,21 @@ export default function AnnouncementManagementPage() {
         if (!removeResponse.ok) throw new Error(removed.error || "حذف تصویر خبر ناموفق بود.");
       }
 
-      await load(tenantId);
+      // Read the record back from the API after the write. A successful PATCH response
+      // alone is not enough: keep the editor open unless the persisted values are visible.
+      const persistedItems = await load(tenantId);
+      const persisted = persistedItems.find((item) => item.id === savedId);
+      const expectedStartsAt = startsAt ? new Date(startsAt).getTime() : null;
+      const expectedExpiresAt = expiresAt ? new Date(expiresAt).getTime() : null;
+      const persistedStartsAt = persisted?.starts_at ? new Date(persisted.starts_at).getTime() : null;
+      const persistedExpiresAt = persisted?.expires_at ? new Date(persisted.expires_at).getTime() : null;
+      if (!persisted || persisted.title !== title.trim() || persisted.summary !== summary.trim() ||
+          persisted.body !== body.trim() || persisted.category !== category ||
+          persistedStartsAt !== expectedStartsAt || persistedExpiresAt !== expectedExpiresAt) {
+        throw new Error("پاسخ ذخیره دریافت شد، اما بازخوانی پایگاه داده با متن و زمان‌بندی جدید مطابقت ندارد؛ فرم باز نگه داشته شد تا اصلاحات از دست نرود.");
+      }
       resetEditor();
-      setMessage(editingId ? "اصلاحات خبر و تصویر با موفقیت ذخیره شد." : "خبر/اطلاعیه و تصویر آن ذخیره شد؛ محتوا تا زمان انتشار مدیر خصوصی می‌ماند.");
+      setMessage(editingId ? "ویرایش از پایگاه داده دوباره خوانده و تأیید شد؛ متن و زمان‌بندی ذخیره شده‌اند." : "خبر/اطلاعیه ذخیره و از پایگاه داده دوباره خوانده شد؛ محتوا تا زمان انتشار مدیر خصوصی می‌ماند.");
     } catch (error) {
       if (savedId && !editingId) setEditingId(savedId);
       await load(tenantId).catch(() => undefined);
