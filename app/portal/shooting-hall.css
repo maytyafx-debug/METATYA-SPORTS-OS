@@ -390,3 +390,31 @@
  .federation-honor-media img{min-height:82px}
  .federation-honor-card{gap:10px;padding:11px}
 }
+
+
+/* Public news cards: complete text and responsive editorial image. */
+.public-announcement-card {
+  display: grid;
+  gap: 12px;
+  overflow: hidden;
+}
+.public-announcement-image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.public-announcement-summary {
+  font-weight: 600;
+}
+.public-announcement-body {
+  line-height: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.public-announcement-body p {
+  margin: 0 0 10px;
+}
