@@ -701,41 +701,44 @@ export default function DashboardPage() {
               <summary className="button button-quiet">میان‌برها</summary>
               <nav className="topbar-menu-panel shortcut-menu" aria-label="دسترسی‌های مدیریتی">
                 <section className="shortcut-group">
-                  <h3>اعضا و منابع انسانی</h3>
-                  <Link href="/inquiries">درخواست‌های عمومی و ثبت‌نام</Link>
+                  <h3>پرونده اعضا و عضویت</h3>
+                  <Link href="/inquiries">صف درخواست‌ها و ثبت‌نام</Link>
                   <Link href="/admin#athletes">بانک اطلاعات ورزشکاران</Link>
+                  <Link href="/member-access">اتصال حساب و دسترسی اعضا</Link>
+                  <Link href="/membership-renewals">تمدید و سوابق عضویت</Link>
+                  <Link href="/portal/account">پنل شخصی ورزشکار</Link>
+                </section>
+                <section className="shortcut-group">
+                  <h3>منابع انسانی و توسعه ورزش</h3>
                   <Link href="/admin/specialists?kind=coach">بانک اطلاعات مربیان</Link>
                   <Link href="/admin/specialists?kind=referee">بانک اطلاعات داوران</Link>
-                  <Link href="/member-access">اتصال حساب ورزشکاران</Link>
-                  <Link href="/membership-renewals">تمدید عضویت</Link>
-                  <Link href="/training">تمرین و حضور و غیاب</Link>
-                  <Link href="/portal/account">پنل شخصی ورزشکار</Link>
-                  <Link href="/talent-development">استعدادیابی</Link>
+                  <Link href="/training">برنامه تمرین و حضور و غیاب</Link>
+                  <Link href="/talent-development">استعدادیابی و توسعه استعدادها</Link>
                 </section>
                 <section className="shortcut-group">
                   <h3>مسابقات و عملکرد ورزشی</h3>
-                  <Link href="/admin/competition-day">میز عملیات مسابقه</Link>
-                  <Link href="/admin#results">نتایج مسابقات</Link>
+                  <Link href="/admin/competition-day">میز عملیات و روز مسابقه</Link>
+                  <Link href="/admin#results">ثبت و مدیریت نتایج</Link>
                   <Link href="/admin/gallery">گالری تصاویر مسابقات</Link>
-                  <Link href="/football/dashboard">ماژول فوتبال</Link>
-                  <Link href="/volleyball">ماژول والیبال</Link>
+                  <Link href="/football/dashboard">ماژول مدیریت فوتبال</Link>
+                  <Link href="/volleyball">ماژول مدیریت والیبال</Link>
                 </section>
                 <section className="shortcut-group">
                   <h3>رسانه، اخبار و ارتباطات</h3>
-                  <Link href="/publication">مدیریت انتشار</Link>
-                  <Link href="/announcements">اخبار و اطلاعیه‌ها</Link>
-                  <Link href="/admin/public-contact">اطلاعات تماس هیئت</Link>
-                  <Link href="/public-portal">مرکز مدیریت درگاه عمومی</Link>
+                  <Link href="/publication">مدیریت انتشار محتوا</Link>
+                  <Link href="/announcements">اخبار، اطلاعیه‌ها و آرشیو</Link>
+                  <Link href="/admin/public-contact">اطلاعات تماس و ارتباط با هیئت</Link>
+                  <Link href="/public-portal">مدیریت درگاه عمومی</Link>
                   <Link href="/portal">مشاهده وب‌سایت عمومی</Link>
                 </section>
                 <section className="shortcut-group">
-                  <h3>سازمان، امکانات و گزارش‌ها</h3>
-                  <Link href="/directory">باشگاه‌ها و مراکز</Link>
+                  <h3>ساختار سازمانی و پشتیبانی</h3>
+                  <Link href="/directory">باشگاه‌ها و مراکز ورزشی</Link>
                   <Link href="/honors">افتخارات و تالار افتخارات</Link>
-                  <Link href="/admin/board">هیئت‌رئیسه</Link>
-                  <Link href="/facilities">رزرو سالن‌ها</Link>
-                  <Link href="/reports">گزارش‌گیری</Link>
-                  <Link href="/global-sites">مراجع جهانی ورزش</Link>
+                  <Link href="/admin/board">هیئت‌رئیسه و ساختار مدیریتی</Link>
+                  <Link href="/facilities">امکانات و رزرو سالن‌ها</Link>
+                  <Link href="/reports">گزارش‌ها و خروجی مدیریتی</Link>
+                  <Link href="/global-sites">مراجع و فهرست‌های جهانی ورزش</Link>
                 </section>
               </nav>
             </details>
