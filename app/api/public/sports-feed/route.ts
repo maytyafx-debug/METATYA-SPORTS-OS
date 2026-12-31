@@ -97,7 +97,10 @@ export async function GET() {
       }
     }
     let announcementMedia: Map<string, string> = new Map();
-    const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
+    const announcementPaths = announcementRows
+      .filter((item): item is Record<string, unknown> & { id: string; image_path: string } =>
+        typeof item.id === "string" && typeof item.image_path === "string")
+      .map((item) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
       try {
         const admin = createSupabaseAdminClient();
