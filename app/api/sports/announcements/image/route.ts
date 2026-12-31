@@ -19,6 +19,16 @@ async function managerContext(request: NextRequest) {
   return { context, response: null };
 }
 
+async function hasValidImageSignature(blob: Blob, contentType: string) {
+  if (blob.size <= 0 || blob.size > MAX_FILE_SIZE) return false;
+  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  if (contentType === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (contentType === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  if (contentType === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (contentType === "image/avif") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp" && /avif|avis/.test(String.fromCharCode(...bytes.slice(8, 12)));
+  return false;
+}
+
 export async function POST(request: NextRequest) {
   const auth = await managerContext(request);
   if (auth.response) return auth.response;
@@ -48,6 +58,13 @@ export async function POST(request: NextRequest) {
     const path = typeof body.path === "string" ? body.path : "";
     if (!path.startsWith(context.tenantId + "/" + id + "/") || path.includes("..") || !/\.(jpg|png|webp|avif)$/i.test(path)) {
       return NextResponse.json({ error: "مسیر تصویر با پرونده خبر و سازمان فعال مطابقت ندارد." }, { status: 400, headers: noStore });
+    }
+    const { data: uploadedObject, error: downloadError } = await context.supabase.storage.from(BUCKET).download(path);
+    const extension = path.split(".").pop()?.toLowerCase() ?? "";
+    const contentType = Object.entries(extensions).find(([, value]) => value === extension)?.[0] ?? "";
+    if (downloadError || !uploadedObject || !(await hasValidImageSignature(uploadedObject, contentType))) {
+      await context.supabase.storage.from(BUCKET).remove([path]);
+      return NextResponse.json({ error: "محتوای فایل با فرمت تصویر انتخاب‌شده مطابقت ندارد یا فایل ناقص است." }, { status: 400, headers: noStore });
     }
     const { data: updated, error: updateError } = await context.supabase.from("sports_public_announcements")
       .update({ image_path: path }).eq("id", id).eq("tenant_id", context.tenantId)
