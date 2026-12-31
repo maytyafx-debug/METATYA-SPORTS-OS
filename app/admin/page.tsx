@@ -82,15 +82,25 @@ const navigation = [
     .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
 ] as const;
 
-const moduleRoutes = Object.fromEntries(
-  SPORTS_MODULES.flatMap((entry) =>
-    "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+const moduleRoutes = {
+  ...Object.fromEntries(
+    SPORTS_MODULES.flatMap((entry) =>
+      "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+    ),
   ),
-) as Record<string, string>;
+  // Results are a first-class workflow embedded in the central dashboard.
+  results: "/admin#results",
+} as Record<string, string>;
 
-const plannedModules = Object.fromEntries(
-  SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
-) as Record<string, { description: string; status: string }>;
+const plannedModules = {
+  ...Object.fromEntries(
+    SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
+  ),
+  results: {
+    description: "ثبت انفرادی و تیمی، اصلاح با دلیل، بررسی مدیر، انتشار عمومی کنترل‌شده، تصویر نتیجه و حفظ سوابق.",
+    status: "فعال؛ ثبت، ویرایش، بررسی و انتشار کنترل‌شده",
+  },
+} as Record<string, { description: string; status: string }>;
 
 const moduleRoadmap = Object.fromEntries(
   SPORTS_MODULES.map((entry) => [entry.key, [...entry.roadmap]]),
