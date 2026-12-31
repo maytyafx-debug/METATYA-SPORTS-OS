@@ -37,14 +37,10 @@ function validPhone(value: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  // Public intake is enabled only in the explicitly approved production environment.
+  // Server-side gate: the UI flag alone must never authorize public writes.
   if (process.env.SPORTS_PUBLIC_REGISTRATION_ENABLED !== "true") {
-    return NextResponse.json(
-      { error: "ثبت‌نام عمومی در این محیط فعال نشده است." },
-      { status: 503, headers: noStore },
-    );
+    return NextResponse.json({ error: "ثبت‌نام عمومی در این محیط فعال نشده است." }, { status: 503, headers: noStore });
   }
-
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 8192) {
     return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413, headers: noStore });

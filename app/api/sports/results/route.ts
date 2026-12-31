@@ -15,10 +15,16 @@ function changeReason(value: unknown) {
 function medalForRank(rank: number | null) {
   return rank === 1 ? "gold" : rank === 2 ? "silver" : rank === 3 ? "bronze" : null;
 }
+function isMissingResultColumn(error: { code?: string; message?: string } | null | undefined) {
+  const code = error?.code?.toUpperCase();
+  const message = error?.message ?? "";
+  return code === "42703" || code === "PGRST204" ||
+    /column .* does not exist|could not find the .* column .* schema cache/i.test(message);
+}
 function migrationPending() {
   return NextResponse.json({
-    error: "مهاجرت گردش تأیید نتایج هنوز روی این محیط اجرا نشده است؛ هیچ تغییری اعمال نشد.",
-    lifecycleMigrationPending: true,
+    error: "ساختار پایگاه داده نتایج کامل نیست؛ مهاجرت ستون‌های رده/تصویر و گردش تأیید باید در محیط مجاز اعمال شود. هیچ تغییری ثبت نشد.",
+    resultSchemaMigrationPending: true,
   }, { status: 409, headers: NO_STORE });
 }
 
@@ -205,7 +211,7 @@ export async function POST(req: NextRequest) {
     change_reason: "ثبت اولیه نتیجه؛ پیش‌نویس برای بررسی",
   }).select("id,member_id,team_id,event_id,score,rank,category_label,notes,is_public,published_at,status,approval_status,reviewed_at,reviewed_by,review_reason").single();
 
-  if (error && !isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) {
+  if (error && !isTeamResult && isMissingResultColumn(error)) {
     if (categoryLabel !== null) return migrationPending();
     const legacy = await context.supabase.from("sports_results").insert({
       tenant_id: context.tenantId, member_id: input.member_id, event_id: input.event_id,
@@ -215,7 +221,10 @@ export async function POST(req: NextRequest) {
     error = legacy.error;
   }
   if (error) {
-    if (isTeamResult && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
+    if (isMissingResultColumn(error)) return migrationPending();
+    if (error.code === "42501") return NextResponse.json({ error: "مجوزهای ثبت نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
+    if (error.code === "23503") return NextResponse.json({ error: "ارتباط ورزشکار، تیم یا مسابقه با سازمان فعال معتبر نیست." }, { status: 409, headers: NO_STORE });
+    if (error.code === "23514") return NextResponse.json({ error: "اطلاعات نتیجه با قواعد ثبت مسابقه سازگار نیست." }, { status: 409, headers: NO_STORE });
     return NextResponse.json({ error: "ثبت نتیجه ناموفق بود؛ ارتباط ورزشکار/تیم و رویداد با سازمان را بررسی کنید." }, { status: 400, headers: NO_STORE });
   }
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(rank) } }, { status: 201, headers: NO_STORE });
@@ -256,7 +265,7 @@ export async function PATCH(req: NextRequest) {
     .select("id,event_id,member_id,team_id,status,is_public,approval_status")
     .eq("id", input.id).eq("tenant_id", context.tenantId).maybeSingle();
   if (currentError) {
-    if (currentError.code === "42703" || /column .* does not exist/i.test(currentError.message ?? "")) return migrationPending();
+    if (isMissingResultColumn(currentError)) return migrationPending();
     return NextResponse.json({ error: "بررسی نتیجه پیش از تغییر ناموفق بود." }, { status: 500, headers: NO_STORE });
   }
   if (!current) return NextResponse.json({ error: "نتیجه در سازمان فعال پیدا نشد." }, { status: 404, headers: NO_STORE });
@@ -314,8 +323,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "برای ابطال نتیجه منتشرشده، ابتدا لغو انتشار را ثبت کنید." }, { status: 409, headers: NO_STORE });
     }
     const { data, error } = await context.supabase.from("sports_results").update({
-      status: "voided", voided_at: new Date().toISOString(), voided_by: context.user.id,
-      void_reason: reason, change_reason: reason,
+      status: "voided", change_reason: reason,
     }).eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
       .eq("is_public", false)
       .select("id,status,is_public,voided_at,voided_by,void_reason").maybeSingle();
@@ -353,20 +361,53 @@ export async function PATCH(req: NextRequest) {
     if (team.sport_catalogue_id !== event.sport_catalogue_id) return NextResponse.json({ error: "رشته تیم و مسابقه باید یکسان باشد." }, { status: 409, headers: NO_STORE });
   }
 
-  const score = input.score == null || input.score === "" ? null : Number(input.score);
-  const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
-  const notes = typeof input.notes === "string" ? input.notes.trim() : null;
-  const categoryLabel = input.category_label == null || input.category_label === "" ? null : String(input.category_label).trim();
-  if (categoryLabel !== null && categoryLabel.length > 120) return NextResponse.json({ error: "عنوان رده یا ماده نباید بیش از ۱۲۰ نویسه باشد." }, { status: 400, headers: NO_STORE });
-  if (score !== null && (!Number.isFinite(score) || Math.abs(score) > 999999999)) return NextResponse.json({ error: "امتیاز معتبر نیست." }, { status: 400, headers: NO_STORE });
-  if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400, headers: NO_STORE });
-  if (notes !== null && notes.length > 2000) return NextResponse.json({ error: "توضیحات بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(input, key);
+  const update: Record<string, unknown> = { change_reason: reason };
 
-  const update: Record<string, unknown> = {
-    score, rank, category_label: categoryLabel, notes, change_reason: reason,
-    is_public: false, published_at: null, published_by: null,
-    approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null,
-  };
+  if (has("score")) {
+    const score = input.score == null || input.score === "" ? null : Number(input.score);
+    if (score !== null && (!Number.isFinite(score) || Math.abs(score) > 999999999)) {
+      return NextResponse.json({ error: "امتیاز معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.score = score;
+  }
+  if (has("rank")) {
+    const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
+    if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) {
+      return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.rank = rank;
+  }
+  if (has("notes")) {
+    const notes = input.notes == null ? null : typeof input.notes === "string" ? input.notes.trim() : undefined;
+    if (notes === undefined || (notes !== null && notes.length > 2000)) {
+      return NextResponse.json({ error: "توضیحات معتبر نیست یا بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
+    }
+    update.notes = notes;
+  }
+  if (has("category_label")) {
+    const categoryLabel = input.category_label == null || input.category_label === "" ? null
+      : typeof input.category_label === "string" ? input.category_label.trim() : undefined;
+    if (categoryLabel === undefined || (categoryLabel !== null && categoryLabel.length > 120)) {
+      return NextResponse.json({ error: "عنوان رده یا ماده معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.category_label = categoryLabel;
+  }
+
+  const hasContentChange = ["score", "rank", "notes", "category_label", "member_id", "team_id", "event_id"]
+    .some(has);
+  if (!hasContentChange) {
+    return NextResponse.json({ error: "هیچ فیلدی برای اصلاح نتیجه ارسال نشده است." }, { status: 400, headers: NO_STORE });
+  }
+
+  // Any substantive edit withdraws publication and restarts the review gate.
+  update.is_public = false;
+  update.published_at = null;
+  update.published_by = null;
+  update.approval_status = "pending";
+  update.reviewed_at = null;
+  update.reviewed_by = null;
+  update.review_reason = null;
   if (typeof input.member_id === "string") {
     update.member_id = input.member_id;
     update.team_id = null;
@@ -376,12 +417,16 @@ export async function PATCH(req: NextRequest) {
     update.member_id = null;
   }
   if (typeof input.event_id === "string") update.event_id = input.event_id;
+
   const { data, error } = await context.supabase.from("sports_results").update(update)
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .eq("approval_status", current.approval_status)
     .select("id,member_id,team_id,event_id,score,rank,category_label,notes,status,is_public,approval_status,reviewed_at,reviewed_by,review_reason").maybeSingle();
-  if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message ?? ""))) return migrationPending();
-  if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ دلیل تغییر و ارتباط عضو و رویداد را بررسی کنید." }, { status: 400, headers: NO_STORE });
+  if (isMissingResultColumn(error)) return migrationPending();
+  if (error?.code === "42501") return NextResponse.json({ error: "مجوزهای اصلاح نتیجه در پایگاه داده این محیط کامل نیست؛ مهاجرت مجوزهای نتایج باید اعمال شود." }, { status: 409, headers: NO_STORE });
+  if (error?.code === "23503") return NextResponse.json({ error: "ارتباط عضو یا مسابقه با سازمان فعال معتبر نیست؛ شناسه‌ها را بررسی کنید." }, { status: 409, headers: NO_STORE });
+  if (error?.code === "23514") return NextResponse.json({ error: "اصلاح با قواعد گردش نتیجه سازگار نیست؛ وضعیت نتیجه و دلیل تغییر را بررسی کنید." }, { status: 409, headers: NO_STORE });
+  if (error) return NextResponse.json({ error: "اصلاح نتیجه انجام نشد؛ خطای ذخیره‌سازی در پایگاه داده رخ داد." }, { status: 400, headers: NO_STORE });
   if (!data) return NextResponse.json({ error: "وضعیت نتیجه هم‌زمان تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409, headers: NO_STORE });
   return NextResponse.json({ result: { ...data, medal_type: medalForRank(data.rank == null ? null : Number(data.rank)) } }, { headers: NO_STORE });
 }
