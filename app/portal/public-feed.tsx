@@ -26,6 +26,26 @@ type Honor = {
 };
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 
+type PublicFeedPayload = { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] };
+let publicFeedCache: { expiresAt: number; payload: PublicFeedPayload } | null = null;
+let publicFeedInFlight: Promise<PublicFeedPayload> | null = null;
+
+function loadPublicFeed(): Promise<PublicFeedPayload> {
+  if (publicFeedCache && publicFeedCache.expiresAt > Date.now()) return Promise.resolve(publicFeedCache.payload);
+  if (publicFeedInFlight) return publicFeedInFlight;
+  publicFeedInFlight = fetch("/api/public/sports-feed", { cache: "no-store" })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("feed unavailable");
+      return await response.json() as PublicFeedPayload;
+    })
+    .then((payload) => {
+      publicFeedCache = { payload, expiresAt: Date.now() + 30_000 };
+      return payload;
+    })
+    .finally(() => { publicFeedInFlight = null; });
+  return publicFeedInFlight;
+}
+
 const honorLabels: Record<Honor["honor_type"], string> = {
   championship: "قهرمانی", cup: "جام و کاپ", medal: "مدال", title: "عنوان", achievement: "دستاورد",
 };
@@ -56,12 +76,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
         .finally(() => { if (active) setLoading(false); });
       return () => { active = false; };
     }
-    fetch("/api/public/sports-feed", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("feed unavailable");
-        return response.json();
-      })
-      .then((payload: { items?: FeedItem[]; announcements?: Announcement[]; directory?: DirectoryEntry[]; honors?: Honor[] }) => {
+    loadPublicFeed()
+      .then((payload) => {
         if (active) {
           setItems(payload.items ?? []);
           setAnnouncements(payload.announcements ?? []);
