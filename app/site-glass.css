@@ -75,12 +75,48 @@
   opacity: 0.5;
 }
 
+.public-portal .public-registration-back {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.public-portal .public-registration-progress-track span {
+  background: rgba(255, 255, 255, 0.2);
+}
+.public-portal .public-registration-progress-track span.is-active {
+  background: linear-gradient(90deg, #d4bfff, #8ed8ad);
+}
+
 .public-portal .public-sport-chip {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+.public-portal .public-sport-chip.is-selected {
+  background: rgba(255, 255, 255, 0.32);
+  border-color: #fff;
+}
+
+.public-portal .public-form-review {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+}
+.public-portal .public-form-review-row strong {
+  color: #fff;
+}
+
+.public-portal .public-guardian-note {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  padding: 10px 12px;
 }
 
 .public-portal .public-form-message {
