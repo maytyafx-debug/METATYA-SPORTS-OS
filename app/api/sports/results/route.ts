@@ -332,20 +332,53 @@ export async function PATCH(req: NextRequest) {
     if (team.sport_catalogue_id !== event.sport_catalogue_id) return NextResponse.json({ error: "رشته تیم و مسابقه باید یکسان باشد." }, { status: 409, headers: NO_STORE });
   }
 
-  const score = input.score == null || input.score === "" ? null : Number(input.score);
-  const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
-  const notes = typeof input.notes === "string" ? input.notes.trim() : null;
-  const categoryLabel = input.category_label == null || input.category_label === "" ? null : String(input.category_label).trim();
-  if (categoryLabel !== null && categoryLabel.length > 120) return NextResponse.json({ error: "عنوان رده یا ماده نباید بیش از ۱۲۰ نویسه باشد." }, { status: 400, headers: NO_STORE });
-  if (score !== null && (!Number.isFinite(score) || Math.abs(score) > 999999999)) return NextResponse.json({ error: "امتیاز معتبر نیست." }, { status: 400, headers: NO_STORE });
-  if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400, headers: NO_STORE });
-  if (notes !== null && notes.length > 2000) return NextResponse.json({ error: "توضیحات بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(input, key);
+  const update: Record<string, unknown> = { change_reason: reason };
 
-  const update: Record<string, unknown> = {
-    score, rank, category_label: categoryLabel, notes, change_reason: reason,
-    is_public: false, published_at: null, published_by: null,
-    approval_status: "pending", reviewed_at: null, reviewed_by: null, review_reason: null,
-  };
+  if (has("score")) {
+    const score = input.score == null || input.score === "" ? null : Number(input.score);
+    if (score !== null && (!Number.isFinite(score) || Math.abs(score) > 999999999)) {
+      return NextResponse.json({ error: "امتیاز معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.score = score;
+  }
+  if (has("rank")) {
+    const rank = input.rank == null || input.rank === "" ? null : Number(input.rank);
+    if (rank !== null && (!Number.isSafeInteger(rank) || rank < 1)) {
+      return NextResponse.json({ error: "رتبه معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.rank = rank;
+  }
+  if (has("notes")) {
+    const notes = input.notes == null ? null : typeof input.notes === "string" ? input.notes.trim() : undefined;
+    if (notes === undefined || (notes !== null && notes.length > 2000)) {
+      return NextResponse.json({ error: "توضیحات معتبر نیست یا بیش از حد طولانی است." }, { status: 400, headers: NO_STORE });
+    }
+    update.notes = notes;
+  }
+  if (has("category_label")) {
+    const categoryLabel = input.category_label == null || input.category_label === "" ? null
+      : typeof input.category_label === "string" ? input.category_label.trim() : undefined;
+    if (categoryLabel === undefined || (categoryLabel !== null && categoryLabel.length > 120)) {
+      return NextResponse.json({ error: "عنوان رده یا ماده معتبر نیست." }, { status: 400, headers: NO_STORE });
+    }
+    update.category_label = categoryLabel;
+  }
+
+  const hasContentChange = ["score", "rank", "notes", "category_label", "member_id", "team_id", "event_id"]
+    .some(has);
+  if (!hasContentChange) {
+    return NextResponse.json({ error: "هیچ فیلدی برای اصلاح نتیجه ارسال نشده است." }, { status: 400, headers: NO_STORE });
+  }
+
+  // Any substantive edit withdraws publication and restarts the review gate.
+  update.is_public = false;
+  update.published_at = null;
+  update.published_by = null;
+  update.approval_status = "pending";
+  update.reviewed_at = null;
+  update.reviewed_by = null;
+  update.review_reason = null;
   if (typeof input.member_id === "string") {
     update.member_id = input.member_id;
     update.team_id = null;
@@ -355,6 +388,7 @@ export async function PATCH(req: NextRequest) {
     update.member_id = null;
   }
   if (typeof input.event_id === "string") update.event_id = input.event_id;
+
   const { data, error } = await context.supabase.from("sports_results").update(update)
     .eq("id", input.id).eq("tenant_id", context.tenantId).eq("status", "active")
     .eq("approval_status", current.approval_status)
