@@ -28,6 +28,8 @@ export async function GET(request: NextRequest) {
     return {
       key: entry.key,
       title: entry.title,
+      description: entry.description,
+      routePath: entry.routePath ?? null,
       lifecycle: entry.lifecycle,
       statusLabel: entry.statusLabel,
       enabled: Boolean(override?.enabled) && canActivateSportsModule(entry),
