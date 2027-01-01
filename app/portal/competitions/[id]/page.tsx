@@ -1,3 +1,4 @@
+import "../../living-legacy.css";
 import Link from "next/link";
 import {notFound} from "next/navigation";
 import {createSupabaseAdminClient} from "@/lib/supabase/admin";
