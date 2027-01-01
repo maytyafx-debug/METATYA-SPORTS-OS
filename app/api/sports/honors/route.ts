@@ -22,20 +22,25 @@ export async function GET(request: NextRequest) {
     .select("id,honor_type,title,competition_name,sport_type,sport_catalogue_id,achievement_year,achievement_level,description,image_path,subject_name,recipient_display,consent_status,minor_subject,guardian_consent_confirmed,is_public,published_at,created_at,achievement_date,medal_type,document_path,subject_kind,member_id,team_name,is_archived,submission_status,review_note,reviewed_at,reviewed_by")
     .eq("tenant_id", result.context.tenantId).eq("is_archived", false).order("achievement_year", { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: "دریافت افتخارات ناموفق بود." }, { status: 500, headers: noStore });
-  const honors = await Promise.all((data ?? []).map(async (honor) => {
-    const [imageResult, documentResult] = await Promise.all([
-      honor.image_path
-        ? result.context!.supabase.storage.from("sports-honors").createSignedUrl(honor.image_path, 3600)
-        : Promise.resolve({ data: null, error: null }),
-      honor.document_path
-        ? result.context!.supabase.storage.from("sports-honors").createSignedUrl(honor.document_path, 3600)
-        : Promise.resolve({ data: null, error: null }),
-    ]);
-    return {
-      ...honor,
-      image_preview_url: imageResult.error ? null : imageResult.data?.signedUrl ?? null,
-      document_preview_url: documentResult.error ? null : documentResult.data?.signedUrl ?? null,
-    };
+  const rows = data ?? [];
+  // Batch storage signing instead of issuing up to 400 concurrent requests
+  // (two requests per record), which could leave the management page loading.
+  const imagePaths = rows.map((honor) => honor.image_path).filter((path): path is string => Boolean(path));
+  const documentPaths = rows.map((honor) => honor.document_path).filter((path): path is string => Boolean(path));
+  const [imagesResult, documentsResult] = await Promise.all([
+    imagePaths.length
+      ? result.context.supabase.storage.from("sports-honors").createSignedUrls(imagePaths, 3600)
+      : Promise.resolve({ data: [], error: null }),
+    documentPaths.length
+      ? result.context.supabase.storage.from("sports-honors").createSignedUrls(documentPaths, 3600)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const imageUrls = new Map((imagesResult.data ?? []).map((item) => [item.path, item.signedUrl]));
+  const documentUrls = new Map((documentsResult.data ?? []).map((item) => [item.path, item.signedUrl]));
+  const honors = rows.map((honor) => ({
+    ...honor,
+    image_preview_url: honor.image_path && !imagesResult.error ? imageUrls.get(honor.image_path) ?? null : null,
+    document_preview_url: honor.document_path && !documentsResult.error ? documentUrls.get(honor.document_path) ?? null : null,
   }));
   return NextResponse.json({ honors }, { headers: noStore });
 }
