@@ -58,7 +58,6 @@ export default async function PublicSportsPortalPage(){
       const { data, error } = await publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });
       if (!error && Array.isArray(data)) boardMembers = data as PublicBoardMember[];
     } catch { boardMembers = []; }
-  }
 
   let publicContacts: { president_phone: string | null; secretary_phone: string | null; telegram_url: string | null; instagram_url: string | null; bale_url: string | null } | null = null;
   if (tenantSlug) {
