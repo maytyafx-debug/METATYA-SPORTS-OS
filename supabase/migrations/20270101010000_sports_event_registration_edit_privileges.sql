@@ -9,7 +9,8 @@ ALTER TABLE public.sports_events
   ADD COLUMN IF NOT EXISTS registration_opens_at timestamptz,
   ADD COLUMN IF NOT EXISTS registration_closes_at timestamptz,
   ADD COLUMN IF NOT EXISTS registration_capacity integer,
-  ADD COLUMN IF NOT EXISTS registration_instructions text;
+  ADD COLUMN IF NOT EXISTS registration_instructions text,
+  ADD COLUMN IF NOT EXISTS change_reason text;
 
 GRANT INSERT (
   tenant_id,
