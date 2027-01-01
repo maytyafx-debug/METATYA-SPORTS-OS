@@ -38,7 +38,7 @@ jobs:
 
       - name: Start isolated local Supabase (PostgreSQL + Auth)
         run: |
-          supabase start -x studio,logflare,vector,analytics
+          supabase start -x studio,logflare,vector
           eval "$(supabase status -o env)"
           {
             echo "API_URL=$API_URL"
