@@ -176,8 +176,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
                 })}
               </div> : <p className="public-feed-muted">برای این مسابقه سکوی مدالی منتشر نشده است.</p>}
               {otherResults.length > 0 && <div className="public-table-wrap"><table className="public-data-table">
-                <thead><tr><th>امتیاز</th><th>رتبه</th></tr></thead>
-                <tbody>{otherResults.map((item) => <tr key={item.item_id}><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
+                <thead><tr><th>ورزشکار</th><th>امتیاز</th><th>رتبه</th></tr></thead>
+                <tbody>{otherResults.map((item) => <tr key={item.item_id}><td>{item.member_name || "نام عمومی ثبت نشده"}</td><td>{item.score ?? "—"}</td><td>{item.rank ?? "—"}</td></tr>)}</tbody>
               </table></div>}
             </section>;
           })}
