@@ -133,7 +133,7 @@ export default async function PublicSportsPortalPage() {
         </article>
       </section>
 
-      <section className="legacy-honors-intro" id="honors">
+      <section className="legacy-honors-intro">
         <span className="legacy-eyebrow">ILAM HALL OF LEGENDS</span>
         <h2>میراثی که زنده می‌ماند</h2>
         <p>قهرمانان، مدال‌ها و لحظه‌هایی که بخشی از حافظه ورزشی ایلام شده‌اند.</p>
@@ -154,6 +154,11 @@ export default async function PublicSportsPortalPage() {
           <span className="legacy-section-number">03 / DIRECTORY</span>
         </div>
         <PublicSportsFeed section="directory" />
+      </section>
+
+      <section className="legacy-education-band" id="education">
+        <div><span className="legacy-eyebrow">EDUCATION & DEVELOPMENT</span><strong>یادگیری، استعدادیابی و رشد ورزشی</strong></div>
+        <p>برنامه‌های آموزشی، اطلاع‌رسانی مسیر رشد و فعالیت‌های توسعه ورزش در کنار خدمات رسمی هیئت.</p>
       </section>
 
       <section className="legacy-service-band">
