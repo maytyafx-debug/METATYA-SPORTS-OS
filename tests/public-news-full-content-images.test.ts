@@ -14,6 +14,14 @@ const announcementMigration = readFileSync(
   new URL("../supabase/migrations/20261231120000_public_announcements_full_content.sql", import.meta.url),
   "utf8",
 );
+const publicResultsPage = readFileSync(
+  new URL("../app/portal/results/page.tsx", import.meta.url),
+  "utf8",
+);
+const publicPortalPage = readFileSync(
+  new URL("../app/portal/page.tsx", import.meta.url),
+  "utf8",
+);
 
 test("public news API requests the full-content RPC and signs private announcement images", () => {
   assert.match(publicFeedApi, /get_public_sports_announcements_v3/);
@@ -61,4 +69,12 @@ test("announcement management exposes full text and publication metadata", () =>
 test("dashboard news body splits on actual newline characters", () => {
   assert.match(publicFeedUi, /item\.body\.split\(\/\\r\?\\n\/\)/);
   assert.doesNotMatch(publicFeedUi, /item\.body\.split\(\/\\\\r\?\\\\n\/\)/);
+});
+
+
+test("all visible public news cards receive image URLs and the results center has a working route", () => {
+  assert.doesNotMatch(publicFeedApi, /announcementPaths[\\s\\S]{0,500}\\.slice\\(0,\\s*3\\)/);
+  assert.match(publicFeedApi, /announcementRows\\.slice\\(0,\\s*10\\)/);
+  assert.match(publicResultsPage, /PublicSportsFeed section="results"/);
+  assert.match(publicPortalPage, /href="\\/portal\\/results"/);
 });
