@@ -131,7 +131,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
     <div className="public-feed-list">
       {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
         <article className="public-feed-card public-announcement-card" key={item.id}>
-          {item.image_url && <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" />}
+          {item.image_url ? <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" /> : <div className="public-announcement-image-placeholder" role="img" aria-label={"تصویر خبر: " + item.title}><span>ILAM NEWS</span><strong>تصویر در انتظار بارگذاری</strong></div>}
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
           <strong>{item.title}</strong>
           <p className="public-announcement-summary">{item.summary}</p>
@@ -206,7 +206,7 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
 
   return <div className="public-feed-list">
     <section className="public-feed-group"><h3>اخبار و اطلاعیه‌ها</h3>{announcements.slice(0, 3).map((item) => <article className="public-feed-card public-announcement-card" key={item.id}>
-      {item.image_url && <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" />}
+      {item.image_url ? <Image className="public-announcement-image" src={item.image_url} alt={"تصویر خبر: " + item.title} width={1200} height={675} unoptimized loading="lazy" /> : <div className="public-announcement-image-placeholder" role="img" aria-label={"تصویر خبر: " + item.title}><span>ILAM NEWS</span><strong>تصویر در انتظار بارگذاری</strong></div>}
       <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
       <strong>{item.title}</strong><p className="public-announcement-summary">{item.summary}</p>
       {item.body && <div className="public-announcement-body">{item.body.split(/\r?\n/).map((paragraph, index) => paragraph.trim() ? <p key={index}>{paragraph}</p> : null)}</div>}
