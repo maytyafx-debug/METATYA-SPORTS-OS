@@ -80,7 +80,7 @@ export default async function PublicSportsPortalPage() {
         <nav className="legacy-nav" aria-label="منوی اصلی">
           <a href="#home">خانه</a><a href="#news">اخبار</a><a href="#calendar">مسابقات</a>
           <a href="#results">نتایج</a><a href="#honors">افتخارات</a><a href="#gallery">گالری</a>
-          <a href="#directory">باشگاه‌ها</a><a href="#registration">ثبت‌نام</a>
+          <a href="#directory">باشگاه‌ها</a><a href="#athlete-path">مسیر قهرمان</a><a href="#museum">موزه افتخارات</a><a href="#county-map">نقشه استان</a><a href="#registration">ثبت‌نام</a>
         </nav>
         <Link className="legacy-admin-link" href="/login?next=%2Fadmin">ورود مدیران</Link>
       </header>
@@ -138,7 +138,7 @@ export default async function PublicSportsPortalPage() {
       </section>
       <PublicFederationShowcase boardMembers={boardMembers} />
 
-      <section className="legacy-gallery-section" id="gallery">
+      <section className="legacy-feature-band" id="athlete-path"><div><span className="legacy-eyebrow">THE ATHLETE JOURNEY</span><h2>قهرمان فقط یک نام در خبر نیست</h2><p>پرونده‌های افتخارات، نتایج رسمی و مسیر پیشرفت ورزشکاران؛ فقط برای پروفایل‌های دارای مجوز انتشار.</p></div><Link href="/portal/athletes" className="legacy-primary-action">ورود به مسیر قهرمانان ←</Link></section>\n\n      <section className="legacy-feature-band" id="museum"><div><span className="legacy-eyebrow">DIGITAL SPORTS MUSEUM</span><h2>موزه دیجیتال افتخارات</h2><p>گنجینه جام‌ها، دیوار مدال‌ها و نام‌آوران ورزش استان در یک آرشیو ماندگار.</p></div><Link href="/portal/hall-of-fame" className="legacy-primary-action">بازدید از موزه ←</Link></section>\n\n      <section className="legacy-gallery-section" id="gallery">
         <div className="legacy-section-heading">
           <div><span className="legacy-eyebrow">THE VISUAL ARCHIVE</span><h2>قاب‌های ماندگار</h2><p>تصاویر رسمی رویدادها و مسابقات منتشرشده هیئت.</p></div>
           <span className="legacy-section-number">02 / GALLERY</span>
@@ -154,7 +154,7 @@ export default async function PublicSportsPortalPage() {
         <PublicSportsFeed section="directory" />
       </section>
 
-      <section className="legacy-education-band" id="education">
+      <section className="legacy-feature-band" id="county-map"><div><span className="legacy-eyebrow">ILAM SPORTS ATLAS</span><h2>نقشه ورزشی استان</h2><p>کشف باشگاه‌ها، مراکز ورزشی و رویدادهای منتشرشده در شهرستان‌های ایلام.</p></div><Link href="/portal/map" className="legacy-primary-action">کاوش نقشه شهرستان‌ها ←</Link></section>\n\n      <section className="legacy-education-band" id="education">
         <div><span className="legacy-eyebrow">EDUCATION & DEVELOPMENT</span><strong>یادگیری، استعدادیابی و رشد ورزشی</strong></div>
         <p>برنامه‌های آموزشی، اطلاع‌رسانی مسیر رشد و فعالیت‌های توسعه ورزش در کنار خدمات رسمی هیئت.</p>
       </section>
