@@ -1,0 +1,140 @@
+name: Member provisioning Supabase E2E
+
+on:
+  pull_request:
+    branches:
+      - fix/port-missing-member-workflow-migrations-2026-12-30
+      - release/ilam-shooting-v1.0
+  push:
+    branches:
+      - test/pr144-member-provisioning-supabase-e2e
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  member-provisioning-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Start isolated local Supabase (PostgreSQL + Auth)
+        run: |
+          supabase start -x studio,logflare,vector
+          eval "$(supabase status -o env)"
+          {
+            echo "API_URL=$API_URL"
+            echo "DB_URL=$DB_URL"
+            echo "ANON_KEY=$ANON_KEY"
+            echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure local-only application environment
+        run: |
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000"
+            echo "SPORTS_PUBLIC_TENANT_SLUG=metatya-e2e"
+          } >> "$GITHUB_ENV"
+
+      - name: Create synthetic Auth identities through local GoTrue
+        shell: bash
+        run: |
+          set -euo pipefail
+          create_user() {
+            local email="$1"
+            curl --silent --show-error --fail \
+              "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H "Content-Type: application/json" \
+              --data "{\"email\":\"$email\",\"password\":\"Local-E2E-Only-Password-2027!\",\"email_confirm\":true}" \
+              | jq -er '.id'
+          }
+          {
+            echo "OWNER_ONE_ID=$(create_user e2e-owner-one@example.test)"
+            echo "COACH_ONE_ID=$(create_user e2e-coach-one@example.test)"
+            echo "REFEREE_ONE_ID=$(create_user e2e-referee-one@example.test)"
+            echo "OWNER_TWO_ID=$(create_user e2e-owner-two@example.test)"
+          } >> "$GITHUB_ENV"
+
+      - name: Replay migrations against isolated Supabase PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/migration-replay-bootstrap.sql
+          for file in supabase/migrations/*.sql; do
+            name="$(basename "$file")"
+            if [[ "$name" == 20261119105357_* ]]; then
+              psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/migration-replay-history-bridge.sql
+            fi
+            if [[ "$name" == 20261119120000_* ]]; then
+              psql "$DB_URL" -v ON_ERROR_STOP=1 \
+                -v OWNER_ONE_ID="$OWNER_ONE_ID" \
+                -v COACH_ONE_ID="$COACH_ONE_ID" \
+                -v REFEREE_ONE_ID="$REFEREE_ONE_ID" \
+                -v OWNER_TWO_ID="$OWNER_TWO_ID" \
+                -f tests/migration-replay-pre-security-seed.sql
+            fi
+            echo "Applying $name"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/member-provisioning-saga-assertions.sql
+
+      - name: Install application dependencies
+        run: npm install
+
+      - name: Build application against local Supabase
+        run: npm run build
+
+      - name: Run real Auth, API, recovery, and re-login scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm start > /tmp/metatya-next-e2e.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:3000/login >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != "1" ]]; then
+            cat /tmp/metatya-next-e2e.log
+            exit 1
+          fi
+          if ! node --experimental-strip-types --test tests/member-provisioning-supabase-e2e.test.ts; then
+            echo "---- Next.js server diagnostics (local E2E only) ----"
+            cat /tmp/metatya-next-e2e.log
+            exit 1
+          fi
+
+      - name: Stop isolated Supabase
+        if: always()
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi

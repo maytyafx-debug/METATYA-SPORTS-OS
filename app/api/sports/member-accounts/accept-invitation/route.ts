@@ -74,6 +74,14 @@ export async function POST(request: NextRequest) {
     p_user_id: user.id,
   });
   if (acceptanceError || accepted !== true) {
+    // Keep database diagnostics in server logs only; never expose raw database errors to clients.
+    console.error("[member-invitation-acceptance] RPC failed", {
+      code: acceptanceError?.code ?? null,
+      message: acceptanceError?.message ?? null,
+      details: acceptanceError?.details ?? null,
+      hint: acceptanceError?.hint ?? null,
+      returnedTrue: accepted === true,
+    });
     return NextResponse.json({ error: "پذیرش دعوت و ثبت تاریخچه عضویت ناموفق بود؛ وضعیت نیازمند بررسی است." }, { status: 503, headers: noStore });
   }
 
