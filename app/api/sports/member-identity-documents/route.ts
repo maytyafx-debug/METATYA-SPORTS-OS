@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
     decisions: decisionsByDocument.get(row.id) ?? [],
   }));
 
-  return NextResponse.json({ documents: documents.map((row) => ({ ...row, member_name: names.get(row.member_id) ?? null, decisions: decisionsByDocument.get(row.id) ?? [] })) }, { headers: noStore });
+  return NextResponse.json({ documents }, { headers: noStore });
 }
 
 export async function POST(request: NextRequest) {
