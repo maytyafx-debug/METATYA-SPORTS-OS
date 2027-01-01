@@ -33,9 +33,9 @@ test("announcement images use signed direct storage upload, avoiding Netlify mul
 
 test("manager shortcuts are grouped and responsive rather than a flat button list", () => {
   assert.match(admin, /shortcut-menu/);
-  assert.match(admin, /shortcut-group/);
+  assert.match(admin, /topbar-menu-group/);
   assert.match(css, /\.shortcut-menu/);
-  assert.match(css, /@media\(max-width:640px\)\{\.shortcut-menu/);
+  assert.match(css, /@media\(max-width:760px\)\{\.shortcut-menu/);
 });
 
 test("image removal detaches the file without deleting the announcement", () => {
