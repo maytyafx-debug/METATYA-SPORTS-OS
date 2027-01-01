@@ -5,8 +5,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const headers = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" };
 
 export async function GET() {
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers });
+  // This deployment is the Ilam federation portal. Keep the shared env override,
+  // but do not blank every public content section when Netlify lacks this optional variable.
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
 
   try {
     const supabase = await createSupabaseServerClient();
