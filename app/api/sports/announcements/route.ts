@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   // Full text and media should be fetched only when an editor opens a specific item.
   const admin = createSupabaseAdminClient();
   const { data, error, count } = await admin.from("sports_public_announcements")
-    .select("id,title,summary,category,starts_at,expires_at,is_public,published_at,created_at,image_path", { count: "exact" })
+    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path", { count: "exact" })
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false })
     .range(offset, offset + pageSize - 1);
