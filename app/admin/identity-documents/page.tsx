@@ -42,16 +42,25 @@ export default function IdentityDocumentsAdminPage() {
   const loadDocuments = useCallback(async () => {
     if (!tenantId) return;
     setLoading(true);
+    setMessage("");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch("/api/sports/member-identity-documents", {
-        headers: { "x-tenant-id": tenantId }, cache: "no-store",
+        headers: { "x-tenant-id": tenantId }, cache: "no-store", signal: controller.signal,
       });
-      const payload = await response.json() as Payload;
-      if (!response.ok) throw new Error(payload.error || "دریافت مدارک ناموفق بود.");
-      setDocuments(payload.documents ?? []);
+      const payload = await response.json().catch(() => ({})) as Payload;
+      if (!response.ok) throw new Error(payload.error || `دریافت مدارک ناموفق بود (HTTP ${response.status}).`);
+      const nextDocuments = payload.documents ?? [];
+      setDocuments(nextDocuments);
+      setMessage(`فهرست مدارک با موفقیت دریافت شد؛ ${nextDocuments.length} مدرک.`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "دریافت مدارک ناموفق بود.");
+      setDocuments([]);
+      setMessage(error instanceof Error
+        ? (error.name === "AbortError" ? "پاسخ سرویس مدارک بیش از ۲۰ ثانیه طول کشید؛ دوباره تلاش کنید." : error.message)
+        : "دریافت مدارک ناموفق بود.");
     } finally {
+      window.clearTimeout(timeout);
       setLoading(false);
     }
   }, [tenantId]);
