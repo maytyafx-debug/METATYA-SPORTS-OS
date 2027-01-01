@@ -398,6 +398,27 @@
   gap: 12px;
   overflow: hidden;
 }
+.public-announcement-image-placeholder {
+  display: grid;
+  place-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  padding: 24px;
+  border-radius: 14px;
+  text-align: center;
+  color: #f7f2e7;
+  background: linear-gradient(135deg, #142b38 0%, #274858 58%, #b58b45 100%);
+}
+.public-announcement-image-placeholder span {
+  font-size: 12px;
+  letter-spacing: .22em;
+  opacity: .8;
+}
+.public-announcement-image-placeholder strong {
+  font-size: clamp(16px, 2vw, 22px);
+}
 .public-announcement-image {
   display: block;
   width: 100%;
