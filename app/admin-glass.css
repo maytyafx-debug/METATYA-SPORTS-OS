@@ -1,0 +1,88 @@
+/* Frosted glass theme for the ADMIN panel. Scoped to admin classes; public pages are not affected. */
+
+.admin-inquiries .admin-inquiry-section,
+.admin-inquiries .admin-inquiry-card,
+.admin-inquiries .announcement-editor,
+.dashboard-accordion,
+.topbar-menu-panel,
+.topbar-menu-group,
+.loading-card {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(150, 110, 255, 0.28), transparent 60%),
+    linear-gradient(170deg, rgba(40, 30, 80, 0.5), rgba(9, 19, 16, 0.8));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.admin-inquiries input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-inquiries select,
+.admin-inquiries textarea,
+.field input:not([type="checkbox"]),
+.field select,
+.field textarea {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.admin-inquiries input:focus,
+.admin-inquiries select:focus,
+.admin-inquiries textarea:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 4px rgba(170, 140, 255, 0.22);
+}
+.admin-inquiries select option,
+.field select option {
+  color: #111;
+}
+
+.admin-inquiries button:not(.button-primary),
+.admin-inquiries .button:not(.button-primary),
+.topbar-menu-panel .button {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
+  color: #fff;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.admin-inquiries button:not(.button-primary):hover:not(:disabled),
+.admin-inquiries .button:not(.button-primary):hover,
+.topbar-menu-panel .button:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.14));
+}
+.admin-inquiries button:disabled {
+  opacity: 0.5;
+}
+
+.admin-inquiry-feedback {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .admin-inquiries .admin-inquiry-section,
+  .admin-inquiries .admin-inquiry-card,
+  .admin-inquiries .announcement-editor,
+  .dashboard-accordion,
+  .topbar-menu-panel,
+  .topbar-menu-group {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #0d1b18;
+  }
+}
