@@ -680,6 +680,25 @@ export default function DashboardPage() {
     .filter((item) => item.status !== "cancelled" && Number.isFinite(Date.parse(item.event_date)) && Date.parse(item.event_date) <= Date.now())
     .sort((left, right) => Date.parse(left.event_date) - Date.parse(right.event_date));
 
+  // Direct module links such as /admin#results must reveal their containing
+  // accordion before scrolling; otherwise the browser targets hidden content.
+  useEffect(() => {
+    const revealHashTarget = () => {
+      const rawHash = window.location.hash.slice(1);
+      if (!rawHash) return;
+      let targetId = rawHash;
+      try { targetId = decodeURIComponent(rawHash); } catch { /* Keep the literal hash. */ }
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const accordion = target.closest("details");
+      if (accordion instanceof HTMLDetailsElement) accordion.open = true;
+      window.requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
+    revealHashTarget();
+    window.addEventListener("hashchange", revealHashTarget);
+    return () => window.removeEventListener("hashchange", revealHashTarget);
+  }, []);
+
   return (
     <div className="dashboard-layout">
       <aside className="sidebar">
