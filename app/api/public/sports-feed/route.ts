@@ -97,10 +97,14 @@ export async function GET() {
         announcementRows = (legacyAnnouncements.data ?? []) as Array<Record<string, unknown>>;
       }
     }
+    // Public news feed is intentionally lightweight: return only the latest ten items
+    // and prepare image URLs for the first three cards. Older stories load on demand.
+    announcementRows = announcementRows.slice(0, 10);
     let announcementMedia: Map<string, string> = new Map();
     const announcementPaths = announcementRows
       .filter((item): item is Record<string, unknown> & { id: string; image_path: string } =>
         typeof item.id === "string" && typeof item.image_path === "string")
+      .slice(0, 3)
       .map((item) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
       try {
