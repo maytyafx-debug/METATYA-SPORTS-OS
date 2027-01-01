@@ -15,14 +15,15 @@ export default async function AthletePublicProfilePage({params}:Props) {
     .eq("tenant_id",tenant.id).eq("member_id",id).eq("is_public",true).eq("consent_status","approved")
     .or("guardian_consent_required.eq.false,guardian_consent_confirmed.eq.true").maybeSingle();
   if(!consent) notFound();
-  const {data:photoData}=consent.photo_path?await db.storage.from("sports-athlete-profiles").createSignedUrl(consent.photo_path,3600):{data:null};\n  const photoUrl=photoData?.signedUrl??null;\n  const {data:member}=await db.from("sports_members").select("id,full_name,sport_type,membership_number,county,created_at")
+  const {data:photoData}=consent.photo_path?await db.storage.from("sports-athlete-profiles").createSignedUrl(consent.photo_path,3600):{data:null};
+  const photoUrl=photoData?.signedUrl??null;
+  const {data:member}=await db.from("sports_members").select("id,full_name,sport_type,membership_number,county,created_at")
     .eq("tenant_id",tenant.id).eq("id",id).eq("status","active").maybeSingle();
   if(!member) notFound();
   const [{data:results},{data:honors},{data:athlete}] = await Promise.all([
     db.from("sports_results").select("id,rank,score,category_label,created_at,event_id").eq("tenant_id",tenant.id).eq("member_id",id).eq("is_public",true).eq("approval_status","approved").order("created_at",{ascending:false}),
     db.from("sports_honors").select("id,title,competition_name,achievement_level,achievement_year,achievement_date,medal_type,description,subject_kind,team_name").eq("tenant_id",tenant.id).eq("member_id",id).eq("is_public",true).in("consent_status",["approved","not_required"]).eq("submission_status","approved").order("achievement_date",{ascending:false}),
-    db.from("sports_athlete_profiles").select("athlete_code,membership_status,county").eq("tenant_id",tenant.id).eq("member_id",id).maybeSingle(),
-    db.from("sports_member_history").select("*").eq("tenant_id",tenant.id).eq("member_id",id).order("created_at",{ascending:false}).limit(30)
+    db.from("sports_athlete_profiles").select("athlete_code,membership_status,county").eq("tenant_id",tenant.id).eq("member_id",id).maybeSingle()
   ]);
   const eventIds=[...new Set((results??[]).map(r=>r.event_id).filter(Boolean))];
   const {data:events}=eventIds.length?await db.from("sports_events").select("id,title,event_date").eq("tenant_id",tenant.id).in("id",eventIds):{data:[]};
