@@ -34,7 +34,7 @@ test("public news API requests the full-content RPC and signs private announceme
 test("public news cards render complete body text and optional image", () => {
   assert.match(publicFeedUi, /body\?: string \| null/);
   assert.match(publicFeedUi, /image_url\?: string \| null/);
-  assert.match(publicFeedUi, /item\\.image_url \\? <Image/);
+  assert.match(publicFeedUi, /item\.image_url \? <Image/);
   assert.match(publicFeedUi, /item\.body &&/);
 });
 
