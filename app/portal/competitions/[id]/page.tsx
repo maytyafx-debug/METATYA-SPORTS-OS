@@ -11,7 +11,7 @@ export default async function PublicCompetitionDetail({params}:Props){
   db.from("sports_results").select("id,rank,score,category_label,member_id,team_id").eq("tenant_id",tenant.id).eq("event_id",id).eq("is_public",true).eq("approval_status","approved").order("rank"),
   db.from("sports_event_media").select("id,storage_path,caption,alt_text").eq("tenant_id",tenant.id).eq("event_id",id).eq("is_public",true)
  ]);
- const signed=await Promise.all((media??[]).map(async m=>{const {data}=await db.storage.from("sports-event-media").createSignedUrl(m.storage_path,3600);return {...m,url:data?.signedUrl??null};}));
+ const signed=await Promise.all((media??[]).map(async m=>{const {data}=await db.storage.from("sports-event-gallery").createSignedUrl(m.storage_path,3600);return {...m,url:data?.signedUrl??null};}));
  const now=Date.now(),opens=!event.registration_opens_at||Date.parse(event.registration_opens_at)<=now,closes=!event.registration_closes_at||Date.parse(event.registration_closes_at)>=now;
  const registration=opens&&closes?"ثبت‌نام در بازه زمانی اعلام‌شده":event.registration_opens_at&&Date.parse(event.registration_opens_at)>now?"ثبت‌نام هنوز آغاز نشده":"مهلت ثبت‌نام پایان یافته";
  return <main className="legacy-portal" dir="rtl"><header className="legacy-topline"><Link className="legacy-admin-link" href="/portal/competitions">فهرست مسابقات</Link><span className="legacy-brand"><span className="legacy-brand-mark">IL</span><span><strong>پرونده مسابقه</strong><small>OFFICIAL EVENT PAGE</small></span></header>
