@@ -78,7 +78,7 @@ export default async function PublicSportsPortalPage() {
       <header className="legacy-header">
         <SiteSearch />
         <nav className="legacy-nav" aria-label="منوی اصلی">
-          <a href="#home">خانه</a><a href="#news">اخبار</a><a href="#calendar">مسابقات</a>
+          <a href="#home">خانه</a><a href="/portal/weekly-story">روایت تصویری هفته</a><a href="#news">اخبار</a><a href="#calendar">مسابقات</a>
           <a href="#results">نتایج</a><a href="#honors">افتخارات</a><a href="#gallery">گالری</a>
           <a href="#directory">باشگاه‌ها</a><a href="#athlete-path">مسیر قهرمان</a><a href="#museum">موزه افتخارات</a><a href="#county-map">نقشه استان</a><a href="#registration">ثبت‌نام</a>
         </nav>
@@ -111,6 +111,8 @@ export default async function PublicSportsPortalPage() {
         </div>
         <PublicSportsFeed section="news" />
       </section>
+
+      <section className="legacy-feature-band" id="weekly-story"><div><span className="legacy-eyebrow">THE WEEK IN ILAM SPORTS</span><h2>روایت تصویری هفته</h2><p>هر هفته یک روایت منتخب از محتوای رسمی و منتشرشده هیئت؛ خبر، تصویر و داستانی از ورزش استان.</p></div><Link href="/portal/weekly-story" className="legacy-primary-action">خواندن روایت این هفته ←</Link></section>
 
       <section className="legacy-stats" aria-label="آمار رسمی هیئت">
         <div><span>01</span><strong>{portalStats ? portalStats.active_members.toLocaleString("fa-IR") : "—"}</strong><small>ورزشکار عضو فعال</small></div>
