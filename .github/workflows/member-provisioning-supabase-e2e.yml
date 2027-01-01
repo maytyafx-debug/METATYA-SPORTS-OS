@@ -126,7 +126,11 @@ jobs:
             cat /tmp/metatya-next-e2e.log
             exit 1
           fi
-          node --experimental-strip-types --test tests/member-provisioning-supabase-e2e.test.ts
+          if ! node --experimental-strip-types --test tests/member-provisioning-supabase-e2e.test.ts; then
+            echo "---- Next.js server diagnostics (local E2E only) ----"
+            cat /tmp/metatya-next-e2e.log
+            exit 1
+          fi
 
       - name: Stop isolated Supabase
         if: always()
