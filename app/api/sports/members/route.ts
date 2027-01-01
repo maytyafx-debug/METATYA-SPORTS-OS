@@ -37,8 +37,35 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });
   }
 
+  let approvedDocumentsByMember = new Map<string, string[]>();
+  if (["owner", "admin"].includes(context.role) && data?.length) {
+    const { data: approvedDocuments, error: documentsError } = await context.supabase
+      .from("sports_member_identity_documents")
+      .select("member_id,document_type")
+      .eq("tenant_id", context.tenantId)
+      .in("member_id", data.map((member) => member.id))
+      .in("document_type", ["national_id", "birth_certificate", "guardian_consent"])
+      .eq("review_status", "approved");
+    if (documentsError) {
+      // Keep the directory available, but fail closed for activation controls.
+      console.error("[sports-members] approved identity documents lookup failed", documentsError);
+    } else {
+      approvedDocumentsByMember = new Map<string, string[]>();
+      for (const document of approvedDocuments ?? []) {
+        const current = approvedDocumentsByMember.get(document.member_id) ?? [];
+        if (!current.includes(document.document_type)) current.push(document.document_type);
+        approvedDocumentsByMember.set(document.member_id, current);
+      }
+    }
+  }
+
   return NextResponse.json(
-    { members: data ?? [] },
+    {
+      members: (data ?? []).map((member) => ({
+        ...member,
+        approved_identity_document_types: approvedDocumentsByMember.get(member.id) ?? [],
+      })),
+    },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
