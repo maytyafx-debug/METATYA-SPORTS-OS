@@ -8,7 +8,7 @@ export default async function DigitalSportsMuseumPage(){
  const slug=process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();if(!slug)notFound();
  const db=createSupabaseAdminClient();const {data:tenant}=await db.from("sports_tenants").select("id").eq("slug",slug).eq("status","active").maybeSingle();if(!tenant)notFound();
  const [{data:honors},{data:legends}]=await Promise.all([
-  db.from("sports_honors").select("id,title,competition_name,achievement_level,achievement_year,achievement_date,medal_type,description,subject_kind,team_name,recipient_display").eq("tenant_id",tenant.id).eq("is_public",true).eq("consent_status","approved").eq("submission_status","approved").eq("is_archived",false).order("achievement_date",{ascending:false}),
+  db.from("sports_honors").select("id,title,competition_name,achievement_level,achievement_year,achievement_date,medal_type,description,subject_kind,team_name,recipient_display,image_path").eq("tenant_id",tenant.id).eq("is_public",true).eq("consent_status","approved").eq("submission_status","approved").eq("is_archived",false).order("achievement_date",{ascending:false}),
   db.from("sports_hall_of_fame").select("id,athlete_name,display_title,discipline_name,biography,medal_type,achievement_date,image_url").eq("tenant_id",tenant.id).eq("status","approved").eq("consent_status","approved").order("achievement_date",{ascending:false})
  ]);
  const rows=await Promise.all((honors??[]).map(async x=>{const path=x.image_path;const {data}=path?await db.storage.from("sports-honors").createSignedUrl(path,3600):{data:null};return {...x,imageUrl:data?.signedUrl??null};}));
