@@ -98,7 +98,7 @@ export async function GET() {
       }
     }
     // Public news feed is intentionally lightweight: return only the latest ten items
-    // and prepare image URLs for the first three cards. Older stories load on demand.
+    // and sign each attached image so every visible news card can render its media.
     announcementRows = announcementRows.slice(0, 10);
     let announcementMedia: Map<string, string> = new Map();
     const announcementPaths = announcementRows
