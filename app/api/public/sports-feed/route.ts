@@ -69,7 +69,27 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const announcementRows = announcementResult.data ?? [];
+    let announcementRows = announcementResult.data ?? [];
+    if (announcementRows.length) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data: tenant } = await admin.from("sports_tenants").select("id")
+          .eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (tenant?.id) {
+          const ids = announcementRows.map((item: { id: string }) => item.id);
+          const { data: details, error: detailError } = await admin.from("sports_public_announcements")
+            .select("id,body").eq("tenant_id", tenant.id).in("id", ids);
+          if (!detailError && details) {
+            const bodyById = new Map(details.map((item: { id: string; body: string | null }) => [item.id, item.body]));
+            announcementRows = announcementRows.map((item: Record<string, unknown>) => ({
+              ...item, body: bodyById.get(String(item.id)) ?? null,
+            }));
+          }
+        }
+      } catch {
+        // The public RPC summary remains a safe fallback if full-body lookup is unavailable.
+      }
+    }
     let announcementMedia: Map<string, string> = new Map();
     const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
