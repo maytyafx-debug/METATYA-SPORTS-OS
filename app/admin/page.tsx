@@ -651,6 +651,17 @@ export default function DashboardPage() {
     router.refresh();
   }
 
+  useEffect(() => {
+    if (!ready) return;
+    const target = window.location.hash;
+    if (target !== "#results" && target !== "#athletes") return;
+    const operationsPanel = document.getElementById("daily-operations") as HTMLDetailsElement | null;
+    if (operationsPanel) operationsPanel.open = true;
+    window.requestAnimationFrame(() => {
+      document.querySelector(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, [ready]);
+
   if (!ready) {
     return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
   }
