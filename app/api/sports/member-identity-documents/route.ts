@@ -69,20 +69,33 @@ export async function GET(request: NextRequest) {
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: "دریافت مدارک هویتی ناموفق بود." }, { status: 500, headers: noStore });
   const rows = (data ?? []) as DocumentRow[];
-  const documents = await Promise.all(rows.map(async (row) => {
-    const { data: signed, error: signedError } = await context.supabase.storage
-      .from(BUCKET).createSignedUrl(row.storage_path, 300);
-    if (signedError || !signed?.signedUrl) return { ...row, signed_url: null };
-    return { ...row, signed_url: signed.signedUrl };
-  }));
   const documentIds = rows.map((row) => row.id);
-  const decisionsResult = documentIds.length
-    ? await context.supabase.from("sports_member_identity_document_decisions")
-        .select("id,document_id,from_status,to_status,note,created_at")
-        .eq("tenant_id", context.tenantId).in("document_id", documentIds)
-        .order("created_at", { ascending: false })
-    : { data: [], error: null };
-  if (decisionsResult.error) return NextResponse.json({ error: "دریافت تاریخچه بررسی مدارک ناموفق بود." }, { status: 500, headers: noStore });
+  const memberIds = [...new Set(rows.map((row) => row.member_id))];
+
+  // Run the independent metadata reads together, then sign all objects in one
+  // Storage request. Per-document signing caused dozens of concurrent calls
+  // and intermittent API timeouts on the review queue.
+  const [decisionsResult, namesResult] = await Promise.all([
+    documentIds.length
+      ? context.supabase.from("sports_member_identity_document_decisions")
+          .select("id,document_id,from_status,to_status,note,created_at")
+          .eq("tenant_id", context.tenantId).in("document_id", documentIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    manager && memberIds.length
+      ? context.supabase.from("sports_members").select("id,full_name")
+          .eq("tenant_id", context.tenantId).in("id", memberIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (decisionsResult.error) {
+    console.error("[member-identity-documents] decisions query failed", decisionsResult.error);
+    return NextResponse.json({ error: "دریافت تاریخچه بررسی مدارک ناموفق بود." }, { status: 500, headers: noStore });
+  }
+  if (namesResult.error) {
+    console.error("[member-identity-documents] member names query failed", namesResult.error);
+    return NextResponse.json({ error: "دریافت نام صاحبان پرونده ناموفق بود." }, { status: 500, headers: noStore });
+  }
+
   const decisionRows = (decisionsResult.data ?? []) as IdentityDecision[];
   const decisionsByDocument = new Map<string, IdentityDecision[]>();
   for (const decision of decisionRows) {
@@ -90,12 +103,28 @@ export async function GET(request: NextRequest) {
     existing.push(decision);
     decisionsByDocument.set(decision.document_id, existing);
   }
-  const memberIds = [...new Set(rows.map((row) => row.member_id))];
-  const namesResult = manager && memberIds.length
-    ? await context.supabase.from("sports_members").select("id,full_name").eq("tenant_id", context.tenantId).in("id", memberIds)
-    : { data: [], error: null };
-  if (namesResult.error) return NextResponse.json({ error: "دریافت نام صاحبان پرونده ناموفق بود." }, { status: 500, headers: noStore });
   const names = new Map((namesResult.data ?? []).map((row) => [row.id, row.full_name]));
+
+  const signedResult = rows.length
+    ? await context.supabase.storage.from(BUCKET).createSignedUrls(
+        rows.map((row) => row.storage_path), 300,
+      )
+    : { data: [], error: null };
+  if (signedResult.error) {
+    // Keep the review queue usable even when temporary preview links fail.
+    console.error("[member-identity-documents] batch signing failed", signedResult.error);
+  }
+  const signedByPath = new Map(
+    (signedResult.data ?? []).filter((item) => item.path && item.signedUrl)
+      .map((item) => [item.path as string, item.signedUrl as string]),
+  );
+  const documents = rows.map((row) => ({
+    ...row,
+    signed_url: signedByPath.get(row.storage_path) ?? null,
+    member_name: names.get(row.member_id) ?? null,
+    decisions: decisionsByDocument.get(row.id) ?? [],
+  }));
+
   return NextResponse.json({ documents: documents.map((row) => ({ ...row, member_name: names.get(row.member_id) ?? null, decisions: decisionsByDocument.get(row.id) ?? [] })) }, { headers: noStore });
 }
 
