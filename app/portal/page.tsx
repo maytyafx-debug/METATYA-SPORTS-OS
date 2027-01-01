@@ -4,6 +4,7 @@ import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import PublicFederationShowcase, { ShootingTopicRotation } from "./public-federation-showcase";
 import PublicSportsGallery from "./gallery-feed";
 type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
@@ -17,15 +18,26 @@ export default async function PublicSportsPortalPage(){
 
   if (tenantSlug) {
     try {
-      const publicClient = createSupabasePublicClient();
-      const { data, error } = await publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!error && row) {
-        portalStats = {
-          active_members: Number(row.active_members ?? 0),
-          completed_events: Number(row.completed_events ?? 0),
-          active_clubs: Number(row.active_clubs ?? 0),
-        };
+      // Aggregate-only counts: do not expose member records or personal data.
+      const admin = createSupabaseAdminClient();
+      const { data: tenant } = await admin.from("sports_tenants").select("id")
+        .eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+      if (tenant?.id) {
+        const [members, events, directory] = await Promise.all([
+          admin.from("sports_members").select("id", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id).eq("status", "active"),
+          admin.from("sports_events").select("id", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true),
+          admin.from("sports_public_directory").select("id", { count: "exact", head: true })
+            .eq("tenant_id", tenant.id).eq("is_public", true),
+        ]);
+        if (!members.error && !events.error && !directory.error) {
+          portalStats = {
+            active_members: members.count ?? 0,
+            completed_events: events.count ?? 0,
+            active_clubs: directory.count ?? 0,
+          };
+        }
       }
     } catch { portalStats = null; }
     try {
