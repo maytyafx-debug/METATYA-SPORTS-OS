@@ -27,8 +27,10 @@ async function createConfirmedUser(email: string): Promise<CreatedUser> {
     email_confirm: true,
   });
   assert.ifError(error);
-  assert.ok(data.user?.id);
-  return { id: data.user.id, email };
+  const user = data.user;
+  assert.ok(user);
+  assert.ok(user.id);
+  return { id: user.id, email };
 }
 
 async function createCookieHeader(session: Session): Promise<string> {
@@ -218,7 +220,9 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
     },
   );
   assert.ifError(inviteError);
-  assert.ok(recoveryInvite.user?.id);
+  const recoveryUser = recoveryInvite.user;
+  assert.ok(recoveryUser);
+  assert.ok(recoveryUser.id);
 
   const { data: transitioned, error: transitionError } = await admin.rpc(
     "transition_sports_member_provisioning_operation",
@@ -229,7 +233,7 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
       p_next_state: "invite_created",
       p_actor_id: manager.id,
       p_safe_details: { e2e_interruption: "after_auth_invite" },
-      p_auth_user_id: recoveryInvite.user.id,
+      p_auth_user_id: recoveryUser.id,
       p_claim_token: null,
     },
   );
@@ -238,7 +242,7 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
 
   const { error: membershipInsertError } = await admin.from("sports_tenant_memberships").insert({
     tenant_id: TENANT_ID,
-    user_id: recoveryInvite.user.id,
+    user_id: recoveryUser.id,
     role: "member",
     status: "invited",
   });
@@ -259,7 +263,8 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
     .eq("member_id", RECOVERY_MEMBER_ID)
     .single();
   assert.ifError(recoveredLinkError);
-  assert.equal(recoveredLink.user_id, recoveryInvite.user.id);
+  assert.ok(recoveredLink);
+  assert.equal(recoveredLink.user_id, recoveryUser.id);
 
   const { data: recoveredEvents, error: recoveredEventsError } = await admin
     .from("sports_member_provisioning_events")
@@ -271,7 +276,7 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
   assert.ok(recoveredEvents.some((event) => event.to_state === "completed"));
 
   // Accept the invitation through the real API; this must not activate sports membership.
-  const { error: confirmError } = await admin.auth.admin.updateUserById(recoveryInvite.user.id, {
+  const { error: confirmError } = await admin.auth.admin.updateUserById(recoveryUser.id, {
     email_confirm: true,
     password: PASSWORD,
   });
@@ -289,7 +294,7 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
     .from("sports_tenant_memberships")
     .select("status,role")
     .eq("tenant_id", TENANT_ID)
-    .eq("user_id", recoveryInvite.user.id)
+    .eq("user_id", recoveryUser.id)
     .single();
   assert.ifError(acceptedMembershipError);
   assert.equal(acceptedMembership.status, "active");
@@ -310,7 +315,8 @@ test("member onboarding: manager authorization, denial, invitation, recovery, ac
   const relogin = await signIn(recoveryEmail);
   const { data: verifiedUser, error: verifiedUserError } = await relogin.client.auth.getUser();
   assert.ifError(verifiedUserError);
-  assert.equal(verifiedUser.user.id, recoveryInvite.user.id);
+  assert.ok(verifiedUser.user);
+  assert.equal(verifiedUser.user.id, recoveryUser.id);
 
   const reloginCookie = await createCookieHeader(relogin.session);
   const repeatedAcceptance = await callApi(
