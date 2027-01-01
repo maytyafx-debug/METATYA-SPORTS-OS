@@ -14,8 +14,8 @@ function toDateTimeLocal(value: string | null) {
 
 type TenantMembership = { tenant_id: string; role: string; sports_tenants: { name: string } | null };
 type Announcement = {
-  id: string; title: string; summary: string; body: string; category: "news" | "notice" | "general";
-  starts_at: string | null; expires_at: string | null; is_public: boolean; published_at: string | null; created_at: string; image_url?: string | null;
+id: string; title: string; summary: string; body: string; category: "news" | "notice" | "general";
+  starts_at: string | null; expires_at: string | null; is_public: boolean; published_at: string | null; created_at: string; has_image?: boolean;
 };
 const labels = { news: "خبر", notice: "اطلاعیه", general: "عمومی" };
 
@@ -24,6 +24,8 @@ export default function AnnouncementManagementPage() {
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const [tenantId, setTenantId] = useState("");
   const [items, setItems] = useState<Announcement[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState("");
@@ -39,16 +41,17 @@ export default function AnnouncementManagementPage() {
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
 
-  const load = useCallback(async (id: string): Promise<Announcement[]> => {
+  const load = useCallback(async (id: string, offset = 0, append = false): Promise<Announcement[]> => {
     if (!id) return [];
-    const response = await fetch("/api/sports/announcements", {
+    const response = await fetch("/api/sports/announcements?offset=" + offset, {
       headers: { "x-tenant-id": id }, cache: "no-store",
     });
     const payload = await response.json();
     if (response.status === 401) { router.replace("/login"); throw new Error("نشست شما منقضی شده است؛ دوباره وارد شوید."); }
     if (!response.ok) throw new Error(payload.error || "دریافت اطلاعیه‌ها ناموفق بود.");
     const announcements = (payload.announcements ?? []) as Announcement[];
-    setItems(announcements);
+    setItems((current) => append ? [...current, ...announcements] : announcements);
+    setHasMore(Boolean(payload.has_more));
     return announcements;
   }, [router]);
 
@@ -213,7 +216,7 @@ export default function AnnouncementManagementPage() {
         {loading ? <p>در حال دریافت…</p> : !tenantId ? <p>برای ادامه، سازمان را انتخاب کنید.</p> : items.length === 0 ? <p>هنوز محتوایی ثبت نشده است.</p> : items.map((item) => (
           <article className="admin-inquiry-card announcement-admin-card" key={item.id}>
             <div className="announcement-admin-content">
-              {item.image_url && <img src={item.image_url} alt={"تصویر " + item.title} className="announcement-admin-image" />}
+              {item.has_image && <small>تصویر پیوست دارد · برای کاهش زمان بارگذاری، تصویر در فهرست دانلود نمی‌شود.</small>}
               <strong>{item.title}</strong><p>{labels[item.category]} · {item.summary}</p>
               <details className="announcement-admin-full-details">
                 <summary>نمایش متن کامل و جزئیات انتشار</summary>
@@ -231,6 +234,12 @@ export default function AnnouncementManagementPage() {
             </div>
           </article>
         ))}
+        {!loading && hasMore && <button type="button" className="button button-quiet" disabled={loadingMore} onClick={async () => {
+          setLoadingMore(true);
+          try { await load(tenantId, items.length, true); }
+          catch (error) { setMessage(error instanceof Error ? error.message : "دریافت ادامه فهرست ناموفق بود."); }
+          finally { setLoadingMore(false); }
+        }}>{loadingMore ? "در حال دریافت…" : "نمایش ۲۰ محتوای قدیمی‌تر"}</button>}
       </section>
     </main>
   );
