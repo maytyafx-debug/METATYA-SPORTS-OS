@@ -127,7 +127,7 @@ export default async function PublicSportsPortalPage() {
         </article>
         <article className="legacy-panel legacy-results" id="results">
           <div className="legacy-panel-heading"><div><span className="legacy-eyebrow">OFFICIAL RECORDS</span><h2>نتایج رسمی</h2></div><span className="legacy-icon">✧</span></div>
-          <PublicSportsFeed section="results" />
+          <PublicSportsFeed section="results" /><Link href="/portal/results" className="legacy-text-link">ورود به مرکز نتایج و رکوردهای رسمی ←</Link>
         </article>
       </section>
 
