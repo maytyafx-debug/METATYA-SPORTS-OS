@@ -674,8 +674,11 @@ export default function DashboardPage() {
   const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
   const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
   const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
-  const pastEvents = events.filter((item) => Date.parse(item.event_date) <= Date.now());
-  const resultEventOptions = events.filter((item) => item.status !== "cancelled");
+  // Result entry is based on the actual event date, not the workflow status.
+  // Older completed events may still carry "scheduled" in legacy data.
+  const resultEventOptions = events
+    .filter((item) => item.status !== "cancelled" && Number.isFinite(Date.parse(item.event_date)) && Date.parse(item.event_date) <= Date.now())
+    .sort((left, right) => Date.parse(left.event_date) - Date.parse(right.event_date));
 
   return (
     <div className="dashboard-layout">
@@ -910,13 +913,13 @@ export default function DashboardPage() {
                   {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
                   {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
-                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
+                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || resultEventOptions.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
                     {isTenantManager && <label className="field"><span>نوع نتیجه</span><select value={resultParticipantKind} onChange={(event) => { setResultParticipantKind(event.target.value as "person" | "team"); setResultMember(""); setResultTeam(""); }}><option value="person">انفرادی</option><option value="team">تیمی</option></select></label>}
                     {resultParticipantKind === "team" && isTenantManager
                       ? <label className="field"><span>تیم</span><select required value={resultTeam} onChange={(event) => setResultTeam(event.target.value)}><option value="">انتخاب تیم فعال</option>{teams.filter((item) => item.status === "active" || item.id === resultTeam).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                       : <label className="field"><span>ورزشکار</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب ورزشکار</option>{members.filter((item) => item.status === "active" || item.id === resultMember).map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>}
-                    <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{resultEventOptions.map((item) => { const notHeldYet = Date.parse(item.event_date) > Date.now(); return <option key={item.id} value={item.id} disabled={notHeldYet && item.id !== resultEvent}>{item.title}{notHeldYet ? " — هنوز برگزار نشده" : ""}</option>; })}</select></label>
+                    <label className="field"><span>مسابقه برگزارشده ({resultEventOptions.length.toLocaleString("fa-IR")} مورد)</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب از مسابقات برگزارشده</option>{resultEventOptions.map((item) => <option key={item.id} value={item.id}>{item.title} · {formatSportsDate(item.event_date)}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                      <label className="field"><span>رده / ماده مسابقه</span><input maxLength={120} value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
