@@ -19,3 +19,7 @@ It does not read Netlify environment variables and does not connect to the Ilam 
 The workflow starts a fresh local Supabase PostgreSQL and Auth stack, replays the repository migrations,
 and uses synthetic tenant/member/user fixtures. The test data is discarded when the runner stops.
 The historical migration bridge and pre-security seed are test-only inputs already used by the migration replay workflow.
+
+## CI execution
+
+The workflow is triggered on pushes to `test/pr144-member-provisioning-supabase-e2e` and pull requests targeting the PR144 branch or the release branch. It uses only the ephemeral local Supabase stack and synthetic identities created through GoTrue.
