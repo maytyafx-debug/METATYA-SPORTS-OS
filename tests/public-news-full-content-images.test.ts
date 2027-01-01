@@ -76,5 +76,6 @@ test("all visible public news cards receive image URLs and the results center ha
   assert.doesNotMatch(publicFeedApi, /announcementPaths[\s\S]{0,500}\.slice\(0,\s*3\)/);
   assert.match(publicFeedApi, /announcementRows\.slice\(0,\s*10\)/);
   assert.match(publicResultsPage, /PublicSportsFeed section="results"/);
+  assert.match(publicFeedUi, /item\.member_name \|\| "نام عمومی ثبت نشده"/);
   assert.match(publicPortalPage, /href="\/portal\/results"/);
 });
