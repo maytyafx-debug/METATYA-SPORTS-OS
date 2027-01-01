@@ -12,6 +12,7 @@ type FeedItem = {
 type Announcement = {
   id: string; title: string; summary: string; category: "news" | "notice" | "general";
   starts_at: string | null; published_at: string | null;
+  body?: string | null; image_url?: string | null;
 };
 type DirectoryEntry = {
   id: string; entry_type: "club" | "facility"; name: string; sport_type: string | null;
@@ -116,7 +117,8 @@ export default function PublicSportsFeed({ section = "all" }: { section?: "all" 
       {announcements.length === 0 ? <p className="public-feed-muted">هنوز خبر یا اطلاعیه تأییدشده‌ای منتشر نشده است.</p> : announcements.map((item) => (
         <article className="public-feed-card" key={item.id}>
           <span className="public-eyebrow">{item.category === "news" ? "خبر رسمی" : item.category === "notice" ? "اطلاعیه رسمی" : "اطلاع‌رسانی"}</span>
-          <strong>{item.title}</strong><p>{item.summary}</p>
+          {item.image_url && <Image className="public-honor-image" src={item.image_url} alt={item.title} width={900} height={520} unoptimized loading="lazy" />}
+          <strong>{item.title}</strong><p>{item.body?.trim() || item.summary}</p>
           {item.starts_at && <small>زمان اجرا/نمایش: {new Date(item.starts_at).toLocaleString("fa-IR")}</small>}
         </article>
       ))}
