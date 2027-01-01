@@ -4,6 +4,7 @@ import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import PublicFederationShowcase, { ShootingTopicRotation } from "./public-federation-showcase";
 import PublicSportsGallery from "./gallery-feed";
 type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
@@ -13,22 +14,46 @@ const Icon=({children}:{children:React.ReactNode})=><span className="shoot-icon"
 export default async function PublicSportsPortalPage(){
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
   let boardMembers: PublicBoardMember[] = [];
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
+  // This is the Ilam federation portal; retain the shared env override while
+  // providing its canonical tenant slug when the site variable is not configured.
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
 
-  if (tenantSlug) {
+  try {
+    const publicClient = createSupabasePublicClient();
+    const { data, error } = await publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row) throw error ?? new Error("Public portal stats RPC returned no tenant row.");
+    portalStats = {
+      active_members: Number(row.active_members ?? 0),
+      completed_events: Number(row.completed_events ?? 0),
+      active_clubs: Number(row.active_clubs ?? 0),
+    };
+  } catch {
+    // The aggregate RPC may be absent on an environment whose migration ledger
+    // is behind. Use service-role COUNT queries only; no member-level data leaves
+    // the server and every query is constrained to this active tenant.
     try {
-      const publicClient = createSupabasePublicClient();
-      const { data, error } = await publicClient.rpc("get_public_sports_portal_stats", { p_tenant_slug: tenantSlug });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!error && row) {
-        portalStats = {
-          active_members: Number(row.active_members ?? 0),
-          completed_events: Number(row.completed_events ?? 0),
-          active_clubs: Number(row.active_clubs ?? 0),
-        };
-      }
+      const admin = createSupabaseAdminClient();
+      const { data: tenant, error: tenantError } = await admin
+        .from("sports_tenants").select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+      if (tenantError || !tenant?.id) throw tenantError ?? new Error("Active public tenant was not found.");
+      const [members, events, clubs] = await Promise.all([
+        admin.from("sports_members").select("id", { count: "exact", head: true })
+          .eq("tenant_id", tenant.id).eq("status", "active"),
+        admin.from("sports_events").select("id", { count: "exact", head: true })
+          .eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true),
+        admin.from("sports_public_directory").select("id", { count: "exact", head: true })
+          .eq("tenant_id", tenant.id).in("entry_type", ["club", "facility"]).eq("is_public", true),
+      ]);
+      if (members.error || events.error || clubs.error) throw members.error ?? events.error ?? clubs.error;
+      portalStats = {
+        active_members: members.count ?? 0,
+        completed_events: events.count ?? 0,
+        active_clubs: clubs.count ?? 0,
+      };
     } catch { portalStats = null; }
-    try {
+  }
+  try {
       const publicClient = createSupabasePublicClient();
       const { data, error } = await publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });
       if (!error && Array.isArray(data)) boardMembers = data as PublicBoardMember[];
