@@ -666,22 +666,9 @@ export default function DashboardPage() {
     router.refresh();
   }
 
-  if (!ready) {
-    return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
-  }
-
-  const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
-  const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
-  const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
-  const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
-  // Result entry is based on the actual event date, not the workflow status.
-  // Older completed events may still carry "scheduled" in legacy data.
-  const resultEventOptions = events
-    .filter((item) => item.status !== "cancelled" && Number.isFinite(Date.parse(item.event_date)) && Date.parse(item.event_date) <= Date.now())
-    .sort((left, right) => Date.parse(left.event_date) - Date.parse(right.event_date));
-
   // Direct module links such as /admin#results must reveal their containing
   // accordion before scrolling; otherwise the browser targets hidden content.
+  // Keep this hook before every conditional return to preserve hook ordering.
   useEffect(() => {
     const revealHashTarget = () => {
       const rawHash = window.location.hash.slice(1);
@@ -698,6 +685,20 @@ export default function DashboardPage() {
     window.addEventListener("hashchange", revealHashTarget);
     return () => window.removeEventListener("hashchange", revealHashTarget);
   }, []);
+
+  if (!ready) {
+    return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
+  }
+
+  const memberNameById = (id: string) => members.find((item) => item.id === id)?.full_name ?? "پرونده عضو";
+  const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
+  const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
+  const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
+  // Result entry is based on the actual event date, not the workflow status.
+  // Older completed events may still carry "scheduled" in legacy data.
+  const resultEventOptions = events
+    .filter((item) => item.status !== "cancelled" && Number.isFinite(Date.parse(item.event_date)) && Date.parse(item.event_date) <= Date.now())
+    .sort((left, right) => Date.parse(left.event_date) - Date.parse(right.event_date));
 
   return (
     <div className="dashboard-layout">
