@@ -18,22 +18,30 @@ export async function GET(request: NextRequest) {
   const result = await managerContext(request);
   if (!result.context) return result.response!;
   const context = result.context;
-  // managerContext has already verified the signed-in user and manager capability.
-  // Use the service client only for this tenant-scoped read because the table's RLS
-  // policies may differ from the application's shared role-capability matrix.
+  const url = new URL(request.url);
+  const rawOffset = Number(url.searchParams.get("offset") ?? "0");
+  const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const pageSize = 20;
+  // Keep the management list lightweight: no article body and no image signing here.
+  // Full text and media should be fetched only when an editor opens a specific item.
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.from("sports_public_announcements")
-    .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path")
-    .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
+  const { data, error, count } = await admin.from("sports_public_announcements")
+    .select("id,title,summary,category,starts_at,expires_at,is_public,published_at,created_at,image_path", { count: "exact" })
+    .eq("tenant_id", context.tenantId)
+    .order("created_at", { ascending: false })
+    .range(offset, offset + pageSize - 1);
   if (error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود." }, { status: 500, headers: noStore });
-  const announcements = await Promise.all((data ?? []).map(async (item) => {
-    if (!item.image_path) return { ...item, image_url: null, image_path: undefined };
-    const { data: signed, error: signedError } = await admin.storage.from("sports-announcement-images").createSignedUrl(item.image_path, 300);
-    return { ...item, image_url: signedError ? null : signed?.signedUrl ?? null, image_path: undefined };
+  const announcements = (data ?? []).map((item) => ({
+    ...item,
+    has_image: Boolean(item.image_path),
+    image_path: undefined,
   }));
-  return NextResponse.json({ announcements }, { headers: noStore });
+  return NextResponse.json({
+    announcements,
+    next_offset: offset + announcements.length,
+    has_more: (count ?? 0) > offset + announcements.length,
+  }, { headers: noStore });
 }
-
 export async function POST(request: NextRequest) {
   const result = await managerContext(request);
   if (result.response) return result.response;
