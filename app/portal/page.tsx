@@ -15,8 +15,6 @@ export const metadata = {
   title: "هیئت تیراندازی استان ایلام | پورتال رسمی",
   description: "روایت ورزش، رویدادها و افتخارات هیئت تیراندازی استان ایلام",
 };
-const Icon = ({ children }: { children: React.ReactNode }) =>
-  <span className="shoot-icon" aria-hidden="true">{children}</span>;
 
 export default async function PublicSportsPortalPage() {
   let portalStats: { active_members: number; completed_events: number; active_clubs: number } | null = null;
