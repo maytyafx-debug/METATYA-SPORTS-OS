@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenant } from "@/lib/tenancy/resolve-tenant";
 import { canManageMemberships } from "@/lib/tenancy/permissions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const categories = new Set(["news", "notice", "general"]);
@@ -17,13 +18,17 @@ export async function GET(request: NextRequest) {
   const result = await managerContext(request);
   if (!result.context) return result.response!;
   const context = result.context;
-  const { data, error } = await context.supabase.from("sports_public_announcements")
+  // managerContext has already verified the signed-in user and manager capability.
+  // Use the service client only for this tenant-scoped read because the table's RLS
+  // policies may differ from the application's shared role-capability matrix.
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.from("sports_public_announcements")
     .select("id,title,summary,body,category,starts_at,expires_at,is_public,published_at,created_at,image_path")
     .eq("tenant_id", context.tenantId).order("created_at", { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: "دریافت اطلاعیه‌ها ناموفق بود." }, { status: 500, headers: noStore });
   const announcements = await Promise.all((data ?? []).map(async (item) => {
     if (!item.image_path) return { ...item, image_url: null, image_path: undefined };
-    const { data: signed, error: signedError } = await context.supabase.storage.from("sports-announcement-images").createSignedUrl(item.image_path, 300);
+    const { data: signed, error: signedError } = await admin.storage.from("sports-announcement-images").createSignedUrl(item.image_path, 300);
     return { ...item, image_url: signedError ? null : signed?.signedUrl ?? null, image_path: undefined };
   }));
   return NextResponse.json({ announcements }, { headers: noStore });
