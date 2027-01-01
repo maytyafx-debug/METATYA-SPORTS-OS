@@ -104,7 +104,6 @@ export async function GET() {
     const announcementPaths = announcementRows
       .filter((item): item is Record<string, unknown> & { id: string; image_path: string } =>
         typeof item.id === "string" && typeof item.image_path === "string")
-      .slice(0, 3)
       .map((item) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
       try {
