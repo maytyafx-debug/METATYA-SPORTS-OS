@@ -23,7 +23,7 @@ function parseEvent(input:Record<string,unknown>) {
 export async function GET(req:NextRequest) {
  const c=await resolveTenant(req); if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(!canReadEvents(c.role))return NextResponse.json({error:"اجازه مشاهده رویدادها را ندارید."},{status:403});
- const {data,error}=await c.supabase.from("sports_events").select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions").eq("tenant_id",c.tenantId).order("event_date");
+ const {data,error}=await c.supabase.from("sports_events").select("id,title,sport_type,sport_catalogue_id,event_date,location,status,is_public,published_at,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions").eq("tenant_id",c.tenantId).order("event_date").limit(100);
  if(error)return NextResponse.json({error:"دریافت رویدادها ناموفق بود."},{status:500});
  return NextResponse.json({events:data??[]},{headers:{"Cache-Control":"private, no-store"}});
 }
@@ -45,8 +45,14 @@ export async function PATCH(req:NextRequest) {
  const input=body as Record<string,unknown>; if(typeof input.id!=="string"||!UUID.test(input.id))return NextResponse.json({error:"شناسه رویداد معتبر نیست."},{status:400});
  if(input.action==="complete"){const {data,error}=await c.supabase.from("sports_events").update({status:"completed",change_reason:"ثبت اتمام رویداد از پنل مدیریت"}).eq("id",input.id).eq("tenant_id",c.tenantId).neq("status","cancelled").select("id,status").maybeSingle();if(error||!data)return NextResponse.json({error:"ثبت اتمام رویداد ناموفق بود."},{status:400});return NextResponse.json({event:data});}
  if(input.action==="cancel"){const {data,error}=await c.supabase.from("sports_events").update({status:"cancelled",change_reason:"لغو رویداد از پنل مدیریت"}).eq("id",input.id).eq("tenant_id",c.tenantId).select("id,status").maybeSingle();if(error||!data)return NextResponse.json({error:"لغو رویداد ناموفق بود."},{status:400});return NextResponse.json({event:data});}
- const parsed=parseEvent(input); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
- const catalogue=await resolveSportCatalogueSelection(c.supabase,input.sport_catalogue_id,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
+ const {data:existing,error:existingError}=await c.supabase.from("sports_events")
+  .select("title,sport_type,sport_catalogue_id,event_date,location,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions,is_public")
+  .eq("id",input.id).eq("tenant_id",c.tenantId).maybeSingle();
+ if(existingError||!existing)return NextResponse.json({error:"رویداد در سازمان فعال پیدا نشد."},{status:404});
+ const mergedInput:Record<string,unknown>={...existing,...input};
+ const parsed=parseEvent(mergedInput); if(parsed.error || !parsed.value)return NextResponse.json({error:parsed.error ?? "اطلاعات رویداد معتبر نیست."},{status:400});
+ const catalogueId=Object.prototype.hasOwnProperty.call(input,"sport_catalogue_id")?input.sport_catalogue_id:existing.sport_catalogue_id;
+ const catalogue=await resolveSportCatalogueSelection(c.supabase,catalogueId,parsed.value.sportType); if(!catalogue.ok)return NextResponse.json({error:catalogue.error},{status:400});
  const v=parsed.value;
  const {data,error}=await c.supabase.from("sports_events").update({title:v.title,sport_type:catalogue.label,sport_catalogue_id:catalogue.id,event_date:new Date(v.eventDate).toISOString(),location:v.location,registration_opens_at:v.opens?new Date(v.opens).toISOString():null,registration_closes_at:v.closes?new Date(v.closes).toISOString():null,registration_capacity:v.capacity,registration_instructions:v.instructions,is_public:v.isPublic,published_at:v.isPublic?new Date().toISOString():null,published_by:v.isPublic?c.user.id:null,change_reason:"ویرایش رویداد از پنل مدیریت"}).eq("id",input.id).eq("tenant_id",c.tenantId).select("*").maybeSingle();
  if(error||!data)return NextResponse.json({error:"ویرایش رویداد ناموفق بود."},{status:400});

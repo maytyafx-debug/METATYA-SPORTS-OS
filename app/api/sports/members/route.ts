@@ -31,7 +31,8 @@ export async function GET(req: NextRequest) {
     .from("sports_members")
     .select("id,full_name,sport_type,sport_catalogue_id,membership_number,category,status,identity_review_status,identity_review_note,identity_reviewed_at,membership_activated_at")
     .eq("tenant_id", context.tenantId)
-    .order("full_name", { ascending: true });
+    .order("full_name", { ascending: true })
+    .limit(200);
 
   if (error) {
     return NextResponse.json({ error: "دریافت اعضا ناموفق بود." }, { status: 500 });

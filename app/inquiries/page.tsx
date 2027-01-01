@@ -23,10 +23,17 @@ type Inquiry = {
   review_note: string | null;
   created_member_id: string | null;
   identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected" | null;
+  identity_document_status?: "approved" | "pending" | "needs_reupload" | "rejected" | "missing";
+  guardian_consent_document_status?: "approved" | "pending" | "needs_reupload" | "rejected" | "missing";
+  guardian_consent?: boolean | null;
   membership_activated_at?: string | null;
   created_at: string;
 };
 
+const documentStatusLabels: Record<string, string> = {
+  approved: "تأییدشده", pending: "در انتظار بررسی", needs_reupload: "نیازمند بارگذاری مجدد",
+  rejected: "ردشده", missing: "ثبت‌نشده",
+};
 const statusLabels: Record<Inquiry["status"], string> = {
   pending: "در انتظار بررسی",
   under_review: "در حال بررسی",
@@ -165,8 +172,8 @@ export default function PublicInquiryManagementPage() {
       {!tenantId && manageable.length > 1 && <div className="notice">برای مشاهده درخواست‌ها یک سازمان را انتخاب کنید.</div>}
       {loading ? <div className="loading-card">در حال دریافت درخواست‌ها…</div> : tenantId ? (
         <section className="inquiry-list">
-          <div className="inquiry-list-heading"><div><span className="eyebrow">REVIEW QUEUE</span><h2>صف بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست</span></div>
-          {inquiries.length === 0 ? <p className="empty-cell">درخواستی برای این سازمان ثبت نشده است.</p> : inquiries.map((item) => {
+          <div className="inquiry-list-heading"><div><span className="eyebrow">OPEN REVIEW QUEUE</span><h2>درخواست‌های نیازمند بررسی</h2></div><span className="status-chip">{inquiries.length.toLocaleString("fa-IR")} درخواست باز</span></div>
+          {inquiries.length === 0 ? <p className="empty-cell">درخواستِ باز و نیازمند بررسی برای این سازمان وجود ندارد. پرونده ورزشکاران فعال در این صف نمایش داده نمی‌شود.</p> : inquiries.map((item) => {
             const isTerminal = item.status === "closed" || item.status === "rejected";
             const isApproved = item.status === "approved";
             return (
@@ -175,7 +182,17 @@ export default function PublicInquiryManagementPage() {
                   <div className="inquiry-card-title"><strong>{item.applicant_name}</strong><span className="status-chip">{statusLabels[item.status]}</span></div>
                   <div className="inquiry-meta"><span>{item.sport_type}</span><span>{item.city}</span><span>{new Date(item.created_at).toLocaleDateString("fa-IR")}</span></div>
                   <div className="inquiry-contact"><a href={`tel:${item.contact_phone}`}>{item.contact_phone}</a>{item.is_minor && <span>متقاضی زیر ۱۸ سال · سرپرست: {item.guardian_name} · {item.guardian_phone}</span>}</div>
-                  {item.created_member_id && <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: غیرفعال تا تکمیل فرایند عضویت</p>}
+                  {item.created_member_id && <>
+                    <p className="module-note">شناسه پرونده ایجادشده: <code>{item.created_member_id}</code> · وضعیت پرونده: {item.membership_activated_at ? "عضویت فعال" : "غیرفعال تا تکمیل فرایند عضویت"}</p>
+                    <div className="module-note">
+                      <span>مدرک هویتی: {documentStatusLabels[item.identity_document_status ?? "missing"]}</span>
+                      {" · "}
+                      <span>بررسی هویت: {item.identity_review_status === "verified" ? "تأییدشده" : item.identity_review_status === "needs_info" ? "نیازمند اطلاعات" : item.identity_review_status === "rejected" ? "ردشده" : "تکمیل‌نشده"}</span>
+                      {item.is_minor && <>{" · "}رضایت ثبت‌شده سرپرست: {item.guardian_consent === true ? "بله" : "خیر"}{" · "}مدرک رضایت: {documentStatusLabels[item.guardian_consent_document_status ?? "missing"]}</>}
+                    </div>
+                    <p className="module-note"><Link href="/admin/identity-documents">رفتن به صف بررسی مدارک هویتی و رضایت سرپرست</Link></p>
+                    <p className="module-note"><Link href={`/member-access?member_id=${encodeURIComponent(item.created_member_id)}`}>ارسال دعوت‌نامه و اتصال همین پرونده</Link></p>
+                  </>}
                   {item.review_note && <p className="module-note">آخرین توضیح مدیر: {item.review_note}</p>}
                   {!isTerminal && !isApproved && <label className="field"><span>یادداشت تصمیم / اطلاعات موردنیاز (اختیاری)</span><textarea rows={2} maxLength={1000} value={notes[item.id] ?? item.review_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></label>}
                 </div>
@@ -190,7 +207,13 @@ export default function PublicInquiryManagementPage() {
                   {isApproved && item.created_member_id && (
                     item.membership_activated_at
                       ? <span className="status-chip status-active">عضویت فعال و هویت تأییدشده</span>
-                      : <button className="button button-primary" disabled={busyId === item.id} onClick={() => void reviewIdentityAndActivate(item)}>تأیید هویت و فعال‌سازی</button>
+                      : <button
+                          className="button button-primary"
+                          disabled={busyId === item.id
+                            || item.identity_document_status !== "approved"
+                            || (item.is_minor && (item.guardian_consent !== true || item.guardian_consent_document_status !== "approved"))}
+                          onClick={() => void reviewIdentityAndActivate(item)}
+                        >تأیید هویت و فعال‌سازی</button>
                   )}
                   {isApproved && <button className="button button-quiet" disabled={busyId === item.id} onClick={() => void updateStatus(item, "closed")}>بستن درخواست</button>}
                 </div>

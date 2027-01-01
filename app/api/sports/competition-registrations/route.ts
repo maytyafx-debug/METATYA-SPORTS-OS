@@ -6,7 +6,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 export async function GET(req:NextRequest){
  const c=await resolveTenant(req);if(!c.ok)return NextResponse.json({error:c.error},{status:c.status});
  if(c.role==="owner"||c.role==="admin"){
-  const {data,error}=await c.supabase.from("sports_competition_registrations").select("id,event_id,member_id,status,applicant_note,document_path,review_note,reviewed_at,created_at,sports_events(title,event_date),sports_members(full_name,membership_number,category)").eq("tenant_id",c.tenantId).order("created_at",{ascending:false});
+  const {data,error}=await c.supabase.from("sports_competition_registrations").select("id,event_id,member_id,status,applicant_note,document_path,review_note,reviewed_at,created_at,sports_events(title,event_date),sports_members(full_name,membership_number,category)").eq("tenant_id",c.tenantId).order("created_at",{ascending:false}).limit(100);
   if(error)return NextResponse.json({error:"دریافت درخواست‌ها ناموفق بود."},{status:500});
   return NextResponse.json({registrations:data??[]},{headers:{"Cache-Control":"private, no-store"}});
  }
@@ -14,8 +14,8 @@ export async function GET(req:NextRequest){
  const {data:account,error:accountError}=await c.supabase.from("sports_member_accounts").select("member_id").eq("tenant_id",c.tenantId).eq("user_id",c.user.id).maybeSingle();
  if(accountError||!account)return NextResponse.json({error:"حساب ورزشکاری به پرونده عضویت متصل نیست؛ با مدیر سامانه تماس بگیرید."},{status:403});
  const [events,apps]=await Promise.all([
-  c.supabase.from("sports_events").select("id,title,sport_type,event_date,location,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions").eq("tenant_id",c.tenantId).eq("is_public",true).eq("status","scheduled").order("event_date"),
-  c.supabase.from("sports_competition_registrations").select("id,event_id,status,applicant_note,review_note,created_at").eq("tenant_id",c.tenantId).eq("member_id",account.member_id).order("created_at",{ascending:false})
+  c.supabase.from("sports_events").select("id,title,sport_type,event_date,location,registration_opens_at,registration_closes_at,registration_capacity,registration_instructions").eq("tenant_id",c.tenantId).eq("is_public",true).eq("status","scheduled").order("event_date").limit(100),
+  c.supabase.from("sports_competition_registrations").select("id,event_id,status,applicant_note,review_note,created_at").eq("tenant_id",c.tenantId).eq("member_id",account.member_id).order("created_at",{ascending:false}).limit(100)
  ]);
  if(events.error||apps.error)return NextResponse.json({error:"دریافت مسابقات یا سوابق ثبت‌نام ناموفق بود."},{status:500});
  return NextResponse.json({events:events.data??[],registrations:apps.data??[],member_id:account.member_id},{headers:{"Cache-Control":"private, no-store"}});

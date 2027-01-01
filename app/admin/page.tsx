@@ -710,29 +710,47 @@ export default function DashboardPage() {
             <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <details className="topbar-menu">
               <summary className="button button-quiet">میان‌برها</summary>
-              <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
-                <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
-                <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
-                <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
-                <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
-                <Link href="/honors" className="button button-quiet">مدیریت افتخارات و تالار افتخارات</Link>
-                <Link href="/admin/board" className="button button-quiet">مدیریت هیئت‌رئیسه</Link>
-                <Link href="/admin#results" className="button button-quiet">مدیریت نتایج مسابقات</Link>
-                <Link href="/admin/gallery" className="button button-quiet">مدیریت گالری تصاویر مسابقات</Link>
-                <Link href="/admin/public-contact" className="button button-quiet">مدیریت اطلاعات تماس هیئت</Link>
-                <Link href="/admin#athletes" className="button button-quiet">بانک اطلاعات ورزشکاران</Link>
-                <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
-                <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
-                <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
-                <Link href="/membership-renewals" className="button button-quiet">مدیریت تمدید عضویت</Link>
-                <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
-                <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
-                <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
-                <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
-                <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
-                <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
-                <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
-                <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+              <nav className="topbar-menu-panel shortcut-menu" aria-label="دسترسی‌های مدیریتی">
+                <section className="shortcut-group">
+                  <h3>پرونده اعضا و عضویت</h3>
+                  <Link href="/inquiries">صف درخواست‌ها و ثبت‌نام</Link>
+                  <Link href="/admin#athletes">بانک اطلاعات ورزشکاران</Link>
+                  <Link href="/member-access">اتصال حساب و دسترسی اعضا</Link>
+                  <Link href="/membership-renewals">تمدید و سوابق عضویت</Link>
+                  <Link href="/portal/account">پنل شخصی ورزشکار</Link>
+                </section>
+                <section className="shortcut-group">
+                  <h3>منابع انسانی و توسعه ورزش</h3>
+                  <Link href="/admin/specialists?kind=coach">بانک اطلاعات مربیان</Link>
+                  <Link href="/admin/specialists?kind=referee">بانک اطلاعات داوران</Link>
+                  <Link href="/training">برنامه تمرین و حضور و غیاب</Link>
+                  <Link href="/talent-development">استعدادیابی و توسعه استعدادها</Link>
+                </section>
+                <section className="shortcut-group">
+                  <h3>مسابقات و عملکرد ورزشی</h3>
+                  <Link href="/admin/competition-day">میز عملیات و روز مسابقه</Link>
+                  <Link href="/admin#results">ثبت و مدیریت نتایج</Link>
+                  <Link href="/admin/gallery">گالری تصاویر مسابقات</Link>
+                  <Link href="/football/dashboard">ماژول مدیریت فوتبال</Link>
+                  <Link href="/volleyball">ماژول مدیریت والیبال</Link>
+                </section>
+                <section className="shortcut-group">
+                  <h3>رسانه، اخبار و ارتباطات</h3>
+                  <Link href="/publication">مدیریت انتشار محتوا</Link>
+                  <Link href="/announcements">اخبار، اطلاعیه‌ها و آرشیو</Link>
+                  <Link href="/admin/public-contact">اطلاعات تماس و ارتباط با هیئت</Link>
+                  <Link href="/public-portal">مدیریت درگاه عمومی</Link>
+                  <Link href="/portal">مشاهده وب‌سایت عمومی</Link>
+                </section>
+                <section className="shortcut-group">
+                  <h3>ساختار سازمانی و پشتیبانی</h3>
+                  <Link href="/directory">باشگاه‌ها و مراکز ورزشی</Link>
+                  <Link href="/honors">افتخارات و تالار افتخارات</Link>
+                  <Link href="/admin/board">هیئت‌رئیسه و ساختار مدیریتی</Link>
+                  <Link href="/facilities">امکانات و رزرو سالن‌ها</Link>
+                  <Link href="/reports">گزارش‌ها و خروجی مدیریتی</Link>
+                  <Link href="/global-sites">مراجع و فهرست‌های جهانی ورزش</Link>
+                </section>
               </nav>
             </details>
             {memberships.length > 1 && (

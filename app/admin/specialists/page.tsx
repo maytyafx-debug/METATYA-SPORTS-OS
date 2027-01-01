@@ -37,6 +37,8 @@ export default function SpecialistsPage() {
   const [tenantId, setTenantId] = useState("");
   const [rows, setRows] = useState<Specialist[]>([]);
   const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
+  const [memberOptionsLoaded, setMemberOptionsLoaded] = useState(false);
+  const [memberOptionsLoading, setMemberOptionsLoading] = useState(false);
   const [memberId, setMemberId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -61,6 +63,25 @@ export default function SpecialistsPage() {
     if (!response.ok) throw new Error(payload.error || "دریافت بانک اطلاعات ناموفق بود.");
     setRows(payload.specialists ?? []);
   }, [router]);
+
+  const loadMemberOptions = useCallback(async () => {
+    if (!tenantId || memberOptionsLoaded || memberOptionsLoading) return;
+    setMemberOptionsLoading(true);
+    try {
+      const response = await fetch("/api/sports/members", {
+        headers: { "x-tenant-id": tenantId },
+        cache: "no-store",
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "دریافت پرونده‌های هویتی ناموفق بود.");
+      setMemberOptions(payload.members ?? []);
+      setMemberOptionsLoaded(true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "دریافت پرونده‌های هویتی ناموفق بود.");
+    } finally {
+      setMemberOptionsLoading(false);
+    }
+  }, [tenantId, memberOptionsLoaded, memberOptionsLoading]);
 
   useEffect(() => {
     const queryKind = new URLSearchParams(window.location.search).get("kind");
@@ -104,16 +125,9 @@ export default function SpecialistsPage() {
 
 
   useEffect(() => {
-    if (!tenantId) { setMemberOptions([]); return; }
-    let active = true;
-    void fetch("/api/sports/members", { headers: { "x-tenant-id": tenantId }, cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "دریافت پرونده‌های هویتی ناموفق بود.");
-        if (active) setMemberOptions(payload.members ?? []);
-      })
-      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "دریافت پرونده‌های هویتی ناموفق بود."); });
-    return () => { active = false; };
+    setMemberOptions([]);
+    setMemberOptionsLoaded(false);
+    setMemberOptionsLoading(false);
   }, [tenantId]);
 
   function resetForm() {
@@ -213,12 +227,12 @@ export default function SpecialistsPage() {
         <section className="admin-inquiry-section">
           <h2>{editingId ? "ویرایش پرونده" : isCoach ? "ثبت پرونده مربی" : "ثبت پرونده داور"}</h2>
           <form className="form-grid" onSubmit={submit}>
-            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select value={memberId} onChange={(event) => {
+            {!editingId && <label className="field field-wide"><span>اتصال به پرونده هویتی موجود (برای جلوگیری از ثبت شخص تکراری)</span><select value={memberId} onFocus={() => { void loadMemberOptions(); }} onChange={(event) => {
               const selected = memberOptions.find((item) => item.id === event.target.value);
               setMemberId(event.target.value);
               if (selected) { setFullName(selected.full_name); setSportType(selected.sport_type ?? ""); }
               else { setFullName(""); setSportType(""); }
-            }}><option value="">ثبت شخص جدید / انتخاب نشده</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>اگر شخص قبلاً در بانک اعضا ثبت شده، او را انتخاب کنید تا نقش جدید به همان پرونده متصل شود.</small></label>}
+            }}><option value="">{memberOptionsLoading ? "در حال دریافت فهرست اعضا…" : memberOptionsLoaded ? "ثبت شخص جدید / انتخاب نشده" : "برای اتصال به پرونده موجود، فهرست اعضا را باز کنید"}</option>{memberOptions.map((item) => <option key={item.id} value={item.id}>{item.full_name}{item.sport_type ? " · " + item.sport_type : ""}</option>)}</select><small>اگر شخص قبلاً در بانک اعضا ثبت شده، او را انتخاب کنید تا نقش جدید به همان پرونده متصل شود.</small></label>}
             <label className="field"><span>نام و نام خانوادگی</span><input required minLength={2} maxLength={150} value={fullName} disabled={Boolean(memberId)} onChange={(event) => setFullName(event.target.value)} /></label>
             <label className="field"><span>رشته یا حوزه فعالیت</span><input maxLength={100} value={sportType} onChange={(event) => setSportType(event.target.value)} /></label>
             <label className="field"><span>کد پرونده</span><input maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} /></label>
