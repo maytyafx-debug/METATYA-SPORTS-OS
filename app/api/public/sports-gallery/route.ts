@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET() {
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!tenantSlug) return NextResponse.json({ error: "سازمان عمومی پیکربندی نشده است." }, { status: 503 });
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("get_public_sports_event_gallery", { p_tenant_slug: tenantSlug });

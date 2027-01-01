@@ -5,18 +5,19 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 const headers = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" };
 
 export async function GET() {
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers });
+  // This deployment is the Ilam federation portal. Keep the shared env override,
+  // but do not blank every public content section when Netlify lacks this optional variable.
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
 
   try {
     const supabase = await createSupabaseServerClient();
     const [feedV2Result, announcementResult, directoryResult, honorsResult] = await Promise.all([
       supabase.rpc("get_public_sports_feed_v2", { p_tenant_slug: tenantSlug }),
-      supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug }),
+      supabase.rpc("get_public_sports_announcements_v3", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    if (announcementResult.error || directoryResult.error || honorsResult.error) {
+    if (directoryResult.error || honorsResult.error) {
       return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
     }
     const legacyFeed = feedV2Result.error
@@ -69,9 +70,38 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const announcementRows = announcementResult.data ?? [];
+    let announcementRows: Array<Record<string, unknown>> = (announcementResult.data ?? []) as Array<Record<string, unknown>>;
+    if (announcementResult.error) {
+      // Keep the public portal usable while the newest RPC migration is awaiting application.
+      // Prefer a tenant-scoped table read so the full body and private image path remain available.
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data: tenant } = await admin.from("sports_tenants")
+          .select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (tenant?.id) {
+          const now = new Date().toISOString();
+          const { data, error } = await admin.from("sports_public_announcements")
+            .select("id,title,summary,body,category,starts_at,published_at,image_path")
+            .eq("tenant_id", tenant.id).eq("is_public", true).not("published_at", "is", null)
+            .or(`starts_at.is.null,starts_at.lte.${now}`)
+            .or(`expires_at.is.null,expires_at.gt.${now}`)
+            .order("published_at", { ascending: false }).limit(50);
+          if (!error && data) announcementRows = data as Array<Record<string, unknown>>;
+          else {
+            const legacyAnnouncements = await supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug });
+            announcementRows = (legacyAnnouncements.data ?? []) as Array<Record<string, unknown>>;
+          }
+        }
+      } catch {
+        const legacyAnnouncements = await supabase.rpc("get_public_sports_announcements_v2", { p_tenant_slug: tenantSlug });
+        announcementRows = (legacyAnnouncements.data ?? []) as Array<Record<string, unknown>>;
+      }
+    }
     let announcementMedia: Map<string, string> = new Map();
-    const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
+    const announcementPaths = announcementRows
+      .filter((item): item is Record<string, unknown> & { id: string; image_path: string } =>
+        typeof item.id === "string" && typeof item.image_path === "string")
+      .map((item) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
       try {
         const admin = createSupabaseAdminClient();

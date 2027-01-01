@@ -21,8 +21,9 @@ const initialState: FormState = {
   guardianName: "", guardianPhone: "", guardianConsent: false, consent: false, website: "",
 };
 
-// Enable only in an explicitly isolated/test deployment after privacy and storage checks.
-const SUBMISSION_ENABLED = process.env.NEXT_PUBLIC_SPORTS_PUBLIC_REGISTRATION_ENABLED === "true";
+// Public requests are enabled by default; deployments may explicitly disable them.
+// Final membership approval remains a manager-only workflow on the server.
+const SUBMISSION_ENABLED = process.env.NEXT_PUBLIC_SPORTS_PUBLIC_REGISTRATION_ENABLED !== "false";
 type SportOption = { id: string; code: string; name_fa: string; name_en: string };
 const quickSports = ["فوتبال", "والیبال", "بسکتبال", "بدنسازی", "شنا", "کشتی", "دوومیدانی", "تیراندازی"];
 

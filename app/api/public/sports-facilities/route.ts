@@ -6,8 +6,7 @@ const noStore = { "Cache-Control": "no-store" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: publicHeaders });
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
   try {
     const supabase = await createSupabaseServerClient();
     const facilityId = request.nextUrl.searchParams.get("facility_id");
@@ -34,8 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-  if (!tenantSlug) return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
+  const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "ساختار درخواست معتبر نیست." }, { status: 400, headers: noStore });
   const input = body as Record<string, unknown>;

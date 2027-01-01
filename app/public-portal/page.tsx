@@ -16,8 +16,8 @@ type FeedStatus = "checking" | "ready" | "unavailable";
 
 const endpoints = [
   { key: "announcements", title: "اخبار و اطلاعیه‌ها", href: "/announcements", description: "ثبت، زمان‌بندی و انتشار خبرهای رسمی" },
-  { key: "events", title: "تقویم مسابقات", href: "/#events-calendar", description: "رویدادهای ثبت‌شده و وضعیت نمایش عمومی" },
-  { key: "results", title: "نتایج مسابقات", href: "/#results", description: "نتایج ثبت‌شده و انتشار کنترل‌شده" },
+  { key: "events", title: "تقویم مسابقات", href: "/admin#events-calendar", description: "رویدادهای ثبت‌شده و وضعیت نمایش عمومی" },
+  { key: "results", title: "نتایج مسابقات", href: "/admin#results", description: "نتایج ثبت‌شده و انتشار کنترل‌شده" },
   { key: "directory", title: "باشگاه‌ها و مراکز", href: "/directory", description: "فهرست مراکز مجاز برای نمایش عمومی" },
   { key: "honors", title: "ویترین افتخارات", href: "/honors", description: "جام‌ها، مدال‌ها و افتخارات تأییدشده" },
   { key: "inquiries", title: "درخواست‌های عضویت", href: "/inquiries", description: "بررسی درخواست‌های ثبت‌شده از درگاه عمومی" },

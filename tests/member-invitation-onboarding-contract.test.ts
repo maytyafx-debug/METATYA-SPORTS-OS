@@ -35,10 +35,9 @@ test("invited athlete can enter the portal before sports membership activation",
 });
 
 test("legacy active members retain a separate identity-review action", () => {
-  assert.match(
-    adminPage,
-    /item\.identity_review_status !== "verified" && <button[\s\S]{0,300}?item\.status === "active" \? "ثبت بررسی هویت"/,
-  );
+  assert.match(adminPage, /item\.identity_review_status !== "verified" && <>/);
+  assert.match(adminPage, /item\.status === "active" \? "ثبت بررسی هویت"/);
+  assert.match(adminPage, /مدرک هویتی تأییدشده/);
 });
 
 test("manager sends an email invitation and links the member before portal access", () => {

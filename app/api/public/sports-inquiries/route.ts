@@ -36,9 +36,11 @@ function validPhone(value: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  // Server-side gate: the UI flag alone must never authorize public writes.
-  if (process.env.SPORTS_PUBLIC_REGISTRATION_ENABLED !== "true") {
-    return NextResponse.json({ error: "ثبت‌نام عمومی در این محیط فعال نشده است." }, { status: 503, headers: noStore });
+  // Server-side opt-out remains available for emergency suspension.
+  // Normal operation is enabled; requests are still validated, consent-gated,
+  // tenant-scoped and rate-limited by the database submission RPC.
+  if (process.env.SPORTS_PUBLIC_REGISTRATION_ENABLED === "false") {
+    return NextResponse.json({ error: "ثبت‌نام عمومی موقتاً غیرفعال است." }, { status: 503, headers: noStore });
   }
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 8192) {
@@ -94,10 +96,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim();
-    if (!tenantSlug) {
-      return NextResponse.json({ error: "درگاه عمومی هنوز به سازمان ورزشی متصل نشده است." }, { status: 503, headers: noStore });
-    }
+    const tenantSlug = process.env.SPORTS_PUBLIC_TENANT_SLUG?.trim() || "ilam-shooting";
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("submit_sports_public_inquiry_with_catalogue", {
       p_tenant_slug: tenantSlug,

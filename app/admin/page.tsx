@@ -22,6 +22,7 @@ type Member = {
   category: string | null;
   status: string;
   identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected";
+  approved_identity_document_types?: string[];
   identity_review_note?: string | null;
   identity_reviewed_at?: string | null;
   membership_activated_at?: string | null;
@@ -82,15 +83,25 @@ const navigation = [
     .map((entry) => ({ id: entry.key, title: entry.title, group: entry.navigationGroup })),
 ] as const;
 
-const moduleRoutes = Object.fromEntries(
-  SPORTS_MODULES.flatMap((entry) =>
-    "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+const moduleRoutes = {
+  ...Object.fromEntries(
+    SPORTS_MODULES.flatMap((entry) =>
+      "routePath" in entry && entry.routePath ? [[entry.key, entry.routePath]] : [],
+    ),
   ),
-) as Record<string, string>;
+  // Results are a first-class workflow embedded in the central dashboard.
+  results: "/admin#results",
+} as Record<string, string>;
 
-const plannedModules = Object.fromEntries(
-  SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
-) as Record<string, { description: string; status: string }>;
+const plannedModules = {
+  ...Object.fromEntries(
+    SPORTS_MODULES.map((entry) => [entry.key, { description: entry.description, status: entry.statusLabel }]),
+  ),
+  results: {
+    description: "ثبت انفرادی و تیمی، اصلاح با دلیل، بررسی مدیر، انتشار عمومی کنترل‌شده، تصویر نتیجه و حفظ سوابق.",
+    status: "فعال؛ ثبت، ویرایش، بررسی و انتشار کنترل‌شده",
+  },
+} as Record<string, { description: string; status: string }>;
 
 const moduleRoadmap = Object.fromEntries(
   SPORTS_MODULES.map((entry) => [entry.key, [...entry.roadmap]]),
@@ -326,9 +337,10 @@ export default function DashboardPage() {
     const response = await fetch("/api/sports/member-identity-documents", {
       method: "POST", headers, body: form, cache: "no-store",
     });
-    const payload = await response.json() as { error?: string };
-    if (!response.ok) throw new Error(payload.error || "بارگذاری مدرک هویتی انجام نشد.");
+    const payload = await response.json() as { error?: string; message?: string };
+    if (!response.ok) throw new Error(payload.error || `بارگذاری مدرک هویتی انجام نشد (HTTP ${response.status}).`);
     setIdentityDocumentFile(null);
+    setMessage(payload.message || "مدرک هویتی با موفقیت در مخزن خصوصی ذخیره شد و در صف بررسی قرار گرفت.");
   }
 
   async function loadMemberPublicProfile(memberId: string) {
@@ -467,12 +479,15 @@ export default function DashboardPage() {
           phone: memberPhone.trim() || null, county: memberCounty.trim() || null,
           national_id: memberNationalId.trim() || null,
         }) });
-        await uploadMemberIdentityDocument(editingMemberId);
+        if (identityDocumentFile) await uploadMemberIdentityDocument(editingMemberId);
       }
       if (memberPortraitFile || publicProfileConsentTouched) await saveMemberPublicProfile(editingMemberId);
-      cancelMemberEdit();
+      const documentWasUploaded = Boolean(identityDocumentFile);
       await loadData();
-      setMessage("ویرایش پرونده و اطلاعات خصوصی ذخیره شد.");
+      cancelMemberEdit();
+      setMessage(documentWasUploaded
+        ? "اطلاعات پرونده و مدرک هویتی ذخیره شد؛ مدرک در صف بررسی مدیر قرار گرفت."
+        : "اطلاعات پرونده ذخیره و فهرست دوباره بارگذاری شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ویرایش ناموفق بود؛ پرونده در حالت ویرایش باقی ماند تا مرحله ناموفق دوباره انجام شود."); }
     finally { setBusy(false); }
   }
@@ -651,6 +666,26 @@ export default function DashboardPage() {
     router.refresh();
   }
 
+  // Direct module links such as /admin#results must reveal their containing
+  // accordion before scrolling; otherwise the browser targets hidden content.
+  // Keep this hook before every conditional return to preserve hook ordering.
+  useEffect(() => {
+    const revealHashTarget = () => {
+      const rawHash = window.location.hash.slice(1);
+      if (!rawHash) return;
+      let targetId = rawHash;
+      try { targetId = decodeURIComponent(rawHash); } catch { /* Keep the literal hash. */ }
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const accordion = target.closest("details");
+      if (accordion instanceof HTMLDetailsElement) accordion.open = true;
+      window.requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
+    revealHashTarget();
+    window.addEventListener("hashchange", revealHashTarget);
+    return () => window.removeEventListener("hashchange", revealHashTarget);
+  }, []);
+
   if (!ready) {
     return <main className="loading-screen"><div className="loading-card">در حال آماده‌سازی پنل مدیریت…</div></main>;
   }
@@ -659,7 +694,11 @@ export default function DashboardPage() {
   const teamNameById = (id: string) => teams.find((item) => item.id === id)?.name ?? "تیم";
   const eventTitleById = (id: string) => events.find((item) => item.id === id)?.title ?? "مسابقه";
   const isTenantManager = selected?.role === "owner" || selected?.role === "admin";
-  const pastEvents = events.filter((item) => Date.parse(item.event_date) <= Date.now());
+  // Result entry is based on the actual event date, not the workflow status.
+  // Older completed events may still carry "scheduled" in legacy data.
+  const resultEventOptions = events
+    .filter((item) => item.status !== "cancelled" && Number.isFinite(Date.parse(item.event_date)) && Date.parse(item.event_date) <= Date.now())
+    .sort((left, right) => Date.parse(left.event_date) - Date.parse(right.event_date));
 
   return (
     <div className="dashboard-layout">
@@ -699,29 +738,53 @@ export default function DashboardPage() {
             <Link href="/portal" className="button button-quiet">مشاهده وب‌سایت عمومی</Link>
             <details className="topbar-menu">
               <summary className="button button-quiet">میان‌برها</summary>
-              <nav className="topbar-menu-panel" aria-label="دسترسی‌های مدیریتی">
-                <Link href="/inquiries" className="button button-quiet">درخواست‌های عمومی</Link>
-                <Link href="/publication" className="button button-quiet">مدیریت انتشار</Link>
-                <Link href="/announcements" className="button button-quiet">اخبار و اطلاعیه‌ها</Link>
-                <Link href="/directory" className="button button-quiet">باشگاه‌ها و مراکز</Link>
-                <Link href="/honors" className="button button-quiet">مدیریت افتخارات و تالار افتخارات</Link>
-                <Link href="/admin/board" className="button button-quiet">مدیریت هیئت‌رئیسه</Link>
-                <Link href="/admin#results" className="button button-quiet">مدیریت نتایج مسابقات</Link>
-                <Link href="/admin/gallery" className="button button-quiet">مدیریت گالری تصاویر مسابقات</Link>
-                <Link href="/admin/public-contact" className="button button-quiet">مدیریت اطلاعات تماس هیئت</Link>
-                <Link href="/admin#athletes" className="button button-quiet">بانک اطلاعات ورزشکاران</Link>
-                <Link href="/admin/specialists?kind=coach" className="button button-quiet">بانک اطلاعات مربیان</Link>
-                <Link href="/admin/specialists?kind=referee" className="button button-quiet">بانک اطلاعات داوران</Link>
-                <Link href="/member-access" className="button button-quiet">اتصال حساب ورزشکاران</Link>
-                <Link href="/membership-renewals" className="button button-quiet">مدیریت تمدید عضویت</Link>
-                <Link href="/training" className="button button-quiet">برنامه تمرین و حضور و غیاب</Link>
-                <Link href="/portal/account" className="button button-quiet">پنل شخصی ورزشکار</Link>
-                <Link href="/talent-development" className="button button-quiet">داشبورد استعدادیابی</Link>
-                <Link href="/football/dashboard" className="button button-quiet">ماژول فوتبال</Link>
-                <Link href="/volleyball" className="button button-quiet">ماژول والیبال</Link>
-                <Link href="/facilities" className="button button-quiet">رزرو سالن‌ها</Link>
-                <Link href="/reports" className="button button-quiet">گزارش‌گیری</Link>
-                <Link href="/global-sites" className="button button-quiet">مراجع جهانی ورزش</Link>
+              <nav className="topbar-menu-panel shortcut-menu" aria-label="دسترسی‌های مدیریتی">
+                <section className="topbar-menu-group">
+                  <strong>پرونده و اعضا</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/inquiries">درخواست‌های عمومی و ثبت‌نام</Link>
+                    <Link href="/admin#athletes">بانک اطلاعات ورزشکاران</Link>
+                    <Link href="/admin/specialists?kind=coach">بانک اطلاعات مربیان</Link>
+                    <Link href="/admin/specialists?kind=referee">بانک اطلاعات داوران</Link>
+                    <Link href="/member-access">اتصال حساب اعضا</Link>
+                    <Link href="/membership-renewals">تمدید و سوابق عضویت</Link>
+                    <Link href="/portal/account">پنل شخصی ورزشکار</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>مسابقات و خدمات</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/admin#events-calendar">رویدادها و تقویم</Link>
+                    <Link href="/admin#results">مدیریت نتایج مسابقات</Link>
+                    <Link href="/admin/competitions">مسابقات و ثبت‌نام</Link>
+                    <Link href="/admin/gallery">گالری تصاویر مسابقات</Link>
+                    <Link href="/training">تمرین و حضور و غیاب</Link>
+                    <Link href="/facilities">امکانات و رزرو سالن‌ها</Link>
+                    <Link href="/reports">گزارش‌ها و خروجی مدیریتی</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>محتوا و سازمان</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/announcements">اخبار و اطلاعیه‌ها</Link>
+                    <Link href="/publication">مدیریت انتشار محتوا</Link>
+                    <Link href="/directory">باشگاه‌ها و مراکز ورزشی</Link>
+                    <Link href="/honors">افتخارات و تالار افتخارات</Link>
+                    <Link href="/admin/board">هیئت‌رئیسه و ساختار مدیریتی</Link>
+                    <Link href="/admin/public-contact">اطلاعات تماس و ارتباطات</Link>
+                    <Link href="/admin/modules">مدیریت و فعال‌سازی ماژول‌ها</Link>
+                    <Link href="/portal">مشاهده وب‌سایت عمومی</Link>
+                  </div>
+                </section>
+                <section className="topbar-menu-group">
+                  <strong>توسعه و مراجع</strong>
+                  <div className="topbar-menu-links">
+                    <Link href="/talent-development">استعدادیابی و توسعه استعدادها</Link>
+                    <Link href="/football/dashboard">مدیریت فوتبال</Link>
+                    <Link href="/volleyball">مدیریت والیبال</Link>
+                    <Link href="/global-sites">مراجع جهانی ورزش</Link>
+                  </div>
+                </section>
               </nav>
             </details>
             {memberships.length > 1 && (
@@ -836,7 +899,7 @@ export default function DashboardPage() {
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button>}{item.status !== "active" && item.identity_review_status === "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید هویت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}<small>مدرک هویتی تأییدشده: {(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? "دارد" : "ندارد"}</small></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <>{(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button> : <small>ابتدا مدرک ملی یا شناسنامه را در صف مدارک تأیید کنید.</small>}</>}{item.status !== "active" && item.identity_review_status === "verified" && <>{(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید مدارک</button> : <small>فعال‌سازی تا تأیید مدرک هویتی مسدود است.</small>}</>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>
@@ -871,13 +934,13 @@ export default function DashboardPage() {
                   {" "}ثبت جدید فقط برای مسابقات با تاریخ گذشته و به‌صورت پیش‌نویس در انتظار تأیید انجام می‌شود.
                   {resultLifecyclePending && " گردش تأیید و انتشار هنوز در این محیط نصب نشده است؛ عملیات مدیریتی تا اجرای مهاجرت غیرفعال است."}
                 </p>
-                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || pastEvents.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
+                {(!members.some((item) => item.status === "active") && (!isTenantManager || !teams.some((item) => item.status === "active"))) || resultEventOptions.length === 0 ? <p className="empty-cell">برای ثبت نتیجه، پرونده ورزشکار یا تیم فعال و مسابقه‌ای با تاریخ گذشته در سازمان لازم است.</p> : (
                   <form className="form-grid" onSubmit={submitResult}>
                     {isTenantManager && <label className="field"><span>نوع نتیجه</span><select value={resultParticipantKind} onChange={(event) => { setResultParticipantKind(event.target.value as "person" | "team"); setResultMember(""); setResultTeam(""); }}><option value="person">انفرادی</option><option value="team">تیمی</option></select></label>}
                     {resultParticipantKind === "team" && isTenantManager
                       ? <label className="field"><span>تیم</span><select required value={resultTeam} onChange={(event) => setResultTeam(event.target.value)}><option value="">انتخاب تیم فعال</option>{teams.filter((item) => item.status === "active" || item.id === resultTeam).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                       : <label className="field"><span>ورزشکار</span><select required value={resultMember} onChange={(event) => setResultMember(event.target.value)}><option value="">انتخاب ورزشکار</option>{members.filter((item) => item.status === "active" || item.id === resultMember).map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>}
-                    <label className="field"><span>مسابقه برگزارشده</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب مسابقه گذشته</option>{[...pastEvents, ...events.filter((item) => item.id === resultEvent && !pastEvents.some((past) => past.id === item.id))].map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                    <label className="field"><span>مسابقه برگزارشده ({resultEventOptions.length.toLocaleString("fa-IR")} مورد)</span><select required value={resultEvent} onChange={(event) => setResultEvent(event.target.value)}><option value="">انتخاب از مسابقات برگزارشده</option>{resultEventOptions.map((item) => <option key={item.id} value={item.id}>{item.title} · {formatSportsDate(item.event_date)}</option>)}</select></label>
                     <label className="field"><span>امتیاز یا رکورد</span><input type="number" step="0.001" value={resultScore} onChange={(event) => setResultScore(event.target.value)} /></label>
                     <label className="field"><span>رتبه</span><input type="number" min="1" step="1" value={resultRank} onChange={(event) => setResultRank(event.target.value)} /></label>
                      <label className="field"><span>رده / ماده مسابقه</span><input maxLength={120} value={resultCategoryLabel} onChange={(event) => setResultCategoryLabel(event.target.value)} placeholder="مثلاً ماده یا رده سنی" /></label>
@@ -908,7 +971,7 @@ export default function DashboardPage() {
                         <span>{item.medal_type === "gold" ? "مدال طلا" : item.medal_type === "silver" ? "مدال نقره" : item.medal_type === "bronze" ? "مدال برنز" : item.rank ? "رتبه " + item.rank : item.score ?? "ثبت‌شده"}</span>
                         {item.result_image_url && <img src={item.result_image_url} alt="تصویر نتیجه مسابقه" width={76} height={76} style={{ objectFit: "cover", borderRadius: 8 }} />}
                         {isManager && item.result_image_url && item.status !== "voided" && <button type="button" className="button button-quiet" disabled={busy} onClick={() => void removeResultImage(item.id)}>حذف تصویر</button>}
-                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy || item.status === "voided"} onClick={() => { setEditingResultId(item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultCategoryLabel(item.category_label ?? ""); setResultNotes(item.notes ?? ""); setResultImageFile(null); setResultImagePermission(false); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>ویرایش</button>}
+                        {isManager && !resultLifecyclePending && <button type="button" className="button button-quiet" disabled={busy} onClick={() => { const isVoided = item.status === "voided"; setEditingResultId(isVoided ? null : item.id); setResultParticipantKind(item.team_id ? "team" : "person"); setResultTeam(item.team_id ?? ""); setResultMember(item.member_id ?? ""); setResultEvent(item.event_id); setResultScore(item.score == null ? "" : String(item.score)); setResultRank(item.rank == null ? "" : String(item.rank)); setResultCategoryLabel(item.category_label ?? ""); setResultNotes(item.notes ?? ""); setResultImageFile(null); setResultImagePermission(false); setMessage(isVoided ? "نسخه اصلاحی به‌صورت پیش‌نویس جدید ثبت می‌شود؛ سابقه باطل‌شده حفظ خواهد شد." : "نتیجه برای ویرایش آماده شد؛ دلیل اصلاح هنگام ذخیره الزامی است."); document.getElementById("results")?.scrollIntoView({behavior:"smooth"}); }}>{item.status === "voided" ? "ثبت نسخه اصلاحی" : "ویرایش"}</button>}
                         {isManager && !resultLifecyclePending && item.status !== "voided" && (
                           <div className="table-actions">
                             {!item.is_public && item.approval_status === "pending" && <>
