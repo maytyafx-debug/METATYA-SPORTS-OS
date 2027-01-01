@@ -6,6 +6,14 @@ const invitationApi = readFileSync(
   new URL("../app/api/sports/member-accounts/accept-invitation/route.ts", import.meta.url),
   "utf8",
 );
+const memberApi = readFileSync(
+  new URL("../app/api/sports/members/route.ts", import.meta.url),
+  "utf8",
+);
+const identityActivationMigration = readFileSync(
+  new URL("../supabase/migrations/20270101060000_member_identity_activation_compatibility.sql", import.meta.url),
+  "utf8",
+);
 const adminPage = readFileSync(
   new URL("../app/admin/page.tsx", import.meta.url),
   "utf8",
@@ -59,4 +67,15 @@ test("member account linking RPC is restored with manager and tenant scope", () 
   assert.match(memberLinkRpcMigration, /target\.tenant_id = p_tenant_id/);
   assert.match(memberLinkRpcMigration, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated/);
   assert.match(memberLinkRpcMigration, /GRANT EXECUTE ON FUNCTION[\s\S]*TO authenticated/);
+});
+
+
+test("manager activation is gated by approved identity documents and guardian consent", () => {
+  assert.match(adminPage, /reviewMemberIdentity\(item,\s*"verified",\s*true\)/);
+  assert.match(adminPage, /item\.status !== "active" && item\.identity_review_status === "verified"/);
+  assert.match(adminPage, /approved_identity_document_types[\s\S]{0,220}national_id/);
+  assert.match(memberApi, /action === "identity_review"[\s\S]*?review_sports_member_identity/);
+  assert.match(identityActivationMigration, /approved identity document is required/);
+  assert.match(identityActivationMigration, /approved guardian consent document is required/);
+  assert.doesNotMatch(identityActivationMigration, /sports_member_invoices|sports_member_dues/);
 });
