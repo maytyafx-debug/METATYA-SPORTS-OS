@@ -177,6 +177,7 @@ export default function AnnouncementManagementPage() {
 
   async function togglePublish(item: Announcement) {
     setBusy(item.id); setMessage("");
+    let databaseWriteSucceeded = false;
     try {
       const response = await fetch("/api/sports/announcements", {
         method: "PATCH",
@@ -185,10 +186,22 @@ export default function AnnouncementManagementPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "تغییر وضعیت انتشار انجام نشد.");
-      await load(tenantId);
-      setMessage(item.is_public ? "انتشار اطلاعیه لغو شد." : "اطلاعیه در درگاه عمومی منتشر شد.");
+      databaseWriteSucceeded = true;
+      setItems((current) => current.map((entry) => entry.id === item.id
+        ? { ...entry, is_public: !item.is_public, published_at: !item.is_public ? (payload.publication?.published_at ?? new Date().toISOString()) : null }
+        : entry));
+      try {
+        await load(tenantId);
+        setMessage(item.is_public ? "لغو انتشار در پایگاه داده ثبت و وضعیت دوباره خوانده شد." : "انتشار در پایگاه داده ثبت و وضعیت دوباره خوانده شد.");
+      } catch {
+        setMessage(item.is_public
+          ? "لغو انتشار در پایگاه داده ثبت شد؛ اما تازه‌سازی فهرست با مشکل روبه‌رو شد. صفحه را دوباره بارگذاری کنید."
+          : "انتشار در پایگاه داده ثبت شد؛ اما تازه‌سازی فهرست با مشکل روبه‌رو شد. انتشار ناموفق نیست.");
+      }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تغییر وضعیت ناموفق بود.");
+      setMessage(databaseWriteSucceeded
+        ? "تغییر در پایگاه داده ثبت شد، اما نمایش وضعیت نیازمند تازه‌سازی است."
+        : error instanceof Error ? error.message : "تغییر وضعیت انتشار انجام نشد.");
     } finally { setBusy(""); }
   }
 
