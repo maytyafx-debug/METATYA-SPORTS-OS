@@ -12,6 +12,10 @@ port = 54322
 shadow_port = 54320
 major_version = 17
 
+# CI replays migrations manually after applying its test-only compatibility bootstrap.
+[db.migrations]
+enabled = false
+
 [db.seed]
 enabled = false
 
