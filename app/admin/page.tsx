@@ -22,6 +22,7 @@ type Member = {
   category: string | null;
   status: string;
   identity_review_status?: "not_started" | "pending" | "verified" | "needs_info" | "rejected";
+  approved_identity_document_types?: string[];
   identity_review_note?: string | null;
   identity_reviewed_at?: string | null;
   membership_activated_at?: string | null;
@@ -336,9 +337,10 @@ export default function DashboardPage() {
     const response = await fetch("/api/sports/member-identity-documents", {
       method: "POST", headers, body: form, cache: "no-store",
     });
-    const payload = await response.json() as { error?: string };
-    if (!response.ok) throw new Error(payload.error || "بارگذاری مدرک هویتی انجام نشد.");
+    const payload = await response.json() as { error?: string; message?: string };
+    if (!response.ok) throw new Error(payload.error || `بارگذاری مدرک هویتی انجام نشد (HTTP ${response.status}).`);
     setIdentityDocumentFile(null);
+    setMessage(payload.message || "مدرک هویتی با موفقیت در مخزن خصوصی ذخیره شد و در صف بررسی قرار گرفت.");
   }
 
   async function loadMemberPublicProfile(memberId: string) {
@@ -477,12 +479,15 @@ export default function DashboardPage() {
           phone: memberPhone.trim() || null, county: memberCounty.trim() || null,
           national_id: memberNationalId.trim() || null,
         }) });
-        await uploadMemberIdentityDocument(editingMemberId);
+        if (identityDocumentFile) await uploadMemberIdentityDocument(editingMemberId);
       }
       if (memberPortraitFile || publicProfileConsentTouched) await saveMemberPublicProfile(editingMemberId);
-      cancelMemberEdit();
+      const documentWasUploaded = Boolean(identityDocumentFile);
       await loadData();
-      setMessage("ویرایش پرونده و اطلاعات خصوصی ذخیره شد.");
+      cancelMemberEdit();
+      setMessage(documentWasUploaded
+        ? "اطلاعات پرونده و مدرک هویتی ذخیره شد؛ مدرک در صف بررسی مدیر قرار گرفت."
+        : "اطلاعات پرونده ذخیره و فهرست دوباره بارگذاری شد.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "ویرایش ناموفق بود؛ پرونده در حالت ویرایش باقی ماند تا مرحله ناموفق دوباره انجام شود."); }
     finally { setBusy(false); }
   }
@@ -869,7 +874,7 @@ export default function DashboardPage() {
                 </form>
                 <div className="table-wrap">
                   <table><thead><tr><th>نام</th><th>حوزه فعالیت</th><th>شماره عضویت</th><th>وضعیت عضویت</th><th>بررسی هویت</th><th>عملیات</th></tr></thead>
-                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}</td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button>}{item.status !== "active" && item.identity_review_status === "verified" && <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید هویت</button>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
+                    <tbody>{members.length ? members.map((item) => <tr key={item.id}><td>{item.full_name}</td><td>{item.sport_type || "—"}</td><td>{item.membership_number || "—"}</td><td><span className="table-status">{item.status}</span></td><td><span className="table-status">{({not_started:"بررسی‌نشده",pending:"در انتظار بررسی",verified:"هویت تأییدشده",needs_info:"نیازمند اطلاعات",rejected:"ردشده"} as Record<string,string>)[item.identity_review_status ?? "not_started"]}</span>{item.identity_review_note && <small>{item.identity_review_note}</small>}<small>مدرک هویتی تأییدشده: {(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? "دارد" : "ندارد"}</small></td><td><div className="table-actions"><button type="button" className="button button-quiet" onClick={() => startMemberEdit(item)} disabled={busy}>ویرایش</button>{item.identity_review_status !== "verified" && <>{(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",false)} disabled={busy}>{item.status === "active" ? "ثبت بررسی هویت" : "تأیید هویت (بدون فعال‌سازی)"}</button> : <small>ابتدا مدرک ملی یا شناسنامه را در صف مدارک تأیید کنید.</small>}</>}{item.status !== "active" && item.identity_review_status === "verified" && <>{(item.approved_identity_document_types ?? []).some((type) => ["national_id","birth_certificate"].includes(type)) ? <button type="button" className="button button-primary" onClick={() => void reviewMemberIdentity(item,"verified",true)} disabled={busy}>فعال‌سازی پس از تأیید مدارک</button> : <small>فعال‌سازی تا تأیید مدرک هویتی مسدود است.</small>}</>}<button type="button" className="button button-quiet" onClick={() => void reviewMemberIdentity(item,"needs_info",false)} disabled={busy || item.status === "active"}>نیازمند اطلاعات</button><button type="button" className="button button-quiet" onClick={() => void archiveMember(item)} disabled={busy || item.status === "inactive"}>بایگانی</button></div></td></tr>) : <tr><td colSpan={6} className="empty-cell">هنوز پرونده‌ای ثبت نشده است.</td></tr>}</tbody>
                   </table>
                 </div>
               </section>
