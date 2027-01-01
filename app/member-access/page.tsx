@@ -29,6 +29,9 @@ export default function MemberAccessPage() {
   const [memberId, setMemberId] = useState("");
   const [userId, setUserId] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [provisioningKey, setProvisioningKey] = useState("");
+  const [pendingOperationId, setPendingOperationId] = useState("");
+  const [pendingOperationState, setPendingOperationState] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -50,7 +53,22 @@ export default function MemberAccessPage() {
     setMembers(payload.members ?? []);
     setCandidates(payload.candidates ?? []);
     setLinks(payload.links ?? []);
-  }, [apiFetch]);
+    const requestedMemberId = new URLSearchParams(window.location.search).get("member_id");
+    if (requestedMemberId && (payload.members ?? []).some((member) => member.id === requestedMemberId)) {
+      setMemberId(requestedMemberId);
+    }
+    const operationsResponse = await fetch("/api/sports/member-accounts/provision", {
+      headers: { "x-tenant-id": tenantId }, cache: "no-store",
+    });
+    if (operationsResponse.ok) {
+      const operationsPayload = await operationsResponse.json() as { operations?: Array<{ id: string; state: string }> };
+      const pending = operationsPayload.operations?.[0];
+      if (pending?.id) {
+        setPendingOperationId(pending.id);
+        setPendingOperationState(pending.state);
+      }
+    }
+  }, [apiFetch, tenantId]);
 
   useEffect(() => {
     let active = true;
@@ -98,20 +116,61 @@ export default function MemberAccessPage() {
     setBusy(true);
     setMessage("");
     try {
+      const requestKey = provisioningKey || crypto.randomUUID();
+      if (!provisioningKey) setProvisioningKey(requestKey);
       const response = await fetch("/api/sports/member-accounts/provision", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
-        body: JSON.stringify({ member_id: memberId, email: newEmail }),
+        body: JSON.stringify({ member_id: memberId, email: newEmail, idempotency_key: requestKey }),
         cache: "no-store",
       });
-      const payload = await response.json() as { error?: string; user_id?: string; message?: string };
+      const payload = await response.json() as { error?: string; user_id?: string; message?: string; state?: string; operation_id?: string };
+      if (payload.operation_id && payload.state !== "completed") {
+        setPendingOperationId(payload.operation_id);
+        setPendingOperationState(payload.state ?? "needs_review");
+      }
       if (!response.ok) throw new Error(payload.error || "ارسال دعوت‌نامه انجام نشد.");
-      setNewEmail("");
-      setMemberId("");
-      await load();
-      setMessage(payload.message || "دعوت‌نامه ارسال و پرونده به حساب متصل شد.");
+      setMessage(payload.message || "وضعیت عملیات ثبت شد.");
+      if (payload.state === "completed") {
+        setNewEmail("");
+        setMemberId("");
+        setProvisioningKey("");
+        setPendingOperationId("");
+        setPendingOperationState("");
+        await load();
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ارسال دعوت‌نامه ورزشکار ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverProvisioning() {
+    if (!pendingOperationId || !tenantId) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/sports/member-accounts/provision/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-tenant-id": tenantId },
+        body: JSON.stringify({ operation_id: pendingOperationId }),
+        cache: "no-store",
+      });
+      const payload = await response.json() as { error?: string; message?: string; state?: string };
+      if (payload.state) setPendingOperationState(payload.state);
+      if (!response.ok) throw new Error(payload.error || "بازیابی عملیات انجام نشد.");
+      setMessage(payload.message || "وضعیت عملیات به‌روزرسانی شد.");
+      if (payload.state === "completed") {
+        setPendingOperationId("");
+        setPendingOperationState("");
+        setProvisioningKey("");
+        setNewEmail("");
+        setMemberId("");
+        await load();
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "بازیابی عملیات ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -160,10 +219,10 @@ export default function MemberAccessPage() {
         <>
           <section className="content-panel">
             <div className="section-heading"><div><span className="eyebrow">ATHLETE ACCOUNT INVITATION</span><h3>ارسال دعوت‌نامه حساب ورزشکار</h3></div><span className="status-chip">فقط مالک یا مدیر</span></div>
-            <p className="module-note">پرونده را به ایمیل خود ورزشکار یا سرپرست مجاز متصل کنید. دعوت‌نامه برای تعیین رمز شخصی ارسال می‌شود؛ پس از تأیید ایمیل، ورزشکار می‌تواند وارد پنل شود و مدارک هویتی را بارگذاری کند. وضعیت عضویت ورزشی تا بررسی و تأیید مدیر غیرفعال باقی می‌ماند.</p>
+            <p className="module-note">پرونده را به ایمیل خود ورزشکار یا سرپرست مجاز متصل کنید. دعوت‌نامه برای تعیین رمز شخصی ارسال می‌شود؛ پس از تأیید ایمیل، ورزشکار می‌تواند وارد پنل شود و مدارک هویتی را بارگذاری کند. وضعیت عضویت ورزشی تا بررسی و تأیید مدیر غیرفعال باقی می‌ماند. درخواست‌های تکراری با شناسه یکتا مهار می‌شوند؛ اگر عملیات نیازمند بررسی شود، همان درخواست را با شناسه تازه ارسال نکنید.</p>
             <form className="form-grid" onSubmit={provisionAccount}>
-              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
-              <label className="field"><span>ایمیل ورزشکار یا سرپرست مجاز</span><input type="email" required autoComplete="email" maxLength={254} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+              <label className="field"><span>پرونده ورزشکار</span><select required value={memberId} onChange={(event) => { setMemberId(event.target.value); setProvisioningKey(""); }}><option value="">انتخاب پرونده</option>{availableMembers.map((item) => <option key={item.id} value={item.id}>{item.full_name} — {item.sport_type || "حوزه عمومی"}</option>)}</select></label>
+              <label className="field"><span>ایمیل ورزشکار یا سرپرست مجاز</span><input type="email" required autoComplete="email" maxLength={254} value={newEmail} onChange={(event) => { setNewEmail(event.target.value); setProvisioningKey(""); }} /></label>
               <div className="form-actions"><button className="button button-primary" disabled={busy || !memberId || !newEmail.trim()}>{busy ? "در حال ارسال دعوت‌نامه…" : "ارسال دعوت‌نامه و اتصال پرونده"}</button></div>
             </form>
           </section>
@@ -183,6 +242,13 @@ export default function MemberAccessPage() {
             </tbody></table></div>
           </section>
         </>
+      )}
+      {pendingOperationId && (
+        <section className="content-panel">
+          <div className="section-heading"><div><span className="eyebrow">PROVISIONING RECOVERY</span><h3>بازیابی عملیات دعوت</h3></div><span className="status-chip">{pendingOperationState === "needs_review" ? "نیازمند بررسی" : pendingOperationState === "started" ? "ثبت اولیه" : pendingOperationState === "invite_created" ? "دعوت ایجاد شده" : pendingOperationState === "membership_created" ? "عضویت سازمانی ثبت شده" : pendingOperationState === "linked" ? "اتصال ثبت شده" : "در حال پیگیری"}</span></div>
+          <p className="module-note">شناسه عملیات: <code>{pendingOperationId}</code>. این اقدام فقط وضعیت دعوت، عضویت و اتصال موجود را تطبیق می‌دهد و دعوت یا حساب جدیدی را کورکورانه ایجاد نمی‌کند.</p>
+          <button className="button button-primary" type="button" disabled={busy} onClick={() => void recoverProvisioning()}>{busy ? "در حال بررسی…" : "بررسی و بازیابی امن عملیات"}</button>
+        </section>
       )}
       {message && <div className="notice" role="status">{message}</div>}
     </main>
