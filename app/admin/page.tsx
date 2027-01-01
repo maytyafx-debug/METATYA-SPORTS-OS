@@ -752,6 +752,7 @@ export default function DashboardPage() {
                     <Link href="/honors">افتخارات و تالار افتخارات</Link>
                     <Link href="/admin/board">هیئت‌رئیسه و ساختار مدیریتی</Link>
                     <Link href="/admin/public-contact">اطلاعات تماس و ارتباطات</Link>
+                    <Link href="/admin/modules">مدیریت و فعال‌سازی ماژول‌ها</Link>
                     <Link href="/portal">مشاهده وب‌سایت عمومی</Link>
                   </div>
                 </section>
