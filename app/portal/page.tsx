@@ -4,6 +4,7 @@ import RegistrationForm from "./registration-form";
 import PublicSportsFeed from "./public-feed";
 import SiteSearch from "./site-search";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import PublicFederationShowcase, { ShootingTopicRotation } from "./public-federation-showcase";
 import PublicSportsGallery from "./gallery-feed";
 type PublicBoardMember = { position_title: string; full_name: string; position_rank: number };
@@ -28,6 +29,29 @@ export default async function PublicSportsPortalPage(){
         };
       }
     } catch { portalStats = null; }
+    // The public stats RPC may be absent when the production database is behind
+    // the repository migrations. Use a server-only, aggregate-only fallback.
+    if (!portalStats) {
+      try {
+        const admin = createSupabaseAdminClient();
+        const { data: tenant, error: tenantError } = await admin
+          .from("sports_tenants").select("id").eq("slug", tenantSlug).eq("status", "active").maybeSingle();
+        if (!tenantError && tenant?.id) {
+          const [members, events, clubs] = await Promise.all([
+            admin.from("sports_members").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "active"),
+            admin.from("sports_events").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).eq("status", "completed").eq("is_public", true),
+            admin.from("sports_public_directory").select("id", { count: "exact", head: true }).eq("tenant_id", tenant.id).in("entry_type", ["club", "facility"]).eq("is_public", true),
+          ]);
+          if (!members.error && !events.error && !clubs.error) {
+            portalStats = {
+              active_members: members.count ?? 0,
+              completed_events: events.count ?? 0,
+              active_clubs: clubs.count ?? 0,
+            };
+          }
+        }
+      } catch { portalStats = null; }
+    }
     try {
       const publicClient = createSupabasePublicClient();
       const { data, error } = await publicClient.rpc("get_public_sports_board", { p_tenant_slug: tenantSlug });

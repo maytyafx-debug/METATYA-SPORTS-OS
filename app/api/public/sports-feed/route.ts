@@ -16,17 +16,22 @@ export async function GET() {
       supabase.rpc("get_public_sports_directory", { p_tenant_slug: tenantSlug }),
       supabase.rpc("get_public_sports_honors", { p_tenant_slug: tenantSlug }),
     ]);
-    if (announcementResult.error || directoryResult.error || honorsResult.error) {
-      return NextResponse.json({ error: "دریافت محتوای رسمی درگاه ممکن نیست." }, { status: 503, headers });
-    }
+    // Keep each public section independent: a missing or temporarily failing RPC
+    // must not take the entire portal offline.
+    const legacyAnnouncements = announcementResult.error
+      ? await supabase.rpc("get_public_sports_announcements", { p_tenant_slug: tenantSlug })
+      : null;
+    const announcementRows = announcementResult.error
+      ? (legacyAnnouncements?.error ? [] : legacyAnnouncements?.data ?? [])
+      : announcementResult.data ?? [];
+    const directoryRows = directoryResult.error ? [] : directoryResult.data ?? [];
+    const honorRows = honorsResult.error ? [] : honorsResult.data ?? [];
+
     const legacyFeed = feedV2Result.error
       ? await supabase.rpc("get_public_sports_feed", { p_tenant_slug: tenantSlug })
       : null;
-    if (feedV2Result.error && legacyFeed?.error) {
-      return NextResponse.json({ error: "دریافت نتایج رسمی درگاه ممکن نیست." }, { status: 503, headers });
-    }
     const rawItems = feedV2Result.error
-      ? (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null }))
+      ? (legacyFeed?.error ? [] : (legacyFeed?.data ?? []).map((item: Record<string, unknown>) => ({ ...item, event_id: null, member_name: null, photo_path: null, medal_type: Number(item.rank) === 1 ? "gold" : Number(item.rank) === 2 ? "silver" : Number(item.rank) === 3 ? "bronze" : null, category_label: null })))
       : (feedV2Result.data ?? []);
     let profileMedia: Map<string, string> = new Map();
     const profilePaths = rawItems.filter((item: { photo_path?: string | null }) => item.photo_path).map((item: { photo_path: string }) => item.photo_path);
@@ -69,7 +74,6 @@ export async function GET() {
       const athletePhoto = typeof photo_path === "string" ? profileMedia.get(photo_path) || null : null;
       return { ...safeItem, photo_url: resultImage || athletePhoto, result_image_url: resultImage || null };
     });
-    const announcementRows = announcementResult.data ?? [];
     let announcementMedia: Map<string, string> = new Map();
     const announcementPaths = announcementRows.filter((item: { image_path?: string | null }) => item.image_path).map((item: { id: string; image_path: string }) => ({ id: item.id, path: item.image_path }));
     if (announcementPaths.length) {
@@ -86,16 +90,30 @@ export async function GET() {
       const { image_path, ...safeItem } = item;
       return { ...safeItem, image_url: typeof image_path === "string" ? announcementMedia.get(String(item.id)) ?? null : null };
     });
-    const honors = await Promise.all((honorsResult.data ?? []).map(async (honor: { image_path?: string | null }) => {
-      if (!honor.image_path) return { ...honor, image_url: null };
-      const { data: signed, error: signedError } = await supabase.storage
-        .from("sports-honors").createSignedUrl(honor.image_path, 3600);
-      return { ...honor, image_url: signedError ? null : signed?.signedUrl ?? null };
-    }));
+    let honors = honorRows.map((honor: Record<string, unknown>) => ({ ...honor, image_url: null as string | null }));
+    const honorImageRows = honorRows.filter((honor: { image_path?: string | null }) => typeof honor.image_path === "string" && honor.image_path.length > 0);
+    if (honorImageRows.length) {
+      try {
+        // sports-honors is a private bucket; anonymous/public clients cannot sign
+        // its objects. Keep the service-role client on the server only.
+        const admin = createSupabaseAdminClient();
+        const signedHonors = await Promise.all(honorImageRows.map(async (honor: { id: string; image_path: string }) => {
+          const { data, error } = await admin.storage.from("sports-honors").createSignedUrl(honor.image_path, 3600);
+          return [honor.id, error ? null : data?.signedUrl ?? null] as const;
+        }));
+        const honorImageUrls = new Map(signedHonors);
+        honors = honors.map((honor: Record<string, unknown>) => ({
+          ...honor,
+          image_url: typeof honor.id === "string" ? honorImageUrls.get(honor.id) ?? null : null,
+        }));
+      } catch {
+        // Text-only honors remain available if private image signing is unavailable.
+      }
+    }
     return NextResponse.json({
       items,
       announcements,
-      directory: directoryResult.data ?? [],
+      directory: directoryRows,
       honors,
     }, { headers });
   } catch {
