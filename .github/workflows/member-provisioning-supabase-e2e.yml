@@ -40,7 +40,13 @@ jobs:
       - name: Start isolated local Supabase (PostgreSQL + Auth)
         run: |
           supabase start -x studio,logflare,vector,analytics
-          supabase status -o env >> "$GITHUB_ENV"
+          eval "$(supabase status -o env)"
+          {
+            echo "API_URL=$API_URL"
+            echo "DB_URL=$DB_URL"
+            echo "ANON_KEY=$ANON_KEY"
+            echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
 
       - name: Configure local-only application environment
         run: |
@@ -71,7 +77,7 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/member-provisioning-saga-assertions.sql
 
       - name: Install application dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build application against local Supabase
         run: npm run build
